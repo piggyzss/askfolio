@@ -1,0 +1,63 @@
+"""Day1 验收测试：一条数据能不能走完 API → Mongo → API。"""
+
+from tests.conftest import as_user
+
+
+async def test_health(client):
+    r = await client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+async def test_create_returns_201_with_server_fields(client):
+    r = await client.post("/knowledge-bases", json={"name": "产品文档"}, headers=as_user("u1"))
+    assert r.status_code == 201
+    body = r.json()
+    assert body["id"]
+    assert body["owner_id"] == "u1"
+    assert body["name"] == "产品文档"
+    assert body["document_count"] == 0
+    assert body["created_at"]
+
+
+async def test_created_item_shows_up_in_list(client):
+    await client.post("/knowledge-bases", json={"name": "产品文档"}, headers=as_user("u1"))
+    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    assert body["items"][0]["name"] == "产品文档"
+
+
+async def test_list_is_newest_first(client):
+    for name in ["第一个", "第二个", "第三个"]:
+        await client.post("/knowledge-bases", json={"name": name}, headers=as_user("u1"))
+    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    assert [i["name"] for i in r.json()["items"]] == ["第三个", "第二个", "第一个"]
+
+
+async def test_users_cannot_see_each_others_data(client):
+    """最重要的一条。忘了按 owner_id 过滤的话，这条会红。"""
+    await client.post("/knowledge-bases", json={"name": "u1 的"}, headers=as_user("u1"))
+    await client.post("/knowledge-bases", json={"name": "u2 的"}, headers=as_user("u2"))
+    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["name"] == "u1 的"
+
+
+async def test_missing_user_header_is_401(client):
+    r = await client.get("/knowledge-bases")
+    assert r.status_code == 401
+
+
+async def test_invalid_payload_is_422(client):
+    """Pydantic 的校验失败由 FastAPI 自动翻译成 422，不用你写一行代码。"""
+    r = await client.post("/knowledge-bases", json={"name": ""}, headers=as_user("u1"))
+    assert r.status_code == 422
+
+
+async def test_id_is_a_plain_string(client):
+    """ObjectId 不能泄露到 JSON 里。"""
+    r = await client.post("/knowledge-bases", json={"name": "t"}, headers=as_user("u1"))
+    assert isinstance(r.json()["id"], str)
+    assert "$oid" not in r.text
