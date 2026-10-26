@@ -6,10 +6,12 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/lib/openapi.json && cd ../../apps/web && openapi-typescript lib/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
     "next": "^15.5.0",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -17,6 +19,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "openapi-typescript": "^7.13.0",
     "typescript": "^5.6"
   }
 }

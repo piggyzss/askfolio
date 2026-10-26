@@ -5,12 +5,12 @@
   2. Mongo 的 _id 是 ObjectId，不是字符串 —— 这个转换细节不该泄露到路由和前端
   3. 换存储引擎时只改这一层
 
-⬜ 今天你要实现的两个方法在下面。
+
 """
 
 from datetime import UTC, datetime
 
-from app.db import Database, MongoDoc
+from app.db import Database, MongoDoc, parse_object_id
 from app.models import KnowledgeBase, KnowledgeBaseCreate
 
 COLLECTION = "knowledge_bases"
@@ -69,6 +69,31 @@ async def list_by_owner(db: Database, owner_id: str) -> list[KnowledgeBase]:
         [("created_at", -1), ("_id", -1)]
     )
     return [_to_model(doc) async for doc in cursor]
+
+
+async def get(db: Database, owner_id: str, kb_id: str) -> KnowledgeBase | None:
+    """按 id 取一个知识库。**查询条件同时带 _id 和 owner_id**。
+
+    只按 _id 查，再在代码里比较 owner_id，也能做隔离 —— 但那样每个调用方都得记得比较。
+    把 owner_id 写进查询条件，「别人的知识库」和「不存在的知识库」在这里就是同一个结果：None。
+    """
+    oid = parse_object_id(kb_id)
+    if oid is None:
+        return None
+    doc = await db[COLLECTION].find_one({"_id": oid, "owner_id": owner_id})
+    return _to_model(doc) if doc else None
+
+
+async def increment_document_count(db: Database, kb_id: str, delta: int = 1) -> None:
+    """反范式计数器。
+
+    document_count 本可以每次 count_documents 现算，但列表页每个知识库都要显示它，
+    N 个知识库就是 N 次 count。存一份冗余计数，读变成零成本，代价是写的时候要同步维护。
+    用 $inc 而不是「读出来 +1 再写回」：$inc 在服务端原子执行，两个并发上传不会互相覆盖。
+    """
+    oid = parse_object_id(kb_id)
+    if oid is not None:
+        await db[COLLECTION].update_one({"_id": oid}, {"$inc": {"document_count": delta}})
 
 
 async def ensure_indexes(db: Database) -> None:

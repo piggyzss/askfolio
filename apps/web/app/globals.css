@@ -52,3 +52,17 @@ li {
 }
 .error { border-color: #ef4444; color: #ef4444; text-align: left; }
 code { font-family: ui-monospace, monospace; font-size: 13px; }
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+form.inline { margin: 0; }
+input[type="file"] { padding: 6px 12px; }
+.error-text { color: #ef4444; font-size: 14px; }
+.badge {
+  font-size: 12px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+}
+.badge-ready { border-color: #16a34a; color: #16a34a; }
+.badge-failed { border-color: #ef4444; color: #ef4444; }
+.badge-pending, .badge-processing { border-color: var(--accent); color: var(--accent); }

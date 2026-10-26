@@ -17,6 +17,7 @@
  *     ← 浏览器收到 HTML + RSC Payload，hydrate 客户端组件
  */
 
+import Link from "next/link";
 import { listKnowledgeBases } from "@/lib/api";
 import { CreateForm } from "./create-form";
 
@@ -33,7 +34,7 @@ export default async function HomePage() {
   return (
     <main>
       <h1>Atlas</h1>
-      <p className="muted">AI 知识库平台 · Day 1 骨架</p>
+      <p className="muted">AI 知识库平台 · Day 2 上传与异步索引</p>
 
       <CreateForm />
 
@@ -51,7 +52,9 @@ export default async function HomePage() {
         <ul>
           {data.items.map((kb) => (
             <li key={kb.id}>
-              <strong>{kb.name}</strong>
+              <Link href={`/kb/${kb.id}`}>
+                <strong>{kb.name}</strong>
+              </Link>
               <div className="muted">
                 {kb.document_count} 个文档 · {new Date(kb.created_at).toLocaleString("zh-CN")}
               </div>

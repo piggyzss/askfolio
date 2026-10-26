@@ -7,11 +7,16 @@
 from fastapi import APIRouter, status
 
 from app.deps import CurrentUserId, Db
-from app.models import KnowledgeBase, KnowledgeBaseCreate, Page
+from app.errors import NotFoundError
+from app.models import ErrorResponse, KnowledgeBase, KnowledgeBaseCreate, Page
 from app.repositories import knowledge_bases as repo
 
 # APIRouter(prefix="/knowledge-bases")：建一组路由，组里所有路径都以 /knowledge-bases 开头
-router = APIRouter(prefix="/knowledge-bases", tags=["knowledge-bases"])
+router = APIRouter(
+    prefix="/knowledge-bases",
+    tags=["knowledge-bases"],
+    responses={401: {"model": ErrorResponse, "description": "缺少 X-User-Id"}},
+)
 
 # 路由装饰器
 # @router.post("")：登记「POST + 前缀 + ""」，也就是 POST /knowledge-bases，处理函数是下面紧跟着的 create_knowledge_base
@@ -45,3 +50,16 @@ async def list_knowledge_bases(db: Db, owner_id: CurrentUserId) -> Page[Knowledg
     """列出当前用户的知识库。"""
     items = await repo.list_by_owner(db, owner_id)
     return Page(items=items, total=len(items))
+
+
+@router.get(
+    "/{kb_id}",
+    response_model=KnowledgeBase,
+    responses={404: {"model": ErrorResponse, "description": "不存在，或不属于当前用户"}},
+)
+async def get_knowledge_base(kb_id: str, db: Db, owner_id: CurrentUserId) -> KnowledgeBase:
+    """取单个知识库（Day 2 起前端详情页要用）。别人的和不存在的一样，都是 404。"""
+    kb = await repo.get(db, owner_id, kb_id)
+    if kb is None:
+        raise NotFoundError(f"knowledge base {kb_id} not found")
+    return kb

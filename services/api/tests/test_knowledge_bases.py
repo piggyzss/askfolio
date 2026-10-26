@@ -61,3 +61,12 @@ async def test_id_is_a_plain_string(client):
     r = await client.post("/knowledge-bases", json={"name": "t"}, headers=as_user("u1"))
     assert isinstance(r.json()["id"], str)
     assert "$oid" not in r.text
+
+
+async def test_get_one_and_isolation(client):
+    kb_id = (
+        await client.post("/knowledge-bases", json={"name": "kb"}, headers=as_user("u1"))
+    ).json()["id"]
+    assert (await client.get(f"/knowledge-bases/{kb_id}", headers=as_user("u1"))).status_code == 200
+    assert (await client.get(f"/knowledge-bases/{kb_id}", headers=as_user("u2"))).status_code == 404
+    assert (await client.get("/knowledge-bases/bad-id", headers=as_user("u1"))).status_code == 404

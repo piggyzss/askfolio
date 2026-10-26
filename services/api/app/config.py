@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     db_name: str = "atlas"
     cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
 
+    max_upload_bytes: int = 5 * 1024 * 1024
+    # 测试里关掉后台 worker，改为手动调 run_once 推进状态机
+    worker_enabled: bool = True
+    job_lease_seconds: int = 60
+    worker_poll_seconds: float = 1.0
+
 
 @lru_cache
 def get_settings() -> Settings:

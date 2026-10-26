@@ -6,6 +6,8 @@ Motor 的 AsyncIOMotorClient 本身就是带连接池的，全局共享一个实
 
 from typing import Any
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
 # Motor 的类型是泛型的：一个集合里装的是什么形状的文档。
@@ -38,3 +40,15 @@ def get_db() -> Database:
     if _db is None:
         raise RuntimeError("database not initialised; did lifespan run?")
     return _db
+
+
+def parse_object_id(value: str) -> ObjectId | None:
+    """把 URL 里的字符串 id 转成 ObjectId，不合法就返回 None。
+
+    调用方把 None 当成「不存在」处理（404），而不是 500 或 422 ——
+    对客户端来说，一个格式不对的 id 和一个不存在的 id 没有区别。
+    """
+    try:
+        return ObjectId(value)
+    except (InvalidId, TypeError):
+        return None

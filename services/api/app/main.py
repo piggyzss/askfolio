@@ -7,16 +7,31 @@ ASGI 是什么：
   FastAPI 是建在 Starlette（ASGI 框架）之上的，uvicorn 是 ASGI 服务器。
 """
 
+import asyncio
+import contextlib
+import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import db as database
 from app.config import get_settings
+from app.errors import (
+    ConflictError,
+    DomainError,
+    FileTooLargeError,
+    NotFoundError,
+    UnsupportedFileTypeError,
+)
+from app.repositories import documents as doc_repo
+from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
-from app.routers import knowledge_bases
+from app.routers import documents, knowledge_bases
+from app.services import worker
 
 
 @asynccontextmanager
@@ -28,8 +43,27 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
     settings = get_settings()
     await database.connect(settings.mongo_url, settings.db_name)
-    await kb_repo.ensure_indexes(database.get_db())
+    db = database.get_db()
+    for repo in (kb_repo, doc_repo, job_repo):
+        await repo.ensure_indexes(db)
+
+    worker_task: asyncio.Task[None] | None = None
+    if settings.worker_enabled:
+        worker_task = asyncio.create_task(
+            worker.run_forever(
+                db,
+                worker_id=f"{socket.gethostname()}:{id(_app)}",
+                lease=timedelta(seconds=settings.job_lease_seconds),
+                poll_interval=settings.worker_poll_seconds,
+            )
+        )
     yield
+    # 关闭顺序：先停 worker，再断数据库。反过来 worker 会在没有连接的库上报错。
+    # 正在执行的任务被取消后保持 running，租约过期后由下一次启动重新领取。
+    if worker_task is not None:
+        worker_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await worker_task
     await database.disconnect()
 
 # 创建应用
@@ -46,6 +80,22 @@ app.add_middleware(
 # 挂载路由
 # 把knowledge_bases.router这一组规则挂到应用上，规则才真正生效
 app.include_router(knowledge_bases.router)
+app.include_router(documents.router)
+
+# 领域异常 → HTTP 状态码，全项目只在这里翻译一次。
+# 第 4 层抛「不存在」，第 3 层决定它叫 404 —— 这就是分层表里「接口层负责把领域异常翻译成状态码」。
+_STATUS_BY_ERROR: dict[type[DomainError], int] = {
+    NotFoundError: status.HTTP_404_NOT_FOUND,
+    ConflictError: status.HTTP_409_CONFLICT,
+    FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
+    UnsupportedFileTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+}
+
+
+@app.exception_handler(DomainError)
+async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
+    code = _STATUS_BY_ERROR.get(type(exc), status.HTTP_400_BAD_REQUEST)
+    return JSONResponse(status_code=code, content={"detail": str(exc)})
 
 
 @app.get("/health")
