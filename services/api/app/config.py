@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     job_lease_seconds: int = 60
     worker_poll_seconds: float = 1.0
 
+    # 服务间密钥：设置后，业务接口只接受带正确 X-Internal-Key 的请求（即只信任 Next.js 服务端）。
+    # 本地不设 = 不检查；线上必须设，否则任何人都能伪造 X-User-Id 读别人的数据。
+    internal_api_key: str | None = None
+    # 不设就不上报，本地和测试里 Sentry 是关的
+    sentry_dsn: str | None = None
+    environment: str = "development"
+
 
 @lru_cache
 def get_settings() -> Settings:

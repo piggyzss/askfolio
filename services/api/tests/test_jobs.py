@@ -126,4 +126,4 @@ async def test_job_that_keeps_crashing_workers_is_given_up(db):
     assert await worker.run_once(db, worker_id="w", lease=LEASE, now=t)
     job = await job_repo.get_by_doc(db, doc_id)
     assert job["status"] == "failed"
-    assert "租约" in job["last_error"]
+    assert "Lease expired" in job["last_error"]

@@ -14,17 +14,14 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ApiError, type DocumentStatus, getKnowledgeBase, listDocuments } from "@/lib/api";
+import { Eyebrow } from "@/components/ui/eyebrow";
+import { Hairline } from "@/components/ui/hairline";
+import { StatusPill } from "@/components/ui/status-pill";
+import { ApiError, getKnowledgeBase, listDocuments } from "@/lib/api";
+import { formatBytes, formatDate, plural } from "@/lib/format";
 import { retryDocumentAction } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 import { UploadForm } from "./upload-form";
-
-const STATUS_LABEL: Record<DocumentStatus, string> = {
-  pending: "排队中",
-  processing: "处理中",
-  ready: "已就绪",
-  failed: "失败",
-};
 
 export default async function KnowledgeBasePage({ params }: { params: Promise<{ id: string }> }) {
   // Next.js 15 起 params 是 Promise，要 await
@@ -40,46 +37,66 @@ export default async function KnowledgeBasePage({ params }: { params: Promise<{ 
   }
   const docs = await listDocuments(id);
   const inFlight = docs.items.some((d) => d.status === "pending" || d.status === "processing");
+  const readyCount = docs.items.filter((d) => d.status === "ready").length;
 
   return (
-    <main>
-      <p className="muted">
-        <Link href="/">← 全部知识库</Link>
-      </p>
-      <h1>{kb.name}</h1>
-      <p className="muted">{kb.description || "上传 .md / .txt 文档，后台会自动索引"}</p>
+    <>
+      <Link href="/" className="text-sm font-medium text-graphite/70 transition hover:text-brand">
+        ← All knowledge bases
+      </Link>
 
-      <UploadForm kbId={id} />
-      <AutoRefresh active={inFlight} />
+      <section className="mt-10 animate-rise">
+        <Eyebrow>Knowledge base</Eyebrow>
+        <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-[-0.025em] break-words text-ink">
+          {kb.name}
+        </h1>
+        <p className="mt-2 font-mono text-xs text-graphite/70">
+          {plural(docs.total, "document")} · {readyCount} ready · created {formatDate(kb.created_at)}
+        </p>
+        <UploadForm kbId={id} />
+        <AutoRefresh active={inFlight} />
+      </section>
 
-      {docs.total > 0 ? (
-        <ul>
-          {docs.items.map((doc) => (
-            <li key={doc.id}>
-              <div className="row">
-                <strong>{doc.filename}</strong>
-                <span className={`badge badge-${doc.status}`}>{STATUS_LABEL[doc.status]}</span>
-              </div>
-              <div className="muted">
-                {(doc.size_bytes / 1024).toFixed(1)} KB
-                {doc.char_count != null &&` · ${doc.char_count} 字`}
-                {" · "}
-                {new Date(doc.created_at).toLocaleString("zh-CN")}
-              </div>
-              {doc.status === "failed" && (
-                <div className="row">
-                  <span className="error-text">{doc.error}</span>
-                  <form action={retryDocumentAction.bind(null, id, doc.id)} className="inline">
-                    <button type="submit">重试</button>
-                  </form>
+      <section className="mt-16 md:mt-20">
+        <Hairline />
+        <div className="mt-6 grid gap-4 md:grid-cols-12 md:items-baseline">
+          <Eyebrow className="md:col-span-4">Documents</Eyebrow>
+          <div className="flex items-baseline justify-between md:col-span-8">
+            <h2 className="text-lg font-semibold tracking-[-0.01em] text-ink">Indexed files</h2>
+            {inFlight && <span className="text-sm font-medium text-brand">Indexing · auto-refreshing</span>}
+          </div>
+        </div>
+
+        {docs.total > 0 ? (
+          <ul className="mt-6 divide-y divide-ink/8 overflow-hidden rounded-lg bg-surface ring-1 ring-ink/8">
+            {docs.items.map((doc) => (
+              <li key={doc.id} className="flex items-center gap-4 px-5 py-4 md:px-6">
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand/10 font-mono text-xs text-brand uppercase">
+                  {doc.filename.split(".").pop()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-semibold text-ink">{doc.filename}</p>
+                  <p className="mt-0.5 font-mono text-xs text-graphite/70">
+                    {formatBytes(doc.size_bytes)}
+                    {doc.char_count != null && ` · ${plural(doc.char_count, "char")}`} · {formatDate(doc.created_at)}
+                  </p>
+                  {doc.status === "failed" && (
+                    <form action={retryDocumentAction.bind(null, id, doc.id)} className="mt-1 text-sm">
+                      <span className="text-danger">{doc.error}</span>
+                      <button type="submit" className="ml-3 font-medium text-graphite/70 transition hover:text-brand">
+                        Retry
+                      </button>
+                    </form>
+                  )}
                 </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="empty">还没有文档，上面传一个试试</div>
-      )}
-    </main>
+                <StatusPill status={doc.status} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-6 text-sm text-graphite/70">No documents yet — upload your first file above.</p>
+        )}
+      </section>
+    </>
   );
 }

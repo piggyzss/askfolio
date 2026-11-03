@@ -63,7 +63,7 @@ async def run_once(
     # attempts 在 claim 时就 +1 了。超过上限只可能是因为租约反复过期 ——
     # worker 每次都在处理这个任务时崩掉（比如它会把进程搞崩），再试也没用。
     if job.attempts > job.max_attempts:
-        await _give_up(db, job, "租约多次过期，任务可能导致 worker 崩溃")
+        await _give_up(db, job, "Lease expired too many times; this job may be crashing the worker")
         return True
 
     handler = handlers.get(job.kind)

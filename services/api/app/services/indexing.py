@@ -19,11 +19,11 @@ from app.repositories.jobs import Job
 async def index_document(db: Database, job: Job) -> None:
     data = await doc_repo.load_blob(db, job.doc_id)
     if data is None:
-        raise PermanentJobError("原始文件丢失")
+        raise PermanentJobError("Original file is missing")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
-        raise PermanentJobError("文件不是 UTF-8 编码的文本") from e
+        raise PermanentJobError("File is not UTF-8 encoded text") from e
 
     # 这里覆盖写 char_count，而不是 $inc —— 跑两遍结果一样，这就是幂等。
     await doc_repo.set_status(db, job.doc_id, "ready", char_count=len(text))

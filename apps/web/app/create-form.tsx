@@ -12,22 +12,31 @@
  */
 
 import { useFormStatus } from "react-dom";
+import { Button } from "@/components/ui/button";
 import { createKnowledgeBaseAction } from "./actions";
 
 function SubmitButton() {
   // useFormStatus 必须在 <form> 的子组件里用，不能在同一层
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending}>
-      {pending ? "创建中…" : "创建"}
-    </button>
+    <Button type="submit" disabled={pending}>
+      {pending ? "Creating…" : "Create"}
+    </Button>
   );
 }
 
 export function CreateForm() {
   return (
-    <form action={createKnowledgeBaseAction}>
-      <input name="name" placeholder="知识库名称，比如「产品文档」" maxLength={80} required />
+    <form action={createKnowledgeBaseAction} className="flex max-w-lg gap-2">
+      <input
+        name="name"
+        placeholder="Name a knowledge base"
+        aria-label="Knowledge base name"
+        maxLength={80}
+        autoComplete="off"
+        required
+        className="h-10 min-w-0 flex-1 rounded-md bg-surface px-3.5 text-sm text-ink ring-1 ring-ink/12 outline-none placeholder:text-graphite/50 focus:ring-2 focus:ring-brand/50"
+      />
       <SubmitButton />
     </form>
   );

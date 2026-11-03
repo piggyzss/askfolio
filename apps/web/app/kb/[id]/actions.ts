@@ -21,15 +21,15 @@ export async function uploadDocumentAction(
 ): Promise<UploadState> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { error: "请选择一个文件" };
+    return { error: "Choose a file to upload." };
   }
 
   try {
     const { document, created } = await uploadDocument(kbId, file);
     revalidatePath(`/kb/${kbId}`);
     return created
-      ? { ok: `已上传 ${document.filename}，后台索引中…` }
-      : { ok: `${document.filename} 的内容之前已上传过，没有重复创建` };
+      ? { ok: `Uploaded ${document.filename}. Indexing in the background…` }
+      : { ok: `${document.filename} was already uploaded — no duplicate created.` };
   } catch (e) {
     // 只有「用户能自己解决」的错误才转成提示；其余的（500、网络）照样抛给错误边界
     if (e instanceof ApiError && [404, 413, 415].includes(e.status)) {

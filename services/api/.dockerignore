@@ -1,0 +1,10 @@
+# 不进镜像的东西：本地虚拟环境（平台不同，不能复用）、缓存、测试、本地密钥
+.venv
+.env
+.env.*
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+scripts

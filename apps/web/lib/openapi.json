@@ -15,6 +15,22 @@
         "operationId": "create_knowledge_base_knowledge_bases_post",
         "parameters": [
           {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
             "name": "x-user-id",
             "in": "header",
             "required": false,
@@ -83,6 +99,22 @@
         "operationId": "list_knowledge_bases_knowledge_bases_get",
         "parameters": [
           {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
             "name": "x-user-id",
             "in": "header",
             "required": false,
@@ -149,6 +181,22 @@
             "schema": {
               "type": "string",
               "title": "Kb Id"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
             }
           },
           {
@@ -228,6 +276,22 @@
             "schema": {
               "type": "string",
               "title": "Kb Id"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
             }
           },
           {
@@ -347,6 +411,22 @@
             }
           },
           {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
             "name": "x-user-id",
             "in": "header",
             "required": false,
@@ -422,6 +502,22 @@
             "schema": {
               "type": "string",
               "title": "Doc Id"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
             }
           },
           {
@@ -504,6 +600,22 @@
             }
           },
           {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
             "name": "x-user-id",
             "in": "header",
             "required": false,
@@ -577,7 +689,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "健康检查。D3 部署时平台会靠它判断实例是否就绪。",
+        "description": "存活检查（liveness）：进程活着、能处理 HTTP 就返回 ok。不碰任何依赖。",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -593,6 +705,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "就绪检查（readiness）：能不能真正干活 —— 这里是「数据库连得上吗」。\n\n两种检查回答不同的问题：\n  liveness  失败 → 进程卡死了，平台应该**重启**它\n  readiness 失败 → 进程没问题但依赖不可用，平台应该**先别把流量切过来**\nRailway 部署新版本时会反复请求这个地址，返回 200 才把流量从旧版本切到新版本。\n所以一个连不上数据库的新版本永远不会上线，旧版本继续服务 —— 这就是零停机部署的前提。",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "数据库不可用"
           }
         }
       }

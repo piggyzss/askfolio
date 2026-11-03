@@ -27,9 +27,17 @@ const API_URL = process.env.ATLAS_API_URL ?? "http://localhost:8000";
 // 认证的替身。D1 不做登录，固定一个 demo 用户。
 const DEMO_USER_ID = "demo-user";
 
+// 服务间密钥（Day 3）。线上 FastAPI 只接受带这个头的请求，见 services/api/app/deps.py。
+// 和 ATLAS_API_URL 一样没有 NEXT_PUBLIC_ 前缀：它只存在于 Next.js 服务端，浏览器永远拿不到。
+// 本地不设，后端也不检查。
+const INTERNAL_API_KEY = process.env.ATLAS_INTERNAL_API_KEY;
+
 const client = createClient<paths>({
   baseUrl: API_URL,
-  headers: { "X-User-Id": DEMO_USER_ID },
+  headers: {
+    "X-User-Id": DEMO_USER_ID,
+    ...(INTERNAL_API_KEY ? { "X-Internal-Key": INTERNAL_API_KEY } : {}),
+  },
 });
 
 // 对外的类型直接取自生成的 schema，页面代码不需要知道 api-types.ts 的存在
@@ -67,7 +75,7 @@ function unwrap<T>(
     // FastAPI 的错误体是 {"detail": "..."}；422 时 detail 是一个数组
     const detail = (error as { detail?: unknown } | undefined)?.detail;
     const message = typeof detail === "string" ? detail : JSON.stringify(detail ?? error);
-    throw new ApiError(response.status, `${action}失败 (${response.status}): ${message}`);
+    throw new ApiError(response.status, `${action} failed (${response.status}): ${message}`);
   }
   return data;
 }
@@ -79,12 +87,12 @@ function unwrap<T>(
  * 但显式写出来更清楚。D9 讲缓存层次时会回来改这里，看不同策略下页面行为怎么变。
  */
 export async function listKnowledgeBases() {
-  return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "加载");
+  return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading knowledge bases");
 }
 
 /** 创建知识库。被 Server Action 调用。 */
 export async function createKnowledgeBase(name: string, description: string) {
-  return unwrap(await client.POST("/knowledge-bases", { body: { name, description } }), "创建");
+  return unwrap(await client.POST("/knowledge-bases", { body: { name, description } }), "Creating knowledge base");
 }
 
 export async function getKnowledgeBase(id: string) {
@@ -93,7 +101,7 @@ export async function getKnowledgeBase(id: string) {
       params: { path: { kb_id: id } },
       cache: "no-store",
     }),
-    "加载知识库",
+    "Loading knowledge base",
   );
 }
 
@@ -103,7 +111,7 @@ export async function listDocuments(kbId: string) {
       params: { path: { kb_id: kbId } },
       cache: "no-store",
     }),
-    "加载文档",
+    "Loading documents",
   );
 }
 
@@ -127,13 +135,13 @@ export async function uploadDocument(kbId: string, file: File) {
       return form;
     },
   });
-  const document = unwrap(result, "上传");
+  const document = unwrap(result, "Upload");
   return { document, created: result.response.status === 201 };
 }
 
 export async function retryDocument(docId: string) {
   return unwrap(
     await client.POST("/documents/{doc_id}/retry", { params: { path: { doc_id: docId } } }),
-    "重试",
+    "Retry",
   );
 }

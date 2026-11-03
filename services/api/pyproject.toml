@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.4",
     "python-multipart>=0.0.32",
+    "sentry-sdk[fastapi]>=2.73.0",
 ]
 
 [dependency-groups]

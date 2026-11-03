@@ -130,9 +130,35 @@ export interface paths {
         };
         /**
          * Health
-         * @description 健康检查。D3 部署时平台会靠它判断实例是否就绪。
+         * @description 存活检查（liveness）：进程活着、能处理 HTTP 就返回 ok。不碰任何依赖。
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description 就绪检查（readiness）：能不能真正干活 —— 这里是「数据库连得上吗」。
+         *
+         *     两种检查回答不同的问题：
+         *       liveness  失败 → 进程卡死了，平台应该**重启**它
+         *       readiness 失败 → 进程没问题但依赖不可用，平台应该**先别把流量切过来**
+         *     Railway 部署新版本时会反复请求这个地址，返回 200 才把流量从旧版本切到新版本。
+         *     所以一个连不上数据库的新版本永远不会上线，旧版本继续服务 —— 这就是零停机部署的前提。
+         */
+        get: operations["ready_health_ready_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -278,6 +304,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path?: never;
@@ -318,6 +345,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path?: never;
@@ -362,6 +390,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path: {
@@ -413,6 +442,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path: {
@@ -464,6 +494,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path: {
@@ -546,6 +577,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path: {
@@ -597,6 +629,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-internal-key"?: string | null;
                 "x-user-id"?: string | null;
             };
             path: {
@@ -672,6 +705,33 @@ export interface operations {
                         [key: string]: string;
                     };
                 };
+            };
+        };
+    };
+    ready_health_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 数据库不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

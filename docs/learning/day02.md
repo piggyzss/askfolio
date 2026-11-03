@@ -2,6 +2,7 @@
 
 > 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。
 > 日期：2026-10-22 ｜ 阶段 A ｜ 加厚第 4、5 层
+> 开发内容：文档上传（知识库详情页 + 4 个文档接口）、用 MongoDB 实现的任务队列 + 后台 worker
 > 学习重点：理解任务队列 + 状态机
 
 ---
@@ -395,8 +396,11 @@ PS：（第 ② 步之后崩溃靠用户重传自愈，这不完美。Day 9 会�
 
 ## 明日预告
 
-**Day 3 · 两条链路都搬到线上**：Vercel（前端）+ Railway（后端 + worker）+ MongoDB Atlas。
-知识点：环境变量与密钥、CORS、健康检查、Sentry、线上排查流程。
+**Day 3 · 前后端类型契约 + 两条链路搬到线上**
+
+- 第一部分：从 OpenAPI 生成前端类型（代码 Day 2 已写好，Day 3 专门消化）。
+- 第二部分：Vercel（前端）+ Railway（后端 + worker）+ MongoDB Atlas。
+  知识点：环境变量与密钥、CORS、健康检查、Sentry、线上排查流程。
 今天的 worker 跑在 API 进程里 —— 部署时会遇到「多实例 = 多个 worker」，
 到时你会发现今天的原子领取和围栏正是为这一刻准备的。
 
