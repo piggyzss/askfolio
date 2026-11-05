@@ -4,22 +4,9 @@ from datetime import timedelta
 
 from app.config import get_settings
 from app.services import worker
-from tests.conftest import as_user
+from tests.conftest import ALICE, BOB, as_user, make_kb, upload
 
 LEASE = timedelta(seconds=60)
-
-
-async def make_kb(client, user="u1") -> str:
-    r = await client.post("/knowledge-bases", json={"name": "kb"}, headers=as_user(user))
-    return r.json()["id"]
-
-
-async def upload(client, kb_id, name="a.md", data=b"# hello", user="u1"):
-    return await client.post(
-        f"/knowledge-bases/{kb_id}/documents",
-        files={"file": (name, data, "application/octet-stream")},
-        headers=as_user(user),
-    )
 
 
 async def test_upload_returns_pending_document(client):
@@ -37,7 +24,7 @@ async def test_upload_increments_kb_document_count(client):
     kb_id = await make_kb(client)
     await upload(client, kb_id, "a.md", b"a")
     await upload(client, kb_id, "b.md", b"b")
-    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    r = await client.get("/knowledge-bases", headers=as_user(ALICE))
     assert r.json()["items"][0]["document_count"] == 2
 
 
@@ -52,7 +39,7 @@ async def test_duplicate_upload_is_idempotent(client, db):
     assert await db["documents"].count_documents({}) == 1
     assert await db["document_blobs"].count_documents({}) == 1
     assert await db["jobs"].count_documents({}) == 1
-    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    r = await client.get("/knowledge-bases", headers=as_user(ALICE))
     assert r.json()["items"][0]["document_count"] == 1
 
 
@@ -79,24 +66,24 @@ async def test_list_documents_newest_first(client):
     kb_id = await make_kb(client)
     for i in range(3):
         await upload(client, kb_id, f"{i}.md", str(i).encode())
-    r = await client.get(f"/knowledge-bases/{kb_id}/documents", headers=as_user("u1"))
+    r = await client.get(f"/knowledge-bases/{kb_id}/documents", headers=as_user(ALICE))
     assert r.status_code == 200
     assert [d["filename"] for d in r.json()["items"]] == ["2.md", "1.md", "0.md"]
 
 
 async def test_cannot_touch_other_users_kb_or_document(client):
     """越权统一 404，不是 403 —— 不承认这个 id 存在。"""
-    kb_id = await make_kb(client, "u1")
+    kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id)).json()["id"]
 
-    assert (await upload(client, kb_id, user="u2")).status_code == 404
-    r = await client.get(f"/knowledge-bases/{kb_id}/documents", headers=as_user("u2"))
+    assert (await upload(client, kb_id, user=BOB)).status_code == 404
+    r = await client.get(f"/knowledge-bases/{kb_id}/documents", headers=as_user(BOB))
     assert r.status_code == 404
-    assert (await client.get(f"/documents/{doc_id}", headers=as_user("u2"))).status_code == 404
+    assert (await client.get(f"/documents/{doc_id}", headers=as_user(BOB))).status_code == 404
 
 
 async def test_malformed_id_is_404_not_500(client):
-    r = await client.get("/documents/not-an-object-id", headers=as_user("u1"))
+    r = await client.get("/documents/not-an-object-id", headers=as_user(ALICE))
     assert r.status_code == 404
 
 
@@ -108,7 +95,7 @@ async def test_worker_makes_document_ready(client, db):
     assert await worker.run_once(db, worker_id="w1", lease=LEASE) is True
     assert await worker.run_once(db, worker_id="w1", lease=LEASE) is False  # 队列空了
 
-    body = (await client.get(f"/documents/{doc_id}", headers=as_user("u1"))).json()
+    body = (await client.get(f"/documents/{doc_id}", headers=as_user(ALICE))).json()
     assert body["status"] == "ready"
     assert body["char_count"] == 5  # 字符数，不是字节数（UTF-8 下是 15 字节）
     assert (await db["jobs"].find_one({"doc_id": doc_id}))["status"] == "succeeded"
@@ -119,13 +106,13 @@ async def test_bad_encoding_fails_without_retry_then_manual_retry(client, db):
     doc_id = (await upload(client, kb_id, "gbk.txt", "中文".encode("gbk"))).json()["id"]
 
     await worker.run_once(db, worker_id="w1", lease=LEASE)
-    body = (await client.get(f"/documents/{doc_id}", headers=as_user("u1"))).json()
+    body = (await client.get(f"/documents/{doc_id}", headers=as_user(ALICE))).json()
     assert body["status"] == "failed"
     assert "UTF-8" in body["error"]
     job = await db["jobs"].find_one({"doc_id": doc_id})
     assert job["attempts"] == 1  # 永久错误不浪费重试次数
 
-    r = await client.post(f"/documents/{doc_id}/retry", headers=as_user("u1"))
+    r = await client.post(f"/documents/{doc_id}/retry", headers=as_user(ALICE))
     assert r.status_code == 202
     assert r.json()["status"] == "pending"
     assert r.json()["error"] is None
@@ -135,5 +122,61 @@ async def test_bad_encoding_fails_without_retry_then_manual_retry(client, db):
 async def test_retry_non_failed_document_is_409(client):
     kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id)).json()["id"]
-    r = await client.post(f"/documents/{doc_id}/retry", headers=as_user("u1"))
+    r = await client.post(f"/documents/{doc_id}/retry", headers=as_user(ALICE))
     assert r.status_code == 409
+
+
+# —— 查看文档内容 ——
+
+
+async def test_owner_can_view_document_content(client):
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id, data="# 你好\nhello".encode())).json()["id"]
+    r = await client.get(f"/documents/{doc_id}/content", headers=as_user(ALICE))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["text"] == "# 你好\nhello"
+    assert body["filename"] == "a.md"
+    assert body["total_chars"] == len("# 你好\nhello")
+    assert body["truncated"] is False
+
+
+async def test_content_follows_read_permission(client):
+    """和文档列表同一条规则：别人的私有知识库 404；公开的可以看。"""
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id)).json()["id"]
+    url = f"/documents/{doc_id}/content"
+    assert (await client.get(url, headers=as_user(BOB))).status_code == 404
+
+    await client.patch(
+        f"/knowledge-bases/{kb_id}", json={"visibility": "public"}, headers=as_user(ALICE)
+    )
+    assert (await client.get(url, headers=as_user(BOB))).status_code == 200
+
+
+async def test_deleted_document_content_is_404(client):
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id)).json()["id"]
+    await client.delete(f"/documents/{doc_id}", headers=as_user(ALICE))
+    r = await client.get(f"/documents/{doc_id}/content", headers=as_user(ALICE))
+    assert r.status_code == 404
+
+
+async def test_non_utf8_content_is_422_with_code(client):
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id, name="b.txt", data=b"\xff\xfe\x00bad")).json()["id"]
+    r = await client.get(f"/documents/{doc_id}/content", headers=as_user(ALICE))
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == 4220201
+
+
+async def test_very_long_content_is_truncated(client, monkeypatch):
+    from app.services import documents as service
+
+    monkeypatch.setattr(service, "MAX_VIEW_CHARS", 10)
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id, data=b"0123456789abcdef")).json()["id"]
+    body = (await client.get(f"/documents/{doc_id}/content", headers=as_user(ALICE))).json()
+    assert body["text"] == "0123456789"
+    assert body["total_chars"] == 16
+    assert body["truncated"] is True

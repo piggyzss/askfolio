@@ -1,4 +1,4 @@
-# Atlas API 的生产镜像。Railway 看到这个文件就用它构建，本地也能 docker build 复现线上环境。
+# Askfolio API 的生产镜像。Railway 看到这个文件就用它构建，本地也能 docker build 复现线上环境。
 #
 # 为什么自己写 Dockerfile，而不用 Railway 的自动检测？
 #   自动检测（Railpack）多数时候能用，但 Python 版本、uv 版本、启动命令都是它猜的。
@@ -25,8 +25,8 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY app ./app
 
 # 不用 root 跑：万一应用被攻破，攻击者拿到的也只是一个普通用户
-RUN useradd --create-home atlas
-USER atlas
+RUN useradd --create-home askfolio
+USER askfolio
 
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000

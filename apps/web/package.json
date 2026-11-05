@@ -1,5 +1,5 @@
 {
-  "name": "atlas-web",
+  "name": "askfolio-web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,19 +7,24 @@
     "build": "next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
-    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/lib/openapi.json && cd ../../apps/web && openapi-typescript lib/openapi.json -o lib/api-types.ts"
+    "lint": "eslint .",
+    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json && uv run python -m scripts.export_error_codes > ../../apps/web/src/lib/api/error-codes.ts && cd ../../apps/web && openapi-typescript src/lib/api/openapi.json -o src/lib/api/api-types.ts"
   },
   "dependencies": {
     "next": "^15.5.0",
+    "next-auth": "5.0.0-beta.32",
     "openapi-fetch": "^0.17.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.28",
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.4",

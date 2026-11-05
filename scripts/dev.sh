@@ -34,7 +34,7 @@ fi
 echo "→ 启动 MongoDB"
 docker compose up -d mongo >/dev/null
 for _ in $(seq 1 30); do
-  if docker exec atlas-mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' >/dev/null 2>&1; then
+  if docker exec askfolio-mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' >/dev/null 2>&1; then
     break
   fi
   sleep 1

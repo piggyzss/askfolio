@@ -30,6 +30,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.db import Database, MongoDoc
+from app.repositories.soft_delete import deleted_fields, ensure_ttl_index
 
 COLLECTION = "jobs"
 
@@ -118,7 +119,10 @@ async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -
                 {"status": "queued", "run_after": {"$lte": now}},
                 # 机制三：租约（lease_until）
                 {"status": "running", "lease_until": {"$lt": now}},
-            ]
+            ],
+            # 文档被删除后，它的任务也被软删除：不再领取。
+            # 用 $ne True 而不是 deleted: False —— 加软删除之前的老任务没有这个字段，也要能被领
+            "deleted": {"$ne": True},
         },
         {
             "$set": {
@@ -187,6 +191,15 @@ async def requeue_failed(db: Database, doc_id: str) -> bool:
     return result.modified_count == 1
 
 
+async def soft_delete_by_docs(db: Database, doc_ids: list[str]) -> None:
+    """文档被删除时，把它的任务一起软删除：worker 不会再领，到期由 TTL 清掉。"""
+    if doc_ids:
+        await db[COLLECTION].update_many(
+            # 只标记还没标记过的：已删除任务保持原来的 deleted_at，保留期不会被重置
+            {"doc_id": {"$in": doc_ids}, "deleted": {"$ne": True}}, {"$set": deleted_fields()}
+        )
+
+
 async def get_by_doc(db: Database, doc_id: str) -> MongoDoc | None:
     return await db[COLLECTION].find_one({"doc_id": doc_id})
 
@@ -200,4 +213,5 @@ async def ensure_indexes(db: Database) -> None:
     await db[COLLECTION].create_index([("kind", 1), ("doc_id", 1)], unique=True)
     await db[COLLECTION].create_index([("status", 1), ("run_after", 1)])
     await db[COLLECTION].create_index([("status", 1), ("lease_until", 1)])
+    await ensure_ttl_index(db, COLLECTION)
 

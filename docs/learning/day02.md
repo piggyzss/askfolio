@@ -27,8 +27,8 @@ Day 1 链路 A 只到「建一个空知识库」。今天让它真正**收进资
 
 | 层 | 文件 | 职责 |
 |---|---|---|
-| 1 展示层 | `apps/web/app/kb/[id]/` | 知识库详情页：上传表单、文档列表 + 状态、失败重试、自动刷新 |
-| 2 传输层 | `apps/web/lib/api.ts` | 新增 `ApiError`（带状态码）和 4 个函数；后端补了 `GET /knowledge-bases/{id}` |
+| 1 展示层 | `apps/web/src/app/kb/[id]/` | 知识库详情页：上传表单、文档列表 + 状态、失败重试、自动刷新 |
+| 2 传输层 | `apps/web/src/lib/api/client.ts` | 新增 `ApiError`（带状态码）和 4 个函数；后端补了 `GET /knowledge-bases/{id}` |
 | 3 接口层 | `routers/documents.py` | 4 个接口；`main.py` 新增领域异常 → 状态码的统一翻译 |
 | 4 领域层 | `services/documents.py` | 上传的编排：校验 → 存字节 → 写元数据 → 入队 |
 | 4 领域层 | `services/worker.py` | 领任务、执行、按错误类型决定重试还是放弃 |

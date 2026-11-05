@@ -1,15 +1,15 @@
 # 固定 compose 项目名。不写的话默认取所在目录名：目录一改名，compose 就当成另一个项目，
-# 会尝试新建同名容器（atlas-mongo）而冲突，并且换用一个新的空数据卷。
+# 会尝试新建同名容器（askfolio-mongo）而冲突，并且换用一个新的空数据卷。
 name: askfolio
 
 services:
   mongo:
     image: mongo:7
-    container_name: atlas-mongo
+    container_name: askfolio-mongo
     ports:
       - "27017:27017"
     volumes:
-      - atlas-mongo-data:/data/db
+      - mongo-data:/data/db
 
 volumes:
-  atlas-mongo-data:
+  mongo-data:

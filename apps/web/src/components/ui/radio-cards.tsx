@@ -1,0 +1,49 @@
+/**
+ * 单选卡片：每个选项是一张卡片，标题 + 一句「选了会怎样」。用于选择知识库的可见性。
+ *
+ * 为什么不用开关（toggle）：「公开」决定了别人能不能看到你的文档，后果需要写清楚，
+ * 一个开关加一个标签说不清；两张并排的卡片能把两种后果同时摆在眼前。
+ *
+ * 用原生 radio 实现，不需要 JS：卡片是 <label>，选中样式靠 Tailwind 的 has-checked:，
+ * 键盘上下键切换、表单提交都是浏览器原生行为。
+ */
+
+type RadioCardOption = {
+  value: string;
+  label: string;
+  description: string;
+  icon?: React.ReactNode;
+};
+
+export function RadioCards({
+  name,
+  options,
+  defaultValue,
+  legend,
+}: {
+  name: string;
+  options: RadioCardOption[];
+  defaultValue: string;
+  legend: string;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="relative flex cursor-pointer flex-col gap-1 rounded-xl border border-line-strong bg-surface p-3.5 transition hover:border-graphite/40 has-checked:border-brand has-checked:ring-3 has-checked:ring-brand/15 has-focus-visible:ring-3 has-focus-visible:ring-brand/30"
+          >
+            <input type="radio" name={name} value={o.value} defaultChecked={o.value === defaultValue} className="peer sr-only" />
+            <span className="flex items-center gap-1.5 text-sm font-medium text-ink peer-checked:text-brand">
+              {o.icon}
+              {o.label}
+            </span>
+            <span className="text-xs leading-relaxed text-graphite">{o.description}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

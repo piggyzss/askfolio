@@ -1,4 +1,4 @@
-# Atlas —— AI 知识库与工作流平台
+# Askfolio —— AI 知识库与工作流平台
 
 > 来源：`123.pdf`（AI 全栈 / 用增方向）
 > 节奏：28 天 × 每天 2 小时（每周约 14h）
@@ -7,7 +7,7 @@
 
 ## 一、项目定位
 
-**Atlas**：面向独立开发者 / 小团队的「文档知识库 + AI 工作流」平台。
+**Askfolio**：面向独立开发者 / 小团队的「文档知识库 + AI 工作流」平台。
 
 一句话价值：**上传资料 → 自动索引 → 带来源引用的问答 → 把重复的 AI 处理流程固化成可重跑的工作流。**
 
@@ -99,17 +99,17 @@ Docker Compose（本地 Mongo）· GitHub Actions（lint / type / test）· Verc
 
 **验收**：能完整解释每个接口的输入输出、数据模型、权限边界和测试策略。
 
-### 第 2 周 · 全栈打通与上线（产物：Atlas 可访问的线上骨架）
+### 第 2 周 · 全栈打通与上线（产物：Askfolio 可访问的线上骨架）
 
 | Day | 交付物 | 今日知识点 | 复习 |
 |---|---|---|---|
-| 8 | Atlas 仓库：后端分层（api/service/repo）+ 配置与密钥管理 + Docker Compose + CI 雏形 | pydantic-settings、12-Factor 配置、分层职责、GitHub Actions | D7 |
+| 8 | Askfolio 仓库：后端分层（api/service/repo）+ 配置与密钥管理 + Docker Compose + CI 雏形 | pydantic-settings、12-Factor 配置、分层职责、GitHub Actions | D7 |
 | 9 | user / workspace / kb / document / chunk / job / conversation 模型与索引 | 面向查询建模、反范式取舍、索引设计、集合初始化脚本 | D4 建模 |
 | 10 | 登录页 + 知识库列表 + 文档列表（Next.js） | Server vs Client Components 边界、Suspense/Streaming、httpOnly cookie 会话 | Next.js App Router |
 | 11 | openapi-typescript 生成 TS 客户端并全量接入 | 前后端类型契约、统一错误模型、Server Actions vs Route Handlers 取舍 | D3 OpenAPI |
 | 12 | 加载/错误/空状态、乐观更新、幂等键防重复提交 | 缓存层次与 revalidate、错误边界、并发请求 | D10 RSC |
 | 13 | 后端集成测试 + Playwright E2E（登录→建库→上传）+ CI 全绿 | 测试金字塔、E2E 稳定性、CI 反馈信号设计 | D6 测试 |
-| 14 | **线上部署**：Vercel + Railway + Atlas，Sentry 接入，冒烟通过 | 环境变量、CORS、健康检查、日志与错误监控、线上排查流程 | 全周 |
+| 14 | **线上部署**：Vercel + Railway + Askfolio，Sentry 接入，冒烟通过 | 环境变量、CORS、健康检查、日志与错误监控、线上排查流程 | 全周 |
 
 **验收**：能从页面操作一路追踪到 API、数据库写入和返回结果，并独立排查常见线上故障。
 
@@ -182,7 +182,7 @@ Docker Compose（本地 Mongo）· GitHub Actions（lint / type / test）· Verc
 | 决策点 | 结论 | 影响 |
 |---|---|---|
 | Python 水平 | 看得懂基础语法，独立开发经验少 | 按原计划，Day1–2 快速过类型标注与 async 心智模型，重点在 FastAPI 与 Mongo 建模 |
-| 项目主题 | 通用 AI 知识库 + 工作流（Atlas） | 数据源为用户上传的 PDF/MD/TXT；漏斗与 A/B 实验按注册→建库→上传→首问设计 |
+| 项目主题 | 通用 AI 知识库 + 工作流（Askfolio） | 数据源为用户上传的 PDF/MD/TXT；漏斗与 A/B 实验按注册→建库→上传→首问设计 |
 | 生成模型 | 主答 `claude-sonnet-5`；批量/重排 `claude-haiku-4-5`；对照 `claude-opus-5` | LLM 网关层的模型路由有真实业务理由，Day15 实现 |
 | Embedding | **Day17 再定**（Voyage / OpenAI / 本地 BGE-m3） | 需与 Atlas Vector Search 索引维度一起决定 |
 | Rerank | **Day18 对比三种方案**，用 Day20 评测集裁决 | 本身就是交付物与面试素材 |
@@ -193,5 +193,5 @@ Docker Compose（本地 Mongo）· GitHub Actions（lint / type / test）· Verc
 系统 Python 3.9.6（不使用，项目用 uv 管理的 3.12）
 
 ### 第 1 周练习项目
-`services/taskapi/` —— 独立的任务管理 API 练习仓，不与 Atlas 主仓混用。
+`services/taskapi/` —— 独立的任务管理 API 练习仓，不与 Askfolio 主仓混用。
 Day1–2 为纯 Python（内存版），Day3 起接 FastAPI，Day4 起接 MongoDB，Day7 推倒重写一遍。

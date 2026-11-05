@@ -1,15 +1,88 @@
-"""领域异常。
+"""错误码和领域异常。
 
-第 4 层（领域层）只知道「这件事不被允许」，不知道 HTTP 状态码。
-把异常翻译成 404 / 409 / 413 / 415 是第 3 层（接口层）的事，见 main.py 的异常处理器。
+错误码是前后端之间的契约：前端只按 code 判断发生了什么、显示什么文案，
+不解析 message（message 是写给开发者和日志看的英文）。
 
-这样分的好处：同一个 service 函数以后被后台任务、CLI 脚本调用时，
-抛出来的仍然是有意义的异常，而不是一个莫名其妙的 HTTPException。
+编号规则：7 位 = HTTP 状态码（3 位）+ 模块（2 位）+ 模块内序号（2 位）
+  模块：00 通用  01 知识库  02 文档  03 问答
+  例：4090102 = 409 冲突 · 01 知识库 · 第 2 个
+
+  - 模块按后端的业务对象分，不按页面分：同一个「知识库不存在」会出现在详情页、上传、提问里，
+    它只能有一个编号；页面会改版，业务对象不会。
+  - **已发布的编号不改、不复用**。废弃的编号空着 —— 否则旧日志里的号和新代码里的号意思不一样。
+  - HTTP 状态码由编号本身决定（code.http_status），不再另外维护一张对照表。
+    代价是领域层不再完全不知道 HTTP：领域异常带的错误码里含着状态码。
+    换来的是「错误码和状态码不可能对不上」，对一个只有 HTTP 一种入口的服务来说值得。
+
+新增一个错误码之后要跑 `pnpm gen:api`，前端的 ErrorCode 和文案表会因为缺这一项而编译失败。
+
+领域异常仍然只描述「发生了什么」，不构造 HTTP 响应。
+同一个 service 函数被后台任务、CLI 脚本调用时，抛出来的仍然是有意义的异常。
 """
+
+from collections.abc import Mapping
+from enum import IntEnum, unique
+from typing import ClassVar
+
+
+# @unique：IntEnum 遇到重复的数字不会报错，而是把后一个悄悄变成前一个的别名
+@unique
+class ErrorCode(IntEnum):
+    # 00 通用
+    INTERNAL_ERROR = 5000001
+    VALIDATION_FAILED = 4220001
+    UNAUTHORIZED = 4010001
+    ROUTE_NOT_FOUND = 4040001
+    METHOD_NOT_ALLOWED = 4050001
+    # 01 知识库
+    KB_NOT_FOUND = 4040101
+    KB_HAS_NO_DOCUMENTS = 4090101
+    KB_NOT_READY = 4090102
+    # 02 文档
+    DOCUMENT_NOT_FOUND = 4040201
+    UNSUPPORTED_FILE_TYPE = 4150201
+    FILE_TOO_LARGE = 4130201
+    DOCUMENT_NOT_RETRYABLE = 4090201
+    DOCUMENT_UNREADABLE = 4220201
+    # 03 问答
+    LLM_NOT_CONFIGURED = 5030301
+    LLM_UNAVAILABLE = 5030302
+    LLM_REQUEST_REJECTED = 5020301
+
+    @property
+    def http_status(self) -> int:
+        return self.value // 10000
 
 
 class DomainError(Exception):
-    """所有领域异常的基类。"""
+    """所有领域异常的基类。
+
+    子类用类属性声明 code 和 retryable；details 放给前端拼文案用的结构化参数
+    （比如文件大小上限），不要把它们拼进 message 再让前端去解析。
+    没声明 code 的子类按 INTERNAL_ERROR 处理：宁可报 500，也不要假装是用户的错。
+    """
+
+    code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
+    retryable: bool = False
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: Mapping[str, object] | None = None,
+        retryable: bool | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = dict(details or {})
+        if retryable is not None:
+            self.retryable = retryable
+
+
+class UnauthorizedError(DomainError):
+    """缺少用户身份，或服务间密钥不对。"""
+
+    code = ErrorCode.UNAUTHORIZED
 
 
 class NotFoundError(DomainError):
@@ -19,16 +92,52 @@ class NotFoundError(DomainError):
     """
 
 
+class KnowledgeBaseNotFoundError(NotFoundError):
+    code = ErrorCode.KB_NOT_FOUND
+
+
+class DocumentNotFoundError(NotFoundError):
+    code = ErrorCode.DOCUMENT_NOT_FOUND
+
+
 class ConflictError(DomainError):
-    """资源当前状态不允许这个操作（比如对一个还在跑的任务点「重试」）。"""
+    """资源当前状态不允许这个操作。"""
+
+
+class KnowledgeBaseEmptyError(ConflictError):
+    """知识库里一份文档都没有，没有可以回答的内容。"""
+
+    code = ErrorCode.KB_HAS_NO_DOCUMENTS
+
+
+class KnowledgeBaseNotReadyError(ConflictError):
+    """有文档，但还没有一份处理完成。
+
+    details 带上各状态的文档数，前端据此区分「稍等一下」和「全部失败了，去重试」。
+    只有还在处理中的情况才值得重试。
+    """
+
+    code = ErrorCode.KB_NOT_READY
+
+
+class DocumentNotRetryableError(ConflictError):
+    """只有 failed 的文档能重试（比如对一个还在跑的任务点「重试」）。"""
+
+    code = ErrorCode.DOCUMENT_NOT_RETRYABLE
 
 
 class UnsupportedFileTypeError(DomainError):
-    pass
+    code = ErrorCode.UNSUPPORTED_FILE_TYPE
 
 
 class FileTooLargeError(DomainError):
-    pass
+    code = ErrorCode.FILE_TOO_LARGE
+
+
+class UnreadableContentError(DomainError):
+    """文件内容无法按文本显示（比如不是 UTF-8），查看页打不开它。"""
+
+    code = ErrorCode.DOCUMENT_UNREADABLE
 
 
 class PermanentJobError(DomainError):
@@ -38,4 +147,36 @@ class PermanentJobError(DomainError):
     其他异常（网络抖动、数据库超时）默认当作可重试。
     这个区分很重要：把所有错误都重试，坏文件会占着 worker 白跑 N 次；
     把所有错误都不重试，一次网络抖动就要用户手动点重试。
+
+    它只在后台任务里出现，不会变成 HTTP 响应，所以没有自己的错误码。
     """
+
+
+class LLMError(DomainError):
+    """LLM 网关的异常基类。网关把 SDK 的各种异常都翻译成下面三种之一。"""
+
+
+class LLMNotConfiguredError(LLMError):
+    """没有配置 API key。部署问题，不是用户的问题，等多久都不会好。"""
+
+    code = ErrorCode.LLM_NOT_CONFIGURED
+
+
+class LLMUnavailableError(LLMError):
+    """暂时不可用：超时、网络断开、限流（429）、服务端 5xx / 过载。
+
+    SDK 已经自动重试过了（max_retries），走到这里说明重试也没救回来。
+    但过一会儿再试可能就好了，所以 retryable。
+    """
+
+    code = ErrorCode.LLM_UNAVAILABLE
+    retryable = True
+
+
+class LLMRequestError(LLMError):
+    """请求本身被拒：key 无效（401）、参数错误（400）、模型名不存在（404）。
+
+    重试不会好，是我们这边的配置或代码有问题 → 502（上游拒绝了网关发出的请求）。
+    """
+
+    code = ErrorCode.LLM_REQUEST_REJECTED

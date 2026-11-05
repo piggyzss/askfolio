@@ -1,10 +1,12 @@
 """FastAPI 应用入口。
 
 ASGI 是什么：
-  WSGI 是同步的 —— 一个请求占一个线程，等 I/O 时线程阻塞在那里。
-  ASGI 是异步的 —— 一个事件循环上跑很多协程，等 I/O 时让出控制权去处理别的请求。
-  对「大量时间在等数据库和等大模型」的服务来说，这个差别是数量级的。
-  FastAPI 是建在 Starlette（ASGI 框架）之上的，uvicorn 是 ASGI 服务器。
+  WSGI 是同步的(Web Server Gateway Interface) - 一个请求占一个线程，等 I/O 时线程阻塞在那里，什么都干不了。
+  ASGI 是异步的(Asynchronous Server Gateway Interface) - 只有一个事件循环，上面跑很多协程，等 I/O 时让出控制权去处理别的请求。
+  对于本项目「大量时间在等数据库和等大模型」的服务来说, 更适合ASGI。
+  FastAPI 是建在 Starlette(ASGI 框架)之上的（负责 依赖注入、Pydantic 校验、自动生成 OpenAPI), uvicorn 是 ASGI 服务器。
+
+  用 Node 类比: uvicorn相当于http.createServer(...).listen, Starlette相当于Express / Koa, FastAPI相当于NestJS
 """
 
 import asyncio
@@ -13,50 +15,65 @@ import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 import sentry_sdk
 from fastapi import Depends, FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as database
 from app.config import get_settings
 from app.deps import require_internal_key
-from app.errors import (
-    ConflictError,
-    DomainError,
-    FileTooLargeError,
-    NotFoundError,
-    UnsupportedFileTypeError,
-)
+from app.errors import DomainError, ErrorCode
+from app.models import ErrorBody, ErrorResponse, error_response_doc
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
-from app.routers import documents, knowledge_bases
+from app.routers import ask, documents, knowledge_bases
 from app.services import worker
 
 
+# lifespan 是应用的「开机和关机」函数。它不处理任何请求，只负责服务启动时准备好资源，服务停止时把资源收回。
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """生命周期：yield 之前是启动，之后是关闭。
+    """生命周期: yield 之前是启动，之后是关闭。
+    yield 之前  →  启动时执行一次，执行完才开始接请求
+    yield      →  应用在这里一直运行，处理所有请求
+    yield 之后  →  收到停止信号（Ctrl+C、部署新版本）后执行一次
 
     连接池、索引、后台任务都在这里起落，不要放在模块顶层 ——
     放顶层会导致 import 这个模块就产生副作用，测试会很难写。
     """
     settings = get_settings()
+    # 连上数据库MongoDB
     await database.connect(settings.mongo_url, settings.db_name)
     db = database.get_db()
+    # 创建索引
     for repo in (kb_repo, doc_repo, job_repo):
         await repo.ensure_indexes(db)
-
+    
+    # asyncio：Python 版的事件循环
+    # 为什么需要worker？- 上传一个文档，接口会立刻返回 pending，不会等它处理完
+    # 上传请求 → 存原文 + 在 jobs 里放一张任务单 → 立刻返回 pending
+    #                                     │
+    # 后台 worker：不停地领任务 → 解析和索引 → 改状态为 succeeded 或 failed
+    # jobs 集合就是一个任务队列，worker 是处理这个队列的人
     worker_task: asyncio.Task[None] | None = None
     if settings.worker_enabled:
+        # create_task 的意思是：把这个协程交给事件循环去调度，我不等它，接着往下走。它返回一个 Task 对象，就是这个后台任务的把手，之后可以拿它来取消或等待。
         worker_task = asyncio.create_task(
+            # run_forever：一个永不停止的循环
+            # 这个循环和 API 能共用一个线程，靠的是每个 await。
+            # worker 等数据库返回、或者在 asyncio.sleep 里睡觉时，会把控制权交还给事件循环，事件循环就趁这段时间去处理 API 请求：
             worker.run_forever(
                 db,
-                worker_id=f"{socket.gethostname()}:{id(_app)}",
-                lease=timedelta(seconds=settings.job_lease_seconds),
-                poll_interval=settings.worker_poll_seconds,
+                worker_id=f"{socket.gethostname()}:{id(_app)}", # 用来标识是谁领了任务（主机名加对象 id）
+                lease=timedelta(seconds=settings.job_lease_seconds), # 租约时间：worker 多久领一次任务
+                poll_interval=settings.worker_poll_seconds, # 轮询间隔：worker 多久检查一次任务队列
             )
         )
     yield
@@ -82,7 +99,38 @@ if _settings.sentry_dsn:
     )
 
 # 创建应用
-app = FastAPI(title="Atlas API", lifespan=lifespan)
+# 每个接口都可能返回的错误，在这里统一登记进 OpenAPI。
+# 登记了 422，FastAPI 就不再自动加它默认的 HTTPValidationError（那是旧的 {"detail": [...]} 格式）。
+app = FastAPI(
+    title="Askfolio API",
+    lifespan=lifespan,
+    responses={
+        401: error_response_doc("缺少用户身份，或服务间密钥不对"),
+        422: error_response_doc("请求参数校验失败，details.fields 列出出错的字段"),
+        500: error_response_doc("服务器内部错误"),
+    },
+)
+
+
+
+def _openapi() -> dict[str, Any]:
+    """在默认的 OpenAPI 上补登记错误响应的 schema。
+
+    error_response_doc() 手写了 $ref 指向 ErrorResponse（原因见它的 docstring），
+    但 FastAPI 只登记被 response_model / {"model": ...} 引用过的模型 ——
+    不补的话 $ref 指向空处，前端生成类型会失败。
+    """
+    if app.openapi_schema is None:
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        error_schema = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+        schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+        schemas.update(error_schema.pop("$defs", {}))
+        schemas["ErrorResponse"] = error_schema
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = _openapi  # type: ignore[method-assign]
 
 app.add_middleware(
     CORSMiddleware,
@@ -99,21 +147,59 @@ app.add_middleware(
 _internal_only = [Depends(require_internal_key)]
 app.include_router(knowledge_bases.router, dependencies=_internal_only)
 app.include_router(documents.router, dependencies=_internal_only)
+app.include_router(ask.router, dependencies=_internal_only)
 
-# 领域异常 → HTTP 状态码，全项目只在这里翻译一次。
-# 第 4 层抛「不存在」，第 3 层决定它叫 404 —— 这就是分层表里「接口层负责把领域异常翻译成状态码」。
-_STATUS_BY_ERROR: dict[type[DomainError], int] = {
-    NotFoundError: status.HTTP_404_NOT_FOUND,
-    ConflictError: status.HTTP_409_CONFLICT,
-    FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
-    UnsupportedFileTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-}
+# 所有错误都在这里变成同一种响应体 {"error": {code, message, retryable, details}}。
+# 四个入口：我们自己的领域异常、框架的 HTTPException（路由不存在等）、请求校验失败、未捕获的异常。
+# 前端只需要认一种格式（apps/web/src/lib/api/errors.ts）。
+
+
+def _error_response(
+    code: ErrorCode,
+    message: str,
+    *,
+    retryable: bool = False,
+    details: dict[str, Any] | None = None,
+) -> JSONResponse:
+    body = ErrorResponse(
+        error=ErrorBody(code=code, message=message, retryable=retryable, details=details or {})
+    )
+    return JSONResponse(status_code=code.http_status, content=body.model_dump(mode="json"))
 
 
 @app.exception_handler(DomainError)
 async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
-    code = _STATUS_BY_ERROR.get(type(exc), status.HTTP_400_BAD_REQUEST)
-    return JSONResponse(status_code=code, content={"detail": str(exc)})
+    # LLM 的错误只有在流开始前发生时才会走到这里（见 services/ask.py 的 start_answer）
+    return _error_response(exc.code, exc.message, retryable=exc.retryable, details=exc.details)
+
+
+# 框架自己抛的 HTTPException：只有路由不存在、方法不对这两种（我们的代码不抛 HTTPException）
+_CODE_BY_HTTP_STATUS = {
+    status.HTTP_404_NOT_FOUND: ErrorCode.ROUTE_NOT_FOUND,
+    status.HTTP_405_METHOD_NOT_ALLOWED: ErrorCode.METHOD_NOT_ALLOWED,
+}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    code = _CODE_BY_HTTP_STATUS.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
+    return _error_response(code, str(exc.detail))
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # 只留 loc / msg / type：原始的 errors() 里还有 input（用户提交的原文）和 ctx（可能不能序列化）
+    fields = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return _error_response(
+        ErrorCode.VALIDATION_FAILED, "request validation failed", details={"fields": fields}
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    # 返回给前端的只有一句固定的话，不带异常内容（可能含内部细节）。
+    # 异常本身在这个处理器返回后仍会继续往上抛：uvicorn 打印堆栈、Sentry 照常上报。
+    return _error_response(ErrorCode.INTERNAL_ERROR, "internal server error", retryable=True)
 
 
 @app.get("/health")

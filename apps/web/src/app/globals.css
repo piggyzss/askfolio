@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* 设计 token：组件里只能用这里定义的颜色，规范见 .claude/skills/askfolio-ui-style/SKILL.md */
+@theme {
+  /* 中性色：纯灰阶，不带色相。颜色只留给品牌蓝和状态色 */
+  --color-canvas: #fafafa; /* 页面底色：近白 */
+  --color-surface: #ffffff; /* 卡片、输入框、列表 */
+  --color-ink: #171717; /* 标题、强调文字 */
+  --color-graphite: #707070; /* 正文、说明文字 */
+  --color-line: #e5e5e5; /* 边框、分隔线 */
+  --color-line-strong: #d4d4d4; /* 输入框、次按钮的边框；卡片悬停 */
+
+  /* 品牌色（不变） */
+  --color-brand: #307bd3;
+  --color-brand-deep: #2563ae;
+
+  /* 状态色 */
+  --color-ok: #1e8e5a;
+  --color-warn: #b7791f;
+  --color-danger: #db353c;
+
+  /* 阴影只有两个，都只给聊天输入框（composer）用：颜色从 ink / brand 混出来，不写死色值。
+     静止：贴着底部的一层极淡投影，让输入框从页面上浮起一点点。
+     聚焦：3px 极浅品牌色光晕 + 向下扩散的柔和投影（负 spread 让阴影只在下方、不糊边）+ 一层贴边细投影 */
+  --shadow-composer:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 4px 12px -6px color-mix(in srgb, var(--color-ink) 6%, transparent);
+  --shadow-composer-focus:
+    0 0 0 3px color-mix(in srgb, var(--color-brand) 9%, transparent),
+    0 12px 32px -12px color-mix(in srgb, var(--color-ink) 18%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--color-ink) 6%, transparent);
+
+  /* backwards 而不是 both：both 会让动画结束后仍然「生效」，元素一直是独立的层叠上下文，
+     里面的浮层（引导气泡）z-index 再高也盖不过后面的区块。backwards 播完就退出，入场效果一样 */
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+/* 键盘聚焦时的焦点环：所有可交互元素统一写 focus-ring，不手写这三个类 */
+@utility focus-ring {
+  @apply focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none;
+}
+
+/* next/font 生成的字体变量接到 font-sans / font-mono；中文回落到系统字体 */
+@theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: var(--font-source-code), ui-monospace, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

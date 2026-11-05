@@ -25,28 +25,31 @@
 这是今天唯一必须背下来的东西。在浏览器里点「创建」，列表里出现新的一项 —— 中间发生了这些。
 
 **先记骨架**：请求从第 1 层一路往下走到第 5 层（去程），结果再从第 5 层一路往上返回（回程）。
-全程有**两次 HTTP**：浏览器 → Next.js（Server Action），Next.js → FastAPI（fetch）。
+
+全程有**两次 HTTP**：
+- 浏览器 → Next.js（Server Action）
+- Next.js → FastAPI（fetch）
 
 ```ts
 ════════════════════════ 去程：请求往下走 ════════════════════════
 
-【1 展示层】浏览器 + Next.js 服务端 - apps/web/app/
+1、展示层：浏览器 + Next.js 服务端 - apps/web/src/app/
    ①  表单提交 <form action={createKnowledgeBaseAction}>
         ── 第 1 次 HTTP：浏览器 → Next.js
-           POST 到当前页面 /，请求头带 Next-Action（标识要执行哪个 action） - 见Q&A-2
+           POST 到当前页面 /，请求头带 Next-Action（标识要执行哪个 action） - 见 Q&A-2
    ②  serverAction - Next.js 服务端执行 createKnowledgeBaseAction          actions.ts
         读出表单里的 name，调用 createKnowledgeBase(name, "")
                 │  同一进程内的普通函数调用
                 ▼
-【2 传输层】Next.js → FastAPI - apps/web/lib/api.ts - 发请求的一方
+2、传输层：Next.js → FastAPI - apps/web/src/lib/api/client.ts - 发请求的一方
    ③  createKnowledgeBase 用 fetch 发请求
         ── 第 2 次 HTTP：Next.js → FastAPI
            POST http://localhost:8000/knowledge-bases
-           X-User-Id: demo-user
+           X-User-Id: user-id
            {"name": "我的知识库", "description": ""}
                 │
                 ▼
-【3 接口层】FastAPI - main.py / routers/ / deps.py - 收请求的一方
+3、接口层：FastAPI - main.py / routers/ / deps.py - 收请求的一方
    ④  路由匹配：POST /knowledge-bases → create_knowledge_base     找不到 → 404
    ⑤  准备参数（调用路由函数之前）：
         payload  ← Pydantic 校验请求体                             不合法 → 422
@@ -55,12 +58,12 @@
    ⑥  调用 create_knowledge_base，转交 repo.create(db, owner_id, payload)
                 │
                 ▼
-【4 领域层】Repository - repositories/knowledge_bases.py
+4、领域层：Repository - repositories/knowledge_bases.py
    ⑦  组装 Mongo 文档：owner_id + name + description + document_count + created_at
         通过 Motor 调用 insert_one
                 │
                 ▼
-【5 存储层】MongoDB
+5、存储层：MongoDB
    ⑧  写入 knowledge_bases 集合，生成 _id
 
 ════════════════════════ 回程：结果往上走 ════════════════════════
@@ -83,9 +86,9 @@
 
 | 层 | 在这次请求里干了什么 | 步骤 |
 |---|---|---|
-| 1 展示层 | 收表单、执行 action、请求结束后刷新页面数据 | ①② ⑫⑬⑭ |
-| 2 传输层 | 把函数调用变成 HTTP 请求，再把 HTTP 响应变回结果 | ③ ⑪ |
-| 3 接口层 | 找路由、校验、鉴权、拿依赖；把结果序列化成 JSON | ④⑤⑥ ⑩ |
+| 1 展示层 | 表单渲染、执行 action、请求结束后刷新页面数据 | ①② ⑫⑬⑭ | - action在这一层
+| 2 传输层 | 把函数调用变成 HTTP 请求，再把 HTTP 响应变回结果 | ③ ⑪ | - client在这一层
+| 3 接口层 | 找路由、校验、鉴权、拿依赖；把结果序列化成 JSON | ④⑤⑥ ⑩ | - fastapi在这一层
 | 4 领域层 | 组装文档、补 created_at；把 Mongo 文档转回模型 | ⑦ ⑨ |
 | 5 存储层 | 真正写盘，生成 _id | ⑧ |
 
@@ -114,7 +117,7 @@ create-form.tsx 是客户端组件，它 import 了 createKnowledgeBaseAction。
 第三步：提交表单时，浏览器带着 ID 发请求
 ```ts
 POST http://localhost:3001/          ← 发到你当前所在的页面
-Next-Action: 7f3a9c...               ← 告诉 Next.js 要执行哪个函数
+Next-Action: 7f3a9c...               ← 这个 ID 告诉 Next.js 要执行哪个函数
 Content-Type: multipart/form-data
 name=我的知识库                        ← 表单数据，就是 action 收到的 formData
 ```
@@ -124,7 +127,7 @@ Next.js 服务端收到请求后：
 3. 把表单数据作为 formData 传进去，执行这个函数。
 
 为什么发到「当前页面」，而不是某个固定地址？
-因为 action 执行完之后，Next.js 要在同一个响应里把这个页面的最新数据一起返回（也就是新图里的 ⑫→⑭：revalidatePath 之后重新渲染页面）。请求发到当前页面，Next.js 就知道该重新渲染哪个页面。这样浏览器只需要发一次请求，列表就能直接更新。
+因为 action 执行完之后，Next.js 要在同一个响应里把这个页面的最新数据一起返回（也就是新图里的 ⑫→⑭：revalidatePath 之后重新渲染页面）。请求发到当前页面，Next.js 就知道该重新渲染哪个页面。这样浏览器只需要发一次请求，列表就能直接更新。- 这一段其实还不是很明白
 
 
 **今天的验收**：合上这份文档，把 ①→⑭ 复述一遍，每一步说出「在哪一层、谁负责什么」。
@@ -136,7 +139,7 @@ Next.js 服务端收到请求后：
 
 每层只问三个问题：**这层负责什么 / 今天的实证 / 该想清楚的问题**。
 
-### 2.1 展示层（`apps/web/app/`）
+### 2.1 展示层（`apps/web/src/app/`）
 
 **负责**：渲染、交互、加载与错误状态。不碰业务规则。
 
@@ -148,7 +151,7 @@ useEffect、没有 useState、没有 loading 三件套。因为它只在服务�
 「客户端组件」= 它会在客户端运行，不是它只在客户端运行。
 
 
-### 2.2 传输层（`apps/web/lib/api.ts` ↔ FastAPI 的 OpenAPI）
+### 2.2 传输层（`apps/web/src/lib/api/client.ts` ↔ FastAPI 的 OpenAPI）
 
 **负责**：HTTP 契约 —— URL、方法、状态码、数据形状。不碰业务规则。
 
@@ -216,31 +219,12 @@ list   返回: "created_at":"2026-10-21T09:59:32.465000Z"   ← 被截成毫秒
 
 ---
 
-## 第 3 层 · 今天额外捡到的两个工程常识
-
-**① 两个进程可以同时「监听 3000」。** 你原有的 Vite 应用绑在 `[::1]`（IPv6 回环），
-我们的 Next 绑在 `*:3000`。`curl localhost` 优先解析 IPv6，所以打到了对方那里。
-排查端口冲突时，`lsof -nP -iTCP -sTCP:LISTEN` 看的是**绑定地址**，不只是端口号。
-（已把前端固定到 3001）
-
-**② dev 和 prod 的输出不一样。** 开发模式下 `localhost:8000` 会出现在 RSC Payload 里
-（Next 的 fetch 埋点，给 devtools 用），生产构建里没有：
-
-```
-dev   HTML 38KB，含 {"url":"http://localhost:8000/knowledge-bases",...}
-prod  HTML 5.5KB，localhost:8000 / ATLAS_API_URL / demo-user 全部 0 次
-```
-
-**判断「有没有泄露」必须以生产构建为准。**
-
----
-
 ## 自测（明天开始前回答，不许翻文档）
 
 > 所有问题已汇总到 [`docs/interview/questions.md`](../interview/questions.md)（Day 1 共 20 题）。
 
 1. 把 ①→⑭ 的请求生命周期复述一遍。
-2. Atlas 的两条链路分别是什么？它们的「性格」有什么相反之处？这导致了什么设计差异？
+2. Askfolio 的两条链路分别是什么？它们的「性格」有什么相反之处？这导致了什么设计差异？
 3. 如果要把 `X-User-Id` 换成真 JWT 鉴权，需要改几个文件？为什么？
 4. `list_by_owner` 漏写 `owner_id` 过滤，接口会报错吗？什么会发现这个问题？
 

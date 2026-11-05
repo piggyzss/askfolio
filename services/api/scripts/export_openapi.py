@@ -1,6 +1,6 @@
 """把 FastAPI 的 OpenAPI 规范导出成 JSON，前端据此生成 TS 类型。
 
-运行：cd services/api && uv run python -m scripts.export_openapi > ../../apps/web/lib/openapi.json
+运行：cd services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json
 （前端的 `pnpm gen:api` 会调用这里，一般不用手动跑）
 
 为什么不直接取运行中的 http://localhost:8000/openapi.json？

@@ -1,6 +1,6 @@
 # 设计类 Skill 是怎么搭建的
 
-> 以本项目的 `atlas-ui-style`（`.claude/skills/atlas-ui-style/SKILL.md`）为例，
+> 以本项目的 `askfolio-ui-style`（`.claude/skills/askfolio-ui-style/SKILL.md`）为例，
 > 讲清楚样式规范 / 视觉设计 / 网页设计这类 skill 的结构、搭建过程和写法经验。
 >
 > 规范本身以 `SKILL.md` 为准；这篇讲的是**它为什么长这样**。
@@ -12,7 +12,7 @@
 没有规范时，AI（或者新加入的同事）每次改界面都会**回到「默认审美」**：
 Tailwind 默认色板、到处 `shadow-md`、`rounded-2xl`、渐变按钮。
 
-Atlas 前两版界面「丑」，原因不是哪一处错了，而是**没有约束，每个决定都随手选了最常见的那个**。
+Askfolio 前两版界面「丑」，原因不是哪一处错了，而是**没有约束，每个决定都随手选了最常见的那个**。
 
 skill 的作用就是**把选择空间收窄**：
 
@@ -40,25 +40,25 @@ skill 就是**一个文件夹 + 一个 `SKILL.md`**。Claude Code 会自动发�
 
 ```markdown
 ---
-name: atlas-ui-style
+name: askfolio-ui-style
 description: 什么时候该用这个 skill（写清楚触发场景）
 ---
 
 # 正文：具体规则
 ```
 
-- **`name`**：skill 的名字，也是手动调用的命令名（`/atlas-ui-style`）。
+- **`name`**：skill 的名字，也是手动调用的命令名（`/askfolio-ui-style`）。
 - **`description`**：Claude 只根据这一行判断要不要自动加载，见下一节。
 - **正文**：具体、可执行的规则。
 - 内容多的话，可以在同一个文件夹里放更多文件，正文里引用。
 
-保存后在**新会话**中生效。之后改页面时会自动加载，也可以输入 `/atlas-ui-style` 手动调用。
+保存后在**新会话**中生效。之后改页面时会自动加载，也可以输入 `/askfolio-ui-style` 手动调用。
 
 ---
 
 ## 三、一个设计 skill 的骨架
 
-`atlas-ui-style` 的结构，也是这类 skill 的通用结构：
+`askfolio-ui-style` 的结构，也是这类 skill 的通用结构：
 
 ```
 SKILL.md
@@ -79,7 +79,7 @@ SKILL.md
 ### 1. frontmatter：决定「什么时候用」
 
 ```yaml
-description: Atlas 前端界面样式规范……在 apps/web 里新建或修改任何页面、组件、
+description: Askfolio 前端界面样式规范……在 apps/web 里新建或修改任何页面、组件、
   Tailwind 类名、颜色、字体……之前必须先读；用户说「改界面」「调样式」「页面太丑」时也使用。
 ```
 
@@ -93,7 +93,7 @@ description: Atlas 前端界面样式规范……在 apps/web 里新建或修改
 ### 2. 设计定位：先说「像什么、不像什么」
 
 ```
-Atlas 是一个工具型应用：清爽、精确、克制。
+Askfolio 是一个工具型应用：清爽、精确、克制。
 它不应该看起来像一个通用 SaaS 模板（到处阴影、渐变按钮、大圆角气泡卡片）。
 ```
 
@@ -150,7 +150,7 @@ Atlas 是一个工具型应用：清爽、精确、克制。
 ### 7. 组件约定：规范落到代码的哪里
 
 ```
-apps/web/components/ui/   Eyebrow · Hairline · Button · StatusPill · Card
+apps/web/src/components/ui/   Eyebrow · Hairline · Button · StatusPill · Card
 「页面里用原语，不手写同样的类名」
 ```
 
@@ -193,7 +193,7 @@ grep -rnE "(zinc|gray|slate)-[0-9]|shadow-|rounded-(xl|2xl)|#[0-9a-fA-F]{6}" app
 **第 ⑥ 步最重要。** 每次反馈都要同步改 skill。只改代码的话，下次新建页面时又会回到旧规则。
 skill 是**持续积累的审美决策记录**。
 
-### Atlas 的实际迭代记录
+### Askfolio 的实际迭代记录
 
 | 轮次 | 反馈 | 回写到 skill 的规则 |
 |---|---|---|
@@ -208,7 +208,7 @@ skill 是**持续积累的审美决策记录**。
 
 ## 五、更完整的设计 skill 还会有什么
 
-`atlas-ui-style` 目前是单文件，对一个小项目够用。规模更大的设计 skill（公司级设计系统、通用网页设计 skill）通常还有：
+`askfolio-ui-style` 目前是单文件，对一个小项目够用。规模更大的设计 skill（公司级设计系统、通用网页设计 skill）通常还有：
 
 **1. 拆成多个文件，按需读取**
 
@@ -237,7 +237,7 @@ skill 也可以这样组织：`SKILL.md` 只写总纲，并写明「做 X 时再
 **4. 页面级规则**
 
 不同类型的页面各有结构模板，比如参考文档里的「Landing Page」「Product Feature Pages」章节。
-Atlas 后面加问答页时，可以加一节「对话页面的规则」。
+Askfolio 后面加问答页时，可以加一节「对话页面的规则」。
 
 **5. 内容与文案规则**
 
@@ -271,7 +271,7 @@ Atlas 后面加问答页时，可以加一节「对话页面的规则」。
 
 | 文件 | 内容 |
 |---|---|
-| `.claude/skills/atlas-ui-style/SKILL.md` | 样式规范本体（以它为准） |
-| `apps/web/app/globals.css` | token 定义 |
-| `apps/web/components/ui/` | 组件原语 |
-| `apps/web/app/layout.tsx` | 两种字体的加载 |
+| `.claude/skills/askfolio-ui-style/SKILL.md` | 样式规范本体（以它为准） |
+| `apps/web/src/app/globals.css` | token 定义 |
+| `apps/web/src/components/ui/` | 组件原语 |
+| `apps/web/src/app/layout.tsx` | 两种字体的加载 |

@@ -1,12 +1,12 @@
 """Day3 上线相关：服务间密钥、就绪检查。"""
 
 from app.config import get_settings
-from tests.conftest import as_user
+from tests.conftest import ALICE, as_user
 
 
 async def test_internal_key_not_required_when_unset(client):
     """本地开发不配密钥，行为和 Day 2 一样。"""
-    r = await client.get("/knowledge-bases", headers=as_user("u1"))
+    r = await client.get("/knowledge-bases", headers=as_user(ALICE))
     assert r.status_code == 200
 
 
@@ -14,13 +14,13 @@ async def test_internal_key_enforced_when_set(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "internal_api_key", "s3cret")
 
     # 只带 X-User-Id（攻击者直接 curl 公网地址的样子）→ 401
-    assert (await client.get("/knowledge-bases", headers=as_user("u1"))).status_code == 401
-    wrong = {**as_user("u1"), "X-Internal-Key": "guess"}
+    assert (await client.get("/knowledge-bases", headers=as_user(ALICE))).status_code == 401
+    wrong = {**as_user(ALICE), "X-Internal-Key": "guess"}
     assert (await client.get("/knowledge-bases", headers=wrong)).status_code == 401
-    right = {**as_user("u1"), "X-Internal-Key": "s3cret"}
+    right = {**as_user(ALICE), "X-Internal-Key": "s3cret"}
     assert (await client.get("/knowledge-bases", headers=right)).status_code == 200
     # 文档接口同样受保护
-    assert (await client.get("/documents/x", headers=as_user("u1"))).status_code == 401
+    assert (await client.get("/documents/x", headers=as_user(ALICE))).status_code == 401
 
 
 async def test_health_endpoints_need_no_key(client, monkeypatch):

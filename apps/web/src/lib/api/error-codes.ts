@@ -1,0 +1,23 @@
+// 由 services/api/scripts/export_error_codes.py 生成，不要手改。
+// 改错误码请改后端的 app/errors.py（编号规则也在那里），然后运行 pnpm gen:api。
+
+export const ErrorCode = {
+  INTERNAL_ERROR: 5000001,
+  VALIDATION_FAILED: 4220001,
+  UNAUTHORIZED: 4010001,
+  ROUTE_NOT_FOUND: 4040001,
+  METHOD_NOT_ALLOWED: 4050001,
+  KB_NOT_FOUND: 4040101,
+  KB_HAS_NO_DOCUMENTS: 4090101,
+  KB_NOT_READY: 4090102,
+  DOCUMENT_NOT_FOUND: 4040201,
+  UNSUPPORTED_FILE_TYPE: 4150201,
+  FILE_TOO_LARGE: 4130201,
+  DOCUMENT_NOT_RETRYABLE: 4090201,
+  DOCUMENT_UNREADABLE: 4220201,
+  LLM_NOT_CONFIGURED: 5030301,
+  LLM_UNAVAILABLE: 5030302,
+  LLM_REQUEST_REJECTED: 5020301,
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

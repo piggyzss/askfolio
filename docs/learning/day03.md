@@ -32,13 +32,13 @@ Day 1 的时候，同一份数据形状写了两遍：后端 `models.py` 里一�
 ① 后端 Pydantic 模型 + 路由          你手写的，唯一的来源
         │  FastAPI 读取这些定义
         ▼
-② apps/web/lib/openapi.json          接口说明书，机器生成
+② apps/web/src/lib/api/openapi.json          接口说明书，机器生成
         │  openapi-typescript 翻译成 TS
         ▼
-③ apps/web/lib/api-types.ts          TS 类型，机器生成，不要手改
+③ apps/web/src/lib/api/api-types.ts          TS 类型，机器生成，不要手改
         │  openapi-fetch 使用这些类型
         ▼
-④ apps/web/lib/api.ts                发请求：URL、参数、请求体、响应全部有类型检查
+④ apps/web/src/lib/api/client.ts                发请求：URL、参数、请求体、响应全部有类型检查
 ```
 
 ② 和 ③ 由一条命令生成：在 `apps/web/` 下运行 `pnpm gen:api`。它做两件事：
@@ -134,7 +134,8 @@ router = APIRouter(
 )
 ```
 
-声明之后，这些错误的响应形状（`{"detail": "..."}`）也进入了契约，前端处理错误时同样有类型。
+声明之后，这些错误的响应形状也进入了契约，前端处理错误时同样有类型。
+（当时的形状是 `{"detail": "..."}`，后来统一成了带错误码的 `{"error": {...}}`，见 [`errors.md`](errors.md)。）
 
 ### 1.7 两个注意点
 
@@ -179,11 +180,11 @@ router = APIRouter(
   │ HTTPS
   ▼
 Vercel ─────────── Next.js（展示层 + 传输层）
-  │ HTTPS           环境变量：ATLAS_API_URL、ATLAS_INTERNAL_API_KEY
+  │ HTTPS           环境变量：ASKFOLIO_API_URL、ASKFOLIO_INTERNAL_API_KEY
   │ 请求头：X-User-Id + X-Internal-Key
   ▼
 Railway ────────── FastAPI + 进程内 worker（接口层 + 领域层）
-  │ mongodb+srv://  环境变量：ATLAS_MONGO_URL、ATLAS_INTERNAL_API_KEY、ATLAS_SENTRY_DSN …
+  │ mongodb+srv://  环境变量：ASKFOLIO_MONGO_URL、ASKFOLIO_INTERNAL_API_KEY、ASKFOLIO_SENTRY_DSN …
   ▼
 MongoDB Atlas ──── 存储层
 
@@ -196,11 +197,9 @@ Sentry ◀────────── FastAPI 的未处理异常、worker 循
 
 ### 2.2 上线前改了哪些代码，为什么
 
-
-
 **本地已验证过**：
 
-- `docker build` 出镜像，带密钥运行：不带密钥 → 401，带对 → 200，进程用户是 `atlas` 而不是 root
+- `docker build` 出镜像，带密钥运行：不带密钥 → 401，带对 → 200，进程用户是 `askfolio` 而不是 root
 - `docker stop`：1 秒内日志出现 `Application shutdown complete`，说明 SIGTERM 到达了 uvicorn，走了 lifespan 关闭流程
 - `next build` 时注入一个特征值当密钥，在浏览器会下载的 `.next/static/` 里搜索：**0 个文件**含有它
 
@@ -210,7 +209,7 @@ Day 1 的 `X-User-Id` 是「认证的替身」—— 后端无条件相信这个
 上了公网，Railway 的地址是公开的：
 
 ```bash
-curl https://atlas-api-xxx.up.railway.app/knowledge-bases -H "X-User-Id: 别人的id"
+curl https://askfolio-api-xxx.up.railway.app/knowledge-bases -H "X-User-Id: 别人的id"
 # → 别人的全部知识库。Day 1 写的所有数据隔离代码都白写了
 ```
 
@@ -239,14 +238,14 @@ curl https://atlas-api-xxx.up.railway.app/knowledge-bases -H "X-User-Id: 别人�
 
 | 变量 | 设在哪 | 线上取值 | 说明 |
 |---|---|---|---|
-| `ATLAS_MONGO_URL` | Railway | Atlas 的 `mongodb+srv://...` | **密钥**，含数据库密码 |
-| `ATLAS_DB_NAME` | Railway | `atlas` | |
-| `ATLAS_INTERNAL_API_KEY` | Railway **和** Vercel | `openssl rand -hex 32` 生成 | **密钥**，两边必须完全一致 |
-| `ATLAS_CORS_ORIGINS` | Railway | `[]` | 见 2.6 |
-| `ATLAS_MAX_UPLOAD_BYTES` | Railway | `4000000` | 见 2.8 |
-| `ATLAS_SENTRY_DSN` | Railway | Sentry 项目的 DSN | 可选 |
-| `ATLAS_ENVIRONMENT` | Railway | `production` | Sentry 里区分环境 |
-| `ATLAS_API_URL` | Vercel | Railway 的公网域名，`https://` 开头 | |
+| `ASKFOLIO_MONGO_URL` | Railway | Atlas 的 `mongodb+srv://...` | **密钥**，含数据库密码 |
+| `ASKFOLIO_DB_NAME` | Railway | `askfolio` | |
+| `ASKFOLIO_INTERNAL_API_KEY` | Railway **和** Vercel | `openssl rand -hex 32` 生成 | **密钥**，两边必须完全一致 |
+| `ASKFOLIO_CORS_ORIGINS` | Railway | `[]` | 见 2.6 |
+| `ASKFOLIO_MAX_UPLOAD_BYTES` | Railway | `4000000` | 见 2.8 |
+| `ASKFOLIO_SENTRY_DSN` | Railway | Sentry 项目的 DSN | 可选 |
+| `ASKFOLIO_ENVIRONMENT` | Railway | `production` | Sentry 里区分环境 |
+| `ASKFOLIO_API_URL` | Vercel | Railway 的公网域名，`https://` 开头 | |
 
 完整清单和注释在两个 `.env.example` 里。
 
@@ -287,7 +286,7 @@ Railway 上把实例数（Replicas）调成 2，就有 **2 个 worker 同时在�
 Day 2 的测试是在一台机器上**模拟**这些场景，今天它们成了**每次部署都会发生**的日常。
 
 **什么时候该把 worker 拆成独立服务？** 当索引任务开始吃 CPU（Day 5 解析 PDF）、拖慢 API 响应时。
-拆法：同一个镜像部署成两个 Railway 服务，API 服务设 `ATLAS_WORKER_ENABLED=false`，
+拆法：同一个镜像部署成两个 Railway 服务，API 服务设 `ASKFOLIO_WORKER_ENABLED=false`，
 worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
 
 
@@ -307,7 +306,7 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
   openssl rand -hex 32
 ```
 
-它相当于 Next.js 和 FastAPI 之间的接头暗号，变量名是 ATLAS_INTERNAL_API_KEY，主要用在三个地方：
+它相当于 Next.js 和 FastAPI 之间的接头暗号，变量名是 ASKFOLIO_INTERNAL_API_KEY，主要用在三个地方：
 1. 现在：填进 Railway 的 Variables
 2. 第 3 步：填进 Vercel 的环境变量，必须是同一个值
 3. 验证时：curl 测试要带上它
@@ -315,7 +314,7 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
 作用：
 - 它要同时交给后面 Railway 和 Vercel 两个平台，两边必须一模一样。
 - Railway 上的 FastAPI 会检查每个请求有没有带 X-Internal-Key: 这串，没带或不对就返回 401。
-- Vercel 上的 Next.js 每次调后端都会自动带上它，代码在 apps/web/lib/api.ts 里。
+- Vercel 上的 Next.js 每次调后端都会自动带上它，代码在 apps/web/src/lib/api/client.ts 里。
 - 浏览器和陌生人都不知道这串值，所以直接访问 Railway 的 API 会被拒绝。
 
 它的值没有任何含义，只要够长、够随机就行，所以用 openssl 随机生成。
@@ -341,17 +340,17 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
   mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
   ```
   把 `<user>` 和 `<password>` 换成真实用户名/密码。
-  这一整串就是 `ATLAS_MONGO_URL`，是密钥。
-  这里面包含了「去哪台机器、用哪个账号、密码是什么」。程序拿到它 `ATLAS_MONGO_URL` 就能连上。
+  这一整串就是 `ASKFOLIO_MONGO_URL`，是密钥。
+  这里面包含了「去哪台机器、用哪个账号、密码是什么」。程序拿到它 `ASKFOLIO_MONGO_URL` 就能连上。
 
-  这串字放进 Railway 的环境变量 ATLAS_MONGO_URL 之后，Railway 上的 FastAPI 和 worker 会使用它
+  这串字放进 Railway 的环境变量 ASKFOLIO_MONGO_URL 之后，Railway 上的 FastAPI 和 worker 会使用它
 
 6. （可选）本地验证连得上：
 
   ```bash
   cd services/api
-  ATLAS_MONGO_URL='mongodb+srv://...' uv run python -c \
-    "from pymongo import MongoClient; import os; print(MongoClient(os.environ['ATLAS_MONGO_URL']).admin.command('ping'))"
+  ASKFOLIO_MONGO_URL='mongodb+srv://...' uv run python -c \
+    "from pymongo import MongoClient; import os; print(MongoClient(os.environ['ASKFOLIO_MONGO_URL']).admin.command('ping'))"
   # 输出 {'ok': 1, ...} 即成功
   ```
 
@@ -373,18 +372,18 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
 4. **Variables** → 添加给这个正在跑的进程的环境变量（对照 2.4 的表）：
 
   ```
-    ATLAS_MONGO_URL=mongodb+srv://...
-    ATLAS_DB_NAME=atlas
-    ATLAS_INTERNAL_API_KEY=<第 0 步生成的密钥> - FastAPI 用来核对请求是不是自己的 Next.js 发来的
-    ATLAS_CORS_ORIGINS=[] - 浏览器不会直接调这个 API，所以不给任何网页开跨域
-    ATLAS_MAX_UPLOAD_BYTES=4000000 - 把上传上限压到 Vercel 的 4.5MB 限制之下，太大时由 FastAPI 返回清楚的 413
-    ATLAS_ENVIRONMENT=production - 标给以后的 Sentry，区分线上和本地
+    ASKFOLIO_MONGO_URL=mongodb+srv://...
+    ASKFOLIO_DB_NAME=askfolio
+    ASKFOLIO_INTERNAL_API_KEY=<第 0 步生成的密钥> - FastAPI 用来核对请求是不是自己的 Next.js 发来的
+    ASKFOLIO_CORS_ORIGINS=[] - 浏览器不会直接调这个 API，所以不给任何网页开跨域
+    ASKFOLIO_MAX_UPLOAD_BYTES=4000000 - 把上传上限压到 Vercel 的 4.5MB 限制之下，太大时由 FastAPI 返回清楚的 413
+    ASKFOLIO_ENVIRONMENT=production - 标给以后的 Sentry，区分线上和本地
   ```
 
   **不要设 `PORT`**，Railway 自己分配端口。
 
 5. **Settings → Networking → Generate Domain**，得到 `https://xxx.up.railway.app`
-  Generate Domain 之后，这个服务才有公网地址 https://xxx.up.railway.app。这就是下一步要交给 Vercel 的 ATLAS_API_URL。
+  Generate Domain 之后，这个服务才有公网地址 https://xxx.up.railway.app。这就是下一步要交给 Vercel 的 ASKFOLIO_API_URL。
   new-project-production-b62a.up.railway.app
 
 6. 等部署完成（Deployments 里状态变成 Active），验证：
@@ -397,7 +396,7 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
     curl $API/knowledge-bases -H "X-User-Id: demo-user" -H "X-Internal-Key: <密钥>"   # {"items":[],"total":0}
   ```
 
-   **第二条必须是 401。** 如果是 200，说明 `ATLAS_INTERNAL_API_KEY` 没设上，这时 API 对公网完全敞开。
+   **第二条必须是 401。** 如果是 200，说明 `ASKFOLIO_INTERNAL_API_KEY` 没设上，这时 API 对公网完全敞开。
 
 #### 第 3 步 · Vercel（前端）
 
@@ -409,8 +408,8 @@ worker 服务换一个只跑 `run_forever` 的启动命令。今天不拆。
 4. **Environment Variables**：
 
    ```
-   ATLAS_API_URL=https://xxx.up.railway.app  （第 2 步的域名，不要带结尾的 / - 让 Next.js 知道 FastAPI 在哪）
-   ATLAS_INTERNAL_API_KEY=<同一个密钥>  （Next.js 转发请求时放进 X-Internal-Key。必须和第 2 步那串相同）
+   ASKFOLIO_API_URL=https://xxx.up.railway.app  （第 2 步的域名，不要带结尾的 / - 让 Next.js 知道 FastAPI 在哪）
+   ASKFOLIO_INTERNAL_API_KEY=<同一个密钥>  （Next.js 转发请求时放进 X-Internal-Key。必须和第 2 步那串相同）
    ```
 
 5. **Deploy**，得到 `https://xxx.vercel.app`
@@ -426,7 +425,7 @@ FastAPI 把任务写进 jobs，同一个 Railway 进程里的 worker 领走并�
 3. 同一个文件再传一次 → 提示「已上传过」
 4. 传一个 `.pdf` → 提示不支持的类型
 
-再到 Atlas 的 **Browse Collections** 里看：`atlas` 库下有 `knowledge_bases`、`documents`、`document_blobs`、`jobs` 四个集合，
+再到 Atlas 的 **Browse Collections** 里看：`askfolio` 库下有 `knowledge_bases`、`documents`、`document_blobs`、`jobs` 四个集合，
 `jobs` 里那条任务的 `status` 是 `succeeded`。**从页面一路追到了数据库。**
 
 #### 第 5 步（可选）· Sentry
@@ -434,8 +433,8 @@ FastAPI 把任务写进 jobs，同一个 Railway 进程里的 worker 领走并�
 Sentry 不参与这条请求链路。它是 FastAPI 的报错收集器：未处理异常、worker 循环的错误，会发到 Sentry 的网页上。本地这些本来印在终端里，线上没有终端。
 
 1. 注册 [sentry.io](https://sentry.io)，新建项目，平台选 **FastAPI**，复制 DSN
-2. Railway 上添加 `ATLAS_SENTRY_DSN=<DSN>`，等它自动重新部署
-3. 验证：把 `ATLAS_MONGO_URL` 临时改错一个字符，观察：
+2. Railway 上添加 `ASKFOLIO_SENTRY_DSN=<DSN>`，等它自动重新部署
+3. 验证：把 `ASKFOLIO_MONGO_URL` 临时改错一个字符，观察：
    - 新版本部署**失败**（readiness 一直不通过），**旧版本继续服务**，Vercel 页面照常能用 —— 2.5 节的零停机
    - Railway 的部署日志里有连接错误
    - 改回来，重新部署
@@ -459,11 +458,11 @@ Sentry 不参与这条请求链路。它是 FastAPI 的报错收集器：未处�
 
 | 现象 | 最可能的原因 |
 |---|---|
-| 页面「取数失败 fetch failed」 | `ATLAS_API_URL` 写错（漏了 `https://`、结尾多了 `/`、填成了 localhost） |
+| 页面「取数失败 fetch failed」 | `ASKFOLIO_API_URL` 写错（漏了 `https://`、结尾多了 `/`、填成了 localhost） |
 | 页面报 401 `invalid or missing X-Internal-Key` | 两边的密钥不一致，或者改完 Vercel 变量后没有 Redeploy |
-| Railway 部署一直失败，健康检查超时 | `ATLAS_MONGO_URL` 错误，或者 Atlas 没放行 `0.0.0.0/0` |
+| Railway 部署一直失败，健康检查超时 | `ASKFOLIO_MONGO_URL` 错误，或者 Atlas 没放行 `0.0.0.0/0` |
 | Deploy Logs 里是 `SSL handshake failed ... TLSV1_ALERT_INTERNAL_ERROR` | **Atlas 没放行这个 IP**。看起来像证书问题，其实是 Atlas 对不在白名单里的 IP 直接在 TLS 握手阶段断开。本地能连是因为建集群时自动加了「你当前的 IP」 |
-| 上传后一直「排队中」 | worker 没跑：看 Railway 日志有没有 `worker loop error`；确认没有误设 `ATLAS_WORKER_ENABLED=false` |
+| 上传后一直「排队中」 | worker 没跑：看 Railway 日志有没有 `worker loop error`；确认没有误设 `ASKFOLIO_WORKER_ENABLED=false` |
 | 上传稍大的文件失败，看不到原因 | Vercel 的 4.5MB 上限，见 2.8 |
 
 ### 3.3 成本（以各平台官网当前价格为准）

@@ -1,4 +1,4 @@
-# Atlas —— AI 知识库平台
+# Askfolio —— AI 知识库平台
 
 10 天全链路冲刺项目。计划见 [`PLAN.md`](./PLAN.md)，每日学习日志在 [`docs/learning/`](./docs/learning/)。
 
@@ -56,8 +56,8 @@ cd apps/web && pnpm typecheck
 ## 链路
 
 ```
-浏览器 → Next.js Server Component (apps/web/app/page.tsx)
-       → lib/api.ts  fetch + X-User-Id
+浏览器 → Next.js Server Component (apps/web/src/app/page.tsx)
+       → src/lib/api/client.ts  fetch + X-User-Id
        → FastAPI 路由 (app/routers/knowledge_bases.py)
        → 依赖注入解析当前用户 (app/deps.py)
        → repository (app/repositories/knowledge_bases.py)

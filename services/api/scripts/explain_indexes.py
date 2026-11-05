@@ -1,7 +1,7 @@
 """Day 2 实验：同一个查询，四种索引，用 explain() 看 Mongo 到底干了多少活。
 
 运行：cd services/api && uv run python scripts/explain_indexes.py
-用独立的库 atlas_explain，跑完即删，不碰开发库。
+用独立的库 askfolio_explain，跑完即删，不碰开发库。
 
 被测查询就是文档列表页：
   find({owner_id, kb_id}).sort({created_at: -1, _id: -1}).limit(20)
@@ -36,7 +36,7 @@ def stages(plan: dict[str, Any]) -> list[str]:
 
 def main() -> None:
     client: MongoClient[dict[str, Any]] = MongoClient("mongodb://localhost:27017")
-    db = client["atlas_explain"]
+    db = client["askfolio_explain"]
     coll = db["documents"]
     coll.drop()
 
@@ -74,7 +74,7 @@ def main() -> None:
             f"内存排序 {'是' if 'SORT' in chain else '否'}\n"
         )
 
-    client.drop_database("atlas_explain")
+    client.drop_database("askfolio_explain")
 
 
 if __name__ == "__main__":

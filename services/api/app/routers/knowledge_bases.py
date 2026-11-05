@@ -1,21 +1,27 @@
 """知识库的 HTTP 路由层。
 
-这一层只做四件事：收参数、调 repository、翻译异常、定响应模型。
-业务逻辑不在这里，持久化细节也不在这里。
+这一层只做三件事：收参数、调 service、定状态码和响应模型。
+权限、业务逻辑在 service，持久化在 repository；领域异常由 main.py 统一翻译成错误响应。
 """
 
-from fastapi import APIRouter, status
+from typing import Any
+
+from fastapi import APIRouter, Response, status
 
 from app.deps import CurrentUserId, Db
-from app.errors import NotFoundError
-from app.models import ErrorResponse, KnowledgeBase, KnowledgeBaseCreate, Page
-from app.repositories import knowledge_bases as repo
+from app.models import (
+    KnowledgeBase,
+    KnowledgeBaseCreate,
+    KnowledgeBaseUpdate,
+    Page,
+    error_response_doc,
+)
+from app.services import knowledge_bases as service
 
 # APIRouter(prefix="/knowledge-bases")：建一组路由，组里所有路径都以 /knowledge-bases 开头
 router = APIRouter(
     prefix="/knowledge-bases",
     tags=["knowledge-bases"],
-    responses={401: {"model": ErrorResponse, "description": "缺少 X-User-Id"}},
 )
 
 # 路由装饰器
@@ -40,26 +46,49 @@ async def create_knowledge_base(
       owner_id —— 从依赖注入拿到的当前用户（内部读了 X-User-Id 请求头）
     这三种来源全靠类型标注区分，不需要你手写任何解析代码。
 
-    路由层只做四件事：收参数、调 repository、翻译异常、定响应模型。
     """
-    return await repo.create(db, owner_id, payload)
+    return await service.create(db, owner_id, payload)
 
 
 @router.get("", response_model=Page[KnowledgeBase])
 async def list_knowledge_bases(db: Db, owner_id: CurrentUserId) -> Page[KnowledgeBase]:
     """列出当前用户的知识库。"""
-    items = await repo.list_by_owner(db, owner_id)
-    return Page(items=items, total=len(items))
+    return Page.of(await service.list_owned(db, owner_id))
 
 
-@router.get(
-    "/{kb_id}",
-    response_model=KnowledgeBase,
-    responses={404: {"model": ErrorResponse, "description": "不存在，或不属于当前用户"}},
-)
-async def get_knowledge_base(kb_id: str, db: Db, owner_id: CurrentUserId) -> KnowledgeBase:
-    """取单个知识库（Day 2 起前端详情页要用）。别人的和不存在的一样，都是 404。"""
-    kb = await repo.get(db, owner_id, kb_id)
-    if kb is None:
-        raise NotFoundError(f"knowledge base {kb_id} not found")
-    return kb
+# 注意顺序：/public 必须写在 /{kb_id} 前面。
+# FastAPI 按登记顺序匹配，反过来的话 "public" 会被当成一个 kb_id，走进详情接口返回 404。
+@router.get("/public", response_model=Page[KnowledgeBase])
+async def list_public_knowledge_bases(db: Db, user_id: CurrentUserId) -> Page[KnowledgeBase]:
+    """别人公开的知识库（首页「公开知识库」列表）。只有登录用户能看。"""
+    return Page.of(await service.list_public(db, user_id))
+
+
+_NOT_FOUND: dict[int | str, dict[str, Any]] = {404: error_response_doc("不存在，或你没有权限")}
+
+
+@router.get("/{kb_id}", response_model=KnowledgeBase, responses=_NOT_FOUND)
+async def get_knowledge_base(kb_id: str, db: Db, user_id: CurrentUserId) -> KnowledgeBase:
+    """取单个知识库。主人能看；公开的知识库所有登录用户都能看（只读）。
+
+    别人的私有知识库和不存在的一样，都是 404。
+    """
+    return await service.require_readable(db, user_id, kb_id)
+
+
+@router.patch("/{kb_id}", response_model=KnowledgeBase, responses=_NOT_FOUND)
+async def update_knowledge_base(
+    kb_id: str, payload: KnowledgeBaseUpdate, db: Db, owner_id: CurrentUserId
+) -> KnowledgeBase:
+    """修改名称、描述、可见性。只有主人能改；别人的（哪怕是公开的）一律 404。"""
+    return await service.update(db, owner_id, kb_id, payload)
+
+
+@router.delete("/{kb_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_NOT_FOUND)
+async def delete_knowledge_base(kb_id: str, db: Db, owner_id: CurrentUserId) -> Response:
+    """删除知识库（软删除），连同它的文档。保留期内数据还在，到期自动清理。
+
+    204 No Content：删除成功，没有响应体可返回。
+    """
+    await service.delete(db, owner_id, kb_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

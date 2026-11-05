@@ -11,10 +11,11 @@
 import secrets
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header
 
 from app.config import get_settings
 from app.db import Database, get_db
+from app.errors import UnauthorizedError
 
 # 而 get_current_user_id 的参数又标注了 Header()
 # 所以 FastAPI 会去请求头里读取 x_user_id（下划线会自动对应到 X-User-Id）
@@ -28,10 +29,7 @@ async def get_current_user_id(
     下游所有接口一行都不用改 —— 这就是依赖注入的价值。
     """
     if not x_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="missing X-User-Id header",
-        )
+        raise UnauthorizedError("missing X-User-Id header")
     return x_user_id
 
 # 对应Express中step3: 自己拿数据库连接
@@ -64,7 +62,4 @@ async def require_internal_key(
     if expected is None:
         return  # 本地开发：未配置就不检查
     if x_internal_key is None or not secrets.compare_digest(x_internal_key, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="invalid or missing X-Internal-Key",
-        )
+        raise UnauthorizedError("invalid or missing X-Internal-Key")
