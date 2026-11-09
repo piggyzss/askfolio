@@ -1,0 +1,94 @@
+"use server";
+
+/**
+ * 设置页的 Server Actions: 保存 / 删除自己的 key, 切换 "先用免费额度还是自己的 key",
+ * 回答偏好和模型参数 (改了就存, 没有保存按钮).
+ *
+ * key 的路径: 浏览器表单 → 这里 (Next.js 服务端) → FastAPI. 浏览器从不直接和 FastAPI 说话,
+ * 保存之后任何地方都只回传最后 4 位, 明文 key 不会再出现在页面上.
+ */
+
+import { revalidatePath } from "next/cache";
+import type { ConfirmResult } from "@/components/ui/confirm-dialog";
+import { deleteLlmCredential, saveLlmCredential, updateLlmPreference } from "@/lib/api/client";
+import type { AnswerPreferences, GenerationSettings, LlmSettings } from "@/lib/api/client";
+import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { routes } from "@/lib/routes";
+
+type CredentialFormState = { error?: string };
+
+type ProviderId = LlmSettings["providers"][number]["id"];
+
+// 这些错误是用户能自己解决的 (key 错了, 换服务商没填 key, 服务商暂时忙), 留在表单里显示
+const FORM_ERRORS = [
+  ErrorCode.USER_LLM_REJECTED,
+  ErrorCode.API_KEY_REQUIRED,
+  ErrorCode.VALIDATION_FAILED,
+  ErrorCode.LLM_UNAVAILABLE,
+  ErrorCode.CREDENTIALS_NOT_CONFIGURED,
+];
+
+export async function saveCredentialAction(
+  _prev: CredentialFormState,
+  formData: FormData,
+): Promise<CredentialFormState> {
+  const provider = String(formData.get("provider") ?? "") as ProviderId;
+  const model = String(formData.get("model") ?? "").trim();
+  const apiKey = String(formData.get("api_key") ?? "").trim();
+  if (!model) return { error: "Enter a model name." };
+
+  try {
+    // key 留空 = 沿用已存的那把 (只换模型时不用重新粘贴)
+    await saveLlmCredential({ provider, model, ...(apiKey ? { api_key: apiKey } : {}) });
+  } catch (e) {
+    // 在设置页上就不说 "去设置页检查" 了, 直接说要检查什么
+    if (isApiError(e, ErrorCode.USER_LLM_REJECTED))
+      return { error: "The provider rejected this key or model. Check the key, your balance, and the model name." };
+    if (isApiError(e, ...FORM_ERRORS)) return { error: errorMessage(e) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+  return {};
+}
+
+// 出错时返回 { error } 而不是抛出: 抛出会让整个设置页变成错误页, 返回的话弹窗 / 开关旁边就地提示
+export async function removeCredentialAction(): Promise<ConfirmResult> {
+  try {
+    await deleteLlmCredential();
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+}
+
+export async function setPreferOwnKeyAction(_prev: CredentialFormState, formData: FormData): Promise<CredentialFormState> {
+  try {
+    await updateLlmPreference({ prefer_own_key: formData.get("prefer") === "own" });
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+  return {};
+}
+
+// 回答偏好 / 模型参数: 每次整组传 (后端整组替换). 出错时返回错误文字, 由控件旁边显示
+export async function saveAnswerAction(answer: AnswerPreferences): Promise<string | null> {
+  return savePatch({ answer });
+}
+
+export async function saveGenerationAction(generation: GenerationSettings): Promise<string | null> {
+  return savePatch({ generation });
+}
+
+async function savePatch(patch: Parameters<typeof updateLlmPreference>[0]): Promise<string | null> {
+  try {
+    await updateLlmPreference(patch);
+  } catch (e) {
+    if (isApiError(e)) return errorMessage(e);
+    throw e;
+  }
+  revalidatePath(routes.settings);
+  return null;
+}

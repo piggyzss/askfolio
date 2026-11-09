@@ -1,21 +1,21 @@
-"""问答接口（链路 B 的第 3 层）。
+"""问答接口 (链路 B 的第 3 层).
 
-协议：Server-Sent Events（SSE）。响应体是一行行文本，每个事件长这样：
+协议: Server-Sent Events (SSE). 响应体是一行行文本, 每个事件长这样:
 
     event: delta
     data: {"text": "你好"}
 
-    （空行表示一个事件结束）
+    (空行表示一个事件结束)
 
-一共三种事件：
-    delta  —— 一段回答文字，可能有很多个
-    done   —— 正常结束，带 stop_reason 和 token 用量，恰好一个
-    error  —— 流开始之后出错（这时状态码已经是 200，改不了），最多一个，之后流结束。
-              data 和普通错误响应里的 error 字段同一个形状（ErrorBody），前端用同一套文案处理
+一共三种事件:
+    delta  - 一段回答文字, 可能有很多个
+    done   - 正常结束, 带 stop_reason 和 token 用量, 恰好一个
+    error  - 流开始之后出错 (这时状态码已经是 200, 改不了), 最多一个, 之后流结束.
+              data 是 ErrorBody: 普通失败响应去掉 data 字段的部分, 前端用同一套文案处理
 
-为什么用 SSE 而不是 WebSocket：问答是「一问、一长串答」的单向推送，
-SSE 就是普通的 HTTP 响应，能穿过 Vercel、代理和负载均衡，不需要额外的连接升级和心跳。
-WebSocket 适合双向、长连接的场景（协同编辑、聊天室）。
+为什么用 SSE 而不是 WebSocket: 问答是 "一问, 一长串答" 的单向推送,
+SSE 就是普通的 HTTP 响应, 能穿过 Vercel, 代理和负载均衡, 不需要额外的连接升级和心跳.
+WebSocket 适合双向, 长连接的场景 (协同编辑, 聊天室).
 """
 
 import json
@@ -24,21 +24,20 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 import sentry_sdk
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.deps import CurrentUserId, Db
+from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.errors import ErrorCode, LLMError
-from app.llm import Completion, LLMGateway, StreamEvent, TextDelta, get_llm
-from app.models import ErrorBody, error_response_doc
+from app.llm import Completion, StreamEvent, TextDelta
+from app.models import AskHistoryItem, ErrorBody, Page, Resp, error_response_doc, ok
 from app.services import ask as ask_service
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["ask"])
 
-Llm = Annotated[LLMGateway, Depends(get_llm)]
 
 
 class AskRequest(BaseModel):
@@ -46,13 +45,13 @@ class AskRequest(BaseModel):
 
 
 class EventSourceResponse(StreamingResponse):
-    """只为了让 OpenAPI 里 200 的 content-type 写成 text/event-stream。"""
+    """只为了让 OpenAPI 里 200 的 content-type 写成 text/event-stream."""
 
     media_type = "text/event-stream"
 
 
 def _sse(event: str, data: dict[str, object]) -> str:
-    # ensure_ascii=False：中文按原样发送，不转成 \uXXXX
+    # ensure_ascii=False: 中文按原样发送, 不转成 \uXXXX
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
@@ -66,7 +65,7 @@ async def _to_sse(kb_id: str, events: AsyncIterator[StreamEvent]) -> AsyncIterat
             if isinstance(ev, TextDelta):
                 yield _sse("delta", {"text": ev.text})
             elif isinstance(ev, Completion):
-                # Day 9 会把这行变成落库的用量记录；现在先进日志，Railway 里能看到每次花了多少
+                # 用量已由 services/ask.py 记进 llm_usage 集合; 日志里也留一行, 在 Railway 里能看
                 log.info(
                     "ask completed kb=%s model=%s stop=%s in=%d out=%d",
                     kb_id,
@@ -88,8 +87,8 @@ async def _to_sse(kb_id: str, events: AsyncIterator[StreamEvent]) -> AsyncIterat
         log.warning("ask stream failed kb=%s: %s", kb_id, e)
         yield _sse_error(ErrorBody(code=e.code, message=e.message, retryable=e.retryable))
     except Exception as e:
-        # 状态码早就发出去了，异常再往上抛只会让连接莫名断开。
-        # 手动报给 Sentry，再给前端一个能显示的错误事件。
+        # 状态码早就发出去了, 异常再往上抛只会让连接莫名断开.
+        # 手动报给 Sentry, 再给前端一个能显示的错误事件.
         sentry_sdk.capture_exception(e)
         log.exception("ask stream crashed kb=%s", kb_id)
         yield _sse_error(
@@ -108,19 +107,47 @@ async def _to_sse(kb_id: str, events: AsyncIterator[StreamEvent]) -> AsyncIterat
         200: {"description": "SSE 流：若干 delta，最后一个 done 或 error"},
         404: error_response_doc("知识库不存在，或不属于当前用户"),
         409: error_response_doc("知识库里还没有可用的文档（没有文档，或都还没处理完）"),
-        502: error_response_doc("LLM 拒绝了请求（key 无效、参数错误）"),
+        422: error_response_doc("用户自己的 key / 模型被服务商拒绝了"),
+        429: error_response_doc("今天的免费额度用完了，用户也没有配置自己的 key"),
+        502: error_response_doc("LLM 拒绝了平台的请求（key 无效、参数错误）"),
         503: error_response_doc("LLM 未配置或暂时不可用"),
     },
 )
 async def ask(
-    kb_id: str, payload: AskRequest, db: Db, owner_id: CurrentUserId, llm: Llm
+    kb_id: str,
+    payload: AskRequest,
+    db: Db,
+    owner_id: CurrentUserId,
+    platform: PlatformLlm,
+    factory: UserLlmFactory,
 ) -> EventSourceResponse:
-    events = await ask_service.start_answer(db, llm, owner_id, kb_id, payload.question)
+    events = await ask_service.start_answer(
+        db, platform, factory, owner_id, kb_id, payload.question
+    )
     return EventSourceResponse(
         _to_sse(kb_id, events),
         headers={
             "Cache-Control": "no-cache",
-            # 告诉 nginx 一类的反向代理不要攒着数据再发，否则「流式」会变成一次性到达
+            # 告诉 nginx 一类的反向代理不要攒着数据再发, 否则 "流式" 会变成一次性到达
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get(
+    "/knowledge-bases/{kb_id}/history",
+    responses={404: error_response_doc("知识库不存在，或不属于当前用户")},
+)
+async def list_history(
+    kb_id: str,
+    db: Db,
+    owner_id: CurrentUserId,
+    before: Annotated[str | None, Query(description="上一页最早那条的 id，取比它更早的")] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> Resp[Page[AskHistoryItem]]:
+    """问答历史, 最新的在前, 每次一页. 只有主人能看.
+
+    total 是全部条数: 前端已经拿到的条数小于它, 就说明更早的还有.
+    """
+    items, total = await ask_service.list_history(db, owner_id, kb_id, before=before, limit=limit)
+    return ok(Page(items=items, total=total))

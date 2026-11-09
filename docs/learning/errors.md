@@ -62,7 +62,7 @@
 所有错误都是这一种（包括 422 和 500）：
 
 ```json
-{ "error": { "code": 5030301, "message": "Q&A is not configured ...", "retryable": false, "details": {} } }
+{ "code": 5030301, "message": "Q&A is not configured ...", "data": null, "retryable": false, "details": {} }
 ```
 
 | 字段 | 给谁 | 用来做什么 |

@@ -1,13 +1,13 @@
 /**
- * 上传规则在前端的唯一来源：文件选择框的 accept、页面上的说明文字、错误提示都从这里取。
+ * 上传规则在前端的唯一来源: 文件选择框的 accept, 页面上的说明文字, 错误提示都从这里取.
  *
- * 真正的检查在后端（services/api：ALLOWED_TYPES、ATLAS_MAX_UPLOAD_BYTES），这里只决定「怎么告诉用户」。
- * 后端改了规则（Day 5 加 PDF、docx）要同步改这里 —— 只改这一处。
+ * 真正的检查在后端 (services/api: ALLOWED_TYPES, ATLAS_MAX_UPLOAD_BYTES), 这里只决定 "怎么告诉用户".
+ * 后端改了规则 (Day 5 加 PDF, docx) 要同步改这里 - 只改这一处.
  */
 
 import { formatBytes } from "@/lib/format";
 
-// 线上的硬上限是 Vercel 函数的请求体 4.5 MB，后端设为 4,000,000（见 docs/learning/day03.md 2.8）
+// 线上的硬上限是 Vercel 函数的请求体 4.5 MB, 后端设为 4,000,000 (见 docs/log/day03.md 2.8)
 const MAX_BYTES = 4_000_000;
 
 export const UPLOAD_RULES = {
@@ -18,8 +18,8 @@ export const UPLOAD_RULES = {
   maxSize: formatBytes(MAX_BYTES),
 } as const;
 
-/** 格式标签：[".md", ".txt"] → ["MD", "TXT"]（拖放区的格式小标签和插图用） */
+/** 格式标签: [".md", ".txt"] → ["MD", "TXT"] (拖放区的格式小标签) */
 export const UPLOAD_EXTENSIONS = UPLOAD_RULES.accept.split(",").map((ext) => ext.replace(".", "").toUpperCase());
 
-/** 「Markdown or plain text, up to 4 MB」 */
+/** "Markdown or plain text, up to 4 MB" */
 export const UPLOAD_HINT = `${UPLOAD_RULES.formats}, up to ${UPLOAD_RULES.maxSize}`;

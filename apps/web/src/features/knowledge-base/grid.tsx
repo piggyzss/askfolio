@@ -1,4 +1,4 @@
-// 首页的知识库卡片网格。「你的知识库」和「公开知识库」共用
+// 首页的知识库卡片网格. "你的知识库" 和 "公开知识库" 共用
 
 import { VisibilityBadge } from "@/components/ui/badge";
 import { CardGrid } from "@/components/ui/card";
@@ -15,10 +15,11 @@ export function KnowledgeBaseGrid({ items }: { items: KnowledgeBase[] }) {
           <KnowledgeBaseCard
             href={routes.knowledgeBase(kb.id)}
             title={kb.name}
-            badge={<VisibilityBadge visibility={kb.visibility} />}
+            badges={<VisibilityBadge visibility={kb.visibility} />}
             description={kb.description}
             meta={formatDate(kb.created_at)}
             footer={<DocumentCount count={kb.document_count} />}
+            docs={kb.document_count}
           />
         </li>
       ))}
@@ -26,12 +27,11 @@ export function KnowledgeBaseGrid({ items }: { items: KnowledgeBase[] }) {
   );
 }
 
-// 卡片左下角：文档数是这张卡唯一的视觉落点（大号、细字重）
 function DocumentCount({ count }: { count: number }) {
   return (
-    <>
-      <span className="block text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink">{count}</span>
-      <span className="mt-1.5 block text-xs text-graphite">{count === 1 ? "document" : "documents"}</span>
-    </>
+    <span className="flex items-baseline gap-1.5 text-sm text-graphite">
+      <span className="text-xl leading-none font-medium tracking-[-0.01em] text-ink/70 tabular-nums">{count}</span>
+      {count === 1 ? "document" : "documents"}
+    </span>
   );
 }

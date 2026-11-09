@@ -11,7 +11,7 @@
           "knowledge-bases"
         ],
         "summary": "Create Knowledge Base",
-        "description": "创建知识库。\n\n注意这三个参数 FastAPI 分别是怎么来的：\n  payload  —— 从请求体 JSON 解析并用 Pydantic 校验（失败自动返回 422）\n  db       —— 从依赖注入拿到的数据库连接\n  owner_id —— 从依赖注入拿到的当前用户（内部读了 X-User-Id 请求头）\n这三种来源全靠类型标注区分，不需要你手写任何解析代码。",
+        "description": "创建知识库.\n\n注意这三个参数 FastAPI 分别是怎么来的:\n  payload  - 从请求体 JSON 解析并用 Pydantic 校验 (失败自动返回 422)\n  db       - 从依赖注入拿到的数据库连接\n  owner_id - 从依赖注入拿到的当前用户 (内部读了 X-User-Id 请求头)\n这三种来源全靠类型标注区分, 不需要你手写任何解析代码.",
         "operationId": "create_knowledge_base_knowledge_bases_post",
         "parameters": [
           {
@@ -63,7 +63,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeBase"
+                  "$ref": "#/components/schemas/Resp_KnowledgeBase_"
                 }
               }
             }
@@ -105,7 +105,7 @@
           "knowledge-bases"
         ],
         "summary": "List Knowledge Bases",
-        "description": "列出当前用户的知识库。",
+        "description": "列出当前用户的知识库.",
         "operationId": "list_knowledge_bases_knowledge_bases_get",
         "parameters": [
           {
@@ -147,7 +147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_KnowledgeBase_"
+                  "$ref": "#/components/schemas/Resp_Page_KnowledgeBase__"
                 }
               }
             }
@@ -191,7 +191,7 @@
           "knowledge-bases"
         ],
         "summary": "List Public Knowledge Bases",
-        "description": "别人公开的知识库（首页「公开知识库」列表）。只有登录用户能看。",
+        "description": "别人公开的知识库 (首页 \"公开知识库\" 列表). 只有登录用户能看.",
         "operationId": "list_public_knowledge_bases_knowledge_bases_public_get",
         "parameters": [
           {
@@ -233,7 +233,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_KnowledgeBase_"
+                  "$ref": "#/components/schemas/Resp_Page_KnowledgeBase__"
                 }
               }
             }
@@ -277,7 +277,7 @@
           "knowledge-bases"
         ],
         "summary": "Get Knowledge Base",
-        "description": "取单个知识库。主人能看；公开的知识库所有登录用户都能看（只读）。\n\n别人的私有知识库和不存在的一样，都是 404。",
+        "description": "取单个知识库. 主人能看; 公开的知识库所有登录用户都能看 (只读).\n\n别人的私有知识库和不存在的一样, 都是 404.",
         "operationId": "get_knowledge_base_knowledge_bases__kb_id__get",
         "parameters": [
           {
@@ -328,7 +328,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeBase"
+                  "$ref": "#/components/schemas/Resp_KnowledgeBase_"
                 }
               }
             }
@@ -380,7 +380,7 @@
           "knowledge-bases"
         ],
         "summary": "Update Knowledge Base",
-        "description": "修改名称、描述、可见性。只有主人能改；别人的（哪怕是公开的）一律 404。",
+        "description": "修改名称, 描述, 可见性. 只有主人能改; 别人的 (哪怕是公开的) 一律 404.",
         "operationId": "update_knowledge_base_knowledge_bases__kb_id__patch",
         "parameters": [
           {
@@ -441,7 +441,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeBase"
+                  "$ref": "#/components/schemas/Resp_KnowledgeBase_"
                 }
               }
             }
@@ -493,7 +493,7 @@
           "knowledge-bases"
         ],
         "summary": "Delete Knowledge Base",
-        "description": "删除知识库（软删除），连同它的文档。保留期内数据还在，到期自动清理。\n\n204 No Content：删除成功，没有响应体可返回。",
+        "description": "删除知识库 (软删除), 连同它的文档. 保留期内数据还在, 到期自动清理.\n\n204 No Content: 删除成功, 没有响应体可返回.",
         "operationId": "delete_knowledge_base_knowledge_bases__kb_id__delete",
         "parameters": [
           {
@@ -591,7 +591,7 @@
           "documents"
         ],
         "summary": "Upload Document",
-        "description": "上传一个文档，立刻返回，索引在后台异步进行。\n\n这就是链路 A「慢、可以异步」的体现：请求只负责把文件安全地存下来并入队，\n用户拿到 status=pending 的文档，之后轮询 GET /documents/{id} 看进度。\n如果在请求里同步做解析和嵌入，一个大文件就能让请求超时。\n\nfile.read(max + 1)：只多读 1 个字节就足以判断「超了」，\n不会因为有人传了一个 2GB 的文件就把 2GB 读进内存。",
+        "description": "上传一个文档, 立刻返回, 索引在后台异步进行.\n\n这就是链路 A \"慢, 可以异步\" 的体现: 请求只负责把文件安全地存下来并入队,\n用户拿到 status=pending 的文档, 之后轮询 GET /documents/{id} 看进度.\n如果在请求里同步做解析和嵌入, 一个大文件就能让请求超时.\n\nfile.read(max + 1): 只多读 1 个字节就足以判断 \"超了\",\n不会因为有人传了一个 2GB 的文件就把 2GB 读进内存.",
         "operationId": "upload_document_knowledge_bases__kb_id__documents_post",
         "parameters": [
           {
@@ -652,7 +652,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Document"
+                  "$ref": "#/components/schemas/Resp_Document_"
                 }
               }
             }
@@ -702,7 +702,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Document"
+                  "$ref": "#/components/schemas/Resp_Document_"
                 }
               }
             }
@@ -784,7 +784,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Document_"
+                  "$ref": "#/components/schemas/Resp_Page_Document__"
                 }
               }
             }
@@ -888,7 +888,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Document"
+                  "$ref": "#/components/schemas/Resp_Document_"
                 }
               }
             }
@@ -940,7 +940,7 @@
           "documents"
         ],
         "summary": "Delete Document",
-        "description": "删除文档（软删除）。只有主人能删；删除后同一个文件可以重新上传。",
+        "description": "删除文档 (软删除). 只有主人能删; 删除后同一个文件可以重新上传.",
         "operationId": "delete_document_documents__doc_id__delete",
         "parameters": [
           {
@@ -1038,7 +1038,7 @@
           "documents"
         ],
         "summary": "Get Document Content",
-        "description": "文档的文本内容（查看页）。权限和文档列表一样：主人，或公开知识库的登录用户。\n\n只返回文本，不提供原始文件下载。超过 20 万字符只返回前面部分（truncated=true）。",
+        "description": "文档的文本内容 (文档抽屉). 权限和文档列表一样: 主人, 或公开知识库的登录用户.\n\n只返回文本, 不提供原始文件下载. 超过 20 万字符只返回前面部分 (truncated=true).",
         "operationId": "get_document_content_documents__doc_id__content_get",
         "parameters": [
           {
@@ -1089,7 +1089,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentContent"
+                  "$ref": "#/components/schemas/Resp_DocumentContent_"
                 }
               }
             }
@@ -1137,13 +1137,118 @@
         }
       }
     },
+    "/documents/{doc_id}/chunks": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Chunks",
+        "description": "文档切出来的块: 父块按顺序排, 子块挂在各自的父块下.\n\n只有位置, 不带文字 (文字从 /content 取).",
+        "operationId": "get_document_chunks_documents__doc_id__chunks_get",
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_Page_ParentChunkSpan__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在，或你没有权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/documents/{doc_id}/retry": {
       "post": {
         "tags": [
           "documents"
         ],
         "summary": "Retry Document",
-        "description": "202 Accepted：请求已接受，但工作还没做完 —— 正好描述「重新入队」。",
+        "description": "202 Accepted: 请求已接受, 但工作还没做完 - 正好描述 \"重新入队\".",
         "operationId": "retry_document_documents__doc_id__retry_post",
         "parameters": [
           {
@@ -1194,7 +1299,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Document"
+                  "$ref": "#/components/schemas/Resp_Document_"
                 }
               }
             }
@@ -1334,7 +1439,7 @@
             }
           },
           "422": {
-            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "description": "用户自己的 key / 模型被服务商拒绝了",
             "content": {
               "application/json": {
                 "schema": {
@@ -1373,8 +1478,18 @@
               }
             }
           },
+          "429": {
+            "description": "今天的免费额度用完了，用户也没有配置自己的 key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "502": {
-            "description": "LLM 拒绝了请求（key 无效、参数错误）",
+            "description": "LLM 拒绝了平台的请求（key 无效、参数错误）",
             "content": {
               "application/json": {
                 "schema": {
@@ -1396,10 +1511,598 @@
         }
       }
     },
+    "/knowledge-bases/{kb_id}/history": {
+      "get": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "List History",
+        "description": "问答历史, 最新的在前, 每次一页. 只有主人能看.\n\ntotal 是全部条数: 前端已经拿到的条数小于它, 就说明更早的还有.",
+        "operationId": "list_history_knowledge_bases__kb_id__history_get",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "上一页最早那条的 id，取比它更早的",
+              "title": "Before"
+            },
+            "description": "上一页最早那条的 id，取比它更早的"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_Page_AskHistoryItem__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "知识库不存在，或不属于当前用户",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/llm-settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Llm Settings",
+        "operationId": "get_llm_settings_me_llm_settings_get",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LlmSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Llm Preference",
+        "description": "先用谁的 key, 回答偏好, 模型参数: 只改传了的那几项.",
+        "operationId": "update_llm_preference_me_llm_settings_patch",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmPreferenceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LlmSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/llm-settings/credential": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Save Llm Credential",
+        "operationId": "save_llm_credential_me_llm_settings_credential_put",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmCredentialSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LlmSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "key / 模型被服务商拒绝，或换了服务商却没给 key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务商暂时不可用，或服务端不能保存 key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Delete Llm Credential",
+        "operationId": "delete_llm_credential_me_llm_settings_credential_delete",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LlmSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/usage": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Usage",
+        "description": "这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开.",
+        "operationId": "get_usage_me_usage_get",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_UsageSummary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "存活检查（liveness）：进程活着、能处理 HTTP 就返回 ok。不碰任何依赖。",
+        "description": "存活检查 (liveness): 进程活着, 能处理 HTTP 就返回 ok. 不碰任何依赖.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -1452,7 +2155,7 @@
     "/health/ready": {
       "get": {
         "summary": "Ready",
-        "description": "就绪检查（readiness）：能不能真正干活 —— 这里是「数据库连得上吗」。\n\n两种检查回答不同的问题：\n  liveness  失败 → 进程卡死了，平台应该**重启**它\n  readiness 失败 → 进程没问题但依赖不可用，平台应该**先别把流量切过来**\nRailway 部署新版本时会反复请求这个地址，返回 200 才把流量从旧版本切到新版本。\n所以一个连不上数据库的新版本永远不会上线，旧版本继续服务 —— 这就是零停机部署的前提。",
+        "description": "就绪检查 (readiness): 能不能真正干活 - 这里是 \"数据库连得上吗\".\n\n两种检查回答不同的问题:\n  liveness  失败 → 进程卡死了, 平台应该**重启**它\n  readiness 失败 → 进程没问题但依赖不可用, 平台应该**先别把流量切过来**\nRailway 部署新版本时会反复请求这个地址, 返回 200 才把流量从旧版本切到新版本.\n所以一个连不上数据库的新版本永远不会上线, 旧版本继续服务 - 这就是零停机部署的前提.",
         "operationId": "ready_health_ready_get",
         "responses": {
           "200": {
@@ -1502,6 +2205,76 @@
   },
   "components": {
     "schemas": {
+      "AnswerPreferences": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "en",
+              "zh"
+            ],
+            "title": "Language",
+            "default": "auto"
+          },
+          "length": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "balanced",
+              "detailed"
+            ],
+            "title": "Length",
+            "default": "balanced"
+          }
+        },
+        "type": "object",
+        "title": "AnswerPreferences"
+      },
+      "AskHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "stopped"
+            ],
+            "title": "Status"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "status",
+          "model",
+          "created_at"
+        ],
+        "title": "AskHistoryItem",
+        "description": "一条问答历史 (只有知识库主人能看).\n\nstopped 时 answer 是已经生成的部分."
+      },
       "AskRequest": {
         "properties": {
           "question": {
@@ -1530,6 +2303,35 @@
           "file"
         ],
         "title": "Body_upload_document_knowledge_bases__kb_id__documents_post"
+      },
+      "ChunkSpan": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "char_start": {
+            "type": "integer",
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "title": "Char End"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "char_start",
+          "char_end",
+          "tokens"
+        ],
+        "title": "ChunkSpan",
+        "description": "块在原文里的位置, 不带文字: 前端已经有原文 (/content), 按区间去截就行, 不必再传一遍.\n\n注意区间是按 Python 的字符 (Unicode 码点) 算的. JS 字符串按 UTF-16 编码单元计数,\nemoji 这类字符占两个单元 - 前端要先把文本拆成码点数组再截, 不能直接 text.slice."
       },
       "Document": {
         "properties": {
@@ -1578,16 +2380,15 @@
             ],
             "title": "Error"
           },
-          "char_count": {
+          "stats": {
             "anyOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/IndexStats"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Char Count"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -1613,7 +2414,7 @@
           "updated_at"
         ],
         "title": "Document",
-        "description": "文档的元数据。\n\n注意这里**没有**文件内容。原始字节存在 document_blobs 集合里（引用，不是嵌入），\n理由见 repositories/documents.py 顶部的注释。"
+        "description": "文档的元数据.\n\n注意这里**没有**文件内容. 原始字节存在 document_blobs 集合里 (引用, 不是嵌入),\n理由见 repositories/documents.py 顶部的注释."
       },
       "DocumentContent": {
         "properties": {
@@ -1652,7 +2453,109 @@
           "truncated"
         ],
         "title": "DocumentContent",
-        "description": "文档的文本内容（查看页用）。\n\n只返回解码后的文本，不提供原始文件下载。很大的文件只返回前 max_chars 个字符，\ntruncated 告诉前端「后面还有」—— 页面渲染几 MB 的文本会卡，而查看通常只需要看个大概。"
+        "description": "文档的文本内容 (文档抽屉用).\n\n只返回解码后的文本, 不提供原始文件下载. 很大的文件只返回前 max_chars 个字符,\ntruncated 告诉前端 \"后面还有\" - 页面渲染几 MB 的文本会卡, 而查看通常只需要看个大概."
+      },
+      "FreeTurns": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "title": "Max Output Tokens"
+          },
+          "supports_temperature": {
+            "type": "boolean",
+            "title": "Supports Temperature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "limit",
+          "used",
+          "resets_at",
+          "model",
+          "max_output_tokens",
+          "supports_temperature"
+        ],
+        "title": "FreeTurns",
+        "description": "平台免费额度今天的情况."
+      },
+      "GenerationSettings": {
+        "properties": {
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 32000.0,
+                "minimum": 256.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          }
+        },
+        "type": "object",
+        "title": "GenerationSettings",
+        "description": "模型参数. None = 用模型的默认值."
+      },
+      "IndexStats": {
+        "properties": {
+          "chars": {
+            "type": "integer",
+            "title": "Chars"
+          },
+          "parents": {
+            "type": "integer",
+            "title": "Parents"
+          },
+          "chunks": {
+            "type": "integer",
+            "title": "Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chars",
+          "parents",
+          "chunks"
+        ],
+        "title": "IndexStats",
+        "description": "索引完成后的统计, 文档 ready 时一起写入; 还没处理完时整个是 null.\n\nchars     字符数 (不是字节数)\nparents   切出了几个父块\nchunks    切出了几个子块 - 检索的单位, 所以界面上说的 \"块\" 指它"
       },
       "KnowledgeBase": {
         "properties": {
@@ -1777,7 +2680,234 @@
         },
         "type": "object",
         "title": "KnowledgeBaseUpdate",
-        "description": "PATCH 的请求体：只传要改的字段，没传的保持原样。\n\n三个字段都是可选的 —— 和 KnowledgeBaseCreate 分开定义，\n否则「name 必填」和「PATCH 只改 visibility」就矛盾了。"
+        "description": "PATCH 的请求体: 只传要改的字段, 没传的保持原样.\n\n三个字段都是可选的 - 和 KnowledgeBaseCreate 分开定义,\n否则 \"name 必填\" 和 \"PATCH 只改 visibility\" 就矛盾了."
+      },
+      "LlmCredential": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini",
+              "deepseek",
+              "qwen",
+              "openrouter"
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "key_last4": {
+            "type": "string",
+            "title": "Key Last4"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "key_last4",
+          "updated_at"
+        ],
+        "title": "LlmCredential",
+        "description": "存着的 key 的 \"名片\": 不含 key 本身, 只有最后 4 位, 用来认出是哪一把."
+      },
+      "LlmCredentialSave": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini",
+              "deepseek",
+              "qwen",
+              "openrouter"
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "LlmCredentialSave",
+        "description": "保存自己的 key.\n\napi_key 不传 = 沿用已经存着的那把 (只换模型时不用重新粘贴 key);\n换了服务商就必须传新的 - 旧 key 属于别的服务商."
+      },
+      "LlmPreferenceUpdate": {
+        "properties": {
+          "prefer_own_key": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer Own Key"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "LlmPreferenceUpdate",
+        "description": "只改传了的那几项. answer / generation 要整组传: 比如把 temperature 改回默认就传 null."
+      },
+      "LlmProviderInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini",
+              "deepseek",
+              "qwen",
+              "openrouter"
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "key_url": {
+            "type": "string",
+            "title": "Key Url"
+          },
+          "supports_temperature": {
+            "type": "boolean",
+            "title": "Supports Temperature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "key_url",
+          "supports_temperature"
+        ],
+        "title": "LlmProviderInfo"
+      },
+      "LlmSettings": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/LlmProviderInfo"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LlmCredential"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefer_own_key": {
+            "type": "boolean",
+            "title": "Prefer Own Key"
+          },
+          "free_turns": {
+            "$ref": "#/components/schemas/FreeTurns"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/AnswerPreferences"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/GenerationSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "credential",
+          "prefer_own_key",
+          "free_turns",
+          "answer",
+          "generation"
+        ],
+        "title": "LlmSettings"
+      },
+      "Page_AskHistoryItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AskHistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[AskHistoryItem]"
       },
       "Page_Document_": {
         "properties": {
@@ -1821,33 +2951,315 @@
         ],
         "title": "Page[KnowledgeBase]"
       },
-      "ErrorBody": {
-        "description": "一个错误。流式问答中途出错时，error 事件的 data 也是这个形状。\n\ncode      给程序判断（前后端的契约，见 errors.py 的编号规则）\nmessage   给开发者和日志看，前端不直接展示\nretryable 前端据此决定要不要显示「重试」\ndetails   给前端拼文案用的结构化参数，比如 {\"max_bytes\": 4194304}",
+      "Page_ParentChunkSpan_": {
         "properties": {
-          "code": {
-            "$ref": "#/components/schemas/ErrorCode"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ParentChunkSpan"
+            },
+            "type": "array",
+            "title": "Items"
           },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "retryable": {
-            "title": "Retryable",
-            "type": "boolean"
-          },
-          "details": {
-            "additionalProperties": true,
-            "title": "Details",
-            "type": "object"
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
+        "type": "object",
         "required": [
-          "code",
-          "message",
-          "retryable"
+          "items",
+          "total"
         ],
-        "title": "ErrorBody",
-        "type": "object"
+        "title": "Page[ParentChunkSpan]"
+      },
+      "ParentChunkSpan": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "char_start": {
+            "type": "integer",
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "title": "Char End"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkSpan"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "char_start",
+          "char_end",
+          "tokens",
+          "children"
+        ],
+        "title": "ParentChunkSpan"
+      },
+      "Resp_DocumentContent_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DocumentContent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[DocumentContent]"
+      },
+      "Resp_Document_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Document]"
+      },
+      "Resp_KnowledgeBase_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeBase"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[KnowledgeBase]"
+      },
+      "Resp_LlmSettings_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LlmSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[LlmSettings]"
+      },
+      "Resp_Page_AskHistoryItem__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_AskHistoryItem_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Page[AskHistoryItem]]"
+      },
+      "Resp_Page_Document__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_Document_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Page[Document]]"
+      },
+      "Resp_Page_KnowledgeBase__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_KnowledgeBase_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Page[KnowledgeBase]]"
+      },
+      "Resp_Page_ParentChunkSpan__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_ParentChunkSpan_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Page[ParentChunkSpan]]"
+      },
+      "Resp_UsageSummary_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UsageSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[UsageSummary]"
+      },
+      "UsageBySource": {
+        "properties": {
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "UsageBySource"
+      },
+      "UsageSummary": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "free": {
+            "$ref": "#/components/schemas/UsageBySource"
+          },
+          "own_key": {
+            "$ref": "#/components/schemas/UsageBySource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "free",
+          "own_key"
+        ],
+        "title": "UsageSummary",
+        "description": "这个月 (UTC) 的用量. 只算写完的回答: 中途停止的没有用量记录."
       },
       "ErrorCode": {
         "enum": [
@@ -1866,20 +3278,44 @@
           4220201,
           5030301,
           5030302,
-          5020301
+          5020301,
+          4290301,
+          4220301,
+          5030401,
+          4220401
         ],
         "title": "ErrorCode",
         "type": "integer"
       },
       "ErrorResponse": {
-        "description": "所有错误响应的响应体：{\"error\": {...}}，包括 422 校验失败和 500。\n\n在路由的 responses= 里声明它，错误响应才会出现在 OpenAPI 里 ——\n不声明的话，前端生成的类型里根本看不到「这个接口会返回 404」。",
+        "description": "所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.\n包括 422 校验失败和 500.\n\n在路由的 responses= 里声明它, 错误响应才会出现在 OpenAPI 里 -\n不声明的话, 前端生成的类型里根本看不到 \"这个接口会返回 404\".",
         "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ErrorBody"
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "data": {
+            "default": null,
+            "title": "Data",
+            "type": "null"
           }
         },
         "required": [
-          "error"
+          "code",
+          "message",
+          "retryable"
         ],
         "title": "ErrorResponse",
         "type": "object"

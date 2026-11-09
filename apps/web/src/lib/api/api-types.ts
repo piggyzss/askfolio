@@ -13,19 +13,19 @@ export interface paths {
         };
         /**
          * List Knowledge Bases
-         * @description 列出当前用户的知识库。
+         * @description 列出当前用户的知识库.
          */
         get: operations["list_knowledge_bases_knowledge_bases_get"];
         put?: never;
         /**
          * Create Knowledge Base
-         * @description 创建知识库。
+         * @description 创建知识库.
          *
-         *     注意这三个参数 FastAPI 分别是怎么来的：
-         *       payload  —— 从请求体 JSON 解析并用 Pydantic 校验（失败自动返回 422）
-         *       db       —— 从依赖注入拿到的数据库连接
-         *       owner_id —— 从依赖注入拿到的当前用户（内部读了 X-User-Id 请求头）
-         *     这三种来源全靠类型标注区分，不需要你手写任何解析代码。
+         *     注意这三个参数 FastAPI 分别是怎么来的:
+         *       payload  - 从请求体 JSON 解析并用 Pydantic 校验 (失败自动返回 422)
+         *       db       - 从依赖注入拿到的数据库连接
+         *       owner_id - 从依赖注入拿到的当前用户 (内部读了 X-User-Id 请求头)
+         *     这三种来源全靠类型标注区分, 不需要你手写任何解析代码.
          */
         post: operations["create_knowledge_base_knowledge_bases_post"];
         delete?: never;
@@ -43,7 +43,7 @@ export interface paths {
         };
         /**
          * List Public Knowledge Bases
-         * @description 别人公开的知识库（首页「公开知识库」列表）。只有登录用户能看。
+         * @description 别人公开的知识库 (首页 "公开知识库" 列表). 只有登录用户能看.
          */
         get: operations["list_public_knowledge_bases_knowledge_bases_public_get"];
         put?: never;
@@ -63,25 +63,25 @@ export interface paths {
         };
         /**
          * Get Knowledge Base
-         * @description 取单个知识库。主人能看；公开的知识库所有登录用户都能看（只读）。
+         * @description 取单个知识库. 主人能看; 公开的知识库所有登录用户都能看 (只读).
          *
-         *     别人的私有知识库和不存在的一样，都是 404。
+         *     别人的私有知识库和不存在的一样, 都是 404.
          */
         get: operations["get_knowledge_base_knowledge_bases__kb_id__get"];
         put?: never;
         post?: never;
         /**
          * Delete Knowledge Base
-         * @description 删除知识库（软删除），连同它的文档。保留期内数据还在，到期自动清理。
+         * @description 删除知识库 (软删除), 连同它的文档. 保留期内数据还在, 到期自动清理.
          *
-         *     204 No Content：删除成功，没有响应体可返回。
+         *     204 No Content: 删除成功, 没有响应体可返回.
          */
         delete: operations["delete_knowledge_base_knowledge_bases__kb_id__delete"];
         options?: never;
         head?: never;
         /**
          * Update Knowledge Base
-         * @description 修改名称、描述、可见性。只有主人能改；别人的（哪怕是公开的）一律 404。
+         * @description 修改名称, 描述, 可见性. 只有主人能改; 别人的 (哪怕是公开的) 一律 404.
          */
         patch: operations["update_knowledge_base_knowledge_bases__kb_id__patch"];
         trace?: never;
@@ -98,14 +98,14 @@ export interface paths {
         put?: never;
         /**
          * Upload Document
-         * @description 上传一个文档，立刻返回，索引在后台异步进行。
+         * @description 上传一个文档, 立刻返回, 索引在后台异步进行.
          *
-         *     这就是链路 A「慢、可以异步」的体现：请求只负责把文件安全地存下来并入队，
-         *     用户拿到 status=pending 的文档，之后轮询 GET /documents/{id} 看进度。
-         *     如果在请求里同步做解析和嵌入，一个大文件就能让请求超时。
+         *     这就是链路 A "慢, 可以异步" 的体现: 请求只负责把文件安全地存下来并入队,
+         *     用户拿到 status=pending 的文档, 之后轮询 GET /documents/{id} 看进度.
+         *     如果在请求里同步做解析和嵌入, 一个大文件就能让请求超时.
          *
-         *     file.read(max + 1)：只多读 1 个字节就足以判断「超了」，
-         *     不会因为有人传了一个 2GB 的文件就把 2GB 读进内存。
+         *     file.read(max + 1): 只多读 1 个字节就足以判断 "超了",
+         *     不会因为有人传了一个 2GB 的文件就把 2GB 读进内存.
          */
         post: operations["upload_document_knowledge_bases__kb_id__documents_post"];
         delete?: never;
@@ -127,7 +127,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Document
-         * @description 删除文档（软删除）。只有主人能删；删除后同一个文件可以重新上传。
+         * @description 删除文档 (软删除). 只有主人能删; 删除后同一个文件可以重新上传.
          */
         delete: operations["delete_document_documents__doc_id__delete"];
         options?: never;
@@ -144,11 +144,33 @@ export interface paths {
         };
         /**
          * Get Document Content
-         * @description 文档的文本内容（查看页）。权限和文档列表一样：主人，或公开知识库的登录用户。
+         * @description 文档的文本内容 (文档抽屉). 权限和文档列表一样: 主人, 或公开知识库的登录用户.
          *
-         *     只返回文本，不提供原始文件下载。超过 20 万字符只返回前面部分（truncated=true）。
+         *     只返回文本, 不提供原始文件下载. 超过 20 万字符只返回前面部分 (truncated=true).
          */
         get: operations["get_document_content_documents__doc_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{doc_id}/chunks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document Chunks
+         * @description 文档切出来的块: 父块按顺序排, 子块挂在各自的父块下.
+         *
+         *     只有位置, 不带文字 (文字从 /content 取).
+         */
+        get: operations["get_document_chunks_documents__doc_id__chunks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -168,7 +190,7 @@ export interface paths {
         put?: never;
         /**
          * Retry Document
-         * @description 202 Accepted：请求已接受，但工作还没做完 —— 正好描述「重新入队」。
+         * @description 202 Accepted: 请求已接受, 但工作还没做完 - 正好描述 "重新入队".
          */
         post: operations["retry_document_documents__doc_id__retry_post"];
         delete?: never;
@@ -194,6 +216,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{kb_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List History
+         * @description 问答历史, 最新的在前, 每次一页. 只有主人能看.
+         *
+         *     total 是全部条数: 前端已经拿到的条数小于它, 就说明更早的还有.
+         */
+        get: operations["list_history_knowledge_bases__kb_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/llm-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Llm Settings */
+        get: operations["get_llm_settings_me_llm_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Llm Preference
+         * @description 先用谁的 key, 回答偏好, 模型参数: 只改传了的那几项.
+         */
+        patch: operations["update_llm_preference_me_llm_settings_patch"];
+        trace?: never;
+    };
+    "/me/llm-settings/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Llm Credential */
+        put: operations["save_llm_credential_me_llm_settings_credential_put"];
+        post?: never;
+        /** Delete Llm Credential */
+        delete: operations["delete_llm_credential_me_llm_settings_credential_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage
+         * @description 这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开.
+         */
+        get: operations["get_usage_me_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -203,7 +306,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description 存活检查（liveness）：进程活着、能处理 HTTP 就返回 ok。不碰任何依赖。
+         * @description 存活检查 (liveness): 进程活着, 能处理 HTTP 就返回 ok. 不碰任何依赖.
          */
         get: operations["health_health_get"];
         put?: never;
@@ -223,13 +326,13 @@ export interface paths {
         };
         /**
          * Ready
-         * @description 就绪检查（readiness）：能不能真正干活 —— 这里是「数据库连得上吗」。
+         * @description 就绪检查 (readiness): 能不能真正干活 - 这里是 "数据库连得上吗".
          *
-         *     两种检查回答不同的问题：
-         *       liveness  失败 → 进程卡死了，平台应该**重启**它
-         *       readiness 失败 → 进程没问题但依赖不可用，平台应该**先别把流量切过来**
-         *     Railway 部署新版本时会反复请求这个地址，返回 200 才把流量从旧版本切到新版本。
-         *     所以一个连不上数据库的新版本永远不会上线，旧版本继续服务 —— 这就是零停机部署的前提。
+         *     两种检查回答不同的问题:
+         *       liveness  失败 → 进程卡死了, 平台应该**重启**它
+         *       readiness 失败 → 进程没问题但依赖不可用, 平台应该**先别把流量切过来**
+         *     Railway 部署新版本时会反复请求这个地址, 返回 200 才把流量从旧版本切到新版本.
+         *     所以一个连不上数据库的新版本永远不会上线, 旧版本继续服务 - 这就是零停机部署的前提.
          */
         get: operations["ready_health_ready_get"];
         put?: never;
@@ -244,6 +347,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerPreferences */
+        AnswerPreferences: {
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "en" | "zh";
+            /**
+             * Length
+             * @default balanced
+             * @enum {string}
+             */
+            length: "concise" | "balanced" | "detailed";
+        };
+        /**
+         * AskHistoryItem
+         * @description 一条问答历史 (只有知识库主人能看).
+         *
+         *     stopped 时 answer 是已经生成的部分.
+         */
+        AskHistoryItem: {
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "stopped";
+            /** Model */
+            model: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** AskRequest */
         AskRequest: {
             /** Question */
@@ -255,11 +399,28 @@ export interface components {
             file: string;
         };
         /**
-         * Document
-         * @description 文档的元数据。
+         * ChunkSpan
+         * @description 块在原文里的位置, 不带文字: 前端已经有原文 (/content), 按区间去截就行, 不必再传一遍.
          *
-         *     注意这里**没有**文件内容。原始字节存在 document_blobs 集合里（引用，不是嵌入），
-         *     理由见 repositories/documents.py 顶部的注释。
+         *     注意区间是按 Python 的字符 (Unicode 码点) 算的. JS 字符串按 UTF-16 编码单元计数,
+         *     emoji 这类字符占两个单元 - 前端要先把文本拆成码点数组再截, 不能直接 text.slice.
+         */
+        ChunkSpan: {
+            /** Seq */
+            seq: number;
+            /** Char Start */
+            char_start: number;
+            /** Char End */
+            char_end: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
+         * Document
+         * @description 文档的元数据.
+         *
+         *     注意这里**没有**文件内容. 原始字节存在 document_blobs 集合里 (引用, 不是嵌入),
+         *     理由见 repositories/documents.py 顶部的注释.
          */
         Document: {
             /** Id */
@@ -281,8 +442,7 @@ export interface components {
             status: "pending" | "processing" | "ready" | "failed";
             /** Error */
             error?: string | null;
-            /** Char Count */
-            char_count?: number | null;
+            stats?: components["schemas"]["IndexStats"] | null;
             /**
              * Created At
              * Format: date-time
@@ -296,10 +456,10 @@ export interface components {
         };
         /**
          * DocumentContent
-         * @description 文档的文本内容（查看页用）。
+         * @description 文档的文本内容 (文档抽屉用).
          *
-         *     只返回解码后的文本，不提供原始文件下载。很大的文件只返回前 max_chars 个字符，
-         *     truncated 告诉前端「后面还有」—— 页面渲染几 MB 的文本会卡，而查看通常只需要看个大概。
+         *     只返回解码后的文本, 不提供原始文件下载. 很大的文件只返回前 max_chars 个字符,
+         *     truncated 告诉前端 "后面还有" - 页面渲染几 MB 的文本会卡, 而查看通常只需要看个大概.
          */
         DocumentContent: {
             /** Id */
@@ -314,6 +474,55 @@ export interface components {
             total_chars: number;
             /** Truncated */
             truncated: boolean;
+        };
+        /**
+         * FreeTurns
+         * @description 平台免费额度今天的情况.
+         */
+        FreeTurns: {
+            /** Available */
+            available: boolean;
+            /** Limit */
+            limit: number;
+            /** Used */
+            used: number;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Model */
+            model: string;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Supports Temperature */
+            supports_temperature: boolean;
+        };
+        /**
+         * GenerationSettings
+         * @description 模型参数. None = 用模型的默认值.
+         */
+        GenerationSettings: {
+            /** Temperature */
+            temperature?: number | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+        };
+        /**
+         * IndexStats
+         * @description 索引完成后的统计, 文档 ready 时一起写入; 还没处理完时整个是 null.
+         *
+         *     chars     字符数 (不是字节数)
+         *     parents   切出了几个父块
+         *     chunks    切出了几个子块 - 检索的单位, 所以界面上说的 "块" 指它
+         */
+        IndexStats: {
+            /** Chars */
+            chars: number;
+            /** Parents */
+            parents: number;
+            /** Chunks */
+            chunks: number;
         };
         /** KnowledgeBase */
         KnowledgeBase: {
@@ -359,10 +568,10 @@ export interface components {
         };
         /**
          * KnowledgeBaseUpdate
-         * @description PATCH 的请求体：只传要改的字段，没传的保持原样。
+         * @description PATCH 的请求体: 只传要改的字段, 没传的保持原样.
          *
-         *     三个字段都是可选的 —— 和 KnowledgeBaseCreate 分开定义，
-         *     否则「name 必填」和「PATCH 只改 visibility」就矛盾了。
+         *     三个字段都是可选的 - 和 KnowledgeBaseCreate 分开定义,
+         *     否则 "name 必填" 和 "PATCH 只改 visibility" 就矛盾了.
          */
         KnowledgeBaseUpdate: {
             /** Name */
@@ -371,6 +580,88 @@ export interface components {
             description?: string | null;
             /** Visibility */
             visibility?: ("private" | "public") | null;
+        };
+        /**
+         * LlmCredential
+         * @description 存着的 key 的 "名片": 不含 key 本身, 只有最后 4 位, 用来认出是哪一把.
+         */
+        LlmCredential: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "gemini" | "deepseek" | "qwen" | "openrouter";
+            /** Model */
+            model: string;
+            /** Key Last4 */
+            key_last4: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * LlmCredentialSave
+         * @description 保存自己的 key.
+         *
+         *     api_key 不传 = 沿用已经存着的那把 (只换模型时不用重新粘贴 key);
+         *     换了服务商就必须传新的 - 旧 key 属于别的服务商.
+         */
+        LlmCredentialSave: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "gemini" | "deepseek" | "qwen" | "openrouter";
+            /** Model */
+            model: string;
+            /** Api Key */
+            api_key?: string | null;
+        };
+        /**
+         * LlmPreferenceUpdate
+         * @description 只改传了的那几项. answer / generation 要整组传: 比如把 temperature 改回默认就传 null.
+         */
+        LlmPreferenceUpdate: {
+            /** Prefer Own Key */
+            prefer_own_key?: boolean | null;
+            answer?: components["schemas"]["AnswerPreferences"] | null;
+            generation?: components["schemas"]["GenerationSettings"] | null;
+        };
+        /** LlmProviderInfo */
+        LlmProviderInfo: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "anthropic" | "openai" | "gemini" | "deepseek" | "qwen" | "openrouter";
+            /** Name */
+            name: string;
+            /** Models */
+            models: string[];
+            /** Key Url */
+            key_url: string;
+            /** Supports Temperature */
+            supports_temperature: boolean;
+        };
+        /** LlmSettings */
+        LlmSettings: {
+            /** Providers */
+            providers: components["schemas"]["LlmProviderInfo"][];
+            credential: components["schemas"]["LlmCredential"] | null;
+            /** Prefer Own Key */
+            prefer_own_key: boolean;
+            free_turns: components["schemas"]["FreeTurns"];
+            answer: components["schemas"]["AnswerPreferences"];
+            generation: components["schemas"]["GenerationSettings"];
+        };
+        /** Page[AskHistoryItem] */
+        Page_AskHistoryItem_: {
+            /** Items */
+            items: components["schemas"]["AskHistoryItem"][];
+            /** Total */
+            total: number;
         };
         /** Page[Document] */
         Page_Document_: {
@@ -386,16 +677,197 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[ParentChunkSpan] */
+        Page_ParentChunkSpan_: {
+            /** Items */
+            items: components["schemas"]["ParentChunkSpan"][];
+            /** Total */
+            total: number;
+        };
+        /** ParentChunkSpan */
+        ParentChunkSpan: {
+            /** Seq */
+            seq: number;
+            /** Char Start */
+            char_start: number;
+            /** Char End */
+            char_end: number;
+            /** Tokens */
+            tokens: number;
+            /** Children */
+            children: components["schemas"]["ChunkSpan"][];
+        };
+        /** Resp[DocumentContent] */
+        Resp_DocumentContent_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["DocumentContent"];
+        };
+        /** Resp[Document] */
+        Resp_Document_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Document"];
+        };
+        /** Resp[KnowledgeBase] */
+        Resp_KnowledgeBase_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["KnowledgeBase"];
+        };
+        /** Resp[LlmSettings] */
+        Resp_LlmSettings_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LlmSettings"];
+        };
+        /** Resp[Page[AskHistoryItem]] */
+        Resp_Page_AskHistoryItem__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Page_AskHistoryItem_"];
+        };
+        /** Resp[Page[Document]] */
+        Resp_Page_Document__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Page_Document_"];
+        };
+        /** Resp[Page[KnowledgeBase]] */
+        Resp_Page_KnowledgeBase__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Page_KnowledgeBase_"];
+        };
+        /** Resp[Page[ParentChunkSpan]] */
+        Resp_Page_ParentChunkSpan__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Page_ParentChunkSpan_"];
+        };
+        /** Resp[UsageSummary] */
+        Resp_UsageSummary_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["UsageSummary"];
+        };
+        /** UsageBySource */
+        UsageBySource: {
+            /** Answers */
+            answers: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+        };
         /**
-         * ErrorBody
-         * @description 一个错误。流式问答中途出错时，error 事件的 data 也是这个形状。
-         *
-         *     code      给程序判断（前后端的契约，见 errors.py 的编号规则）
-         *     message   给开发者和日志看，前端不直接展示
-         *     retryable 前端据此决定要不要显示「重试」
-         *     details   给前端拼文案用的结构化参数，比如 {"max_bytes": 4194304}
+         * UsageSummary
+         * @description 这个月 (UTC) 的用量. 只算写完的回答: 中途停止的没有用量记录.
          */
-        ErrorBody: {
+        UsageSummary: {
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            free: components["schemas"]["UsageBySource"];
+            own_key: components["schemas"]["UsageBySource"];
+        };
+        /**
+         * ErrorCode
+         * @enum {integer}
+         */
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401;
+        /**
+         * ErrorResponse
+         * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
+         *     包括 422 校验失败和 500.
+         *
+         *     在路由的 responses= 里声明它, 错误响应才会出现在 OpenAPI 里 -
+         *     不声明的话, 前端生成的类型里根本看不到 "这个接口会返回 404".
+         */
+        ErrorResponse: {
             code: components["schemas"]["ErrorCode"];
             /** Message */
             message: string;
@@ -405,21 +877,11 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             };
-        };
-        /**
-         * ErrorCode
-         * @enum {integer}
-         */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301;
-        /**
-         * ErrorResponse
-         * @description 所有错误响应的响应体：{"error": {...}}，包括 422 校验失败和 500。
-         *
-         *     在路由的 responses= 里声明它，错误响应才会出现在 OpenAPI 里 ——
-         *     不声明的话，前端生成的类型里根本看不到「这个接口会返回 404」。
-         */
-        ErrorResponse: {
-            error: components["schemas"]["ErrorBody"];
+            /**
+             * Data
+             * @default null
+             */
+            data: null;
         };
     };
     responses: never;
@@ -448,7 +910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_KnowledgeBase_"];
+                    "application/json": components["schemas"]["Resp_Page_KnowledgeBase__"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -502,7 +964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeBase"];
+                    "application/json": components["schemas"]["Resp_KnowledgeBase_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -552,7 +1014,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_KnowledgeBase_"];
+                    "application/json": components["schemas"]["Resp_Page_KnowledgeBase__"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -604,7 +1066,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeBase"];
+                    "application/json": components["schemas"]["Resp_KnowledgeBase_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -728,7 +1190,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeBase"];
+                    "application/json": components["schemas"]["Resp_KnowledgeBase_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -789,7 +1251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Document_"];
+                    "application/json": components["schemas"]["Resp_Page_Document__"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -854,7 +1316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Document"];
+                    "application/json": components["schemas"]["Resp_Document_"];
                 };
             };
             /** @description Successful Response */
@@ -863,7 +1325,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Document"];
+                    "application/json": components["schemas"]["Resp_Document_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -942,7 +1404,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Document"];
+                    "application/json": components["schemas"]["Resp_Document_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -1062,7 +1524,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentContent"];
+                    "application/json": components["schemas"]["Resp_DocumentContent_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -1103,6 +1565,67 @@ export interface operations {
             };
         };
     };
+    get_document_chunks_documents__doc_id__chunks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Page_ParentChunkSpan__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     retry_document_documents__doc_id__retry_post: {
         parameters: {
             query?: never;
@@ -1123,7 +1646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Document"];
+                    "application/json": components["schemas"]["Resp_Document_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
@@ -1227,6 +1750,98 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 用户自己的 key / 模型被服务商拒绝了 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 今天的免费额度用完了，用户也没有配置自己的 key */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 拒绝了平台的请求（key 无效、参数错误） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 未配置或暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_history_knowledge_bases__kb_id__history_get: {
+        parameters: {
+            query?: {
+                /** @description 上一页最早那条的 id，取比它更早的 */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Page_AskHistoryItem__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在，或不属于当前用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 请求参数校验失败，details.fields 列出出错的字段 */
             422: {
                 headers: {
@@ -1245,8 +1860,31 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description LLM 拒绝了请求（key 无效、参数错误） */
-            502: {
+        };
+    };
+    get_llm_settings_me_llm_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LlmSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1254,8 +1892,234 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description LLM 未配置或暂时不可用 */
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_llm_preference_me_llm_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmPreferenceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LlmSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_llm_credential_me_llm_settings_credential_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmCredentialSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LlmSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description key / 模型被服务商拒绝，或换了服务商却没给 key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务商暂时不可用，或服务端不能保存 key */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_llm_credential_me_llm_settings_credential_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LlmSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_usage_me_usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_UsageSummary_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

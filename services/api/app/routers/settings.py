@@ -1,0 +1,69 @@
+"""用户设置接口: 自己的模型和 key, 回答偏好, 模型参数, 用量.
+
+key 只进不出: 保存时传明文 (经过 Next.js 服务端转发, 浏览器 → Next.js → FastAPI 全程 HTTPS),
+之后任何接口都只返回最后 4 位.
+"""
+
+from fastapi import APIRouter
+
+from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
+from app.models import (
+    LlmCredentialSave,
+    LlmPreferenceUpdate,
+    LlmSettings,
+    Resp,
+    UsageSummary,
+    error_response_doc,
+    ok,
+)
+from app.services import user_settings as service
+
+router = APIRouter(prefix="/me", tags=["settings"])
+
+
+@router.get("/llm-settings")
+async def get_llm_settings(
+    db: Db, user_id: CurrentUserId, platform: PlatformLlm
+) -> Resp[LlmSettings]:
+    return ok(await service.get(db, platform, user_id))
+
+
+@router.put(
+    "/llm-settings/credential",
+    responses={
+        422: error_response_doc("key / 模型被服务商拒绝，或换了服务商却没给 key"),
+        503: error_response_doc("服务商暂时不可用，或服务端不能保存 key"),
+    },
+)
+async def save_llm_credential(
+    payload: LlmCredentialSave,
+    db: Db,
+    user_id: CurrentUserId,
+    platform: PlatformLlm,
+    factory: UserLlmFactory,
+) -> Resp[LlmSettings]:
+    await service.save_credential(db, factory, user_id, payload)
+    return ok(await service.get(db, platform, user_id))
+
+
+@router.delete("/llm-settings/credential")
+async def delete_llm_credential(
+    db: Db, user_id: CurrentUserId, platform: PlatformLlm
+) -> Resp[LlmSettings]:
+    await service.delete_credential(db, user_id)
+    return ok(await service.get(db, platform, user_id))
+
+
+@router.patch("/llm-settings")
+async def update_llm_preference(
+    payload: LlmPreferenceUpdate, db: Db, user_id: CurrentUserId, platform: PlatformLlm
+) -> Resp[LlmSettings]:
+    """先用谁的 key, 回答偏好, 模型参数: 只改传了的那几项."""
+    await service.update(db, user_id, payload)
+    return ok(await service.get(db, platform, user_id))
+
+
+@router.get("/usage")
+async def get_usage(db: Db, user_id: CurrentUserId) -> Resp[UsageSummary]:
+    """这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开."""
+    return ok(await service.usage(db, user_id))

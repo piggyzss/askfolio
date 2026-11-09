@@ -1,22 +1,26 @@
 import { GlobeIcon, LockIcon } from "./icons";
 import type { Visibility } from "@/lib/api/client";
 
-// 小胶囊标签：中性色，前面可带图标。和 StatusPill 同一套形状（rounded-full + 细边框），但不表示状态。
-// mono：等宽常规字重，用于数字（区块标题旁的数量）
-export function Badge({ icon, mono = false, children }: { icon?: React.ReactNode; mono?: boolean; children: React.ReactNode }) {
+// 小标签, 前面可带图标; 不表示状态 (状态用 StatusPill)
+export function Badge({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs text-graphite ${
-        mono ? "font-mono font-normal" : "font-medium"
-      }`}
-    >
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium text-graphite">
       {icon}
       {children}
     </span>
   );
 }
 
-// 知识库的可见性标签。私有用锁、公开用地球 —— 图标比文字更快被认出来
+// 区块标题旁的数量: 半浅的品牌色底 (不透明, 背景纹理不会透出来) + 品牌色数字, 看得到但不抢标题; tabular-nums 让数字变化时宽度不跳
+export function CountBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--color-brand)_22%,var(--color-surface))] px-2 text-xs leading-none font-medium text-brand tabular-nums">
+      {children}
+    </span>
+  );
+}
+
+// 知识库的可见性标签
 export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
   return visibility === "public" ? (
     <Badge icon={<GlobeIcon />}>Public</Badge>
@@ -25,7 +29,7 @@ export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
   );
 }
 
-// 等宽方角小标签：文件名、文件格式这类「代码一样的短文本」。和圆角胶囊 Badge 区分开
+// 文件名, 文件格式这类 "代码一样的短文本"
 export function Tag({ children }: { children: React.ReactNode }) {
   return <span className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-graphite">{children}</span>;
 }

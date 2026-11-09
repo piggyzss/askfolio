@@ -1,9 +1,9 @@
-"""Day 2 实验：同一个查询，四种索引，用 explain() 看 Mongo 到底干了多少活。
+"""Day 2 实验: 同一个查询, 四种索引, 用 explain() 看 Mongo 到底干了多少活.
 
-运行：cd services/api && uv run python scripts/explain_indexes.py
-用独立的库 askfolio_explain，跑完即删，不碰开发库。
+运行: cd services/api && uv run python scripts/explain_indexes.py
+用独立的库 askfolio_explain, 跑完即删, 不碰开发库.
 
-被测查询就是文档列表页：
+被测查询就是文档列表页:
   find({owner_id, kb_id}).sort({created_at: -1, _id: -1}).limit(20)
 """
 
@@ -27,7 +27,7 @@ INDEXES: dict[str, list[tuple[str, int]] | None] = {
 
 
 def stages(plan: dict[str, Any]) -> list[str]:
-    """把 winningPlan 的嵌套结构拍平成 [LIMIT, FETCH, IXSCAN] 这样的链。"""
+    """把 winningPlan 的嵌套结构拍平成 [LIMIT, FETCH, IXSCAN] 这样的链."""
     out = [plan["stage"]]
     if "inputStage" in plan:
         out += stages(plan["inputStage"])

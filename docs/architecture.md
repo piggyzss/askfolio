@@ -111,11 +111,13 @@ Answerer   上下文 + query → LLM → 回答 + 引用
 ```
 documents       _id, kb_id, owner_id, filename, status, ...
 parent_chunks   _id, doc_id, kb_id, owner_id, seq, text, char_start, char_end
-child_chunks    _id, parent_id, doc_id, kb_id, owner_id, seq, text,
+child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
                 char_start, char_end, embedding[]
 ```
 
 - 向量索引**只建在** `child_chunks.embedding`
+- 块用 `(doc_id, seq)` 定位（自然键，唯一索引），子块用 `(doc_id, parent_seq)` 指向父块：
+  写入时不用先拿父块的 `_id`，重复执行索引任务时按键覆盖，结果仍然只有一份
 - `owner_id` / `kb_id` 冗余到每一层，是为了检索时能在**同一次查询里**完成权限过滤，
   而不是召回之后再过滤（后者会让 top-k 的 k 变得不可控）
 - **引用锚点 = `doc_id` + `char_start`/`char_end`**，即原文中的字符区间。

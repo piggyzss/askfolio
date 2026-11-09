@@ -1,14 +1,14 @@
-"""文档的领域服务：上传 / 列表 / 详情 / 查看内容 / 重试 / 删除。
+"""文档的领域服务: 上传 / 列表 / 详情 / 查看内容 / 重试 / 删除.
 
-权限和知识库是同一套规则（services/knowledge_bases.py）：
-  读（列表、详情、内容）—— 所在知识库可读：主人，或公开知识库的访客
-  写（上传、重试、删除）—— 只有主人
-按 id 取单个文档时同样分成两个函数：_readable_document / _owned_document。
+权限和知识库是同一套规则 (services/knowledge_bases.py):
+  读 (列表, 详情, 内容) - 所在知识库可读: 主人, 或公开知识库的访客
+  写 (上传, 重试, 删除) - 只有主人
+按 id 取单个文档时同样分成两个函数: _readable_document / _owned_document.
 
-为什么 Day 2 开始多出一层 services/？
-  上传要协调四件事：校验知识库归属 → 存原始字节 → 写元数据 + 计数 → 入队索引任务。
-  这些编排逻辑放路由里，路由就不只做 HTTP 了；放某个 repository 里，它就得认识别的集合。
-  所以：repository 只管一个集合怎么存取，service 负责把几个 repository 编排成一个业务动作。
+为什么 Day 2 开始多出一层 services/?
+  上传要协调四件事: 校验知识库归属 → 存原始字节 → 写元数据 + 计数 → 入队索引任务.
+  这些编排逻辑放路由里, 路由就不只做 HTTP 了; 放某个 repository 里, 它就得认识别的集合.
+  所以: repository 负责和数据库打交道, service 负责 编排.
 """
 
 import hashlib
@@ -21,10 +21,11 @@ from app.errors import (
     DocumentNotFoundError,
     DocumentNotRetryableError,
     FileTooLargeError,
-    UnreadableContentError,
     UnsupportedFileTypeError,
 )
-from app.models import Document, DocumentContent
+from app.models import Document, DocumentContent, ParentChunkSpan
+from app.rag.parser import parse
+from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
@@ -32,11 +33,11 @@ from app.services.knowledge_bases import require_owned, require_readable
 
 INDEX_JOB = "index_document"
 
-# 按扩展名决定类型，**不信任**客户端传的 Content-Type —— 那是请求方随便填的
-# PDF或其他更多类型 在 Day 5 接入解析器时再加进来
+# 按扩展名决定类型, **不信任**客户端传的 Content-Type - 那是请求方随便填的
+# PDF 等更多类型在主线完成后再加 (同时在 rag/parser.py 里加对应的解析)
 ALLOWED_TYPES = {".md": "text/markdown", ".txt": "text/plain"}
 
-# 查看页最多显示这么多字符：再多页面会卡，查看也只需要看个大概
+# 文档抽屉最多显示这么多字符: 再多页面会卡, 查看也只需要看个大概
 MAX_VIEW_CHARS = 200_000
 
 
@@ -52,14 +53,14 @@ async def _readable_document(db: Database, user_id: str, doc_id: str) -> Documen
 
 
 async def _owned_document(db: Database, user_id: str, doc_id: str) -> Document:
-    # 文档上冗余了 owner_id（见 repositories/documents.py 顶部），和「知识库归我」等价，少查一次
+    # 文档上冗余了 owner_id (见 repositories/documents.py 顶部), 和 "知识库归我" 等价, 少查一次
     document = await doc_repo.get(db, doc_id)
     if document is None or document.owner_id != user_id:
         raise _not_found(doc_id)
     return document
 
 
-# 核心逻辑：上传
+# 核心逻辑: 上传
 async def upload(
     db: Database,
     owner_id: str,
@@ -69,25 +70,25 @@ async def upload(
     *,
     max_bytes: int,
 ) -> tuple[Document, bool]:
-    """上传一个文档。返回 (文档, 是否新建)。
+    """上传一个文档. 返回 (文档, 是否新建).
 
-    幂等：同一个文件（按内容 hash）重复上传到同一个知识库，返回已有的那条，不新建。
+    幂等: 同一个文件 (按内容 hash) 重复上传到同一个知识库, 返回已有的那条, 不新建.
 
-    写入顺序是刻意的 —— Mongo 单机没有跨集合事务，四次写入不是「要么全成功、要么全不做」，
-    所以要逐个推演「崩在每一步之后，会留下什么」：
-      ① blob     留下一个没人引用的 blob，浪费点空间，无害
-      ② 元数据   文档卡在 pending、没有任务 —— 用户再传一次同一个文件，
-                 走「已存在」分支，那里会补一次 enqueue，自愈
-      ③ 计数 +1  同上，再传一次就能自愈
+    写入顺序是刻意的 - Mongo 单机没有跨集合事务, 四次写入不是 "要么全成功, 要么全不做",
+    所以要逐个推演 "崩在每一步之后, 会留下什么":
+      ① blob     留下一个没人引用的 blob, 浪费点空间, 无害
+      ② 元数据   文档卡在 pending, 没有任务 - 用户再传一次同一个文件,
+                 走 "已存在" 分支, 那里会补一次 enqueue, 自愈
+      ③ 计数 +1  同上, 再传一次就能自愈
       ④ 入队
-    反过来先写元数据后写 blob，崩溃就会留下一个「指向不存在内容」的文档，任务必然失败。
+    反过来先写元数据后写 blob, 崩溃就会留下一个 "指向不存在内容" 的文档, 任务必然失败.
 
-    返回的文档是 status=pending：用户拿到的只是「已收到」，真正的处理在后台 worker 里。
+    返回的文档是 status=pending: 用户拿到的只是 "已收到", 真正的处理在后台 worker 里.
     """
-    # ----------- step1: 知识库存不存在，是不是属于该user -----------
+    # ----------- step1: 知识库存不存在, 是不是属于该user -----------
     await require_owned(db, owner_id, kb_id)
 
-    # ----------- step2: 文件名、类型、大小校验 -----------
+    # ----------- step2: 文件名, 类型, 大小校验 -----------
     name = PurePath(filename).name.strip()[:255]  # 去掉客户端可能带上的路径
     content_type = ALLOWED_TYPES.get(PurePath(name).suffix.lower())
     if not name or content_type is None:
@@ -100,20 +101,20 @@ async def upload(
             f"file exceeds {max_bytes} bytes", details={"max_bytes": max_bytes}
         )
 
-    # ----------- step3: 幂等，同一个文件不重复入库 -----------
-    # 用文件内容算出一个 sha256 指纹（文件名不同但内容相同，也算同一个文件）
+    # ----------- step3: 幂等, 同一个文件不重复入库 -----------
+    # 用文件内容算出一个 sha256 指纹 (文件名不同但内容相同, 也算同一个文件)
     sha256 = hashlib.sha256(data).hexdigest()
 
-    # 先查一次是**优化**（大多数重复上传在这里就返回了，不用写 blob）。
-    # 真正的**保证**是下面 insert 撞唯一索引 —— 两个并发请求可能同时查到「不存在」。
+    # 先查一次是**优化** (大多数重复上传在这里就返回了, 不用写 blob).
+    # 真正的保证是下面 insert 撞唯一索引 - 两个并发请求可能同时查到 "不存在".
     existing = await doc_repo.find_by_hash(db, owner_id, kb_id, sha256)
     if existing is not None:
-        # enqueue 本身也是幂等的：不会产生两个任务，也不会把正在执行的任务重置成排队状态
+        # enqueue 本身也是幂等的: 不会产生两个任务, 也不会把正在执行的任务重置成排队状态
         await job_repo.enqueue(db, INDEX_JOB, existing.id, owner_id)
         return existing, False
 
-    # ----------- step4: 按固定顺序写入（blob → 元数据 → 计数 → 入队） -----------
-    # id 在插入前生成：blob 和文档用同一个 id 关联
+    # ----------- step4: 按固定顺序写入 (blob → 元数据 → 计数 → 入队) -----------
+    # id 在插入前生成: blob 和文档用同一个 id 关联
     doc_id = doc_repo.new_id()
     await doc_repo.save_blob(db, doc_id, owner_id, data)
     try:
@@ -128,38 +129,40 @@ async def upload(
             sha256=sha256,
         )
     except DuplicateKeyError:
-        # 并发上传了同一个文件，另一个请求先插进去了。清掉自己的 blob，返回对方那条。
+        # 并发上传了同一个文件, 另一个请求先插进去了. 清掉自己的 blob, 返回对方那条.
         await doc_repo.delete_blob(db, doc_id)
         winner = await doc_repo.find_by_hash(db, owner_id, kb_id, sha256)
         assert winner is not None
         return winner, False
 
     await kb_repo.increment_document_count(db, kb_id)
+    # 对应 day02 文档流程图第 ⑦ 步 "jobs upsert" - 写入字段: status: "queued", attempts: 0 等
     await job_repo.enqueue(db, INDEX_JOB, document.id, owner_id)
     return document, True
 
 
 async def list_documents(db: Database, user_id: str, kb_id: str) -> list[Document]:
-    # 先确认知识库可读：否则「别人的私有知识库」会返回一个空列表，等于承认了这个 id 存在
+    # 先确认知识库可读: 否则 "别人的私有知识库" 会返回一个空列表, 等于承认了这个 id 存在
     await require_readable(db, user_id, kb_id)
     return await doc_repo.list_by_kb(db, kb_id)
 
 
 async def get_document(db: Database, user_id: str, doc_id: str) -> Document:
-    """前端靠它轮询状态。"""
+    """前端靠它轮询状态."""
     return await _readable_document(db, user_id, doc_id)
 
 
 async def get_document_content(db: Database, user_id: str, doc_id: str) -> DocumentContent:
-    """查看页：和「能看文档列表」是同一条规则。"""
+    """文档抽屉: 和 "能看文档列表" 是同一条规则.
+
+    文本用的是和索引任务同一个 parse: 页面上看到的, 就是被切分, 被检索的那份文本.
+    解析失败抛 UnreadableContentError (422).
+    """
     document = await _readable_document(db, user_id, doc_id)
     data = await doc_repo.load_blob(db, doc_id)
     if data is None:
         raise _not_found(doc_id)
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError as e:
-        raise UnreadableContentError("This file isn't UTF-8 text, so it can't be shown.") from e
+    text = parse(data)
     return DocumentContent(
         id=document.id,
         filename=document.filename,
@@ -170,29 +173,47 @@ async def get_document_content(db: Database, user_id: str, doc_id: str) -> Docum
     )
 
 
+async def get_document_chunks(db: Database, user_id: str, doc_id: str) -> list[ParentChunkSpan]:
+    """每个块在原文里的位置 (调试, 以后的引用溯源用; 前端目前不展示). 还没处理完的文档返回空列表."""
+    await _readable_document(db, user_id, doc_id)
+    return await chunk_repo.list_spans(db, doc_id)
+
+
 async def retry_document(db: Database, owner_id: str, doc_id: str) -> Document:
-    """把失败的文档重新入队。只有 failed 状态能重试，其他状态 409。"""
+    """把失败的文档重新入队. 只有 failed 状态能重试, 其他状态 409.
+
+    顺序是刻意的: 先把文档改成 pending, 再把任务放回队列.
+    反过来的话, 任务一入队 worker 就可能领走, 先写 processing 甚至 ready,
+    之后的 "改成 pending" 会把它盖掉, 文档就永远停在 pending.
+    先改文档用条件更新 (只有 failed 才改), 并发点两次重试只有一次成功.
+    worker 总是先把任务标成 failed, 再把文档标成 failed (worker._give_up),
+    所以文档是 failed 时, 任务一定已经是 failed, 下面的 requeue 一定成功.
+    """
     document = await _owned_document(db, owner_id, doc_id)
-    if document.status != "failed" or not await job_repo.requeue_failed(db, doc_id):
+    if not await doc_repo.set_status(db, doc_id, "pending", only_if="failed"):
         raise DocumentNotRetryableError(
             f"document is {document.status}, only failed documents can be retried",
             details={"status": document.status},
         )
-    await doc_repo.set_status(db, doc_id, "pending")
+    await job_repo.requeue_failed(db, doc_id)
     return await _owned_document(db, owner_id, doc_id)
 
 
 async def delete_document(db: Database, owner_id: str, doc_id: str) -> None:
-    """软删除。三个集合 + 一个计数，没有事务，所以想清楚「中途崩了会留下什么」：
-      ① 元数据   先删它：从这一刻起用户就看不到这个文档了，也能重新上传同一个文件
-      ② 原始文件 崩在这之前：blob 留着，没人能引用到，到期也不会被 TTL 清掉 —— 只浪费空间
-      ③ 任务     崩在这之前：worker 可能还会处理一次已删除的文档，结果写到看不见的记录上，无害
-      ④ 计数 -1  崩在这之前：知识库卡片上的数字多 1，不影响任何功能
-    正在处理中的文档也能删：worker 领任务时会跳过已删除的任务（jobs.claim）。
+    """软删除. 几个集合 + 一个计数, 没有事务, 所以想清楚 "中途崩了会留下什么":
+      ① 元数据   先删它: 从这一刻起用户就看不到这个文档了, 也能重新上传同一个文件
+      ② 原始文件 崩在这之前: blob 留着, 没人能引用到, 到期也不会被 TTL 清掉 - 只浪费空间
+      ③ 任务     崩在这之前: worker 可能还会处理一次已删除的文档, 结果写到看不见的记录上, 无害
+      ④ 切块     硬删 (派生数据, 见 repositories/chunks.py). 崩在这之前: 块留着
+      ⑤ 计数 -1  崩在这之前: 知识库卡片上的数字多 1, 不影响任何功能
+    正在处理中的文档也能删: worker 领任务时会跳过已删除的任务 (jobs.claim).
+    但一个**已经在跑**的索引任务, 可能在 ④ 之后才把块写进去. 所以 ④ 只是尽力清理,
+    "检索不到已删除文档的块" 最终要由 Day 6 的检索来保证: 只在活着的文档里搜.
     """
     document = await _owned_document(db, owner_id, doc_id)
     if not await doc_repo.soft_delete(db, owner_id, doc_id):
-        return  # 并发删除：另一个请求已经删掉了，结果一样
+        return  # 并发删除: 另一个请求已经删掉了, 结果一样
     await doc_repo.soft_delete_blobs(db, [doc_id])
     await job_repo.soft_delete_by_docs(db, [doc_id])
+    await chunk_repo.delete_by_docs(db, [doc_id])
     await kb_repo.increment_document_count(db, document.kb_id, -1)

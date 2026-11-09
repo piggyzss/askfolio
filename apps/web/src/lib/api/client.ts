@@ -1,22 +1,22 @@
 /**
- * 后端 API 客户端。
+ * 后端 API 客户端.
  *
- * 这个文件只在**服务端**运行（Server Components 和 Server Actions 里调用）。
- * 所以它可以安全地读 process.env.ASKFOLIO_API_URL 这种不带 NEXT_PUBLIC_ 前缀的变量，
- * 以后换成真鉴权时也可以在这里读 httpOnly cookie —— 浏览器永远看不到这些。
+ * 这个文件只在**服务端**运行 (Server Components 和 Server Actions 里调用).
+ * 所以它可以安全地读 process.env.ASKFOLIO_API_URL 这种不带 NEXT_PUBLIC_ 前缀的变量,
+ * 以后换成真鉴权时也可以在这里读 httpOnly cookie - 浏览器永远看不到这些.
  *
- * Day 2 起，类型不再手写，而是从后端的 OpenAPI 规范生成：
+ * Day 2 起, 类型不再手写, 而是从后端的 OpenAPI 规范生成:
  *
  *   FastAPI 的 Pydantic 模型 + 路由
- *     → pnpm gen:api（services/api/scripts/export_openapi.py 导出 lib/openapi.json）
- *     → openapi-typescript 生成 lib/api-types.ts（不要手改）
- *     → 本文件用 openapi-fetch 发请求，URL、参数、请求体、响应体全部有类型检查
+ *     → pnpm gen:api (services/api/scripts/export_openapi.py 导出 lib/openapi.json)
+ *     → openapi-typescript 生成 lib/api-types.ts (不要手改)
+ *     → 本文件用 openapi-fetch 发请求, URL, 参数, 请求体, 响应体全部有类型检查
  *
- * 契约只有一份来源：后端改了字段名，重新 gen:api 后这里会**编译失败**，
- * 而不是等到运行时在页面上炸出 undefined。
- * （手写版本时期就已经漂移了一次：手写的 Document 类型漏掉了 owner_id。）
+ * 契约只有一份来源: 后端改了字段名, 重新 gen:api 后这里会**编译失败**,
+ * 而不是等到运行时在页面上炸出 undefined.
+ * (手写版本时期就已经漂移了一次: 手写的 Document 类型漏掉了 owner_id.)
  *
- * 这个文件现在只剩三件事：认证头（从登录会话取用户 id）、把错误变成 ApiError、给页面一组好用的函数名。
+ * 这个文件现在只剩三件事: 认证头 (从登录会话取用户 id), 把错误变成 ApiError, 给页面一组好用的函数名.
  */
 
 import createClient from "openapi-fetch";
@@ -26,9 +26,9 @@ import { ApiError, ErrorCode, toErrorBody } from "./errors";
 
 const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
-// 服务间密钥（Day 3）。线上 FastAPI 只接受带这个头的请求，见 services/api/app/deps.py。
-// 和 ASKFOLIO_API_URL 一样没有 NEXT_PUBLIC_ 前缀：它只存在于 Next.js 服务端，浏览器永远拿不到。
-// 本地不设，后端也不检查。
+// 服务间密钥 (Day 3). 线上 FastAPI 只接受带这个头的请求, 见 services/api/app/deps.py.
+// 和 ASKFOLIO_API_URL 一样没有 NEXT_PUBLIC_ 前缀: 它只存在于 Next.js 服务端, 浏览器永远拿不到.
+// 本地不设, 后端也不检查.
 const INTERNAL_API_KEY = process.env.ASKFOLIO_INTERNAL_API_KEY;
 
 const client = createClient<paths>({
@@ -37,13 +37,13 @@ const client = createClient<paths>({
 });
 
 /**
- * 每个请求发出前，从登录会话里取当前用户 id，放进 X-User-Id。
+ * 每个请求发出前, 从登录会话里取当前用户 id, 放进 X-User-Id.
  *
- * 以前这里是写死的 demo-user（认证的替身）。FastAPI 那边完全没改：它照旧按 X-User-Id 隔离数据，
- * 只是这个值现在是真实登录用户的 id（"github:12345" 这种）。
+ * 以前这里是写死的 demo-user (认证的替身). FastAPI 那边完全没改: 它照旧按 X-User-Id 隔离数据,
+ * 只是这个值现在是真实登录用户的 id ("github:12345" 这种).
  *
- * 没有会话就直接抛 401，**不发请求** —— 宁可报错，也不能带着空的或别人的 id 去后端。
- * middleware 已经挡掉了未登录的请求，这里是第二道防线。
+ * 没有会话就直接抛 401, **不发请求** - 宁可报错, 也不能带着空的或别人的 id 去后端.
+ * middleware 已经挡掉了未登录的请求, 这里是第二道防线.
  */
 client.use({
   async onRequest({ request }) {
@@ -56,63 +56,74 @@ client.use({
   },
 });
 
-// 对外的类型直接取自生成的 schema，页面代码不需要知道 api-types.ts 的存在
+// 对外的类型直接取自生成的 schema, 页面代码不需要知道 api-types.ts 的存在
 export type KnowledgeBase = components["schemas"]["KnowledgeBase"];
 export type Document = components["schemas"]["Document"];
 export type DocumentStatus = Document["status"];
 export type Visibility = KnowledgeBase["visibility"];
+export type LlmSettings = components["schemas"]["LlmSettings"];
+export type AnswerPreferences = components["schemas"]["AnswerPreferences"];
+export type GenerationSettings = components["schemas"]["GenerationSettings"];
+export type UsageSummary = components["schemas"]["UsageSummary"];
+export type AskHistoryItem = components["schemas"]["AskHistoryItem"];
+type LlmCredentialInput = components["schemas"]["LlmCredentialSave"];
 type KnowledgeBaseInput = components["schemas"]["KnowledgeBaseCreate"];
 type KnowledgeBasePatch = components["schemas"]["KnowledgeBaseUpdate"];
 
 /**
- * openapi-fetch 不抛异常，而是返回 { data, error, response }：
- * 4xx/5xx 时 error 有值、data 是 undefined。
+ * openapi-fetch 不抛异常, 而是返回 { data, error, response }:
+ * 4xx/5xx 时 error 有值, data 是 undefined.
  *
- * 这和原生 fetch 是同一个道理 —— HTTP 500 不会 reject，只有网络层失败才抛 ——
- * 区别是现在类型系统会逼你处理 error：不检查就拿 data，类型是 `T | undefined`，编译不过。
- * 这里统一检查一次，把它变成 ApiError 抛出，调用方拿到的就是确定的 T。
+ * 这和原生 fetch 是同一个道理 - HTTP 500 不会 reject, 只有网络层失败才抛 -
+ * 区别是现在类型系统会逼你处理 error: 不检查就拿 data, 类型是 `T | undefined`, 编译不过.
+ * 这里统一检查一次, 把它变成 ApiError 抛出.
+ *
+ * 成功响应都包在外壳里 ({code: 0, message: "ok", data}, 见后端 models.py 的 Resp):
+ * 外壳只在这里拆掉, 页面和组件拿到的直接是资源本身 (T), 不知道外壳的存在.
  */
-function unwrap<T>(
-  result: { data?: T; error?: unknown; response: Response },
-  action: string,
-): T {
+function unwrap<T>(result: { data?: { data: T }; error?: unknown; response: Response }, action: string): T {
+  return checked(result, action).data;
+}
+
+/** 只检查成功与否, 不拆外壳: 流式问答的响应体是 SSE 流, 不是 JSON 外壳. */
+function checked<T>(result: { data?: T; error?: unknown; response: Response }, action: string): T {
   const { data, error, response } = result;
   if (error !== undefined || data === undefined) throw toApiError(error, response, action);
   return data;
 }
 
-/** 没有响应体的接口（204 No Content）：只检查成功与否。 */
+/** 没有响应体的接口 (204 No Content): 只检查成功与否. */
 function unwrapEmpty(result: { error?: unknown; response: Response }, action: string): void {
   if (!result.response.ok) throw toApiError(result.error, result.response, action);
 }
 
-/** message 前面加上是哪个操作，只为了日志好读；给用户看的文案由 errors.ts 按 code 决定。 */
+/** message 前面加上是哪个操作, 只为了日志好读; 给用户看的文案由 errors.ts 按 code 决定. */
 function toApiError(error: unknown, response: Response, action: string): ApiError {
   const body = toErrorBody(error, response.status);
   return new ApiError(response.status, { ...body, message: `${action} failed: ${body.message}` });
 }
 
 /**
- * 拉取当前用户的知识库列表。
+ * 拉取当前用户的知识库列表.
  *
- * cache: "no-store" 表示每次请求都真去后端取。Next.js 15 的 fetch 默认就不缓存，
- * 但显式写出来更清楚。D9 讲缓存层次时会回来改这里，看不同策略下页面行为怎么变。
+ * cache: "no-store" 表示每次请求都真去后端取. Next.js 15 的 fetch 默认就不缓存,
+ * 但显式写出来更清楚. D9 讲缓存层次时会回来改这里, 看不同策略下页面行为怎么变.
  */
 export async function listKnowledgeBases() {
   return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading knowledge bases");
 }
 
-/** 别人公开的知识库（首页「公开知识库」列表）。 */
+/** 别人公开的知识库 (首页 "公开知识库" 列表). */
 export async function listPublicKnowledgeBases() {
   return unwrap(await client.GET("/knowledge-bases/public", { cache: "no-store" }), "Loading public knowledge bases");
 }
 
-/** 创建知识库。被 Server Action 调用。 */
+/** 创建知识库. 被 Server Action 调用. */
 export async function createKnowledgeBase(input: KnowledgeBaseInput) {
   return unwrap(await client.POST("/knowledge-bases", { body: input }), "Creating knowledge base");
 }
 
-/** 修改名称 / 描述 / 可见性。只传要改的字段。 */
+/** 修改名称 / 描述 / 可见性. 只传要改的字段. */
 export async function updateKnowledgeBase(id: string, patch: KnowledgeBasePatch) {
   return unwrap(
     await client.PATCH("/knowledge-bases/{kb_id}", { params: { path: { kb_id: id } }, body: patch }),
@@ -120,7 +131,7 @@ export async function updateKnowledgeBase(id: string, patch: KnowledgeBasePatch)
   );
 }
 
-/** 删除（软删除）。 */
+/** 删除 (软删除). */
 export async function deleteKnowledgeBase(id: string) {
   unwrapEmpty(await client.DELETE("/knowledge-bases/{kb_id}", { params: { path: { kb_id: id } } }), "Deleting knowledge base");
 }
@@ -150,14 +161,14 @@ export async function listDocuments(kbId: string) {
 }
 
 /**
- * 上传文档。返回 created=false 表示同一文件已上传过（后端返回 200 而不是 201）。
+ * 上传文档. 返回 created=false 表示同一文件已上传过 (后端返回 200 而不是 201).
  *
- * 生成器在这里有一个已知的不完美：OpenAPI 用 `type: string, format: binary` 描述文件，
- * openapi-typescript 把它映射成 TS 的 string，而我们手里是 File。所以 body 处要做一次断言，
- * 再用 bodySerializer 把它装进 FormData。
+ * 生成器在这里有一个已知的不完美: OpenAPI 用 `type: string, format: binary` 描述文件,
+ * openapi-typescript 把它映射成 TS 的 string, 而我们手里是 File. 所以 body 处要做一次断言,
+ * 再用 bodySerializer 把它装进 FormData.
  *
- * 传 FormData 时不能手写 Content-Type —— multipart 需要 boundary=...，
- * 只有 fetch 自己生成才带得上（openapi-fetch 看到 FormData 会自动去掉默认的 JSON 头）。
+ * 传 FormData 时不能手写 Content-Type - multipart 需要 boundary=...,
+ * 只有 fetch 自己生成才带得上 (openapi-fetch 看到 FormData 会自动去掉默认的 JSON 头).
  */
 export async function uploadDocument(kbId: string, file: File) {
   const result = await client.POST("/knowledge-bases/{kb_id}/documents", {
@@ -181,20 +192,20 @@ export async function retryDocument(docId: string) {
 }
 
 /**
- * 流式问答（Day 4）。返回 FastAPI 的 SSE 响应体，原样交给 route handler 转发给浏览器。
+ * 流式问答 (Day 4). 返回 FastAPI 的 SSE 响应体, 原样交给 route handler 转发给浏览器.
  *
- * parseAs: "stream"：openapi-fetch 不去解析响应体，直接把 ReadableStream 交给我们 ——
- * 默认它会 await response.json()，那样就得等整个回答生成完，流式就没了。
- * URL、路径参数、请求体照样有类型检查。
+ * parseAs: "stream": openapi-fetch 不去解析响应体, 直接把 ReadableStream 交给我们 -
+ * 默认它会 await response.json(), 那样就得等整个回答生成完, 流式就没了.
+ * URL, 路径参数, 请求体照样有类型检查.
  *
- * signal：浏览器断开（关页面、点 Stop）时，route handler 会把这个信号 abort，
- * fetch 随之断开和 FastAPI 的连接 → FastAPI 取消生成器 → 关掉和 Anthropic 的连接。
- * 少了这一环，用户走了，模型还在后台一直生成、一直计费。
+ * signal: 浏览器断开 (关页面, 点 Stop) 时, route handler 会把这个信号 abort,
+ * fetch 随之断开和 FastAPI 的连接 → FastAPI 取消生成器 → 关掉和 Anthropic 的连接.
+ * 少了这一环, 用户走了, 模型还在后台一直生成, 一直计费.
  *
- * 错误（404/422/502/503）是在流开始之前返回的普通 JSON，unwrap 照常处理。
+ * 错误 (404/422/502/503) 是在流开始之前返回的普通 JSON, unwrap 照常处理.
  */
 export async function askStream(kbId: string, question: string, signal: AbortSignal) {
-  return unwrap(
+  return checked(
     await client.POST("/knowledge-bases/{kb_id}/ask", {
       params: { path: { kb_id: kbId } },
       body: { question },
@@ -205,18 +216,48 @@ export async function askStream(kbId: string, question: string, signal: AbortSig
   );
 }
 
-/** 单个文档的元数据（查看页的标题、状态）。 */
-export async function getDocument(docId: string) {
+/**
+ * 问答历史, 最新的在前, 每次一页 (只有主人能看).
+ * before: 上一页最早那条的 id, 取比它更早的; total 是全部条数, 用来判断上面还有没有.
+ */
+export async function listAskHistory(kbId: string, before?: string) {
   return unwrap(
-    await client.GET("/documents/{doc_id}", { params: { path: { doc_id: docId } }, cache: "no-store" }),
-    "Loading document",
+    await client.GET("/knowledge-bases/{kb_id}/history", {
+      params: { path: { kb_id: kbId }, query: { before } },
+      cache: "no-store",
+    }),
+    "Loading history",
   );
 }
 
-/** 文档的文本内容（查看页）。超过 20 万字符只返回前面部分，truncated=true。 */
+/** 文档的文本内容 (文档抽屉). 超过 20 万字符只返回前面部分, truncated=true. */
 export async function getDocumentContent(docId: string) {
   return unwrap(
     await client.GET("/documents/{doc_id}/content", { params: { path: { doc_id: docId } }, cache: "no-store" }),
     "Loading document content",
   );
+}
+
+/** 当前用户的模型设置: 可选的服务商, 存着的 key (只有后 4 位), 今天的免费额度. */
+export async function getLlmSettings() {
+  return unwrap(await client.GET("/me/llm-settings", { cache: "no-store" }), "Loading settings");
+}
+
+/** 保存自己的 key / 模型. 后端会先用它请求一次, 通过了才存. api_key 不传 = 沿用已存的. */
+export async function saveLlmCredential(input: LlmCredentialInput) {
+  return unwrap(await client.PUT("/me/llm-settings/credential", { body: input }), "Saving API key");
+}
+
+export async function deleteLlmCredential() {
+  return unwrap(await client.DELETE("/me/llm-settings/credential"), "Removing API key");
+}
+
+/** 改设置里的几项: 先用谁的 key, 回答偏好, 模型参数. 只改传了的那几项 */
+export async function updateLlmPreference(patch: components["schemas"]["LlmPreferenceUpdate"]) {
+  return unwrap(await client.PATCH("/me/llm-settings", { body: patch }), "Updating settings");
+}
+
+/** 这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开 */
+export async function getUsage() {
+  return unwrap(await client.GET("/me/usage", { cache: "no-store" }), "Loading usage");
 }

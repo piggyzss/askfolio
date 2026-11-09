@@ -8,17 +8,23 @@
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json && uv run python -m scripts.export_error_codes > ../../apps/web/src/lib/api/error-codes.ts && cd ../../apps/web && openapi-typescript src/lib/api/openapi.json -o src/lib/api/api-types.ts"
+    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json && uv run python -m scripts.export_error_codes > ../../apps/web/src/lib/api/error-codes.ts && cd ../../apps/web && openapi-typescript src/lib/api/openapi.json -o src/lib/api/api-types.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "next": "^15.5.0",
     "next-auth": "5.0.0-beta.32",
     "openapi-fetch": "^0.17.0",
+    "prism-react-renderer": "^2.4.1",
+    "prismjs": "^1.30.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.65.0",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "^22",
     "@types/react": "^19",

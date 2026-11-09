@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * 弹出提示：浮在页面右下角（手机上是底部居中），几秒后自动消失，不占版面、不挤动布局。
- * 用于「需要让用户知道，但不值得在页面上留一块位置」的结果：上传失败、文件重复……
+ * 弹出提示: 几秒后自动消失, 不占版面, 不挤动布局.
+ * 用于 "需要让用户知道, 但不值得在页面上留一块位置" 的结果: 上传失败, 文件重复...
  *
- * 不做全局的 Toast 管理器：现在只有上传一处用到，组件自己持有状态就够了。
- * id 变化时（同一条提示再出现一次）重新显示、重新计时。
+ * 不做全局的 Toast 管理器: 现在只有上传一处用到, 组件自己持有状态就够了.
+ * id 变化时 (同一条提示再出现一次) 重新显示, 重新计时.
  */
 
 import { useEffect, useState } from "react";
@@ -39,11 +39,11 @@ export function Toast({
 
   if (!message || !visible) return null;
   return (
-    // role="status" + aria-live：屏幕阅读器会读出来，但不打断用户
+    // role="status" + aria-live: 屏幕阅读器会读出来, 但不打断用户
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm animate-rise items-start gap-3 rounded-xl border border-line bg-surface py-3 pr-2 pl-4 text-sm text-ink shadow-composer-focus md:inset-x-auto md:right-6 md:bottom-6"
+      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm animate-rise items-start gap-3 rounded-2xl border border-line bg-surface py-3 pr-2 pl-4 text-sm text-ink shadow-composer-focus md:inset-x-auto md:right-6 md:bottom-6"
     >
       <span className={`mt-1.5 size-2 shrink-0 rounded-full ${TONES[tone]}`} />
       <p className="min-w-0 flex-1 leading-relaxed">{message}</p>

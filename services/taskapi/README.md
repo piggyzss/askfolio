@@ -39,4 +39,4 @@ uv run mypy          # 类型检查（strict）
 uv run pytest -q && uv run ruff check . && uv run mypy
 ```
 
-三条全绿，并且你能口头回答 `docs/learning/day01.md` 里的自测三问。
+三条全绿，并且你能口头回答 `docs/log/day01.md` 里的自测三问。

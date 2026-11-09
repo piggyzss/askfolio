@@ -37,7 +37,7 @@
    ①  表单提交 <form action={createKnowledgeBaseAction}>
         ── 第 1 次 HTTP：浏览器 → Next.js
            POST 到当前页面 /，请求头带 Next-Action（标识要执行哪个 action） - 见 Q&A-2
-   ②  serverAction - Next.js 服务端执行 createKnowledgeBaseAction          actions.ts
+   ②  serverAction - Next.js 服务端执行 createKnowledgeBaseAction
         读出表单里的 name，调用 createKnowledgeBase(name, "")
                 │  同一进程内的普通函数调用
                 ▼

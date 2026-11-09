@@ -1,23 +1,23 @@
-"""错误码和领域异常。
+"""错误码和领域异常.
 
-错误码是前后端之间的契约：前端只按 code 判断发生了什么、显示什么文案，
-不解析 message（message 是写给开发者和日志看的英文）。
+错误码是前后端之间的契约: 前端只按 code 判断发生了什么, 显示什么文案,
+不解析 message (message 是写给开发者和日志看的英文).
 
-编号规则：7 位 = HTTP 状态码（3 位）+ 模块（2 位）+ 模块内序号（2 位）
-  模块：00 通用  01 知识库  02 文档  03 问答
-  例：4090102 = 409 冲突 · 01 知识库 · 第 2 个
+编号规则: 7 位 = HTTP 状态码 (3 位) + 模块 (2 位) + 模块内序号 (2 位)
+  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置
+  例: 4090102 = 409 冲突 · 01 知识库 · 第 2 个
 
-  - 模块按后端的业务对象分，不按页面分：同一个「知识库不存在」会出现在详情页、上传、提问里，
-    它只能有一个编号；页面会改版，业务对象不会。
-  - **已发布的编号不改、不复用**。废弃的编号空着 —— 否则旧日志里的号和新代码里的号意思不一样。
-  - HTTP 状态码由编号本身决定（code.http_status），不再另外维护一张对照表。
-    代价是领域层不再完全不知道 HTTP：领域异常带的错误码里含着状态码。
-    换来的是「错误码和状态码不可能对不上」，对一个只有 HTTP 一种入口的服务来说值得。
+  - 模块按后端的业务对象分, 不按页面分: 同一个 "知识库不存在" 会出现在详情页, 上传, 提问里,
+    它只能有一个编号; 页面会改版, 业务对象不会.
+  - **已发布的编号不改, 不复用**. 废弃的编号空着 - 否则旧日志里的号和新代码里的号意思不一样.
+  - HTTP 状态码由编号本身决定 (code.http_status), 不再另外维护一张对照表.
+    代价是领域层不再完全不知道 HTTP: 领域异常带的错误码里含着状态码.
+    换来的是 "错误码和状态码不可能对不上", 对一个只有 HTTP 一种入口的服务来说值得.
 
-新增一个错误码之后要跑 `pnpm gen:api`，前端的 ErrorCode 和文案表会因为缺这一项而编译失败。
+新增一个错误码之后要跑 `pnpm gen:api`, 前端的 ErrorCode 和文案表会因为缺这一项而编译失败.
 
-领域异常仍然只描述「发生了什么」，不构造 HTTP 响应。
-同一个 service 函数被后台任务、CLI 脚本调用时，抛出来的仍然是有意义的异常。
+领域异常仍然只描述 "发生了什么", 不构造 HTTP 响应.
+同一个 service 函数被后台任务, CLI 脚本调用时, 抛出来的仍然是有意义的异常.
 """
 
 from collections.abc import Mapping
@@ -25,7 +25,7 @@ from enum import IntEnum, unique
 from typing import ClassVar
 
 
-# @unique：IntEnum 遇到重复的数字不会报错，而是把后一个悄悄变成前一个的别名
+# @unique: IntEnum 遇到重复的数字不会报错, 而是把后一个悄悄变成前一个的别名
 @unique
 class ErrorCode(IntEnum):
     # 00 通用
@@ -48,6 +48,11 @@ class ErrorCode(IntEnum):
     LLM_NOT_CONFIGURED = 5030301
     LLM_UNAVAILABLE = 5030302
     LLM_REQUEST_REJECTED = 5020301
+    FREE_TURNS_EXHAUSTED = 4290301
+    USER_LLM_REJECTED = 4220301
+    # 04 设置
+    CREDENTIALS_NOT_CONFIGURED = 5030401
+    API_KEY_REQUIRED = 4220401
 
     @property
     def http_status(self) -> int:
@@ -55,11 +60,11 @@ class ErrorCode(IntEnum):
 
 
 class DomainError(Exception):
-    """所有领域异常的基类。
+    """所有领域异常的基类.
 
-    子类用类属性声明 code 和 retryable；details 放给前端拼文案用的结构化参数
-    （比如文件大小上限），不要把它们拼进 message 再让前端去解析。
-    没声明 code 的子类按 INTERNAL_ERROR 处理：宁可报 500，也不要假装是用户的错。
+    子类用类属性声明 code 和 retryable; details 放给前端拼文案用的结构化参数
+    (比如文件大小上限), 不要把它们拼进 message 再让前端去解析.
+    没声明 code 的子类按 INTERNAL_ERROR 处理: 宁可报 500, 也不要假装是用户的错.
     """
 
     code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
@@ -80,15 +85,15 @@ class DomainError(Exception):
 
 
 class UnauthorizedError(DomainError):
-    """缺少用户身份，或服务间密钥不对。"""
+    """缺少用户身份, 或服务间密钥不对."""
 
     code = ErrorCode.UNAUTHORIZED
 
 
 class NotFoundError(DomainError):
-    """资源不存在，**或者存在但不属于当前用户**。
+    """资源不存在, **或者存在但不属于当前用户**.
 
-    两种情况故意不区分：返回 403 等于告诉攻击者「这个 id 是真的，只是你没权限」。
+    两种情况故意不区分: 返回 403 等于告诉攻击者 "这个 id 是真的, 只是你没权限".
     """
 
 
@@ -101,27 +106,27 @@ class DocumentNotFoundError(NotFoundError):
 
 
 class ConflictError(DomainError):
-    """资源当前状态不允许这个操作。"""
+    """资源当前状态不允许这个操作."""
 
 
 class KnowledgeBaseEmptyError(ConflictError):
-    """知识库里一份文档都没有，没有可以回答的内容。"""
+    """知识库里一份文档都没有, 没有可以回答的内容."""
 
     code = ErrorCode.KB_HAS_NO_DOCUMENTS
 
 
 class KnowledgeBaseNotReadyError(ConflictError):
-    """有文档，但还没有一份处理完成。
+    """有文档, 但还没有一份处理完成.
 
-    details 带上各状态的文档数，前端据此区分「稍等一下」和「全部失败了，去重试」。
-    只有还在处理中的情况才值得重试。
+    details 带上各状态的文档数, 前端据此区分 "稍等一下" 和 "全部失败了, 去重试".
+    只有还在处理中的情况才值得重试.
     """
 
     code = ErrorCode.KB_NOT_READY
 
 
 class DocumentNotRetryableError(ConflictError):
-    """只有 failed 的文档能重试（比如对一个还在跑的任务点「重试」）。"""
+    """只有 failed 的文档能重试 (比如对一个还在跑的任务点 "重试")."""
 
     code = ErrorCode.DOCUMENT_NOT_RETRYABLE
 
@@ -135,38 +140,38 @@ class FileTooLargeError(DomainError):
 
 
 class UnreadableContentError(DomainError):
-    """文件内容无法按文本显示（比如不是 UTF-8），查看页打不开它。"""
+    """文件内容无法按文本显示 (比如不是 UTF-8), 查看页打不开它."""
 
     code = ErrorCode.DOCUMENT_UNREADABLE
 
 
 class PermanentJobError(DomainError):
-    """任务失败，而且**重试也不会好**（文件损坏、编码不对、原始数据丢失）。
+    """任务失败, 而且**重试也不会好** (文件损坏, 编码不对, 原始数据丢失).
 
-    worker 看到它就直接进 failed，不浪费重试次数。
-    其他异常（网络抖动、数据库超时）默认当作可重试。
-    这个区分很重要：把所有错误都重试，坏文件会占着 worker 白跑 N 次；
-    把所有错误都不重试，一次网络抖动就要用户手动点重试。
+    worker 看到它就直接进 failed, 不浪费重试次数.
+    其他异常 (网络抖动, 数据库超时) 默认当作可重试.
+    这个区分很重要: 把所有错误都重试, 坏文件会占着 worker 白跑 N 次;
+    把所有错误都不重试, 一次网络抖动就要用户手动点重试.
 
-    它只在后台任务里出现，不会变成 HTTP 响应，所以没有自己的错误码。
+    它只在后台任务里出现, 不会变成 HTTP 响应, 所以没有自己的错误码.
     """
 
 
 class LLMError(DomainError):
-    """LLM 网关的异常基类。网关把 SDK 的各种异常都翻译成下面三种之一。"""
+    """LLM 网关的异常基类. 网关把 SDK 的各种异常都翻译成下面三种之一."""
 
 
 class LLMNotConfiguredError(LLMError):
-    """没有配置 API key。部署问题，不是用户的问题，等多久都不会好。"""
+    """没有配置 API key. 部署问题, 不是用户的问题, 等多久都不会好."""
 
     code = ErrorCode.LLM_NOT_CONFIGURED
 
 
 class LLMUnavailableError(LLMError):
-    """暂时不可用：超时、网络断开、限流（429）、服务端 5xx / 过载。
+    """暂时不可用: 超时, 网络断开, 限流 (429), 服务端 5xx / 过载.
 
-    SDK 已经自动重试过了（max_retries），走到这里说明重试也没救回来。
-    但过一会儿再试可能就好了，所以 retryable。
+    SDK 已经自动重试过了 (max_retries), 走到这里说明重试也没救回来.
+    但过一会儿再试可能就好了, 所以 retryable.
     """
 
     code = ErrorCode.LLM_UNAVAILABLE
@@ -174,9 +179,53 @@ class LLMUnavailableError(LLMError):
 
 
 class LLMRequestError(LLMError):
-    """请求本身被拒：key 无效（401）、参数错误（400）、模型名不存在（404）。
+    """请求本身被拒: key 无效 (401), 参数错误 (400), 模型名不存在 (404).
 
-    重试不会好，是我们这边的配置或代码有问题 → 502（上游拒绝了网关发出的请求）。
+    重试不会好, 是我们这边的配置或代码有问题 → 502 (上游拒绝了网关发出的请求).
     """
 
     code = ErrorCode.LLM_REQUEST_REJECTED
+
+
+class FreeTurnsExhaustedError(DomainError):
+    """今天的免费额度用完了, 用户也没有配置自己的 key.
+
+    details 带 limit (每天几次) 和 resets_at (下次重置的时间),
+    前端据此显示 "几点重置 / 去填自己的 key".
+    不 retryable: 马上重试也一样, 要么等重置, 要么去设置页填 key.
+    """
+
+    code = ErrorCode.FREE_TURNS_EXHAUSTED
+
+
+class UserLLMRejectedError(LLMError):
+    """用户自己的 key / 模型被模型服务商拒绝了 (key 无效, 没余额, 模型名不对).
+
+    和 LLMRequestError 分开: 那个是 "我们的配置有问题" (502, 用户无能为力);
+    这个是 "用户的配置有问题", 前端要引导用户去设置页改.
+    """
+
+    code = ErrorCode.USER_LLM_REJECTED
+
+
+class CredentialsNotConfiguredError(DomainError):
+    """服务端没有配置加密主密钥, 不能保存用户的 key. 部署问题."""
+
+    code = ErrorCode.CREDENTIALS_NOT_CONFIGURED
+
+
+class ApiKeyRequiredError(DomainError):
+    """换了模型服务商却没给 key (之前存的 key 属于别的服务商, 不能沿用)."""
+
+    code = ErrorCode.API_KEY_REQUIRED
+
+
+def llm_status_error(status_code: int) -> LLMError:
+    """模型服务商返回的 HTTP 错误 → 我们的异常. 两个网关 (Claude, OpenAI 兼容) 共用这一条规则.
+
+    429 / 5xx 是暂时的 (限流, 过载), 过一会儿可能就好;
+    其余 4xx 是请求本身有问题 (key, 参数, 模型名).
+    """
+    if status_code == 429 or status_code >= 500:
+        return LLMUnavailableError(f"LLM is busy (HTTP {status_code})")
+    return LLMRequestError(f"LLM rejected the request (HTTP {status_code})")

@@ -80,7 +80,7 @@ Docker Compose（本地 Mongo）· GitHub Actions（lint / type / test）· Verc
 每日 2 小时固定结构：
 - **0–20 min** 复述昨日 + 今日概念（先自己讲，再查资料补）
 - **20–90 min** 动手实现（核心逻辑自己写，脚手架交给 Agent）
-- **90–105 min** 写当日学习日志 `docs/learning/dayNN.md`
+- **90–105 min** 写当日学习日志 `docs/log/dayNN.md`
 - **105–120 min** 让 Agent 做 code review，并把当日知识点转成面试问答写进 `docs/interview/`
 
 > 每周最后一天（D7 / D14 / D21 / D28）是**整合日**：先不让 Agent 给完整实现，自己拆需求、设计接口与数据模型，再让它检查。

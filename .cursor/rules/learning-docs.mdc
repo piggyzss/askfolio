@@ -1,12 +1,12 @@
 ---
-description: 每日学习日志 docs/learning/dayNN.md 的开头格式
-globs: docs/learning/day*.md
+description: 每日学习日志 docs/log/dayNN.md 的开头格式
+globs: docs/log/day*.md
 alwaysApply: false
 ---
 
 # 每日学习日志的开头
 
-每篇 `docs/learning/dayNN.md` 的标题下面，必须有一段引用块作为当天总览，包含「开发内容」和「学习重点」两行：
+每篇 `docs/log/dayNN.md` 的标题下面，必须有一段引用块作为当天总览，包含「开发内容」和「学习重点」两行：
 
 ```markdown
 # Day 02 · 链路 A 的前半段：上传 + 异步任务状态机

@@ -1,0 +1,5 @@
+
+# Playwright: 测试用户的登录会话 (含密钥签出来的 cookie) 和失败时的现场
+e2e/.auth/
+test-results/
+playwright-report/

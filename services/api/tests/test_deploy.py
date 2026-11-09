@@ -1,11 +1,11 @@
-"""Day3 上线相关：服务间密钥、就绪检查。"""
+"""Day3 上线相关: 服务间密钥, 就绪检查."""
 
 from app.config import get_settings
 from tests.conftest import ALICE, as_user
 
 
 async def test_internal_key_not_required_when_unset(client):
-    """本地开发不配密钥，行为和 Day 2 一样。"""
+    """本地开发不配密钥, 行为和 Day 2 一样."""
     r = await client.get("/knowledge-bases", headers=as_user(ALICE))
     assert r.status_code == 200
 
@@ -13,7 +13,7 @@ async def test_internal_key_not_required_when_unset(client):
 async def test_internal_key_enforced_when_set(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "internal_api_key", "s3cret")
 
-    # 只带 X-User-Id（攻击者直接 curl 公网地址的样子）→ 401
+    # 只带 X-User-Id (攻击者直接 curl 公网地址的样子) → 401
     assert (await client.get("/knowledge-bases", headers=as_user(ALICE))).status_code == 401
     wrong = {**as_user(ALICE), "X-Internal-Key": "guess"}
     assert (await client.get("/knowledge-bases", headers=wrong)).status_code == 401
@@ -24,7 +24,7 @@ async def test_internal_key_enforced_when_set(client, monkeypatch):
 
 
 async def test_health_endpoints_need_no_key(client, monkeypatch):
-    """平台的健康检查不会带密钥，两个健康检查都必须放行。"""
+    """平台的健康检查不会带密钥, 两个健康检查都必须放行."""
     monkeypatch.setattr(get_settings(), "internal_api_key", "s3cret")
     assert (await client.get("/health")).status_code == 200
     r = await client.get("/health/ready")

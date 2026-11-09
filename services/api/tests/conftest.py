@@ -1,31 +1,43 @@
-"""测试夹具。
+"""测试夹具.
 
-注意这里用的是**真实的 MongoDB**（跑在 docker compose 里），不是 mock。
-对数据访问层来说，mock 掉数据库的测试基本等于没测 —— 索引、查询语义、
-ObjectId 转换这些最容易出错的地方全被 mock 绕过去了。
-代价是测试需要 `docker compose up -d mongo`，这是值得的。
+注意这里用的是**真实的 MongoDB** (跑在 docker compose 里), 不是 mock.
+对数据访问层来说, mock 掉数据库的测试基本等于没测 - 索引, 查询语义,
+ObjectId 转换这些最容易出错的地方全被 mock 绕过去了.
+代价是测试需要 `docker compose up -d mongo`, 这是值得的.
 """
 
 import os
 from collections.abc import AsyncIterator, Awaitable, Iterator, Sequence
+from datetime import timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 os.environ["ASKFOLIO_DB_NAME"] = "askfolio_test"
-# 后台 worker 不跑，测试里手动调 run_once 推进状态机
+# 后台 worker 不跑, 测试里手动调 run_once 推进状态机
 os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
 
 from app import db as database  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.errors import LLMUnavailableError  # noqa: E402
-from app.llm import ChatMessage, Completion, StreamEvent, TextDelta, get_llm  # noqa: E402
-from app.main import app  # noqa: E402
-from app.repositories import documents as doc_repo  # noqa: E402
-from app.repositories import jobs as job_repo  # noqa: E402
-from app.repositories import knowledge_bases as kb_repo  # noqa: E402
+from app.config import Settings, get_settings  # noqa: E402
 
-COLLECTIONS = ["knowledge_bases", "documents", "document_blobs", "jobs"]
+# 测试不读 services/api/.env: 那是本地开发用的配置, 里面可能有真的 LLM key.
+# 读了的话, "没配平台 key" 这类测试会拿着真 key 去调模型 (花额度, 结果也不稳定).
+# 测试需要的配置都在上面用环境变量设, 或在测试里用 monkeypatch 设
+Settings.model_config["env_file"] = None
+from app.errors import LLMUnavailableError  # noqa: E402
+from app.llm import (  # noqa: E402
+    DEFAULT_OPTIONS,
+    ChatMessage,
+    Completion,
+    GenerationOptions,
+    StreamEvent,
+    TextDelta,
+    get_gateway_factory,
+    get_llm,
+)
+from app.main import app  # noqa: E402
+from app.repositories import ensure_all_indexes  # noqa: E402
+from app.services import worker  # noqa: E402
 
 
 @pytest.fixture
@@ -34,12 +46,12 @@ async def client():
     settings = get_settings()
     await database.connect(settings.mongo_url, settings.db_name)
     db = database.get_db()
-    # 每个测试都从干净的库开始，测试之间不许互相影响
-    for name in COLLECTIONS:
+    # 每个测试都从干净的库开始, 测试之间不许互相影响.
+    # 测试库 (askfolio_test) 里的集合全删: 新加的集合不用记得来这里登记
+    for name in await db.list_collection_names():
         await db.drop_collection(name)
-    # 索引也要建：唯一索引是幂等逻辑的一部分，没有它，去重测试测的就是假的
-    for repo in (kb_repo, doc_repo, job_repo):
-        await repo.ensure_indexes(db)
+    # 索引也要建: 唯一索引是幂等逻辑的一部分, 没有它, 去重测试测的就是假的
+    await ensure_all_indexes(db)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
@@ -48,11 +60,11 @@ async def client():
 
 @pytest.fixture
 def db(client):
-    """依赖 client，保证连接已经建好、集合已经清空。"""
+    """依赖 client, 保证连接已经建好, 集合已经清空."""
     return database.get_db()
 
 
-# —— 所有测试共用的身份和请求辅助 ——
+# - 所有测试共用的身份和请求辅助 -
 
 ALICE, BOB = "github:1", "github:2"
 
@@ -62,7 +74,7 @@ def as_user(user_id: str) -> dict[str, str]:
 
 
 async def code(request: Awaitable[Response]) -> int:
-    """await 一个请求，只取状态码。权限矩阵里大部分断言只关心状态码。"""
+    """await 一个请求, 只取状态码. 权限矩阵里大部分断言只关心状态码."""
     return (await request).status_code
 
 
@@ -71,7 +83,7 @@ async def make_kb(client, visibility="private", *, user=ALICE, name="kb") -> str
         "/knowledge-bases", json={"name": name, "visibility": visibility}, headers=as_user(user)
     )
     assert r.status_code == 201
-    return str(r.json()["id"])
+    return str(r.json()["data"]["id"])
 
 
 async def upload(client, kb_id, name="a.md", data=b"# hello", *, user=ALICE) -> Response:
@@ -82,11 +94,24 @@ async def upload(client, kb_id, name="a.md", data=b"# hello", *, user=ALICE) -> 
     )
 
 
-# —— 假 LLM：测试不调真模型 ——
+# - 后台 worker: 测试里不开后台循环, 手动推进 -
+
+LEASE = timedelta(seconds=60)
+
+
+async def run_worker(db, **kwargs) -> bool:
+    """让 worker 处理一个任务, 返回有没有领到任务 (False = 队列空了).
+
+    kwargs 原样传给 worker.run_once: handlers (换掉真实的处理函数), now (模拟时间流逝).
+    """
+    return await worker.run_once(db, worker_id="w1", lease=LEASE, **kwargs)
+
+
+# - 假 LLM: 测试不调真模型 -
 
 
 class FakeLLM:
-    """按剧本吐出文字；fail_at 指定在第几个 delta 之前抛错（0 = 流开始前）。"""
+    """按剧本吐出文字; fail_at 指定在第几个 delta 之前抛错 (0 = 流开始前)."""
 
     def __init__(
         self, chunks: list[str], *, fail_at: int | None = None, error: Exception | None = None
@@ -95,12 +120,19 @@ class FakeLLM:
         self.fail_at = fail_at
         self.error = error or LLMUnavailableError("LLM is busy (HTTP 529)")
         self.calls: list[tuple[str, Sequence[ChatMessage]]] = []
+        # 每次请求收到的生成参数 (temperature, 回答长度上限)
+        self.options: list[GenerationOptions] = []
         self.closed = False
 
     async def stream(
-        self, *, system: str, messages: Sequence[ChatMessage]
+        self,
+        *,
+        system: str,
+        messages: Sequence[ChatMessage],
+        options: GenerationOptions = DEFAULT_OPTIONS,
     ) -> AsyncIterator[StreamEvent]:
         self.calls.append((system, messages))
+        self.options.append(options)
         try:
             for i, chunk in enumerate(self.chunks):
                 if i == self.fail_at:
@@ -117,7 +149,7 @@ class FakeLLM:
 
 @pytest.fixture
 def use_llm() -> Iterator:
-    """use_llm(FakeLLM([...]))：这个测试里的 get_llm 换成假实现，测试结束自动还原。"""
+    """use_llm(FakeLLM([...])): 这个测试里的 get_llm 换成假实现, 测试结束自动还原."""
 
     def install(fake: FakeLLM) -> FakeLLM:
         app.dependency_overrides[get_llm] = lambda: fake
@@ -125,3 +157,23 @@ def use_llm() -> Iterator:
 
     yield install
     app.dependency_overrides.pop(get_llm, None)
+
+
+@pytest.fixture
+def use_own_llm() -> Iterator:
+    """use_own_llm(FakeLLM([...])): 用户自己的 key 建出来的网关换成假实现.
+
+    返回的列表记录每次建网关的参数 (服务商, 模型, key), 用来断言 "用的是谁的 key".
+    """
+    built: list[tuple[str, str, str]] = []
+
+    def install(fake: FakeLLM) -> list[tuple[str, str, str]]:
+        def factory(provider: str, model: str, api_key: str) -> FakeLLM:
+            built.append((provider, model, api_key))
+            return fake
+
+        app.dependency_overrides[get_gateway_factory] = lambda: factory
+        return built
+
+    yield install
+    app.dependency_overrides.pop(get_gateway_factory, None)

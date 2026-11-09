@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * 知识库表单：名称、描述、可见性。「新建」和「设置」两个弹窗共用，只是 action 和默认值不同。
+ * 知识库表单: 名称, 描述, 可见性. "新建" 和 "设置" 两个弹窗共用, 只是 action 和默认值不同.
  *
- * useActionState：表单提交给 Server Action，Server Action 返回的状态（字段错误、成功）回到这里显示。
- * 新建成功时 action 直接 redirect 到新知识库，不会回到这里；设置成功时返回 ok，由 onSuccess 关弹窗。
+ * useActionState: 表单提交给 Server Action, Server Action 返回的状态 (字段错误, 成功) 回到这里显示.
+ * 新建成功时 action 直接 redirect 到新知识库, 不会回到这里; 设置成功时返回 ok, 由 onSuccess 关弹窗.
  */
 
 import { useActionState, useEffect } from "react";
@@ -12,7 +12,7 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { DialogActions } from "@/components/ui/dialog";
 import { GlobeIcon, LockIcon } from "@/components/ui/icons";
-import { Field, Input, Textarea } from "@/components/ui/input";
+import { Field, FormError, Input, Textarea } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-cards";
 import type { KnowledgeBaseFormState, KnowledgeBaseFormValues } from "./form-schema";
 
@@ -88,7 +88,7 @@ export function KnowledgeBaseForm({
       </Field>
       <RadioCards name="visibility" legend="Visibility" options={VISIBILITY_OPTIONS} defaultValue={defaults.visibility} />
 
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      <FormError>{state.error}</FormError>
       <DialogActions>
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel

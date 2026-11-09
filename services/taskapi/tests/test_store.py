@@ -1,4 +1,4 @@
-"""存储层测试：覆盖用户隔离、分页、部分更新、异常语义。"""
+"""存储层测试: 覆盖用户隔离, 分页, 部分更新, 异常语义."""
 
 from datetime import UTC, datetime
 
@@ -48,7 +48,7 @@ class TestCreateAndGet:
 
     def test_same_title_across_owners_is_fine(self, store):
         store.create("u1", TaskCreate(title="同名"))
-        store.create("u2", TaskCreate(title="同名"))  # 唯一性是 owner 内的，不是全局的
+        store.create("u2", TaskCreate(title="同名"))  # 唯一性是 owner 内的, 不是全局的
 
 
 class TestIsolation:
@@ -90,7 +90,7 @@ class TestList:
 
     def test_pagination_slices_without_changing_total(self, seeded):
         page = seeded.list("u1", limit=3, offset=3)
-        assert page.total == 7  # total 是过滤后、分页前的总数
+        assert page.total == 7  # total 是过滤后, 分页前的总数
         assert page.limit == 3
         assert page.offset == 3
         assert len(page.items) == 3

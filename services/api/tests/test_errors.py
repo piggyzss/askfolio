@@ -1,6 +1,6 @@
-"""错误响应的统一格式。
+"""错误响应的统一格式.
 
-不管错误从哪里来，前端拿到的都是 {"error": {code, message, retryable, details}}。
+不管错误从哪里来, 前端拿到的都是 {"error": {code, message, retryable, details}}.
 """
 
 from http import HTTPStatus
@@ -12,23 +12,23 @@ from tests.conftest import ALICE, as_user, make_kb
 
 @pytest.mark.parametrize("code", list(ErrorCode))
 def test_error_code_layout(code):
-    # 7 位 = HTTP 状态码 + 2 位模块 + 2 位序号；前 3 位必须是一个真实的错误状态码
+    # 7 位 = HTTP 状态码 + 2 位模块 + 2 位序号; 前 3 位必须是一个真实的错误状态码
     assert 1_000_000 <= code < 10_000_000
     status = HTTPStatus(code.http_status)
     assert status.is_client_error or status.is_server_error
-    assert code // 100 % 100 in (0, 1, 2, 3)  # 模块：通用、知识库、文档、问答
+    assert code // 100 % 100 in (0, 1, 2, 3, 4)  # 模块: 通用, 知识库, 文档, 问答, 设置
 
 
 async def test_missing_user_is_401_with_code(client):
     r = await client.get("/knowledge-bases")
     assert r.status_code == 401
-    assert r.json()["error"]["code"] == ErrorCode.UNAUTHORIZED
+    assert r.json()["code"] == ErrorCode.UNAUTHORIZED
 
 
 async def test_unknown_route_uses_the_same_format(client):
     r = await client.get("/no-such-route", headers=as_user(ALICE))
     assert r.status_code == 404
-    assert r.json()["error"]["code"] == ErrorCode.ROUTE_NOT_FOUND
+    assert r.json()["code"] == ErrorCode.ROUTE_NOT_FOUND
 
 
 async def test_unsupported_file_type_lists_allowed_types(client):
@@ -39,9 +39,9 @@ async def test_unsupported_file_type_lists_allowed_types(client):
         headers=as_user(ALICE),
     )
     assert r.status_code == 415
-    error = r.json()["error"]
+    error = r.json()
     assert error["code"] == ErrorCode.UNSUPPORTED_FILE_TYPE
-    # 前端用 details 自己拼文案，不去解析 message
+    # 前端用 details 自己拼文案, 不去解析 message
     assert error["details"] == {"allowed": [".md", ".txt"]}
 
 
@@ -57,13 +57,13 @@ async def test_file_too_large_carries_the_limit(client, monkeypatch):
         headers=as_user(ALICE),
     )
     assert r.status_code == 413
-    assert r.json()["error"]["code"] == ErrorCode.FILE_TOO_LARGE
-    assert r.json()["error"]["details"] == {"max_bytes": 10}
+    assert r.json()["code"] == ErrorCode.FILE_TOO_LARGE
+    assert r.json()["details"] == {"max_bytes": 10}
 
 
 async def test_document_and_kb_not_found_have_different_codes(client):
     kb = await client.get("/knowledge-bases/aaaaaaaaaaaaaaaaaaaaaaaa", headers=as_user(ALICE))
     doc = await client.get("/documents/aaaaaaaaaaaaaaaaaaaaaaaa", headers=as_user(ALICE))
     assert (kb.status_code, doc.status_code) == (404, 404)
-    assert kb.json()["error"]["code"] == ErrorCode.KB_NOT_FOUND
-    assert doc.json()["error"]["code"] == ErrorCode.DOCUMENT_NOT_FOUND
+    assert kb.json()["code"] == ErrorCode.KB_NOT_FOUND
+    assert doc.json()["code"] == ErrorCode.DOCUMENT_NOT_FOUND

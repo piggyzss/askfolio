@@ -1,37 +1,92 @@
-"""第 6 层：外部依赖（LLM）。
+"""第 6 层: 外部依赖 (LLM).
 
-业务代码从这里拿 get_llm 和类型；具体用哪家模型只有 get_llm 知道。
+业务代码从这里拿网关和类型; 具体用哪家, 哪个协议只有这个文件知道.
+
+两种 key:
+  平台的 key (get_llm)    配置在环境变量里, 服务商和模型由平台定 (llm_provider / llm_model),
+                          用来回答免费额度内的问题
+  用户自己的 key (build_gateway) 用户在设置页填的, 服务商和模型由用户选
 """
 
+from collections.abc import Callable
 from functools import lru_cache
 
 from app.config import get_settings
-from app.errors import LLMNotConfiguredError
 from app.llm.gateway import LLMGateway
-from app.llm.types import ChatMessage, Completion, StreamEvent, TextDelta
+from app.llm.providers import PROVIDERS, Provider, ProviderId
+from app.llm.types import (
+    DEFAULT_OPTIONS,
+    ChatMessage,
+    Completion,
+    GenerationOptions,
+    StreamEvent,
+    TextDelta,
+)
 
-__all__ = ["ChatMessage", "Completion", "LLMGateway", "StreamEvent", "TextDelta", "get_llm"]
+__all__ = [
+    "DEFAULT_OPTIONS",
+    "PROVIDERS",
+    "ChatMessage",
+    "Completion",
+    "GenerationOptions",
+    "GatewayFactory",
+    "LLMGateway",
+    "Provider",
+    "StreamEvent",
+    "TextDelta",
+    "build_gateway",
+    "get_gateway_factory",
+    "get_llm",
+]
+
+# 用户的网关: (服务商 id, 模型, key) → 网关
+GatewayFactory = Callable[[ProviderId, str, str], LLMGateway]
 
 
-@lru_cache
-def _build_claude(api_key: str, model: str, max_tokens: int, timeout: float) -> LLMGateway:
-    # 延迟 import：没配 key 的环境（比如测试）根本不加载 SDK
-    from app.llm.claude import ClaudeGateway
-
-    # 缓存一个实例：SDK 客户端内部有连接池，每个请求新建一个会反复握手 TLS
-    return ClaudeGateway(
-        api_key=api_key, model=model, max_tokens=max_tokens, timeout_seconds=timeout
-    )
-
-
-def get_llm() -> LLMGateway:
-    """FastAPI 依赖。测试里用 app.dependency_overrides[get_llm] 换成假实现。"""
+# 缓存网关实例: SDK 客户端内部有连接池, 每个请求新建一个会反复握手 TLS.
+# 用户的 key 也按 (服务商, 模型, key) 缓存; maxsize 限住内存, 不常用的会被挤掉
+@lru_cache(maxsize=256)
+def build_gateway(
+    provider_id: ProviderId, model: str, api_key: str, tuned: bool = False
+) -> LLMGateway:
     s = get_settings()
-    if s.anthropic_api_key is None:
-        raise LLMNotConfiguredError("Q&A is not configured on this server: no LLM API key")
-    return _build_claude(
-        s.anthropic_api_key.get_secret_value(),
-        s.llm_model,
-        s.llm_max_tokens,
-        s.llm_timeout_seconds,
+    provider = PROVIDERS[provider_id]
+    # 延迟 import: 没用到某家时不加载它的 SDK
+    if provider.protocol == "anthropic":
+        from app.llm.claude import ClaudeGateway
+
+        return ClaudeGateway(
+            api_key=api_key,
+            model=model,
+            max_tokens=s.llm_max_tokens,
+            timeout_seconds=s.llm_timeout_seconds,
+            tuned=tuned,
+        )
+    from app.llm.openai_compat import OpenAICompatGateway
+
+    return OpenAICompatGateway(
+        api_key=api_key,
+        base_url=provider.base_url,
+        model=model,
+        timeout_seconds=s.llm_timeout_seconds,
+        max_tokens_param=provider.max_tokens_param,
     )
+
+
+def get_llm() -> LLMGateway | None:
+    """平台的网关 (FastAPI 依赖). 没配平台 key 时是 None: 有自己 key 的用户照样能问.
+
+    测试里用 app.dependency_overrides[get_llm] 换成假实现.
+    """
+    s = get_settings()
+    key = s.platform_llm_key
+    if key is None:
+        return None
+    provider = s.platform_provider
+    # tuned: effort, 拒答兜底这些调优参数只有 Claude 支持, 别家不加
+    return build_gateway(provider, s.llm_model, key.get_secret_value(), provider == "anthropic")
+
+
+def get_gateway_factory() -> GatewayFactory:
+    """用户网关的工厂 (FastAPI 依赖). 测试里换成返回假网关的函数, 不联网."""
+    return build_gateway

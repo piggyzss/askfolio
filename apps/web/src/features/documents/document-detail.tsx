@@ -1,0 +1,70 @@
+/**
+ * 文档详情 (Server Component): 抽屉里显示的内容. 内容在服务端取好再渲染, 不需要客户端再请求一次.
+ *
+ * 权限和文档列表一样 (后端判断): 主人, 或公开知识库的登录用户. 只显示文本, 不提供原始文件下载.
+ * Markdown 文档默认显示渲染后的样子, 可以切到 Source 看原始文本 (正是会被切分, 检索的内容);
+ * 纯文本只显示原文. 切换在 document-content.tsx (客户端组件), 这里只负责取内容.
+ * 切分结果 (父块 / 子块) 是内部实现, 不给用户看.
+ */
+
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusPill } from "@/components/ui/status-pill";
+import { type Document, getDocumentContent } from "@/lib/api/client";
+import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
+import { DocumentContent } from "./document-content";
+
+/** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
+export function DocumentMeta({ doc }: { doc: Document }) {
+  return (
+    <>
+      <StatusPill status={doc.status} />
+      <span className="font-mono">
+        {fileTypeLabel(doc.content_type)} · {formatBytes(doc.size_bytes)}
+        {doc.stats && ` · ${plural(doc.stats.chars, "char")}`} · added{" "}
+        {formatDate(doc.created_at)}
+      </span>
+      {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">Indexing failed: {doc.error}</p>}
+    </>
+  );
+}
+
+export async function DocumentDetail({ doc }: { doc: Document }) {
+  // 内容单独取: 不是 UTF-8 的文件取不出文本, 但抽屉的其余部分照常显示
+  let content: Awaited<ReturnType<typeof getDocumentContent>> | null = null;
+  let contentError: string | null = null;
+  try {
+    content = await getDocumentContent(doc.id);
+  } catch (e) {
+    if (!isApiError(e, ErrorCode.DOCUMENT_UNREADABLE)) throw e;
+    contentError = errorMessage(e);
+  }
+
+  if (!content) return <p className="px-5 py-10 text-center text-sm text-graphite">{contentError}</p>;
+
+  return (
+    <DocumentContent
+      text={content.text}
+      markdown={doc.content_type === "text/markdown"}
+      footer={
+        content.truncated && (
+          <p className="border-t border-line px-5 py-3 text-sm text-graphite md:px-6">
+            Showing the first {content.text.length.toLocaleString("en-US")} of{" "}
+            {content.total_chars.toLocaleString("en-US")} characters.
+          </p>
+        )
+      }
+    />
+  );
+}
+
+export function DocumentDetailSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" className="space-y-3 px-5 py-6 md:px-6">
+      <Skeleton className="h-7 w-40" />
+      {["w-full", "w-11/12", "w-4/5", "w-full", "w-2/3"].map((w, i) => (
+        <Skeleton key={i} className={`h-3.5 ${w}`} />
+      ))}
+    </div>
+  );
+}

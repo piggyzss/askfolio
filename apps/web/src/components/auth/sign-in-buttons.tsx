@@ -1,8 +1,9 @@
 /**
- * GitHub / Google 两个登录按钮。登录页和「创建知识库时弹出的登录弹窗」共用。
- * 没有 hooks、没有 "use client"：服务端组件和客户端组件里都能直接渲染。
+ * GitHub / Google 两个登录按钮. 登录页和 "创建知识库时弹出的登录弹窗" 共用.
+ * 没有 hooks, 没有 "use client": 服务端组件和客户端组件里都能直接渲染.
  */
 
+import { Button } from "@/components/ui/button";
 import { signInAction } from "@/lib/auth/actions";
 
 export function SignInButtons({ redirectTo }: { redirectTo: string }) {
@@ -18,20 +19,16 @@ export function SignInButtons({ redirectTo }: { redirectTo: string }) {
   );
 }
 
-// 登录按钮比普通次按钮高一档（h-11）：这一页只有这两个操作，值得更好点
 function ProviderButton({ label, icon }: { label: string; icon: React.ReactNode }) {
   return (
-    <button
-      type="submit"
-      className="flex h-11 w-full items-center justify-center gap-3 rounded-md border border-line-strong bg-surface px-4 text-sm font-medium text-ink transition hover:bg-canvas focus-ring"
-    >
+    <Button type="submit" variant="secondary" size="lg" className="w-full">
       {icon}
       {label}
-    </button>
+    </Button>
   );
 }
 
-// 第三方登录按钮按各平台的品牌规范使用官方标志 —— UI 规范里唯一允许出现品牌色值的地方
+// 第三方登录按钮按各平台的品牌规范使用官方标志
 function GitHubMark() {
   return (
     <svg className="size-[18px] text-ink" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

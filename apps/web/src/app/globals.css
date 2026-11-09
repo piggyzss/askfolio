@@ -1,38 +1,99 @@
 @import "tailwindcss";
 
-/* 设计 token：组件里只能用这里定义的颜色，规范见 .claude/skills/askfolio-ui-style/SKILL.md */
-@theme {
-  /* 中性色：纯灰阶，不带色相。颜色只留给品牌蓝和状态色 */
-  --color-canvas: #fafafa; /* 页面底色：近白 */
-  --color-surface: #ffffff; /* 卡片、输入框、列表 */
-  --color-ink: #171717; /* 标题、强调文字 */
-  --color-graphite: #707070; /* 正文、说明文字 */
-  --color-line: #e5e5e5; /* 边框、分隔线 */
-  --color-line-strong: #d4d4d4; /* 输入框、次按钮的边框；卡片悬停 */
+/* 深色模式跟着 <html class="dark"> 走 (右上角的太阳 / 月亮切换), 不跟系统走:
+   系统偏好只决定第一次打开时的默认值 (见 layout.tsx 里的内联脚本) */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  /* 品牌色（不变） */
-  --color-brand: #307bd3;
-  --color-brand-deep: #2563ae;
+/* 设计 token: 组件里只能用这里定义的颜色, 规范见 .claude/skills/askfolio-ui-style/SKILL.md.
+   这里是浅色模式的值; 深色模式在下面的 .dark 里覆盖同名变量 -
+   组件只写 bg-surface / text-ink, 不写 dark: 变体, 换主题时自动跟着变 */
+@theme {
+  /* 中性色: 浅色是带一点暖意的米白 (参考纸张), 不是冷灰 */
+  --color-canvas: #f5f4f1; /* 页面底色 */
+  --color-surface: #ffffff; /* 卡片, 输入框, 列表 */
+  --color-ink: #16151a; /* 标题, 强调文字 */
+  --color-graphite: #6e6c75; /* 正文, 说明文字 */
+  --color-line: #e9e7e2; /* 边框, 分隔线 */
+  --color-line-strong: #dad7d0; /* 输入框, 次按钮的边框 */
+  /* 回答气泡: 白色面板上略深一点. 深色模式不能直接用 canvas (比面板还暗, 像一个洞), 要比面板亮一点 */
+  --color-bubble: #f5f4f1;
+
+  /* 品牌色: 柔和的紫. 用在链接, 强调词, 焦点, 选中态 */
+  --color-brand: #6a5ad6;
+  /* 主按钮的填充色: 浅色模式是墨黑胶囊, 深色模式是淡紫胶囊. 和品牌色分开, 因为两个模式下它不是同一个颜色 */
+  --color-primary: #16151a;
+  /* 任何实色填充 (primary / brand / danger) 上的文字 */
+  --color-on-fill: #ffffff;
 
   /* 状态色 */
   --color-ok: #1e8e5a;
   --color-warn: #b7791f;
-  --color-danger: #db353c;
+  --color-danger: #d93d44;
 
-  /* 阴影只有两个，都只给聊天输入框（composer）用：颜色从 ink / brand 混出来，不写死色值。
-     静止：贴着底部的一层极淡投影，让输入框从页面上浮起一点点。
-     聚焦：3px 极浅品牌色光晕 + 向下扩散的柔和投影（负 spread 让阴影只在下方、不糊边）+ 一层贴边细投影 */
-  --shadow-composer:
-    0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
-    0 4px 12px -6px color-mix(in srgb, var(--color-ink) 6%, transparent);
+  /* 光晕色: 四种柔和的颜色混在一起 (奶油黄, 丁香紫, 蜜桃粉, 天空蓝), 只用于 aura / gradient-soft 两个装饰,
+     不用于文字和控件 */
+  --color-butter: #fbe08a;
+  --color-lilac: #cdbdf9;
+  --color-peach: #fbc4b0;
+  --color-sky: #bbd8f8;
+
+  /* 插画色 (components/illustrations): 一组明快的粉彩, 两种模式下**不变** -
+     浅色底上像 Dafi 的柔和贴纸, 深色底上像 Phantom 的亮色图形. 只给插画用, 不用于文字和控件 */
+  --color-art-lilac: #ab9ff2;
+  --color-art-lilac-deep: #8a7be3;
+  --color-art-butter: #ffd966;
+  --color-art-peach: #ffb39a;
+  --color-art-coral: #ff8466;
+  --color-art-mint: #86dcae;
+  --color-art-sky: #94c3f5;
+  --color-art-ink: #1d1b26; /* 眼睛, 描线: 画在粉彩色块上, 两种模式都是深色 */
+  /* 插画里的 "纸" 和纸上的横线: 跟着主题变, 深色模式下纸是深灰 */
+  --color-art-paper: #ffffff;
+  --color-art-rule: #e6e2ee;
+
+  /* 字标 askfolio 里三个彩色字母 (紫, 黄, 蓝). 浅色底上粉彩太淡看不清, 所以浅色模式用深一档的同色,
+     深色模式直接用粉彩 (在 .dark 里覆盖) */
+  --color-mark-lilac: #7b68e0;
+  --color-mark-butter: #e0a422;
+  --color-mark-sky: #4a90e2;
+
+  /* 阴影: 浅色模式下卡片轻轻浮在米白底上; 深色模式靠边框, 阴影几乎看不见 (在 .dark 里改掉) */
+  --shadow-card: 0 1px 2px rgb(22 21 26 / 0.03), 0 10px 30px -16px rgb(22 21 26 / 0.12);
+  /* 聊天输入框 (composer): 静止时一层极淡投影; 聚焦时 3px 极浅品牌色光晕 + 向下扩散的柔和投影 */
+  --shadow-composer: 0 1px 2px rgb(22 21 26 / 0.04), 0 6px 16px -8px rgb(22 21 26 / 0.08);
   --shadow-composer-focus:
-    0 0 0 3px color-mix(in srgb, var(--color-brand) 9%, transparent),
-    0 12px 32px -12px color-mix(in srgb, var(--color-ink) 18%, transparent),
-    0 2px 6px -2px color-mix(in srgb, var(--color-ink) 6%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent), 0 14px 36px -14px rgb(22 21 26 / 0.22),
+    0 2px 6px -2px rgb(22 21 26 / 0.06);
 
-  /* backwards 而不是 both：both 会让动画结束后仍然「生效」，元素一直是独立的层叠上下文，
-     里面的浮层（引导气泡）z-index 再高也盖不过后面的区块。backwards 播完就退出，入场效果一样 */
+  /* backwards 而不是 both: both 会让动画结束后仍然 "生效", 元素一直是独立的层叠上下文,
+     里面的浮层 (引导气泡) z-index 再高也盖不过后面的区块. backwards 播完就退出, 入场效果一样 */
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+
+  /* 切换标签后内容淡入 (TabPanel): 比 rise 短, 位移小 - 切标签是频繁的小动作, 不能拖沓 */
+  --animate-tab-in: tab-in 0.25s ease-out backwards;
+
+  @keyframes tab-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  /* "正在输入" 的三个点: 依次轻轻跳起, 配合 animation-delay 错开 */
+  --animate-typing: typing 1.2s ease-in-out infinite;
+
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.45;
+    }
+    30% {
+      transform: translateY(-3px);
+      opacity: 1;
+    }
+  }
 
   @keyframes rise {
     from {
@@ -40,14 +101,213 @@
       transform: translateY(8px);
     }
   }
+
+  /* 弹窗头部的小图标块: 打开时先从小放大出现, 再左右摇几下, 幅度越来越小, 最后立正. 只播一次;
+     延迟 0.1s, 等弹窗本身的入场过渡差不多结束再摇 */
+  --animate-wiggle: wiggle 0.9s ease-out 0.1s backwards;
+
+  @keyframes wiggle {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    20% {
+      opacity: 1;
+      transform: scale(1.05) rotate(-14deg);
+    }
+    40% {
+      transform: rotate(11deg);
+    }
+    58% {
+      transform: rotate(-7deg);
+    }
+    76% {
+      transform: rotate(3deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
 }
 
-/* 键盘聚焦时的焦点环：所有可交互元素统一写 focus-ring，不手写这三个类 */
+/* 调浅的插画色里保留多少粉彩 (其余混入卡片底色), 两档: 浅 (文件夹前片, 调浅的 Folio), 中 (文件夹后片).
+   插画全站只用这两档 (components/illustrations/parts.tsx 的 TINT). 不是颜色, 不放进 @theme.
+   深色模式在 .dark 里调高: 深色底上粉彩留得少会发灰发浑 (黄色会变成橄榄褐) */
+:root {
+  --art-tint-light: 86%;
+  --art-tint-mid: 100%;
+}
+
+/* 代码高亮的颜色 (code-highlight.tsx 在 style 里用 var() 读): 关键字用品牌紫, 其余几种饱和度压低, 和全站的柔和配色一致.
+   不放进 @theme: Tailwind 只输出被某个工具类用到的 @theme 变量, 这几个没有对应的类名, 放进去会被删掉 */
+:root {
+  --color-code-keyword: #6a5ad6;
+  --color-code-string: #1f7a4f;
+  --color-code-function: #b4541c;
+  --color-code-number: #a76a12;
+  --color-code-type: #2f6db0;
+  --color-code-comment: #8f8c99;
+  --color-code-punctuation: #6e6c75;
+}
+
+/* 深色模式: 近黑带一点紫调的底, 卡片比底色亮一档, 主按钮换成淡紫.
+   不放进 @layer: Tailwind 的 token 定义在 theme 层里, 不分层的规则优先级更高, 能覆盖它们 */
+.dark {
+  color-scheme: dark; /* 滚动条, 原生控件也变深 */
+
+  --color-canvas: #131218;
+  --color-surface: #1c1b22;
+  --color-ink: #f3f2f7;
+  --color-graphite: #9c99a8;
+  --color-line: #2a2931;
+  --color-line-strong: #393742;
+  --color-bubble: #26252d;
+  --color-code-keyword: #b3a7f7;
+  --color-code-string: #79d4a3;
+  --color-code-function: #f2a774;
+  --color-code-number: #e7b65a;
+  --color-code-type: #82b6f2;
+  --color-code-comment: #7a778a;
+  --color-code-punctuation: #9c99a8;
+
+  --color-brand: #b3a7f7;
+  --color-primary: #ab9ff2;
+  --color-on-fill: #15131c;
+
+  --color-ok: #4fc48e;
+  --color-warn: #e7b65a;
+  --color-danger: #f0767c;
+
+  /* 深色底上光晕要用更深, 更饱和的同色系, 否则会发灰发白 */
+  --color-butter: #6b5a24;
+  --color-lilac: #4a3d96;
+  --color-peach: #6e3a3f;
+  --color-sky: #24476f;
+
+  --color-mark-lilac: #ab9ff2;
+  --color-mark-butter: #ffd966;
+  --color-mark-sky: #94c3f5;
+
+  --art-tint-light: 70%;
+  --art-tint-mid: 84%;
+  --color-art-paper: #2c2a36;
+  --color-art-rule: #423f50;
+
+  --shadow-card: 0 0 #0000;
+  --shadow-composer: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-composer-focus:
+    0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent), 0 14px 36px -14px rgb(0 0 0 / 0.6);
+}
+
+/* 可点击卡片 / 上传区悬停时的底色: 在 surface 上混入一点品牌色, 结果是**不透明**的.
+   直接写 bg-brand/[0.04] 会把卡片的白底换成近乎透明, 首页背景纹理会从卡片里透出来 */
+@utility bg-brand-wash {
+  background-color: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface));
+}
+@utility bg-brand-wash-strong {
+  background-color: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface));
+}
+
+/* 半透明的卡片底色 (首页知识库卡片): 背景纹理隐约透出来.
+   悬停底色也是同样的透明度: 只换颜色, 不会一悬停就 "变实" */
+@utility bg-surface-soft {
+  background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+}
+@utility bg-brand-wash-soft {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--color-brand) 5%, var(--color-surface)) 80%, transparent);
+}
+
+/* 光晕: 四种光晕色的径向渐变叠在一起, 得到一团柔和的彩色雾.
+   大小有主次: 左上黄, 右下粉是小团, 右上紫, 左下蓝是大团, 对角呼应.
+   不用 filter: blur(): 模糊滤镜每次重绘都要重新算 (滚动, 悬停, 弹窗动画时都会), 很费 GPU.
+   改成每一团在中间多加一个半透明的色标 (50% 处), 边缘自然渐隐, 看起来和模糊过的一样柔, 却只是一张静态的渐变图.
+   大的几团会超出这一层的边界, 被切成硬边: 再加一个椭圆遮罩, 让整层在边界之前就淡掉.
+   模糊还会让光晕向外多扩散一圈: 用 scale 把整层放大一点补回来 (静态变换, 不需要每次重绘时重算).
+   用法: 一个 aria-hidden 的绝对定位层放在内容后面 (首页主视觉). 不放在文字正下方 */
+@utility aura {
+  background:
+    radial-gradient(27% 30% at 24% 26%, var(--color-butter), color-mix(in srgb, var(--color-butter) 45%, transparent) 50%, transparent),
+    radial-gradient(80% 80% at 68% 34%, var(--color-lilac), color-mix(in srgb, var(--color-lilac) 45%, transparent) 50%, transparent),
+    radial-gradient(27% 30% at 78% 78%, var(--color-peach), color-mix(in srgb, var(--color-peach) 45%, transparent) 50%, transparent),
+    radial-gradient(80% 80% at 32% 70%, var(--color-sky), color-mix(in srgb, var(--color-sky) 45%, transparent) 50%, transparent);
+  mask-image: radial-gradient(closest-side, #000 35%, transparent);
+  scale: 1.35;
+}
+
+/* 小块的柔和渐变底: 图标底块, 示意图里的小方块. 和 aura 同一组颜色, 但不模糊 */
+@utility gradient-soft {
+  background: linear-gradient(
+    135deg,
+    var(--color-butter),
+    var(--color-peach) 38%,
+    var(--color-lilac) 70%,
+    var(--color-sky)
+  );
+}
+
+/* 首页背景纹理: public/assets/wallpaper.svg 当遮罩用, 颜色来自 ink.
+   SVG 当背景图读不到 CSS 变量, 换主题时线条颜色不会变; 当遮罩就只取它的形状 (透明度), 颜色由这里决定.
+   图块宽 1250px (手机 735px), 图标大小只靠这两个宽度调; 深浅改 SVG 里的 fill-opacity */
+@utility wallpaper {
+  background-color: var(--color-ink);
+  mask: url("/assets/wallpaper.svg") top / 735px auto repeat;
+  @variant md {
+    mask-size: 1250px auto;
+  }
+  /* 深色底上浅色线条更显眼, 同样的透明度会显得很重, 减半 */
+  @variant dark {
+    opacity: 0.55;
+  }
+}
+
+/* 键盘聚焦时的焦点环: 所有可交互元素统一写 focus-ring, 不手写这三个类 */
 @utility focus-ring {
   @apply focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none;
 }
 
-/* next/font 生成的字体变量接到 font-sans / font-mono；中文回落到系统字体 */
+/* 可以点的东西悬停时都显示小手. Tailwind v4 的默认样式把按钮的指针改回了箭头 (v3 是小手),
+   这里统一补回来, 组件里不用逐个写 cursor-pointer. 链接本来就是小手; 禁用的按钮不算 "可以点" */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* 滚动条.
+   竖向: 原生的隐藏 (宽度 0, 不占位置), 由 components/layout/overlay-scrollbar.tsx 画一个浮在内容上的,
+   滚动时才出现. 原因: Chrome 里改了样式的原生滚动条一定占位, 透明了也会在右边空出一条, 布局不再居中.
+   html.overlay-scrollbar 由那个组件加上 - 没加载 JS 时 (或 Firefox) 还是有原生滚动条, 不会滚不了也看不出.
+   横向 (很宽的代码块, 表格): 还是原生的, 细, 圆头, 没有轨道底色, 颜色跟着主题.
+   Firefox 不认 ::-webkit-scrollbar, 用它自己的细滚动条 */
+.overlay-scrollbar ::-webkit-scrollbar,
+.overlay-scrollbar::-webkit-scrollbar {
+  width: 0;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--color-line-strong);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-graphite) 55%, transparent);
+}
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+/* next/font 生成的字体变量接到 font-sans / font-mono; 中文回落到系统字体 */
 @theme inline {
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: var(--font-source-code), ui-monospace, monospace;
@@ -56,7 +316,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     animation: none !important;
     transition: none !important;
   }

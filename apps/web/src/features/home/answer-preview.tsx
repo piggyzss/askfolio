@@ -1,49 +1,26 @@
-import { BookIcon, SparkleIcon } from "@/components/ui/icons";
-
 /**
- * 主视觉右栏的产品预览：一问一答 + 引用来源。纯展示，和知识库页提问框同一套外观。
- * 内容是示例，演示的是带引用的回答（检索 + 引用在 Day 6 接入）。
+ * 首页的产品预览 (服务端组件): 卡片四周的装饰插画 + 中间会动的卡片.
+ *
+ * 只有卡片需要浏览器里跑动画, 所以只有它是客户端组件 (answer-preview-card.tsx);
+ * 装饰插画 (Folio, 星星, 气泡) 是纯 SVG, 在服务端渲染成 HTML, 不需要把它们的代码发到浏览器.
  */
+
+import { FolioMark, SparkleMark } from "@/components/illustrations/scenes";
+import { AnswerPreviewCard } from "./answer-preview-card";
+import { TypingDots } from "@/components/ui/typing-dots";
+
 export function AnswerPreview() {
   return (
-    <div aria-hidden="true" className="flex h-full flex-col rounded-2xl border border-line-strong bg-surface p-5 shadow-composer-focus">
-      <div className="flex items-center justify-between border-b border-line pb-4">
-        <span className="flex items-center gap-2 text-sm font-medium text-ink">
-          <BookIcon className="size-4 text-graphite" />
-          Product handbook
-        </span>
-        <span className="font-mono text-xs text-graphite">12 docs</span>
-      </div>
-
-      {/* 提问：靠右的气泡 */}
-      <div className="mt-5 flex justify-end">
-        <p className="max-w-[85%] rounded-xl rounded-br-md bg-canvas px-4 py-2.5 text-sm text-ink">
-          What&apos;s the refund policy for annual plans?
-        </p>
-      </div>
-
-      {/* 回答：正文 + 品牌色的引用角标 */}
-      <div className="mt-4 flex gap-3">
-        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md bg-brand/10 text-brand">
-          <SparkleIcon />
-        </span>
-        <p className="text-sm leading-relaxed text-graphite">
-          Annual plans can be refunded in full within <span className="text-ink">30 days</span> of purchase
-          <sup className="ml-0.5 font-mono text-[0.7em] text-brand">1</sup>. After that, unused months become{" "}
-          <span className="text-ink">account credit</span>
-          <sup className="ml-0.5 font-mono text-[0.7em] text-brand">2</sup>.
-        </p>
-      </div>
-
-      {/* 来源：回答引用的文档。mt-auto 把它推到卡片底部，和左栏「新建」按钮的底边对齐 */}
-      <div className="mt-auto flex flex-wrap gap-2 pt-5 pl-9">
-        {["billing-faq.md", "terms-2026.md"].map((name, i) => (
-          <span key={name} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2 py-1 font-mono text-xs text-graphite">
-            <span className="text-brand">{i + 1}</span>
-            {name}
-          </span>
-        ))}
-      </div>
+    <div aria-hidden="true" className="relative h-full">
+      <FolioMark className="absolute -top-[52px] right-12 z-10 w-[46px] rotate-6 md:-top-[70px] md:w-[60px]" />
+      <SparkleMark color="butter" className="absolute -top-7 -left-3 z-10 w-9 md:-top-8 md:-left-7 md:w-11" />
+      <SparkleMark color="coral" className="absolute top-1/3 -right-5 z-10 w-4 md:-right-8" />
+      <SparkleMark color="sky" className="absolute -bottom-9 left-[64%] z-10 w-7" />
+      <SparkleMark color="mint" className="absolute bottom-7 -left-10 z-10 hidden w-3.5 md:block" />
+      <span className="absolute -bottom-6 -left-3 z-10 flex h-9 md:-left-7 items-center gap-1 rounded-full rounded-bl-md bg-art-butter px-3.5 -rotate-6">
+        <TypingDots className="size-1.5 bg-art-ink/70" />
+      </span>
+      <AnswerPreviewCard />
     </div>
   );
 }

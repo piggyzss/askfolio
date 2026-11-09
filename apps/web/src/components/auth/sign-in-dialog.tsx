@@ -1,7 +1,8 @@
 "use client";
 
-// 登录弹窗：没登录时点「新建」弹出。登录完回到 redirectTo
+// 登录弹窗: 没登录时点 "新建" 弹出. 登录完回到 redirectTo
 import { SignInButtons } from "./sign-in-buttons";
+import { SignInArt } from "@/components/illustrations/scenes";
 import { Dialog } from "@/components/ui/dialog";
 
 export function SignInDialog({
@@ -18,7 +19,7 @@ export function SignInDialog({
   redirectTo: string;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={title} description={description}>
+    <Dialog open={open} onClose={onClose} title={title} description={description} art={<SignInArt className="w-44" />}>
       <SignInButtons redirectTo={redirectTo} />
     </Dialog>
   );

@@ -1,9 +1,11 @@
 import { Eyebrow } from "./eyebrow";
 
 /**
- * 页面头部：小标签 → 标题（右侧可放操作）→ 描述 → 元信息。
- * 知识库页、文档页、登录页、错误页、404 页共用；首页主视觉是单独设计的大标题，不用它。
- * children 放在元信息下面（比如文档处理失败的原因）。
+ * 页面头部: 小标签 → 标题 (右侧可放操作) → 描述 → 元信息.
+ * 知识库页, 登录页, 错误页, 404 页共用; 首页主视觉是单独设计的大标题, 不用它.
+ * children 放在元信息下面 (比如文档处理失败的原因).
+ * centered: 出错页, 404 这种整页提示用.
+ * compact: 知识库工作区用 - 不要小标签, 标题小一号, 描述和元信息并成一行; 省下的高度让下面的面板第一屏就能完整露出来.
  */
 export function PageHeader({
   eyebrow,
@@ -12,27 +14,51 @@ export function PageHeader({
   description,
   meta,
   children,
+  centered = false,
+  compact = false,
   className = "",
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: React.ReactNode;
   actions?: React.ReactNode;
   description?: React.ReactNode;
   meta?: React.ReactNode;
   children?: React.ReactNode;
+  centered?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
+  if (compact) {
+    return (
+      <header className={className}>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="min-w-0 text-2xl leading-tight font-normal tracking-[-0.02em] break-words text-ink md:text-3xl">
+            {title}
+          </h1>
+          {actions}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-graphite">
+          {description && <span className="max-w-xl truncate">{description}</span>}
+          {meta}
+        </div>
+        {children}
+      </header>
+    );
+  }
   return (
-    <header className={className}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      {/* 标题在左，操作在右；标题过长时折行，不把操作挤出去 */}
-      <div className="mt-3 flex items-start justify-between gap-4">
+    <header className={`${centered ? "text-center" : ""} ${className}`}>
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <div className={`mt-3 flex items-start gap-4 ${centered ? "justify-center" : "justify-between"}`}>
         <h1 className="min-w-0 text-3xl leading-tight font-normal tracking-[-0.025em] break-words text-ink md:text-4xl">
           {title}
         </h1>
         {actions}
       </div>
-      {description && <p className="mt-3 max-w-2xl text-base leading-relaxed text-graphite">{description}</p>}
+      {description && (
+        <p className={`mt-3 max-w-2xl text-base leading-relaxed text-graphite ${centered ? "mx-auto text-balance" : ""}`}>
+          {description}
+        </p>
+      )}
       {meta && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-graphite">{meta}</div>}
       {children}
     </header>

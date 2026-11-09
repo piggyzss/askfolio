@@ -1,0 +1,122 @@
+/**
+ * Markdown 渲染成我们自己的样式. 两处在用:
+ *   answer   回答 (模型输出的 Markdown) - 气泡里, 标题不需要很大
+ *   document 文档抽屉里 Markdown 文档的 Preview - 像一篇文章, 标题有层次
+ *
+ * 回答和文档是什么格式无关: 不管原文是 md, txt 还是以后的 PDF, 模型的回答都是 Markdown 风格的文本.
+ *
+ * - react-markdown: Markdown → React 元素. 不用 dangerouslySetInnerHTML, 也没装 rehype-raw,
+ *   所以模型输出的 <script> 之类的原始 HTML 只会当成普通文字显示, 不会被执行 (防注入).
+ * - remark-gfm: GitHub 风格的扩展 - 表格, 删除线, 任务列表, 裸链接自动变成链接.
+ * - components: 每种元素映射到我们自己的样式, 不用浏览器默认样式, 也不用排版插件.
+ *
+ * 流式时 Markdown 经常是 "半截的" (比如代码块只出了开头那行 ```): 解析器会先按代码块显示,
+ * 后面的字到了自然变完整, 不会报错或乱掉.
+ *
+ * 以后的引用角标 ¹ ² 也挂在这里: 把 [1] 这样的标记换成可点的角标.
+ */
+
+import { isValidElement, lazy, Suspense } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { textLinkClasses } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+
+type Variant = "answer" | "document";
+
+// 标题: 回答气泡里比正文大一点就够了; 文档预览像文章, 一级标题最大, 二级标题上面多留一点空
+const HEADINGS: Record<Variant, Components> = {
+  answer: {
+    h1: ({ children }) => <h3 className="text-[17px] font-medium text-ink">{children}</h3>,
+    h2: ({ children }) => <h3 className="text-[17px] font-medium text-ink">{children}</h3>,
+    h3: ({ children }) => <h4 className="text-[15px] font-medium text-ink">{children}</h4>,
+    h4: ({ children }) => <h4 className="text-[15px] font-medium text-ink">{children}</h4>,
+  },
+  document: {
+    h1: ({ children }) => <h1 className="text-2xl font-normal tracking-[-0.02em] text-ink">{children}</h1>,
+    h2: ({ children }) => <h2 className="pt-4 text-xl font-medium tracking-[-0.01em] text-ink">{children}</h2>,
+    h3: ({ children }) => <h3 className="pt-2 text-[17px] font-medium text-ink">{children}</h3>,
+    h4: ({ children }) => <h4 className="text-[15px] font-medium text-ink">{children}</h4>,
+  },
+};
+
+const components: Components = {
+  // 强调只靠颜色 (规范: 不用粗体, 不用斜体)
+  strong: ({ children }) => <strong className="font-medium text-ink">{children}</strong>,
+  em: ({ children }) => <em className="text-ink not-italic">{children}</em>,
+  ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 marker:text-graphite/70">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5 marker:text-graphite/70">{children}</ol>,
+  li: ({ children }) => <li className="pl-1">{children}</li>,
+  // 只有完整的网址才是链接 (新标签页打开). 文档里常见的相对链接 (./other.md#section) 在这里打不开, 只显示文字
+  a: ({ href, children }) =>
+    href && /^(https?:|mailto:)/.test(href) ? (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={textLinkClasses}>
+        {children}
+      </a>
+    ) : (
+      <span className="text-ink">{children}</span>
+    ),
+  blockquote: ({ children }) => (
+    <blockquote className="space-y-3 border-l-2 border-line-strong pl-3 text-graphite">{children}</blockquote>
+  ),
+  hr: () => <hr className="border-line" />,
+  // 表格可能比气泡宽: 外面包一层横向滚动
+  table: ({ children }) => (
+    <div className="overflow-x-auto rounded-xl border border-line">
+      <table className="w-full text-left text-sm [&_tr:last-child_td]:border-b-0">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="border-b border-line bg-surface px-3 py-2 font-medium whitespace-nowrap text-ink">{children}</th>
+  ),
+  td: ({ children }) => <td className="border-b border-line px-3 py-2 align-top">{children}</td>,
+  // 行内代码. 代码块里的 <code> 由下面的 pre 自己画, 这里只管行内的
+  code: ({ className, children }) =>
+    className ? (
+      <code className={className}>{children}</code>
+    ) : (
+      <code className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[0.85em] text-ink">{children}</code>
+    ),
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+  // 模型给的图片地址不可信 (可能是追踪像素), 不显示
+  img: () => null,
+};
+
+// 语法高亮按需下载: 第一次出现代码块时才去取 code-highlight.tsx (约 26 KB)
+const CodeHighlight = lazy(() => import("./code-highlight"));
+
+// 代码块: 顶部一条浅色栏 (语言 + Copy), 下面代码可以横向滚动, 不折行
+function CodeBlock({ children }: { children: React.ReactNode }) {
+  const code = isValidElement<{ className?: string; children?: React.ReactNode }>(children) ? children.props : null;
+  const text = String(code?.children ?? "").replace(/\n$/, "");
+  const lang = /language-([\w+#-]+)/.exec(code?.className ?? "")?.[1];
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
+        <span className="font-mono text-xs text-graphite">{lang ?? "code"}</span>
+        <CopyButton text={text} subtle />
+      </div>
+      <pre className="overflow-x-auto px-4 py-3 font-mono text-[13px] leading-6 text-ink">
+        {/* 高亮的代码还没下载完: 先显示不带颜色的, 到了再换上, 位置大小不变 */}
+        <Suspense fallback={<code>{text}</code>}>
+          <CodeHighlight code={text} lang={lang} />
+        </Suspense>
+      </pre>
+    </div>
+  );
+}
+
+const BY_VARIANT: Record<Variant, Components> = {
+  answer: { ...components, ...HEADINGS.answer },
+  document: { ...components, ...HEADINGS.document },
+};
+
+// 只渲染内容本身; 字号, 行高, 块之间的间距由外面的容器决定 (回答气泡和文档抽屉不一样)
+export function Markdown({ text, variant = "answer" }: { text: string; variant?: Variant }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={BY_VARIANT[variant]}>
+      {text}
+    </ReactMarkdown>
+  );
+}
