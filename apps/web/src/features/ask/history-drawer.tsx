@@ -7,7 +7,7 @@
  * 把所有问答往下堆, 页面会像聊天记录一样越滚越长, 提问框和文档反而被挤走.
  *
  * 按时间倒序: 最新的在最上面, 打开就能看到刚问过的. 按天分组, 每天开头一条写着日期的分隔线;
- * 每一条下面是时间, 以后有了引用 (Day 6) 再加上来源文档的小胶囊 (SourceChip), 点开文档抽屉.
+ * 每一条下面是引用的来源文档 (点了打开文档抽屉, 高亮被引用的那段) 和时间.
  *
  * 数据: 每次打开抽屉现取最新的一页 (见 actions.ts), 更早的点最下面的 "Show earlier questions" 再取,
  * 接在后面. 后端本来就按时间倒序给 (最新的在前), 原样显示.
@@ -16,17 +16,18 @@
 import { useRef, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { HistoryIcon } from "@/components/ui/icons";
-import { formatDay, formatTime, plural } from "@/lib/format";
-import { textLinkClasses } from "@/components/ui/button";
+import { formatDay, formatFullDate, formatTime, plural } from "@/lib/format";
+import { Button, textLinkClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { AskHistoryItem } from "@/lib/api/client";
 import { loadHistoryAction } from "./actions";
+import { CitedSources } from "./citations";
 import { AnswerText, Exchange } from "./exchange";
 
 // items 是从新到旧 (显示顺序); total 是全部条数, 已有的比它少就说明后面还有更早的
 type Loaded = { items: AskHistoryItem[]; total: number };
 
-export function HistoryDrawer({ kbId }: { kbId: string }) {
+export function HistoryDrawer({ kbId, kbName }: { kbId: string; kbName: string }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -46,28 +47,28 @@ export function HistoryDrawer({ kbId }: { kbId: string }) {
     }
   }
 
-  // 取更早的一页, 接在最后面. 失败时抛出去, 由列表显示提示
+  // 取更早的一页, 接在最后面. 失败时抛出去, 由列表显示提示.
+  // 和 show 共用编号: 取的过程中抽屉关了又开 (列表已经换成新取的), 晚回来的这一页不能接到新列表后面
   async function loadEarlier() {
     if (!loaded) return;
+    const request = requestRef.current;
     const page = await loadHistoryAction(kbId, loaded.items.at(-1)?.id);
-    setLoaded({ items: [...loaded.items, ...page.items], total: page.total });
+    if (request === requestRef.current) setLoaded({ items: [...loaded.items, ...page.items], total: page.total });
   }
 
   return (
     <>
-      <button
-        type="button"
-        onClick={show}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-graphite transition hover:bg-ink/5 hover:text-ink focus-ring"
-      >
+      <Button variant="ghost" size="compact" onClick={show}>
         <HistoryIcon />
         History
-      </button>
+      </Button>
       <Drawer
         open={open}
         onClose={() => setOpen(false)}
         title="History"
-        meta={loaded && plural(loaded.total, "question")}
+        // 和其他抽屉一样: 一行大标题 + 一行元信息. 元信息说清楚 "哪个知识库, 有多少, 最近一次是什么时候";
+        // 数量和时间来自已经取到的第一页, 不多请求; 还没取到时先只显示知识库
+        meta={<HistoryMeta kbName={kbName} total={loaded?.total} latest={loaded?.items[0]?.created_at} />}
       >
         {failed ? (
           <Note>Couldn&apos;t load your history. Close this and try again.</Note>
@@ -77,6 +78,7 @@ export function HistoryDrawer({ kbId }: { kbId: string }) {
           <Note>Questions you ask will show up here.</Note>
         ) : (
           <HistoryList
+            kbId={kbId}
             items={loaded.items}
             hasEarlier={loaded.items.length < loaded.total}
             onLoadEarlier={loadEarlier}
@@ -87,15 +89,40 @@ export function HistoryDrawer({ kbId }: { kbId: string }) {
   );
 }
 
+// 列表是从新到旧, 第一条就是最近一次提问
+function HistoryMeta({ kbName, total, latest }: { kbName: string; total?: number; latest?: string }) {
+  return (
+    <>
+      <span className="min-w-0 truncate">{kbName}</span>
+      {total !== undefined && (
+        <>
+          <span aria-hidden>·</span>
+          <span>{plural(total, "question")}</span>
+        </>
+      )}
+      {latest && (
+        <>
+          <span aria-hidden>·</span>
+          <span>
+            Last asked <span className="font-mono">{formatFullDate(latest)}</span>
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
 function Note({ children }: { children: React.ReactNode }) {
   return <p className="px-6 py-10 text-center text-sm text-graphite">{children}</p>;
 }
 
 function HistoryList({
+  kbId,
   items,
   hasEarlier,
   onLoadEarlier,
 }: {
+  kbId: string;
   items: AskHistoryItem[];
   hasEarlier: boolean;
   onLoadEarlier: () => Promise<void>;
@@ -129,16 +156,20 @@ function HistoryList({
               <Exchange
                 question={item.question}
                 footer={
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-graphite">
-                    <span className="font-mono">{formatTime(item.created_at)}</span>
-                    {item.status === "stopped" && <span>· Stopped before the answer finished.</span>}
-                    <span className="ml-1">
-                      <CopyButton text={item.answer} subtle />
-                    </span>
-                  </p>
+                  // 点来源: 文档抽屉叠在历史抽屉上面打开, 关掉它就回到历史里原来的位置
+                  <div className="space-y-2.5">
+                    <CitedSources text={item.answer} sources={item.sources} kbId={kbId} />
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-graphite">
+                      <span className="font-mono">{formatTime(item.created_at)}</span>
+                      {item.status === "stopped" && <span>· Stopped before the answer finished.</span>}
+                      <span className="ml-1">
+                        <CopyButton text={item.answer} subtle />
+                      </span>
+                    </p>
+                  </div>
                 }
               >
-                <AnswerText text={item.answer} />
+                <AnswerText text={item.answer} sources={item.sources} kbId={kbId} />
               </Exchange>
             </li>
           );

@@ -19,6 +19,35 @@ export function formatDate(iso: string): string {
   return dateFormatter.format(new Date(iso));
 }
 
+// 带年份的完整时间 (Nov 12, 2026, 23:39): 抽屉头部这种 "单独一处, 要看清是哪天哪一刻" 的地方.
+// 列表里一行行的时间用 formatDate (短, 不写年份)
+const fullFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+export function formatFullDate(iso: string): string {
+  return fullFormatter.format(new Date(iso));
+}
+
+// 只有年月日 (Nov 6, 2026): 知识库的创建日期. formatDate 是列表里的时间戳 (Nov 6, 14:53),
+// 为了短不写年份, 也带着时刻; "什么时候建的" 只需要哪一天, 而且跨年后不写年份会看不出是哪一年
+const calendarFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+
+export function formatCalendarDate(iso: string): string {
+  return calendarFormatter.format(new Date(iso));
+}
+
 // 只要日期 / 只要时间: 历史记录按天分组时, 分隔线上写完整日期 (Mon, Nov 10, 2026), 每一条只写时间 (17:56)
 const dayFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Shanghai",
@@ -50,7 +79,12 @@ export function formatBytes(bytes: number): string {
 }
 
 export function plural(n: number, word: string): string {
-  return `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+  return `${n.toLocaleString("en-US")} ${pluralWord(n, word)}`;
+}
+
+/** 只要单词 (数字另外排版时用, 比如数字放大): pluralWord(2, "answer") → "answers" */
+export function pluralWord(n: number, word: string): string {
+  return n === 1 ? word : `${word}s`;
 }
 
 /** 文件类型的人话名称: 列表的小字, 文档抽屉的元信息用 */

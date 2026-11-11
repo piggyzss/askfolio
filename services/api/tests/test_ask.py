@@ -8,7 +8,6 @@ import json
 
 import pytest
 from app.errors import ErrorCode, LLMRequestError, LLMUnavailableError
-from app.llm import ChatMessage
 from app.models import AnswerPreferences
 from app.services.ask import build_system_prompt
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, run_worker, upload
@@ -45,13 +44,17 @@ async def test_streams_deltas_then_done(client, db, use_llm):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
     events = parse_sse(r.text)
-    assert events[:3] == [("delta", {"text": t}) for t in ["Hel", "lo", "!"]]
-    assert events[3] == (
+    # 第一个事件是来源; 测试里没有 embedding (见 conftest), 检索不到任何段落
+    assert events[0] == ("sources", {"items": []})
+    assert events[1:4] == [("delta", {"text": t}) for t in ["Hel", "lo", "!"]]
+    assert events[4] == (
         "done",
         {"stop_reason": "end_turn", "model": "fake-model", "input_tokens": 12, "output_tokens": 3},
     )
-    # 业务层把问题原样作为 user 消息; 系统提示词 = 固定部分 + 默认的回答偏好
-    assert fake.calls == [(build_system_prompt(AnswerPreferences()), [ChatMessage("user", "hi?")])]
+    # 系统提示词 = 固定部分 + 默认的回答偏好; user 消息 = 检索到的段落 (这里没有) + 问题
+    [(system, messages)] = fake.calls
+    assert system == build_system_prompt(AnswerPreferences())
+    assert messages[0].role == "user" and messages[0].content.endswith("Question: hi?")
 
 
 async def test_other_users_kb_is_404_and_llm_not_called(client, db, use_llm):
@@ -173,6 +176,7 @@ async def test_failure_mid_stream_becomes_error_event(client, db, use_llm):
     assert r.status_code == 200
     events = parse_sse(r.text)
     assert events == [
+        ("sources", {"items": []}),
         ("delta", {"text": "a"}),
         ("delta", {"text": "b"}),
         (
@@ -186,3 +190,18 @@ async def test_failure_mid_stream_becomes_error_event(client, db, use_llm):
         ),
     ]
     assert fake.closed
+
+
+def test_stream_pace_reports_the_longest_gap(monkeypatch):
+    """出字节奏的统计: 首字时间, 块数, 最长停顿和它停在第几个字 (排查 "回答卡住又突然吐很快" 用)."""
+    from app.services import stream_pace as pace_module
+
+    clock = iter([0.0, 1.0, 1.1, 4.1, 4.2])  # 开始, 第一块, 第二块, (停 3 秒) 第三块, 第四块
+    monkeypatch.setattr(pace_module.time, "monotonic", lambda: next(clock))
+    pace = pace_module.StreamPace()
+    for text in ("ab", "cde", "fghij", "k"):
+        pace.delta(text)
+    summary = pace.summary()
+    assert "ttft=1.00s" in summary
+    assert "chunks=4 chars=11" in summary
+    assert "max_gap=3.00s@5" in summary

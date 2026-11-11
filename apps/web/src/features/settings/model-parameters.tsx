@@ -4,7 +4,7 @@
  * 设置页 "Model parameters": temperature 和回答长度上限, 免费回答和自己的 key 都生效. 改了就存.
  *
  * - temperature: 0-1 的滑块 (各家都支持的区间). 没动过 = 用模型自己的默认值, 不传.
- *   Claude 不传 (较新的模型不接受, 见 services/api/app/llm/claude.py), 用到 Claude 时在下面提示.
+ *   Claude 和 OpenAI 的推理模型不传 (它们不接受, 见 services/api/app/llm/providers.py), 用到这些模型时在下面提示.
  * - 回答长度上限 (token): 免费回答另有平台的上限, 设得再大也只到那么多.
  */
 
@@ -99,10 +99,9 @@ export function ModelParameters({ settings }: { settings: LlmSettings }) {
 }
 
 // 会用到的模型里, 哪些收不到 temperature (免费回答的模型, 自己 key 的模型)
-function modelsIgnoringTemperature({ free_turns, credential, providers }: LlmSettings): string[] {
+function modelsIgnoringTemperature({ free_turns, credential }: LlmSettings): string[] {
   const names: string[] = [];
   if (free_turns.available && !free_turns.supports_temperature) names.push(free_turns.model);
-  const own = providers.find((p) => p.id === credential?.provider);
-  if (credential && own && !own.supports_temperature) names.push(credential.model);
+  if (credential && !credential.supports_temperature) names.push(credential.model);
   return names;
 }

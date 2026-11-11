@@ -16,8 +16,14 @@ export const routes = {
   /** 用户设置 (之后放 LLM 提供方, API key 等) */
   settings: "/settings",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
-  /** 在知识库页上打开文档抽屉 */
-  document: (kbId: string, docId: string) => `/kb/${kbId}?doc=${docId}`,
+  /**
+   * 在知识库页上打开文档抽屉; 带 range 时打开原文并高亮这一段 (回答里的引用点过来).
+   * 链到这里的 <Link> 一律加 replace: 抽屉和标签页一样是页面上的一个视图, 不占浏览器历史.
+   * 关抽屉也是 replace (去掉 ?doc); 如果打开用 push, 关掉之后历史里多一条一样的地址, 按一次后退什么都没变.
+   * 所以后退直接离开这一页, 不是 "关掉抽屉"
+   */
+  document: (kbId: string, docId: string, range?: { from: number; to: number }) =>
+    `/kb/${kbId}?doc=${docId}${range ? `&from=${range.from}&to=${range.to}` : ""}`,
   /** 浏览器直接请求的 Route Handler */
   api: {
     ask: (kbId: string) => `/api/kb/${kbId}/ask`,

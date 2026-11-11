@@ -37,7 +37,8 @@ export function PageHeader({
           </h1>
           {actions}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-graphite">
+        {/* 描述和概况一行, 比正文小一点 (13px): 这是标题的附属信息, 不和下面工作区里的内容抢 */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-graphite">
           {description && <span className="max-w-xl truncate">{description}</span>}
           {meta}
         </div>

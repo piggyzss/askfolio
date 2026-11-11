@@ -15,6 +15,13 @@ export function Textarea({ className = "", ...props }: React.ComponentProps<"tex
   return <textarea className={`min-h-20 resize-y py-2.5 leading-relaxed ${FIELD} ${className}`} {...props} />;
 }
 
+// 提问框 (composer) 式的外框: 提问框和文档搜索框共用. 悬停边框加深; 聚焦时淡品牌色边框 + 轻轻浮起的阴影.
+// interactive=false: 不能输入的时候 (提问框还没有可用的文档), 只留外框, 没有悬停和聚焦效果
+export function composerFrameClasses(interactive = true) {
+  const states = "hover:border-graphite/40 focus-within:border-brand/50 focus-within:shadow-composer-focus";
+  return `border border-line-strong bg-surface transition-[border-color,box-shadow] duration-200 ${interactive ? states : ""}`;
+}
+
 // 表单项: 标签 + 输入控件 + 提示 / 错误. 错误优先于提示显示
 export function Field({
   label,

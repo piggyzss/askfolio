@@ -19,6 +19,8 @@
  * 这个文件现在只剩三件事: 认证头 (从登录会话取用户 id), 把错误变成 ApiError, 给页面一组好用的函数名.
  */
 
+// 客户端组件不小心 (值) 导入这个文件时, 构建直接报错, 而不是把密钥打包进浏览器的 JS. 只导入类型 (import type) 没关系
+import "server-only";
 import createClient from "openapi-fetch";
 import { getUserId } from "@/lib/auth/session";
 import type { components, paths } from "./api-types";
@@ -66,6 +68,7 @@ export type AnswerPreferences = components["schemas"]["AnswerPreferences"];
 export type GenerationSettings = components["schemas"]["GenerationSettings"];
 export type UsageSummary = components["schemas"]["UsageSummary"];
 export type AskHistoryItem = components["schemas"]["AskHistoryItem"];
+export type AnswerSource = components["schemas"]["AnswerSource"];
 type LlmCredentialInput = components["schemas"]["LlmCredentialSave"];
 type KnowledgeBaseInput = components["schemas"]["KnowledgeBaseCreate"];
 type KnowledgeBasePatch = components["schemas"]["KnowledgeBaseUpdate"];

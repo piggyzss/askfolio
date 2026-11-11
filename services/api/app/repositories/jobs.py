@@ -24,6 +24,7 @@ worker 跑到一半挂了怎么办? 失败了重试几次, 隔多久? 重复提�
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from bson import ObjectId
 from pymongo import ReturnDocument
@@ -33,6 +34,13 @@ from app.db import Database, MongoDoc
 from app.repositories.soft_delete import deleted_fields, ensure_ttl_index
 
 COLLECTION = "jobs"
+
+# 任务类型. 一个文档每种类型最多一张任务单 (唯一索引 (kind, doc_id))
+#   index_document  上传后的索引: 解析 → 切分 → 存块 → 算向量 (services/indexing.py)
+#   embed_document  给检索上线 (Day 6) 前的旧文档补向量: 同一个处理函数, 但不改文档状态 (见 worker)
+JobKind = Literal["index_document", "embed_document"]
+INDEX_JOB: JobKind = "index_document"
+EMBED_JOB: JobKind = "embed_document"
 
 
 @dataclass(frozen=True)
@@ -44,7 +52,7 @@ class Job:
     """
 
     id: str
-    kind: str
+    kind: JobKind
     doc_id: str
     owner_id: str
     attempts: int
@@ -63,7 +71,7 @@ def _to_job(doc: MongoDoc) -> Job:
 
 # 机制一: 幂等入队
 async def enqueue(
-    db: Database, kind: str, doc_id: str, owner_id: str, *, max_attempts: int = 3
+    db: Database, kind: JobKind, doc_id: str, owner_id: str, *, max_attempts: int = 3
 ) -> None:
     """幂等入队.
 
@@ -169,15 +177,32 @@ async def schedule_retry(db: Database, job: Job, error: str, run_after: datetime
     )
 
 
-async def requeue_failed(db: Database, doc_id: str) -> bool:
+async def renew_lease(db: Database, job: Job, lease: timedelta) -> bool:
+    """续租 (心跳): 任务还在跑, 把 lease_until 往后推. 返回 False 表示租约已经丢了.
+
+    租约要短: worker 崩了以后, 任务最多卡一个租约的时间就能被别人接手.
+    但任务本身可能很长 (大文档被限流, 要等几十分钟). 两者的矛盾靠续租解决:
+    租约 60 秒, 活着的 worker 每 20 秒续一次 - 活着就一直续上, 死了 60 秒内就过期.
+    条件和 _finish 一样带围栏: 已经被别人领走的任务, 续租会落空.
+    """
+    now = datetime.now(UTC)
+    result = await db[COLLECTION].update_one(
+        {"_id": ObjectId(job.id), "status": "running", "attempts": job.attempts},
+        {"$set": {"lease_until": now + lease, "updated_at": now}},
+    )
+    return result.modified_count == 1
+
+
+async def requeue_failed(db: Database, kind: JobKind, doc_id: str) -> bool:
     """人工重试: 只允许从 failed 回到 queued, 并重置次数attempts为0.
 
     条件里写死 status=failed - 对一个 queued / running 的任务点重试是空操作,
     不会出现 "用户狂点重试, 一个任务被并发执行三次".
+    要带上 kind: 一个文档可能同时有索引和补向量两张单, 只重排指定的那张.
     """
     now = datetime.now(UTC)
     result = await db[COLLECTION].update_one(
-        {"doc_id": doc_id, "status": "failed"},
+        {"kind": kind, "doc_id": doc_id, "status": "failed"},
         {
             "$set": {
                 "status": "queued",
@@ -200,8 +225,9 @@ async def soft_delete_by_docs(db: Database, doc_ids: list[str]) -> None:
         )
 
 
-async def get_by_doc(db: Database, doc_id: str) -> MongoDoc | None:
-    return await db[COLLECTION].find_one({"doc_id": doc_id})
+async def get_by_doc(db: Database, doc_id: str, kind: JobKind = INDEX_JOB) -> MongoDoc | None:
+    """测试用: 查某个文档的某张任务单的原始记录."""
+    return await db[COLLECTION].find_one({"kind": kind, "doc_id": doc_id})
 
 
 async def ensure_indexes(db: Database) -> None:

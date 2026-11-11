@@ -63,6 +63,13 @@ export const FileIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M14 3v5h5M9 13h6M9 17h4" />
   </svg>
 );
+// 侧栏开关: 一个窗口, 左边一条竖线隔出侧栏 (ChatGPT, Claude 等侧栏开关的通用图形)
+export const SidebarIcon = ({ className = "size-[18px]" }: IconProps) => (
+  <svg className={className} {...base} strokeWidth={1.75}>
+    <rect x="3" y="3.5" width="18" height="17" rx="3.5" />
+    <path d="M9.5 3.5v17" />
+  </svg>
+);
 export const HistoryIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={1.75}>
     <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />

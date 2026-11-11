@@ -110,6 +110,15 @@ async def get(db: Database, doc_id: str) -> Document | None:
     return _to_model(doc) if doc else None
 
 
+async def filenames(db: Database, doc_ids: list[str]) -> dict[str, str]:
+    """还在的 (没删的) 文档: id → 文件名. 引用的来源要显示文件名, 也靠它判断引用的文档删了没有."""
+    oids = [oid for oid in map(parse_object_id, doc_ids) if oid is not None]
+    if not oids:
+        return {}
+    cursor = db[COLLECTION].find({"_id": {"$in": oids}, **ALIVE}, {"filename": 1})
+    return {str(d["_id"]): d["filename"] async for d in cursor}
+
+
 async def list_by_kb(db: Database, kb_id: str) -> list[Document]:
     """排序同样带 _id 做决胜字段, 理由见 knowledge_bases.list_by_owner."""
     cursor = (

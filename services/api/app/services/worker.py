@@ -11,21 +11,28 @@ run_once 和 run_forever 分开: 测试直接调 run_once, 一步一步推进状
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.db import Database
 from app.errors import PermanentJobError
+from app.models import IndexStats
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
-from app.repositories.jobs import Job
+from app.repositories.jobs import EMBED_JOB, INDEX_JOB, Job
 from app.services.indexing import index_document
 
 log = logging.getLogger(__name__)
 
-Handler = Callable[[Database, Job], Awaitable[None]]
+# 处理函数只负责算, 返回统计; 文档的 ready 由 worker 在确认领取仍然有效之后写 (见 run_once)
+Handler = Callable[[Database, Job], Coroutine[Any, Any, IndexStats]]
 
-DEFAULT_HANDLERS: Mapping[str, Handler] = {"index_document": index_document}
+DEFAULT_HANDLERS: Mapping[str, Handler] = {
+    INDEX_JOB: index_document,
+    # 给检索上线前的旧文档补向量 (indexing.backfill_embeddings): 同一个处理函数
+    EMBED_JOB: index_document,
+}
 
 
 def backoff(attempts: int) -> timedelta:
@@ -38,9 +45,46 @@ def backoff(attempts: int) -> timedelta:
     return timedelta(seconds=min(2 ** attempts, 60))
 
 
+# 这些任务不改文档的状态: 文档本来就是 ready 的, 任务只是在后台给它补东西 (补算向量).
+# 开始时不标 processing (不然这期间知识库可能没有 ready 的文档, 问不了),
+# 彻底失败也不标 failed (文档照样能看, 只是暂时检索不到它; 下次启动再补)
+BACKGROUND_KINDS = frozenset({EMBED_JOB})
+
+
+class LeaseLostError(Exception):
+    """续租失败: 任务已经被别的 worker 接手了, 这边停下, 结果交给对方."""
+
+
+async def _run_with_heartbeat(
+    db: Database, job: Job, handler: Handler, lease: timedelta
+) -> IndexStats:
+    """执行处理函数, 同时每隔 1/3 个租约续一次租 (心跳).
+
+    处理函数放进一个单独的 Task, 这边每次最多等 1/3 个租约:
+      - 处理完了 → 返回结果 (处理函数抛的异常也原样抛出)
+      - 还没完   → 续租; 续租落空说明租约已经丢了 (比如数据库卡了很久), 取消处理函数, 不再白算
+    为什么是 1/3: 续租本身也可能慢或失败一次, 留出余量, 不至于一次抖动就丢了租约.
+    finally 里的 cancel: run_once 自己被取消时 (应用关闭), 处理函数也要一起停.
+    """
+    task = asyncio.create_task(handler(db, job))
+    interval = lease.total_seconds() / 3
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=interval)
+            if done:
+                return task.result()
+            if not await job_repo.renew_lease(db, job, lease):
+                raise LeaseLostError
+    finally:
+        task.cancel()
+
+
 async def _give_up(db: Database, job: Job, error: str) -> None:
     if await job_repo.mark_failed(db, job, error):
-        await doc_repo.set_status(db, job.doc_id, "failed", error=error)
+        if job.kind in BACKGROUND_KINDS:
+            log.warning("background job %s for doc %s gave up: %s", job.kind, job.doc_id, error)
+        else:
+            await doc_repo.set_status(db, job.doc_id, "failed", error=error)
 
 
 async def run_once(
@@ -71,9 +115,12 @@ async def run_once(
         await _give_up(db, job, f"未知的任务类型 {job.kind}")
         return True
 
-    await doc_repo.set_status(db, job.doc_id, "processing")
+    if job.kind not in BACKGROUND_KINDS:
+        await doc_repo.set_status(db, job.doc_id, "processing")
     try:
-        await handler(db, job)
+        stats = await _run_with_heartbeat(db, job, handler, lease)
+    except LeaseLostError:
+        log.warning("job %s lease lost while running, another worker took over", job.id)
     except PermanentJobError as e:
         await _give_up(db, job, str(e))
     except Exception as e:
@@ -87,8 +134,12 @@ async def run_once(
             await job_repo.schedule_retry(db, job, error, now + backoff(job.attempts))
     else:
         if not await job_repo.mark_succeeded(db, job):
-            # 围栏挡住了: 租约已过期, 任务被别人领走了. handler 是幂等的, 所以无害.
+            # 围栏挡住了: 租约已过期, 任务被别人领走了. handler 是幂等的, 所以无害;
+            # 文档状态也不写 - 那是现在持有租约的 worker 的事
             log.warning("job %s lease lost before completion", job.id)
+        elif job.kind not in BACKGROUND_KINDS:
+            # 先确认 "这次领取有效" (带围栏), 再写 ready: 过期的 worker 改不了文档状态
+            await doc_repo.set_status(db, job.doc_id, "ready", stats=stats)
     return True
 
 

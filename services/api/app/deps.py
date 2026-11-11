@@ -77,7 +77,7 @@ async def require_internal_key(
     这里只确认请求来自 Next.js, 不验证用户本身.
     """
     expected = get_settings().internal_api_key
-    if expected is None:
-        return  # 本地开发: 未配置就不检查
+    if not expected:
+        return  # 本地开发: 未配置 (或留空) 就不检查. 开发环境以外不会走到这里: 启动时就要求必须配置
     if x_internal_key is None or not secrets.compare_digest(x_internal_key, expected):
         raise UnauthorizedError("invalid or missing X-Internal-Key")

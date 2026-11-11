@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json && uv run python -m scripts.export_error_codes > ../../apps/web/src/lib/api/error-codes.ts && cd ../../apps/web && openapi-typescript src/lib/api/openapi.json -o src/lib/api/api-types.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test": "vitest run"
   },
   "dependencies": {
     "next": "^15.5.0",
@@ -20,7 +21,10 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "server-only": "^0.0.1",
+    "unified": "^11.0.5"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
@@ -34,6 +38,7 @@
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.4",
-    "typescript": "^5.6"
+    "typescript": "^5.6",
+    "vitest": "3.2.4"
   }
 }

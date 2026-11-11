@@ -112,8 +112,9 @@ export function TourStep({
     <span ref={ref} className="relative block">
       {children}
       {active && tour && (
+        // role="note" 不是 dialog: 气泡不抢焦点, 不困住 Tab, 也不挡住页面 (dialog 的这些行为它都没有, 不能那样声明)
         <span
-          role="dialog"
+          role="note"
           aria-label={title}
           // 目标可能在 label 里 (上传拖放区的按钮): 点气泡本身不能触发 label 去打开文件选择框
           onClick={(e) => e.preventDefault()}

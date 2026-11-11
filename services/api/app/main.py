@@ -52,6 +52,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     db = database.get_db()
     # 创建索引
     await ensure_all_indexes(db)
+    # 检索上线 (Day 6) 之前的旧文档补向量是一次性迁移, 不在这里做: scripts/backfill_embeddings.py
 
     # asyncio: Python 版的事件循环
     # 为什么需要worker? - 上传一个文档, 接口会立刻返回 pending, 不会等它处理完

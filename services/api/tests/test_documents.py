@@ -129,8 +129,8 @@ async def test_retry_is_not_overwritten_when_worker_finishes_first(client, db, m
     # 模拟最坏的时机: 任务一回到队列, worker 立刻把它处理完
     requeue = job_repo.requeue_failed
 
-    async def requeue_then_run(db_, doc_id_):
-        requeued = await requeue(db_, doc_id_)
+    async def requeue_then_run(db_, kind, doc_id_):
+        requeued = await requeue(db_, kind, doc_id_)
         await run_worker(db_)
         return requeued
 

@@ -1,6 +1,13 @@
-"""第 6 层: 外部依赖 (LLM).
+"""第 6 层: 外部模型. 所有外部模型服务都关在这一层, 只有这一层 import 模型 SDK.
 
-业务代码从这里拿网关和类型; 具体用哪家, 哪个协议只有这个文件知道.
+    chat/          对话 (问答): LLMGateway 接口 + 每种协议一个实现
+    embeddings.py  向量 (检索): Embedder 接口 + OpenAI 兼容实现, 返回的向量都已归一化
+    rerank         Day 8 加, 和上面两个并列
+    providers.py   服务商目录, 对话和向量共用
+
+包名叫 llm 是宽泛的说法: embedding, rerank 模型不是大语言模型, 但都是 "外部模型服务", 放在同一层.
+
+业务代码从这里拿对话网关和类型; 具体用哪家, 哪个协议只有这个文件知道.
 
 两种 key:
   平台的 key (get_llm)    配置在环境变量里, 服务商和模型由平台定 (llm_provider / llm_model),
@@ -12,8 +19,8 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from app.config import get_settings
-from app.llm.gateway import LLMGateway
-from app.llm.providers import PROVIDERS, Provider, ProviderId
+from app.llm.chat import LLMGateway
+from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
 from app.llm.types import (
     DEFAULT_OPTIONS,
     ChatMessage,
@@ -37,6 +44,7 @@ __all__ = [
     "build_gateway",
     "get_gateway_factory",
     "get_llm",
+    "supports_temperature",
 ]
 
 # 用户的网关: (服务商 id, 模型, key) → 网关
@@ -53,23 +61,24 @@ def build_gateway(
     provider = PROVIDERS[provider_id]
     # 延迟 import: 没用到某家时不加载它的 SDK
     if provider.protocol == "anthropic":
-        from app.llm.claude import ClaudeGateway
+        from app.llm.chat.anthropic import AnthropicGateway
 
-        return ClaudeGateway(
+        return AnthropicGateway(
             api_key=api_key,
             model=model,
             max_tokens=s.llm_max_tokens,
             timeout_seconds=s.llm_timeout_seconds,
             tuned=tuned,
         )
-    from app.llm.openai_compat import OpenAICompatGateway
+    from app.llm.chat.openai import OpenAIGateway
 
-    return OpenAICompatGateway(
+    return OpenAIGateway(
         api_key=api_key,
         base_url=provider.base_url,
         model=model,
         timeout_seconds=s.llm_timeout_seconds,
         max_tokens_param=provider.max_tokens_param,
+        send_temperature=supports_temperature(provider_id, model),
     )
 
 

@@ -5,9 +5,9 @@ pydantic-settings 的价值: 环境变量也是 "外部输入", 和 HTTP 请求�
 """
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
@@ -31,12 +31,17 @@ class Settings(BaseSettings):
     soft_delete_retention_days: int = 30
     worker_poll_seconds: float = 1.0
 
-    # 服务间密钥: 设置后, 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
-    # 本地不设 = 不检查; 线上必须设, 否则任何人都能伪造 X-User-Id 读别人的数据.
+    # 运行环境. 默认按线上处理 (fail closed): 少配一个变量时, 宁可启动失败, 也不要悄悄变得不安全.
+    # 本地开发在 .env 里写 ASKFOLIO_ENVIRONMENT=development, 才会放开下面两处开发用的便利:
+    #   - 不设 internal_api_key 时不检查服务间密钥
+    #   - 不设 credentials_key 时用固定的开发密钥加密用户的 key (app/crypto.py)
+    environment: str = "production"
+    # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
+    # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
+    # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
     internal_api_key: str | None = None
     # 不设就不上报, 本地和测试里 Sentry 是关的
     sentry_dsn: str | None = None
-    environment: str = "development"
 
     # 平台的 LLM (Day 4), 用来回答免费额度内的问题. 服务商从 app/llm/providers.py 的目录里选
     # (anthropic / openai / gemini / deepseek / qwen / openrouter).
@@ -68,6 +73,33 @@ class Settings(BaseSettings):
     # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制
     free_max_output_tokens: int = 4000
 
+    # - 检索 (Day 6) -
+    # embedding: 把文字变成向量, 用来按意思找相近的块. 和回答问题的模型分开, 由平台固定:
+    # 存进库里的向量和提问时算的向量必须出自同一个模型, 换模型 = 所有文档重新嵌入一遍.
+    # 只支持 OpenAI 兼容接口的服务商 (Claude 没有 embedding 接口).
+    embedding_provider: str = "gemini"
+    embedding_model: str = "gemini-embedding-001"
+    # 向量维数. 越大越细, 存储和计算也越贵; 768 对几十份文档的知识库足够
+    embedding_dimensions: int = 768
+    # 不设: 服务商和平台的 LLM 是同一家时, 直接用平台的 key (见 embedding_key)
+    embedding_api_key: SecretStr | None = None
+    # 向量检索在哪做:
+    #   local  把这个知识库的向量读出来在 Python 里算 (本地的普通 MongoDB 不支持向量检索)
+    #   atlas  MongoDB Atlas 的 $vectorSearch (线上)
+    # 两种结果一样, 只是计算放在哪
+    vector_search: Literal["local", "atlas"] = "local"
+    # 每次提问先召回多少个子块, 再由 composer 组装成上下文
+    retrieval_top_k: int = 8
+    # 相似度低于这个的子块不要: 和问题关系太远, 塞进上下文只会误导模型.
+    # 2026-11 用 gemini-embedding-001 在真实笔记上实测: 相关问题最高分 0.67-0.76,
+    # 无关问题和寒暄 0.44-0.56 (技术相关但文档里没有的话题最高 0.56). 0.60 正好把两边分开.
+    # Day 7 的评测集会用更多数据再校准; 换 embedding 模型必须重新校准
+    retrieval_min_score: float = 0.60
+    # 上下文最多多少 token (父块按这个预算挑).
+    # 一个父块约 1500-2000 token, 预算至少要装得下 3-4 段: 2026-11 实测 3000 时只装得下一段,
+    # 排第二的那段 (正好是答案所在) 被挤掉了, 模型只能说 "文档里没有直接说明"
+    context_max_tokens: int = 8000
+
 
     @field_validator("llm_provider")
     @classmethod
@@ -80,6 +112,29 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown LLM provider {value!r}, choose one of {sorted(PROVIDERS)}")
         return value
 
+    @field_validator("embedding_provider")
+    @classmethod
+    def _embedding_provider_supported(cls, value: str) -> str:
+        """embedding 只支持 OpenAI 兼容协议的服务商. 拼错了不报错的话, 文档照样 ready,
+        但永远检索不到任何内容 - 这种 "不报错的失效" 最难查, 所以启动时就拦下."""
+        from app.llm.providers import PROVIDERS
+
+        provider = PROVIDERS.get(cast("ProviderId", value))
+        if provider is None or provider.protocol != "openai":
+            supported = sorted(k for k, p in PROVIDERS.items() if p.protocol == "openai")
+            raise ValueError(f"unsupported embedding provider {value!r}, choose one of {supported}")
+        return value
+
+    @model_validator(mode="after")
+    def _secure_outside_development(self) -> "Settings":
+        """开发环境以外必须配服务间密钥. 不配就拒绝启动, 而不是带着漏洞上线."""
+        if self.environment != "development" and not self.internal_api_key:
+            raise ValueError(
+                "ASKFOLIO_INTERNAL_API_KEY is required outside development "
+                "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
+            )
+        return self
+
     @property
     def platform_provider(self) -> "ProviderId":
         """llm_provider 的精确类型.
@@ -87,6 +142,13 @@ class Settings(BaseSettings):
         启动时 _known_provider 已经校验过它在目录里, 这里只是告诉类型检查器.
         """
         return cast("ProviderId", self.llm_provider)
+
+    @property
+    def embedding_key(self) -> SecretStr | None:
+        """embedding 用的 key: 单独配了就用它, 否则和平台 LLM 同一家时借用平台的 key."""
+        if self.embedding_api_key is not None:
+            return self.embedding_api_key
+        return self.platform_llm_key if self.embedding_provider == self.llm_provider else None
 
     @property
     def platform_llm_key(self) -> SecretStr | None:

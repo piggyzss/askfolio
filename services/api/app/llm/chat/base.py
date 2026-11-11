@@ -1,7 +1,7 @@
 """LLM 网关的接口 (第 6 层 "外部依赖" 的边界).
 
 业务代码只依赖这里的 LLMGateway 协议:
-  - 生产环境按服务商注入 ClaudeGateway (claude.py) 或 OpenAICompatGateway (openai_compat.py)
+  - 生产环境按协议注入 AnthropicGateway (anthropic.py) 或 OpenAIGateway (openai.py)
   - 测试里注入一个假实现, 不联网, 不花钱, 结果可预测
 
 返回类型是 AsyncGenerator 而不只是 AsyncIterator: 调用方要能 aclose() 提前关掉它

@@ -1,10 +1,12 @@
-"""LLMGateway 的 OpenAI 兼容实现: OpenAI, Gemini, DeepSeek, 通义千问, OpenRouter 共用这一个文件.
+"""LLMGateway 的 OpenAI 协议实现: OpenAI, Gemini, DeepSeek, 通义千问, OpenRouter 共用这一个文件.
 
-和 claude.py 做同样的三件翻译 (消息格式, 流, 异常), 只是对面换成了 Chat Completions:
+和 anthropic.py 做同样的三件翻译 (消息格式, 流, 异常), 只是对面换成了 Chat Completions:
   - system 提示词不是单独的参数, 而是消息列表里的第一条 {"role": "system"}
   - 流里每一块是 choices[0].delta.content; token 用量要显式要 stream_options.include_usage,
     它在最后一块里单独发 (那一块的 choices 是空的)
   - 生成参数 (GenerationOptions) 只在用户设了时才传, 没设就用服务商的默认值.
+    OpenAI 的推理模型不接受 temperature, 由 build_gateway 告诉网关不传
+    (providers.py 的 supports_temperature).
     输出上限的参数名各家不一样: OpenAI 新模型只认 max_completion_tokens, 其他兼容接口认 max_tokens,
     传错了直接 400 - 所以用哪个名字写在服务商目录里 (providers.py 的 max_tokens_param)
 """
@@ -32,7 +34,7 @@ from app.llm.types import (
 _STOP_REASONS = {"stop": "end_turn", "length": "max_tokens", "content_filter": "refusal"}
 
 
-class OpenAICompatGateway:
+class OpenAIGateway:
     def __init__(
         self,
         *,
@@ -41,6 +43,7 @@ class OpenAICompatGateway:
         model: str,
         timeout_seconds: float,
         max_tokens_param: MaxTokensParam = "max_tokens",
+        send_temperature: bool = True,
     ) -> None:
         self._client = AsyncOpenAI(
             api_key=api_key,
@@ -50,6 +53,7 @@ class OpenAICompatGateway:
         )
         self._model = model
         self._max_tokens_param = max_tokens_param
+        self._send_temperature = send_temperature
 
     async def stream(
         self,
@@ -66,7 +70,7 @@ class OpenAICompatGateway:
                 params.append({"role": "assistant", "content": m.content})
 
         extra: dict[str, Any] = {}
-        if options.temperature is not None:
+        if options.temperature is not None and self._send_temperature:
             extra["temperature"] = options.temperature
         if options.max_tokens is not None:
             extra[self._max_tokens_param] = options.max_tokens

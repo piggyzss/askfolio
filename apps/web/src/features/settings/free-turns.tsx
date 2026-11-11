@@ -5,6 +5,7 @@
 
 import { Card } from "@/components/ui/card";
 import type { LlmSettings } from "@/lib/api/client";
+import { plural } from "@/lib/format";
 
 export function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] }) {
   if (!turns.available) {
@@ -31,7 +32,7 @@ export function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] }) {
           {turns.limit} left today
         </p>
         <p className="font-mono text-xs text-graphite">
-          Resets in {hours} {hours === 1 ? "hour" : "hours"}
+          Resets in {plural(hours, "hour")}
         </p>
       </div>
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas" role="presentation">

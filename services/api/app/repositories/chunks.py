@@ -1,7 +1,7 @@
 """切块的数据访问层: parent_chunks 和 child_chunks 两个集合.
 
   parent_chunks   doc_id, kb_id, owner_id, seq, char_start, char_end, text, tokens
-  child_chunks    同上 + parent_seq (Day 6 再加 embedding, 向量索引只建在这里)
+  child_chunks    同上 + parent_seq + embedding (归一化的向量; 向量索引只建在这里)
 
 建模决策一: 子块用 (doc_id, parent_seq) 指向父块, 而不是父块的 _id
 
@@ -21,12 +21,16 @@
   也不需要 deleted 字段 - 这两个集合的查询不用记得带 ALIVE.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
-from pymongo import ReplaceOne
+from pymongo import ReplaceOne, UpdateOne
+from pymongo.errors import OperationFailure
 
+from app.config import get_settings
 from app.db import Database, MongoDoc
+from app.llm.embeddings import Vector
 from app.models import ChunkSpan, Document, ParentChunkSpan
+from app.rag.composer import Hit, ParentKey
 from app.rag.types import Chunk, ParentChunk
 
 PARENTS = "parent_chunks"
@@ -77,6 +81,115 @@ async def replace_for_document(
         await db[coll].delete_many({"doc_id": document.id, "seq": {"$gte": len(docs)}})
 
 
+async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector]) -> None:
+    """给一篇文档的子块写上向量: 第 i 个向量属于 seq = i 的子块 (索引任务按 seq 顺序算的)."""
+    if vectors:
+        await db[CHILDREN].bulk_write(
+            [
+                UpdateOne({"doc_id": doc_id, "seq": seq}, {"$set": {"embedding": v}})
+                for seq, v in enumerate(vectors)
+            ],
+            ordered=False,
+        )
+
+
+def _dot(a: Sequence[float], b: Sequence[float]) -> float:
+    return sum(x * y for x, y in zip(a, b, strict=False))
+
+
+async def search_local(
+    db: Database, owner_id: str, kb_id: str, query: Vector, *, limit: int
+) -> list[Hit]:
+    """本地的向量检索: 把这个知识库的子块向量全读出来, 逐个算相似度, 取最高的 limit 个.
+
+    本地的普通 MongoDB 没有向量检索. 几百上千个子块, 每个 768 个数, 在 Python 里算也就几十毫秒;
+    知识库再大就该交给 Atlas (search_atlas). 向量都归一化过, 点积就是余弦相似度.
+    权限过滤 (kb_id + owner_id) 在查询条件里, 别人的块根本不会被读出来.
+    """
+    cursor = db[CHILDREN].find(
+        {"kb_id": kb_id, "owner_id": owner_id, "embedding": {"$exists": True}},
+        {"_id": 0, "doc_id": 1, "parent_seq": 1, "embedding": 1},
+    )
+    hits = [Hit(c["doc_id"], c["parent_seq"], _dot(query, c["embedding"])) async for c in cursor]
+    hits.sort(key=lambda h: h.score, reverse=True)
+    return hits[:limit]
+
+
+# Atlas 向量索引的名字和定义. filter 字段让 "只搜这个知识库, 这个主人的块" 在同一次检索里完成,
+# 而不是先召回 top-k 再过滤 (过滤完就不到 k 个了)
+VECTOR_INDEX = "child_embedding"
+
+
+def _vector_index_definition(dimensions: int) -> MongoDoc:
+    return {
+        "fields": [
+            {
+                "type": "vector",
+                "path": "embedding",
+                "numDimensions": dimensions,
+                "similarity": "dotProduct",
+            },
+            {"type": "filter", "path": "kb_id"},
+            {"type": "filter", "path": "owner_id"},
+        ]
+    }
+
+
+async def search_atlas(
+    db: Database, owner_id: str, kb_id: str, query: Vector, *, limit: int
+) -> list[Hit]:
+    """线上的向量检索: MongoDB Atlas 的 $vectorSearch (近似最近邻, 不用逐个算).
+
+    numCandidates: 先粗选多少个候选再精排出 limit 个, 一般取 limit 的 10-20 倍, 越大越准越慢.
+    dotProduct 索引的分数是 (1 + 点积) / 2, 换回点积, 和本地的分数同一个尺度 (阈值才能共用).
+    """
+    pipeline: list[MongoDoc] = [
+        {
+            "$vectorSearch": {
+                "index": VECTOR_INDEX,
+                "path": "embedding",
+                "queryVector": query,
+                "numCandidates": limit * 15,
+                "limit": limit,
+                "filter": {"kb_id": kb_id, "owner_id": owner_id},
+            }
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "doc_id": 1,
+                "parent_seq": 1,
+                "score": {"$meta": "vectorSearchScore"},
+            }
+        },
+    ]
+    return [
+        Hit(c["doc_id"], c["parent_seq"], c["score"] * 2 - 1)
+        async for c in db[CHILDREN].aggregate(pipeline)
+    ]
+
+
+async def get_parents(db: Database, keys: Iterable[ParentKey]) -> dict[ParentKey, Chunk]:
+    """按 (文档, 序号) 取父块, 给 composer 组装上下文."""
+    wanted = list(set(keys))
+    if not wanted:
+        return {}
+    cursor = db[PARENTS].find(
+        {"$or": [{"doc_id": d, "seq": s} for d, s in wanted]},
+        {"_id": 0, "doc_id": 1, "seq": 1, "char_start": 1, "char_end": 1, "text": 1, "tokens": 1},
+    )
+    return {
+        (p["doc_id"], p["seq"]): Chunk(
+            seq=p["seq"],
+            char_start=p["char_start"],
+            char_end=p["char_end"],
+            text=p["text"],
+            tokens=p["tokens"],
+        )
+        async for p in cursor
+    }
+
+
 async def list_spans(db: Database, doc_id: str) -> list[ParentChunkSpan]:
     """一篇文档的全部块, 父块按顺序排, 子块挂在各自的父块下. 只取位置, 不取文字 (查看页用)."""
     projection = {"_id": 0, "seq": 1, "char_start": 1, "char_end": 1, "tokens": 1}
@@ -91,6 +204,12 @@ async def list_spans(db: Database, doc_id: str) -> list[ParentChunkSpan]:
     ]
 
 
+async def docs_missing_embeddings(db: Database) -> list[str]:
+    """还有子块没有向量的文档 (只给一次性的补算脚本用: 没有索引, 会扫整个集合)."""
+    doc_ids: list[str] = await db[CHILDREN].distinct("doc_id", {"embedding": {"$exists": False}})
+    return doc_ids
+
+
 async def delete_by_docs(db: Database, doc_ids: list[str]) -> None:
     if doc_ids:
         for coll in (PARENTS, CHILDREN):
@@ -100,7 +219,23 @@ async def delete_by_docs(db: Database, doc_ids: list[str]) -> None:
 async def ensure_indexes(db: Database) -> None:
     """(doc_id, seq) 唯一: 它是块的自然键, 覆盖写入靠它定位; 按文档列出, 按文档删除也都走这个索引.
 
-    Day 6 在 child_chunks 上加向量索引.
+    本地检索按 (kb_id, owner_id) 读整个知识库的向量: 给它一个索引.
+    线上 (Atlas) 另建一个向量索引. 它是 "搜索索引", 和普通索引是两套东西, 只有 Atlas 支持;
+    建索引是异步的 (几十秒后才能用), 已经存在时 Atlas 会报错, 忽略即可.
     """
     for coll in (PARENTS, CHILDREN):
         await db[coll].create_index([("doc_id", 1), ("seq", 1)], unique=True)
+    await db[CHILDREN].create_index([("kb_id", 1), ("owner_id", 1)])
+    settings = get_settings()
+    if settings.vector_search == "atlas":
+        try:
+            await db[CHILDREN].create_search_index(
+                {
+                    "name": VECTOR_INDEX,
+                    "type": "vectorSearch",
+                    "definition": _vector_index_definition(settings.embedding_dimensions),
+                }
+            )
+        except OperationFailure as e:
+            if "already exists" not in str(e):
+                raise

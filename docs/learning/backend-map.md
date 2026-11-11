@@ -174,7 +174,7 @@ services/llm_access.py  「这次用谁的 key」：平台免费额度 / 用户�
 llm/                    「怎么跟这家说话」：协议翻译、流解析、错误翻译
 ```
 
-接口只有一个方法（`llm/gateway.py`）：
+接口只有一个方法（`llm/chat/base.py`）：
 
 ```python
 def stream(self, *, system: str, messages: Sequence[ChatMessage]) -> AsyncGenerator[StreamEvent]
@@ -188,8 +188,8 @@ def stream(self, *, system: str, messages: Sequence[ChatMessage]) -> AsyncGenera
 
 | 协议 | 网关 | 服务商 |
 |---|---|---|
-| Anthropic Messages API | `llm/claude.py` | Claude |
-| OpenAI Chat Completions（事实标准） | `llm/openai_compat.py` | OpenAI、Gemini、DeepSeek、通义千问、OpenRouter |
+| Anthropic Messages API | `llm/chat/anthropic.py` | Claude |
+| OpenAI Chat Completions（事实标准） | `llm/chat/openai.py` | OpenAI、Gemini、DeepSeek、通义千问、OpenRouter |
 
 - **服务商目录**在 `llm/providers.py`：每家一行（id、协议、`base_url`、建议模型、去哪里拿 key）。**加一家兼容 OpenAI 格式的服务商 = 加一行配置**，有测试保证 `ProviderId` 类型和目录一一对应。
 - **为什么 Claude 单独走原生协议**：它的拒答兜底、effort（少思考、快出字）、prompt caching 这些能力，在 OpenAI 兼容层里用不了。只有平台自己的 key 才加这些调优参数（`tuned=True`），用户自选的模型不一定支持，传了反而 400。

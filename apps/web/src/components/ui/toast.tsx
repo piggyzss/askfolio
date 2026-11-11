@@ -47,7 +47,7 @@ export function Toast({
     >
       <span className={`mt-1.5 size-2 shrink-0 rounded-full ${TONES[tone]}`} />
       <p className="min-w-0 flex-1 leading-relaxed">{message}</p>
-      <IconButton label="Dismiss" onClick={() => setVisible(false)} className="-my-1 size-7">
+      <IconButton label="Dismiss" onClick={() => setVisible(false)} size="sm" tip={false} className="-my-1">
         <CloseIcon className="size-3.5" />
       </IconButton>
     </div>

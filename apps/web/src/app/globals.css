@@ -69,6 +69,21 @@
      里面的浮层 (引导气泡) z-index 再高也盖不过后面的区块. backwards 播完就退出, 入场效果一样 */
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 
+  /* 标题带的光晕在问答 Thinking 时流动起来 (颜色不变): aura-band 的七团颜色**各自**移动 -
+     黄, 下面的蓝, 上面的淡紫往右; 中间的淡蓝, 紫色主团, 右上的紫, 粉往左, 在中间交错, 互相晕开, 像极光.
+     一圈 7 秒, 分三段走, 缓入缓出, 循环. 要各团分别移动: 整层一起平移时颜色之间的位置不变, 看不出流动 */
+  --animate-aura-flow: aura-flow 7s ease-in-out infinite;
+
+  /* 幅度要大 (几百像素): 颜色淡又模糊, 挪一两百像素看不出来 */
+  @keyframes aura-flow {
+    33% {
+      background-position: 260px -6px, 320px 6px, -280px 8px, -200px 6px, 300px -8px, -340px 8px, -260px -6px;
+    }
+    66% {
+      background-position: 120px 6px, 460px -6px, -420px -6px, -380px -4px, 140px 6px, -180px -6px, -420px 6px;
+    }
+  }
+
   /* 切换标签后内容淡入 (TabPanel): 比 rise 短, 位移小 - 切标签是频繁的小动作, 不能拖沓 */
   --animate-tab-in: tab-in 0.25s ease-out backwards;
 
@@ -234,6 +249,33 @@
   scale: 1.35;
 }
 
+/* 横长条的光晕: 知识库工作区的标题带 (又宽又扁), 和弹窗顶上的 aura 同一种感觉.
+   从左到右 黄 → 蓝 → 紫 → 粉. 配比照着弹窗: 大部分是白, 紫色一大团占主导 (和品牌紫一家),
+   黄 / 蓝 / 粉都很淡, 只在边角透出一点 (四种颜色分量差不多会显得花).
+   有层次的关键 (照着 aura 做):
+     - 几团的中心上下错开 (黄偏上, 蓝偏下, 紫偏上, 粉偏下), 不是都挂在顶边 - 否则每一块都是上深下浅, 像几条竖条挨着
+     - 整层模糊 (blur), 颜色互相晕开, 交界处自然融在一起
+   模糊会让边缘变透明: 用的时候让这一层比标题带大一圈 (-inset-6), 再由外面裁到标题带的高度.
+   不能直接拿 aura 铺长条: 它是按接近正方形设计的 (中间一大团紫, 黄 / 粉只是小点), 长条上只露出中间那段, 全是紫色. */
+@utility aura-band {
+  background:
+    /* 左上: 一点黄 */
+    radial-gradient(20% 70% at 6% 18%, color-mix(in srgb, var(--color-butter) 40%, transparent), transparent),
+    /* 左下: 蓝, 往左一直铺到黄色下面 */
+    radial-gradient(34% 110% at 16% 92%, color-mix(in srgb, var(--color-sky) 42%, transparent), transparent),
+    /* 中间: 蓝紫交错 - 上面一缕淡蓝伸进紫色里, 紫色主团偏上, 下面再垫一点紫, 两种颜色上下穿插出层次 */
+    radial-gradient(22% 80% at 42% 18%, color-mix(in srgb, var(--color-sky) 30%, transparent), transparent),
+    radial-gradient(44% 140% at 60% 32%, color-mix(in srgb, var(--color-lilac) 55%, transparent), transparent),
+    radial-gradient(24% 90% at 38% 90%, color-mix(in srgb, var(--color-lilac) 30%, transparent), transparent),
+    /* 右边: 紫色往右上延伸, 压在粉色上面; 粉色留在右下角 */
+    radial-gradient(26% 90% at 86% 12%, color-mix(in srgb, var(--color-lilac) 40%, transparent), transparent),
+    radial-gradient(28% 110% at 92% 86%, color-mix(in srgb, var(--color-peach) 38%, transparent), transparent);
+  /* 每一团可以各自移动 (动画 aura-flow 改的就是这七个位置): 不平铺, 挪开后空出来的地方是透明 */
+  background-repeat: no-repeat;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+  filter: blur(28px);
+}
+
 /* 小块的柔和渐变底: 图标底块, 示意图里的小方块. 和 aura 同一组颜色, 但不模糊 */
 @utility gradient-soft {
   background: linear-gradient(
@@ -276,15 +318,18 @@
   }
 }
 
-/* 滚动条.
-   竖向: 原生的隐藏 (宽度 0, 不占位置), 由 components/layout/overlay-scrollbar.tsx 画一个浮在内容上的,
-   滚动时才出现. 原因: Chrome 里改了样式的原生滚动条一定占位, 透明了也会在右边空出一条, 布局不再居中.
-   html.overlay-scrollbar 由那个组件加上 - 没加载 JS 时 (或 Firefox) 还是有原生滚动条, 不会滚不了也看不出.
-   横向 (很宽的代码块, 表格): 还是原生的, 细, 圆头, 没有轨道底色, 颜色跟着主题.
-   Firefox 不认 ::-webkit-scrollbar, 用它自己的细滚动条 */
-.overlay-scrollbar ::-webkit-scrollbar,
-.overlay-scrollbar::-webkit-scrollbar {
-  width: 0;
+/* 滚动条: 原生的, 只改样子 - 细, 圆头, 没有轨道底色, 颜色取 token (浅色 / 深色模式跟着变).
+   scrollbar-width / scrollbar-color 是标准写法 (Firefox, Chrome 121+); Safari 还不认 scrollbar-color,
+   用下面的 ::-webkit-scrollbar (Chrome 两套都认时以标准属性为准, 这几条只对 Safari 生效).
+   滑块 10px 宽, 3px 透明边框 + padding-box 背景: 看起来是一根 4px 的细条, 能点的范围还是 10px */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-track,
@@ -299,12 +344,6 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--color-graphite) 55%, transparent);
-}
-@supports (-moz-appearance: none) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
-  }
 }
 
 /* next/font 生成的字体变量接到 font-sans / font-mono; 中文回落到系统字体 */

@@ -47,7 +47,7 @@ export function HowItWorks({ className = "" }: { className?: string }) {
             <div className="grid h-36 place-items-center transition-transform duration-300 ease-out group-hover:-translate-y-1.5">
               <Art className="w-44" />
             </div>
-            <span className="mt-5 grid size-8 place-items-center rounded-full bg-surface font-mono text-xs text-brand ring-1 ring-brand/30 transition-colors duration-200 group-hover:bg-brand group-hover:text-white group-hover:ring-brand">
+            <span className="mt-5 grid size-8 place-items-center rounded-full bg-surface font-mono text-xs text-brand ring-1 ring-brand/30 transition-colors duration-200 group-hover:bg-brand group-hover:text-on-fill group-hover:ring-brand">
               0{i + 1}
             </span>
             <p className="mt-4 text-base font-medium text-ink transition-colors duration-200 group-hover:text-brand">{title}</p>

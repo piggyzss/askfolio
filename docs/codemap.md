@@ -3,7 +3,7 @@
 > `architecture.md` 讲**为什么**这样分层；这篇讲**代码具体在哪**、先读哪个文件。
 > 每天长出新文件后，回来更新「枝叶」那一节。
 >
-> 最后更新：Day 5 之后（解析 + 父块/子块两层切分 + Composer；文档查看页加了 Chunks 视图）
+> 最后更新：Day 6 之后（嵌入 + 向量检索 + 引用溯源 + 拒答；审查后的修正：任务心跳续租、配置默认按线上处理）
 
 ---
 
@@ -54,15 +54,18 @@ features/documents/upload-form.tsx → documents/actions.ts uploadDocumentAction
 
 （另一条时间线，后台）
 services/worker.py run_forever
-  → jobs.claim()                     原子领取 + 租约
+  → jobs.claim()                     原子领取 + 租约（处理期间每 1/3 个租约续一次：心跳）
   → services/indexing.py index_document
       ├ rag/parser.py parse()          字节 → 纯文本（目前只有 UTF-8 解码）
       ├ rag/splitter.py split()        纯文本 → 父块[]，每个父块里有子块[]，都带原文区间
       ├ repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
-      └ repositories/documents.py      文档 ready + stats（字符数、父块数、子块数）
+      ├ llm/embeddings.py              子块 → 向量，写回子块（被限流就等）
+      └ 再确认一次文档还在             用户中途删了 → 删掉刚写的块，不留孤儿
+  → jobs.mark_succeeded()            带围栏：确认这次领取仍然有效
+  → repositories/documents.py        这时才写文档 ready + stats（过期的 worker 改不了文档状态）
   → jobs.mark_succeeded / schedule_retry / mark_failed
                                       ↓
-features/documents/auto-refresh.tsx 每 2 秒 router.refresh() → 页面看到「已就绪」
+features/documents/auto-refresh.tsx 每 2 秒 router.refresh() → 页面看到「已就绪」（文档抽屉开着时暂停，免得反复重取原文）
 ```
 
 ### 旅程二：提问（链路 B，快、流式）
@@ -102,7 +105,7 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/app/services/ask.py` + `routers/ask.py` | 链路 B | 为什么先「偷看」第一个事件；流开始前和流开始后的错误为什么走两条路 |
 | `services/api/app/services/indexing.py` + `app/rag/splitter.py` | 链路 A 的切分 | 解析 → 切分 → 存储三步；切分的「递归切开 + 贪心合并」；为什么 `text == 原文[char_start:char_end]` 必须成立 |
 | `services/api/app/repositories/chunks.py` | 切块的存储 | 子块用 `(doc_id, parent_seq)` 指向父块；为什么按自然键覆盖写而不是先删后插 |
-| `apps/web/src/lib/api/client.ts` | 前后端契约 | 为什么所有请求都从这里出去；用户身份怎么从会话放进 `X-User-Id`；`unwrap` 怎样把错误变成 `ApiError` |
+| `apps/web/src/lib/api/client.ts` | 前后端契约 | 开头的 `import "server-only"`：读服务间密钥，被客户端组件误引用时构建直接报错；为什么所有请求都从这里出去；用户身份怎么从会话放进 `X-User-Id`；`unwrap` 怎样把错误变成 `ApiError` |
 
 ### ⭐⭐ 常读：规则与约定
 
@@ -113,10 +116,10 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/app/repositories/soft_delete.py` | 软删除的四件事：`ALIVE` 过滤、部分唯一索引、worker 跳过、TTL 清理 |
 | `services/api/app/repositories/documents.py` | 索引设计（ESR、部分唯一索引）、reference vs embed |
 | `services/api/app/rag/composer.py` | 命中 → 带引用编号的上下文：先按分数挑、再按原文排；Day 6 接上检索 |
-| `services/api/app/llm/` | `LLMGateway` 协议 + `ClaudeGateway` 实现；SDK 的异常怎么翻译成三种领域异常 |
+| `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `apps/web/src/lib/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败） |
 | `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（会话里的用户 id `github:123`），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向 |
-| `apps/web/src/app/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；预期内的错误返回给表单，意外的错误抛出 |
+| `apps/web/src/app/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
 | `.claude/skills/askfolio-ui-style/SKILL.md` | 界面规范：颜色 token、字号、圆角、**有哪些基础组件**（改界面前必读） |
 
 ### ⭐ 用到再看
@@ -127,12 +130,13 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/app/db.py` | 连接与 `ObjectId` 解析 |
 | `services/api/app/routers/*.py` | 很薄，只做转发；查某个接口的 URL 和状态码 |
 | `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
-| `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里 |
+| `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
 | `apps/web/src/features/documents/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
 | `apps/web/src/features/documents/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
-| `apps/web/src/lib/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位） |
+| `apps/web/src/lib/sidebar-cookie.ts` | 知识库页文档侧栏收起状态的 cookie 名：页面读、`kb-workspace.tsx` 写、空知识库传第一个文件时上传的 Server Action 设成展开 |
+| `apps/web/src/lib/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
 | `services/api/Dockerfile`、`railway.json` | 部署出问题时 |
 
 ### 不用读
@@ -149,52 +153,66 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 
 ```
 services/api/app/
-├── llm/                      ✅ D4  第 6 层：LLM 网关（超时、重试、流式、服务端降级）
+├── llm/                      ✅ D4  第 6 层：外部模型（对话、向量、以后的 rerank 并列；只有这一层 import 模型 SDK）
 │   ├── providers.py          ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
-│   └── openai_compat.py      ✅      OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter 共用
-│                                 D6  + embedding（只用平台的 key）      D8  + rerank
+│   ├── chat/                 ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter
+│   ├── embeddings.py         ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
+│                                 D8  + rerank
 ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 ├── routers/settings.py       ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
 ├── routers/ask.py            ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
 ├── services/
-│   ├── ask.py                ✅ D4  校验 → 调 LLM；D6 检索插在这两步之间，接口不变
+│   ├── ask.py                ✅ D6  校验 → 检索 → 选 key → LLM；系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）；先发 sources 再发回答
 │   ├── llm_access.py         ✅      每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
 │   ├── user_settings.py      ✅      保存 key 前先验证；只回传后 4 位
 │   ├── knowledge_bases.py    ✅      权限入口 + 修改设置 + 级联软删除
-│   ├── indexing.py           ✅ D5  解析 → 切分 → 存块
-│   │                             D6  + 嵌入子块
-│   ├── retriever.py          🌱 D6  向量检索（权限过滤在同一次查询里完成）
-│   └── answerer.py           🌱 D6  上下文 + 问题 → LLM → 回答 + 引用；拒答
+│   ├── indexing.py           ✅ D5  解析 → 切分 → 存块；返回统计，ready 由 worker 写
+│   │                         ✅ D6  + 嵌入子块；写完复查文档还在；backfill_embeddings 给旧文档补向量（scripts/ 手动运行）
+│   ├── worker.py             ✅ D2  领取 → 执行（心跳续租）→ 带围栏收尾；embed_document 这类后台任务不改文档状态
+│   ├── retriever.py          ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
 ├── rag/                      ✅ D5  纯函数，不碰数据库、不调模型
 │   ├── parser.py             ✅ D5  字节 → 纯文本（文档抽屉和索引共用）；主线完成后加 PDF
 │   ├── splitter.py           ✅ D5  父块 / 子块两层切分；D8 对比不同大小、要不要重叠
-│   └── composer.py           ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 接上检索
+│   └── composer.py           ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
 └── repositories/
     ├── soft_delete.py        ✅      软删除的公共部分
     ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除
-    ├── user_settings.py      ✅      每个用户一份：加密的 key、模型、prefer_own_key
-    ├── quota.py              ✅      每日计数器：带条件的 upsert，并发也不会超额
+    ├── user_settings.py      ✅      每个用户一份：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
+    ├── quota.py              ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
     ├── llm_usage.py          ✅      用量流水：谁、用谁的 key、哪个模型、多少 token
     └── ask_history.py        ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
-                                  D6  子块加 embedding + Atlas Vector Search 索引
+                              ✅ D6  子块加 embedding；检索两种实现：本地在 Python 里算（vector_search=local），线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）
 
 eval/                         🌱 D7  评测集 + Recall@K、引用准确性脚本
                                   D8  切分策略和 rerank 的对比矩阵
 .github/workflows/            🌱 D9  CI：测试 + lint + 评估回归基线
+（D7–8 之后）                 🌿      文档状态从轮询改成 EventSource：快照 + 增量、change streams（设计见 docs/learning/sse.md 第六部分）
 
 apps/web/src/features/
 ├── ask/                      ✅ D4  问答放在知识库页顶部（没有单独的问答页）
 │   ├── exchange.tsx          ✅      一问一答的样子 (问题气泡 + 回答气泡 + 下面一行说明), 主区域和历史抽屉共用
 │   ├── history-drawer.tsx    ✅      问答历史抽屉：最新的在最上，按天分组，每次打开现取最新一页，「Show earlier questions」往后接更早的
 │   ├── actions.ts            ✅      取历史的 Server Action
-│   ├── use-typewriter.ts     ✅      回答匀速打字：收到的字按帧吐出来，不一截一截地蹦
-│   └── use-ask-stream.ts     ✅ D4  流式请求的状态机；D6 在这里解析引用
-│                                 D6  引用角标 → 点击高亮原文片段
+│   ├── use-typewriter.ts     ✅      回答匀速打字：先攒一点再播，按平均来字速度匀速吐，把网络的忽快忽慢抹平
+│   ├── playback.ts           ✅      打字机的播放速度（纯函数，有单元测试）
+│   ├── stream-pace.ts        ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
+│   ├── composer.tsx          ✅      提问框：输入框随内容长高、Enter 发送 / 输入法确认不发送、发送 / 停止键
+│   ├── blockers.tsx          ✅      能不能提问（没有文档 / 还在处理 / 都失败）和对应的文案
+│   ├── use-follow-scroll.ts  ✅      回答生成时整页跟着新字往下滚，用户往上翻了就不打扰
+│   ├── citations.tsx         ✅ D6  回答里的 [n] → 角标；被引用的来源胶囊；点了打开文档抽屉并高亮原文那一段（?doc=&from=&to=）；数引用用 markdown.tsx 的 citedNumbers（和渲染同一条规则，代码里的 [n] 不算）
+│   └── use-ask-stream.ts     ✅ D6  流式请求的状态机；第一个事件 sources 存下来，给角标和来源用；新提问先中断上一次；回答结束后 router.refresh() 更新免费额度
 ├── settings/                 ✅      设置页（三个标签 ?tab=model / answers / parameters）：免费额度、自己的 key 和模型、先用谁；这个月的用量（usage.tsx）；回答语言 / 长度（answer-preferences.tsx）；temperature / 回答长度上限（model-parameters.tsx）；改了就存（auto-save.ts）
 ├── documents/                ✅      列表、上传、删除；之后加新格式（upload-rules.ts）
+│   ├── panel-drop.tsx        ✅      文件拖到整个侧栏都能上传（拖着文件时才盖一层遮罩）
+│   ├── document-stats.tsx    ✅      页面头部概况里的文档统计（7 documents · 255 chunks；有没就绪的是 2 of 7 ready），数字用 MetaFigure
+│   ├── documents-panel.tsx   ✅      主人工作区的文档：宽屏左栏面板（DocumentsPanel）、窄屏 Documents 入口（DocumentsButton）
+│   └── read-only-documents.tsx ✅    访客看公开知识库：只读的文档列表
+├── knowledge-base/           ✅      卡片、表单、设置 / 删除
+│   ├── use-sidebar-state.ts  ✅      侧栏收起状态：收起 / 展开、cookie、动画期间标记、⌘B 快捷键、跟随服务端改成展开
+│   └── kb-workspace.tsx      ✅      主人的工作区：一整块白色卡片，左边可收起的文档侧栏（开关 SidebarToggle 固定在问答标题 Ask 左边；收起后侧栏整个消失；「推开」动画）+ 右边问答；文档 / 问答由页面作为插槽传入（feature 之间不互相导入）
 │   ├── document-drawer.tsx   ✅      在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
 │   ├── document-content.tsx  ✅      抽屉正文：Markdown 文档 Preview / Source 切换，纯文本只显示原文
-│   ├── documents-sheet.tsx   ✅      窄屏的文档入口：「N documents」按钮 + 抽屉（宽屏文档在左栏）
+│   ├── documents-sheet.tsx   ✅      窄屏的文档入口：Documents 按钮（和 History 同样式）+ 抽屉（宽屏文档在左栏）
 │   ├── document-search.tsx   ✅      窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   ├── retry-document-button.tsx ✅  失败文档的重试图标（提交中转圈）
 │   └── document-detail.tsx   ✅      抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
@@ -212,9 +230,10 @@ apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Hand
 2. **涉及知识库的操作，先选权限：** 读用 `require_readable`，写用 `require_owned`（都在 `services/knowledge_bases.py`）。
    不要在别处再写一遍「查知识库 → 不存在就 404」。新接口记得在 `tests/test_visibility.py` 的权限矩阵里加一行。
 
-3. **新的后台任务 = 在 worker 的 handler 表里注册一个函数。**
-   `services/worker.py` 里的 `DEFAULT_HANDLERS = {"index_document": index_document}`，
-   按 `job.kind` 分发。D5、D6 的索引流水线都是在加厚 `index_document` 这个 handler，队列和 worker 循环本身不用改。
+3. **新的后台任务 = 在 `repositories/jobs.py` 的 `JobKind` 加一个类型，再在 worker 的 handler 表里注册一个函数。**
+   `services/worker.py` 的 `DEFAULT_HANDLERS = {INDEX_JOB: index_document, EMBED_JOB: index_document}`，按 `job.kind` 分发。
+   处理函数只负责算并返回结果，文档状态由 worker 在带围栏的收尾之后写；不改文档状态的后台任务加进 `BACKGROUND_KINDS`。
+   D5、D6 的索引流水线都是在加厚 `index_document` 这个 handler，队列和 worker 循环本身不用改。
 
 4. **新接口接到前端 = 后端改完 → `pnpm gen:api` → `lib/api/client.ts` 加一个函数。**
    类型自动跟上，字段对不上的话编译直接报错；新增的错误码要在 `lib/api/errors.ts` 的 `MESSAGES` 里补文案，否则同样编译失败。
@@ -239,8 +258,8 @@ src/
 │   └── home/             首页的演示卡片
 ├── components/        跨功能共享、有 JSX 的组件
 │   ├── ui/               基础组件，和业务无关
-│   ├── markdown/         Markdown 渲染（回答 + 文档预览共用）：markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML，D6 引用角标挂在这里）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
-│   ├── layout/           顶栏、页脚、字标；overlay-scrollbar.tsx：全站竖向滚动条（浮在内容上、滚动时才出现、可拖）
+│   ├── markdown/         Markdown 渲染（回答 + 文档预览共用）：markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
+│   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）
 │   └── auth/             登录弹窗、登录按钮
 └── lib/               没有 JSX 的通用逻辑
     ├── api/              API 客户端、错误、页面取数；api-types / openapi / error-codes 是生成的
@@ -282,14 +301,16 @@ cd services/api && uv run uvicorn app.main:app --reload       # 终端 2：后�
 cd apps/web && pnpm dev                                       # 终端 3：前端 :3001
 ```
 
-本地不设 `ASKFOLIO_INTERNAL_API_KEY`，后端也就不检查密钥；本地和线上是两个独立的数据库。
+后端配置默认按线上处理：本地的 `services/api/.env` 必须写 `ASKFOLIO_ENVIRONMENT=development`，否则没设 `ASKFOLIO_INTERNAL_API_KEY` 会拒绝启动。
+开发环境下不设这个密钥，后端也就不检查；本地和线上是两个独立的数据库。
+检索上线前的旧文档补向量：`cd services/api && uv run python scripts/backfill_embeddings.py`（一次性，只排队，由运行中的 worker 去算）。
 问答需要平台的 LLM key（`ASKFOLIO_LLM_PROVIDER` / `ASKFOLIO_LLM_MODEL` / `ASKFOLIO_LLM_API_KEY`，换服务商只改这三个），或者在设置页填自己的 key；登录需要 `apps/web/.env.local` 里的 `AUTH_*`（见 `docs/learning/auth.md`）。
 
 **改完代码的检查**（看退出码，不要接 `| tail`，管道会吞掉失败）：
 
 ```bash
 cd services/api && uv run pytest && uv run mypy app && uv run ruff check .
-cd apps/web && pnpm typecheck && pnpm lint
+cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测纯函数 (*.test.ts 和被测文件放在一起)
 ```
 
 `apps/web` 的 dev server 在跑时**不要** `pnpm build`：两者共用 `.next/`，构建会把 dev server 弄坏。
@@ -321,3 +342,107 @@ cd apps/web && pnpm typecheck && pnpm lint
 | MongoDB Atlas | — | Network Access `0.0.0.0/0` | — |
 
 详细步骤与排错见 `docs/log/day03.md` 第三部分（3.1 一步步部署、3.2 线上排查流程）；登录的 OAuth 配置见 `docs/learning/auth.md`。
+
+---
+
+## 六、跟着代码走两条流程（学习路径）
+
+按编号顺序打开文件读就行。每一步写的是「文件 → 函数：这一步做什么」。前端路径相对 `apps/web/src/`，后端路径相对 `services/api/app/`。原理先看 [`docs/learning/rag.md`](learning/rag.md)。
+
+### 流程 1 · 上传一份文档，直到它能被检索（链路 A）
+
+**前端：把文件交给后端**
+
+1. `features/documents/upload-form.tsx` → `UploadForm`：`<form action={formAction}>`，选文件或拖文件进来都提交这个表单。
+2. `features/documents/actions.ts` → `uploadDocumentAction`：Server Action，在 Next.js 服务端执行。可预期的错误（类型不对、太大、重复）返回给表单，用 Toast 显示。
+3. `lib/api/client.ts` → `uploadDocument`：把文件装进 `FormData`，`POST /knowledge-bases/{kb_id}/documents`。`onRequest` 给每个请求加上 `X-User-Id`（当前登录用户）和 `X-Internal-Key`。
+
+**后端：收下文件，排一个任务**
+
+4. `routers/documents.py` → `upload_document`：HTTP 入口。`deps.py` 的 `CurrentUserId` 从 `X-User-Id` 取出当前用户。
+5. `services/documents.py` → `upload`：
+   - `require_owned`：检查知识库属于这个用户。
+   - 检查类型和大小，算 sha256。同一个文件已经传过就直接返回已有的文档。
+   - `doc_repo.save_blob` 存原文件，`doc_repo.insert` 建文档记录（状态 `pending`）。
+   - `job_repo.enqueue(INDEX_JOB)`：往任务队列里排一个索引任务。到这里请求就返回了，用户看到 Queued。
+
+**后台 worker：真正的索引**
+
+6. `main.py` → `lifespan`：服务启动时用 `asyncio.create_task` 把 `worker.run_forever` 放进事件循环，和 API 跑在同一个进程里。
+7. `services/worker.py` → `run_forever` → `run_once`：
+   - `job_repo.claim`：领一个排队中的任务（带租约，防止两个 worker 抢同一个）。
+   - `doc_repo.set_status(..., "processing")`。
+   - 按任务类型从 `DEFAULT_HANDLERS` 找到处理函数 `index_document`，运行期间定时续租（`_run_with_heartbeat`）。
+8. `services/indexing.py` → `index_document`：链路 A 的主干，下面 9–12 步都由它依次调用。
+9. `rag/parser.py` → `parse`：字节 → 纯文本（UTF-8 解码）。
+10. `rag/splitter.py` → `split`：纯文本 → 父块（≤ 2000 token），每个父块内部再切子块（≤ 400 token）。内部函数：`_split`（按标题、空行、句末递归切开）→ `_pack`（贪心合并）。
+11. `repositories/chunks.py` → `replace_for_document`：父块写进 `parent_chunks`，子块写进 `child_chunks`（还没有向量）。
+12. `llm/embeddings.py`：
+    - `get_embedder`：按配置建好 `OpenAICompatEmbedder`（默认 Gemini `gemini-embedding-001`，768 维）。
+    - `OpenAICompatEmbedder.embed(texts, patient=True)` → `_embed_batch`：分批调用 `embeddings.create`。被限流时等一等再算（`patient=True`，后台任务不着急）。
+    - `normalize`：每个向量缩放成长度 1，之后点积就等于余弦相似度。
+    - 回到 `indexing.py`：`chunk_repo.set_embeddings` 把向量按顺序写到每个子块上。
+13. 回到 `services/worker.py` → `run_once`：`job_repo.mark_succeeded`，`doc_repo.set_status(..., "ready")`，附带字数、块数。失败时按 `backoff` 重试，或标成 `failed`。
+
+**前端：看到状态变化**
+
+14. `features/documents/auto-refresh.tsx` → `AutoRefresh`：有文档还没处理完时，每 2 秒 `router.refresh()`，列表从 Queued → Processing → Ready。
+
+### 流程 2 · 提一个问题，流式拿到带出处的回答（链路 B）
+
+**前端：发出问题**
+
+1. `features/ask/composer.tsx` → `Composer`：Enter 提交（中文输入法选词时不提交），调用 `onSubmit(question)`。
+2. `features/ask/ask-panel.tsx` → `AskPanel`：把 `onSubmit` 接到 `useAskStream(kbId).ask`。
+3. `features/ask/use-ask-stream.ts` → `ask`：`fetch` `POST /api/kb/{id}/ask`（打到 Next.js 自己的路由），带上 `AbortController` 的 `signal`，用于停止。
+
+**Next.js：只做转发**
+
+4. `app/api/kb/[id]/ask/route.ts` → `POST`：校验问题非空，调用 `askStream`，把拿到的流原样放进 `Response` 返回，头里加 `text/event-stream`、`no-transform`、`X-Accel-Buffering: no`。浏览器断开时 `request.signal` 会一路传下去。
+5. `lib/api/client.ts` → `askStream`：`POST /knowledge-bases/{kb_id}/ask`，`parseAs: "stream"`，不解析响应体，直接拿到 `ReadableStream`。
+
+**后端：检查 → 检索 → 选模型 → 生成**
+
+6. `routers/ask.py` → `ask`：HTTP 入口，调用 `ask_service.start_answer`，把它返回的事件流交给 `_to_sse` 编码，用 `EventSourceResponse` 返回。
+7. `services/ask.py` → `start_answer`：链路 B 的主干，下面 8–13 步都在这里。
+   - `require_owned`、`_require_ready_documents`：知识库是你的、至少有一份 ready 的文档。不满足就抛错，返回 404 / 409 的 JSON，这时流还没开始。
+8. `services/retriever.py` → `retrieve`：**问题变成向量、找到原文**：
+   - `embeddings.get_embedder().embed([question])`：和流程 1 第 12 步同一个模型。这里没传 `patient`，被限流就直接报忙，不让用户干等。
+   - `chunk_repo.search_local` 或 `search_atlas`（由 `ASKFOLIO_VECTOR_SEARCH` 决定）：只在这个知识库、这个用户的子块里找最相近的 8 个（`retrieval_top_k`）。
+   - 丢掉相似度 < 0.60（`retrieval_min_score`）的。
+   - `chunk_repo.get_parents`：取出命中子块所在的父块。
+   - `rag/composer.py` → `compose`：换成父块 → 去重 → 按 8000 token 预算挑 → 按原文排序 → 合并相邻 → 编号。
+   - 返回 `Context`：`sources`（编号 → 文档、字符区间）和 `texts`（原文）。
+9. `services/llm_access.py` → `acquire`：**选用谁的 key**：用户自己的 key（`_user_lease`），或者平台的 key（先扣一次免费额度 `quota_repo.try_consume`）。返回 `Lease`，里面的 `gateway` 就是这次要用的 LLM。
+10. **LLM 网关层**（`llm/`，只有这一层 import 模型 SDK）：
+    - `llm/__init__.py` → `get_llm`（平台的 key）或 `build_gateway`（用户的 key）：按服务商选择具体实现。
+    - `llm/chat/base.py` → `LLMGateway`：统一接口 `stream(system, messages, options)`，产出 `TextDelta`（一段文字）和最后一个 `Completion`（停止原因、token 用量）。类型定义在 `llm/types.py`。
+    - `llm/chat/anthropic.py` → `AnthropicGateway.stream`：`messages.stream(...)`，把 `text_stream` 的每一段翻译成 `TextDelta`。
+    - `llm/chat/openai.py` → `OpenAIGateway.stream`：`chat.completions.create(stream=True)`，把每个 chunk 的 `delta.content` 翻译成 `TextDelta`。兼容 OpenAI 协议的服务商（Gemini 等）都走它。
+    - 服务商列表在 `llm/providers.py`。
+11. 回到 `services/ask.py` → `start_answer`：
+    - `build_system_prompt`：`SYSTEM_PROMPT`（只依据资料、标 [n]、找不到就说）加上用户的回答偏好。
+    - `build_user_message`：`<documents>[1] …[2] …</documents>` 加上问题。
+    - `lease.gateway.stream(...)` 得到事件流，先 `anext` 拿到第一块。模型一开始就报错时，这里还能返回正常的错误状态码，并退回扣掉的免费次数（`llm_access.refund`）。
+12. `services/ask.py` → `_forward`：
+    - 先产出 `Sources`，再逐个转发 `TextDelta`。
+    - 收到 `Completion` 时记用量（`usage_repo.record`）和问答历史（`history_repo.record`，连同来源）。
+    - `StreamPace` 记录出字节奏，结束时打一行日志。
+13. `routers/ask.py` → `_to_sse`：**把事件编码成 SSE**：`Sources` → `event: sources`，`TextDelta` → `event: delta`，`Completion` → `event: done`。生成中途出错 → `event: error`（这时状态码已经是 200，只能放在流里）。`_sse` 负责拼出 `event: …\ndata: …\n\n`。
+
+**前端：读流、显示**
+
+14. `lib/sse.ts` → `readSse`：`res.body` → `TextDecoderStream`（字节 → 文字）→ `SseParserStream`（文字 → 事件），逐个产出 `{ event, data }`。
+15. `features/ask/use-ask-stream.ts` → `ask` 的 `for await` 循环：
+    - `sources` → `setSources`
+    - `delta` → `setAnswer(prev + text)`
+    - `done` → 结束
+    - `error` → 按错误码提示
+    - 循环走完却没收到 `done` / `error` → 连接中途断了
+    - `stream-pace.ts`：开发环境下统计收字节奏，和后端的 `StreamPace` 对照，判断卡顿出在哪一层。
+16. `features/ask/use-typewriter.ts` → `useTypewriter`：把一块块到达的文字匀速「打」出来，每帧露出几个字。速度由 `playback.ts` → `playbackSpeed` 算（欠得越多吐得越快）。
+17. `features/ask/exchange.tsx` → `Exchange` / `AnswerText`：生成中用 `StreamingMarkdown`，完成后用 `Markdown` 渲染（`components/markdown/markdown.tsx`）。`remarkCitations`（`components/markdown/syntax.ts`）把正文里的 `[n]` 交给 `cite`。
+18. `features/ask/citations.tsx`：
+    - `CitationMark`：`[n]` 变成角标，链接到 `?doc=…&from=…&to=…`。
+    - `CitedSources`：回答下面列出真正被引用的来源。
+19. `features/documents/document-content.tsx`：文档抽屉打开原文，把 `from`–`to` 这一段用 `<mark>` 高亮，并滚动到那里。

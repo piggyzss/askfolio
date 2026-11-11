@@ -12,11 +12,9 @@ from app.config import get_settings
 from app.crypto import encrypt
 from app.db import Database, MongoDoc
 from app.errors import ApiKeyRequiredError
-from app.llm import PROVIDERS, ChatMessage, GatewayFactory, LLMGateway
+from app.llm import PROVIDERS, ChatMessage, GatewayFactory, LLMGateway, supports_temperature
 from app.models import (
-    AnswerPreferences,
     FreeTurns,
-    GenerationSettings,
     LlmCredential,
     LlmCredentialSave,
     LlmPreferenceUpdate,
@@ -36,12 +34,12 @@ _VERIFY_SYSTEM = "You are a connectivity check. Reply with the single word OK."
 async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSettings:
     now = datetime.now(UTC)
     s = get_settings()
-    # 三个查询互不依赖 (都只按当前用户查), 并发
-    (own, prefer_own_key), used, (answer, generation) = await asyncio.gather(
-        llm_access.own_key(db, user_id),
+    # 两个查询互不依赖 (都只按当前用户查), 并发
+    stored, used = await asyncio.gather(
+        settings_repo.get(db, user_id),
         quota_repo.used(db, llm_access.quota_key(user_id, now)),
-        load_preferences(db, user_id),
     )
+    own, prefer_own_key = llm_access.own_key(stored)
     return LlmSettings(
         providers=[
             LlmProviderInfo(
@@ -49,7 +47,6 @@ async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSet
                 name=p.name,
                 models=list(p.models),
                 key_url=p.key_url,
-                supports_temperature=p.supports_temperature,
             )
             for p in PROVIDERS.values()
         ],
@@ -59,6 +56,7 @@ async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSet
                 model=own.model,
                 key_last4=own.key_last4,
                 updated_at=own.updated_at,
+                supports_temperature=supports_temperature(own.provider, own.model),
             )
             if own
             else None
@@ -71,21 +69,10 @@ async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSet
             resets_at=llm_access.next_reset(now),
             model=s.llm_model,
             max_output_tokens=s.free_max_output_tokens,
-            supports_temperature=PROVIDERS[s.platform_provider].supports_temperature,
+            supports_temperature=supports_temperature(s.platform_provider, s.llm_model),
         ),
-        answer=answer,
-        generation=generation,
-    )
-
-
-async def load_preferences(
-    db: Database, user_id: str
-) -> tuple[AnswerPreferences, GenerationSettings]:
-    """回答偏好和模型参数. 没改过 (或存的值已经不合法) 就是默认值: 设置页和提问都用它."""
-    doc: MongoDoc = await settings_repo.get(db, user_id) or {}
-    return (
-        AnswerPreferences.model_validate(doc.get("answer") or {}),
-        GenerationSettings.model_validate(doc.get("generation") or {}),
+        answer=stored.answer,
+        generation=stored.generation,
     )
 
 
@@ -144,7 +131,7 @@ async def delete_credential(db: Database, user_id: str) -> None:
 
 async def _stored_key(db: Database, user_id: str, provider: str) -> str:
     """没传新 key 时沿用存着的那把 - 前提是同一个服务商."""
-    own, _ = await llm_access.own_key(db, user_id)
+    own, _ = llm_access.own_key(await settings_repo.get(db, user_id))
     if own is None or own.provider != provider:
         raise ApiKeyRequiredError(f"an API key is required for provider {provider}")
     return own.api_key

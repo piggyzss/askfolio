@@ -9,19 +9,28 @@
 
 import { Fragment, useState } from "react";
 import { SearchIcon } from "@/components/ui/icons";
+import { composerFrameClasses } from "@/components/ui/input";
 
-export function DocumentSearch({ rows }: { rows: { id: string; name: string; row: React.ReactNode }[] }) {
+/** action: 搜索框右边的操作 (上传按钮), 和搜索框同一行 */
+export function DocumentSearch({
+  rows,
+  action,
+}: {
+  rows: { id: string; name: string; row: React.ReactNode }[];
+  action?: React.ReactNode;
+}) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
 
   return (
     <>
-      {/* sticky: 列表在面板里滚动时, 搜索框留在上面.
+      {/* sticky: 列表在面板里滚动时, 搜索框留在上面 (白底挡住滚上去的行; 侧栏和抽屉都是白底).
           pt-2 加上外面滚动区的 p-2, 离标题栏 16px, 和右边提问框离标题栏的距离一样 */}
-      <div className="sticky top-0 z-20 bg-surface pt-2 pb-2">
+      {/* pr-1: 右边多留一点, 搜索框右边的按钮不贴着侧栏的滚动条 */}
+      <div className="sticky top-0 z-20 flex items-center gap-2 bg-surface pt-2 pr-1 pb-2">
         {/* 悬停和聚焦的效果和提问框 (composer) 一样: 聚焦时淡品牌色边框 + 轻轻浮起的阴影 */}
-        <label className="flex h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-graphite transition-[border-color,box-shadow] duration-200 hover:border-graphite/40 focus-within:border-brand/50 focus-within:shadow-composer-focus">
+        <label className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full px-3.5 text-graphite ${composerFrameClasses()}`}>
           <SearchIcon className="size-3.5 shrink-0" />
           <input
             type="search"
@@ -32,6 +41,7 @@ export function DocumentSearch({ rows }: { rows: { id: string; name: string; row
             className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-graphite/60"
           />
         </label>
+        {action}
       </div>
       {shown.length > 0 ? (
         <ul className="space-y-0.5">

@@ -10,7 +10,8 @@
 ## 第一部分 · 今天之前和之后
 
 ```
-链路 B · 读取   提问 ✅ → 检索 ❌ → 重排 ❌ → 组装上下文 ❌ → LLM 生成 ✅ → 流式返回 ✅
+链路 A · 写入   建库 ✅ → 上传 ✅ → 解析 ✅（最简：UTF-8 解码）→ 切分 ❌ → 嵌入 ❌ → 存储 ✅
+链路 B · 读取   【🟡提问】 → 检索 ❌ → 重排 ❌ → 组装上下文 ❌ → 【🟡LLM 生成】 → 【🟡流式返回】
 ```
 
 1. 新建 services/api/app/llm/ 网关层：**只有这一层直接调用模型 SDK**，业务代码只认网关的接口。网关统一负责消息格式、超时、重试，并记录 token 用量。
@@ -35,30 +36,150 @@
 
 ### 2.2 为什么要这一层
 
-LLM 和数据库一样，是**不可靠、要花钱、可能被换掉**的外部依赖。没有网关时：
+LLM 和数据库一样，是**不可靠、可能会更换**的外部依赖。
 
-- 超时、重试、错误处理每个调用点写一份，而且写法各不相同；
+没有网关时：
+- 请求、消息格式、超时/重试和错误处理每个调用点写一份，而且写法各不相同；
 - 想统计 token 用量（Day 9），找不到一个统一的入口；
 - 测试只能真的调 API —— 慢、花钱、结果每次都不一样。
 
 被网关抹平的，也就是业务代码不用关心的：
-```js
-细节	                 网关怎么统一
-调哪个 SDK、怎么发请求	 Claude-claude.py / 其他几家-openai_compat.py -> 业务代码只调 gateway.stream(system=..., messages=...)
-消息格式	             统一传我们自己的 ChatMessage(role, content)，网关负责转成各家要的格式
-返回的数据格式	        各家流式事件长得都不一样，网关统一转成两种：一段段文字 TextDelta，最后一个「账单」Completion（模型名、结束原因、token 用量）
-报错	                各家 SDK 的异常统一转成 app/errors.py 里的 LLMError 子类，业务代码只 catch 这些
-```
+- **调哪个 SDK、怎么发请求**
+Claude 走 `chat/anthropic.py`，其他几家走 `chat/openai.py`；业务代码只调 `gateway.stream(system=..., messages=...)`。
+- **消息格式**
+统一传我们自己的 `ChatMessage(role, content)`，网关负责转成各家要的格式。
+- **返回的数据格式**
+各家流式事件长得都不一样，网关统一转成两种：一段段文字 `TextDelta`，最后一个「账单」`Completion`（模型名、结束原因、token 用量）。
+- **报错**
+各家 SDK 的异常统一转成 `app/errors.py` 里的 `LLMError` 子类，业务代码只 catch 这些。
 
 **换模型供应商，业务代码一行都不用改** —— 这就是分层表里那把尺子。
 
 
+### 2.3 types
 
-### 2.3 为什么不直接用 SDK 的类型
+#### 为什么不直接用 SDK 的类型
 
-如果 service 层用 SDK 的 `MessageParam`，SDK 的类型就渗进了业务代码和测试里，
-换供应商或者 SDK 升级大版本时，要改的地方就遍布全项目。
-自己定义一份最小的类型，翻译只发生在 `claude.py` 一个文件里。
+如果在业务代码中直接使用某个模型的SDK, 那么 SDK 的类型会渗进 router 层, service 层, 测试层中
+更换供应商或 SDK 升级大版本时, 要改的地方就遍布全项目. 
+自己定义一份最小的类型, SDK 只出现在各自的网关文件里 (chat/anthropic.py, chat/openai.py).
+
+#### 整条数据流
+```js
+ask.py ──ChatMessage + GenerationOptions──▶ 网关 ──▶ SDK ──▶ 模型
+ask.py ◀──TextDelta, TextDelta, ..., Completion── 网关 ◀── SDK
+```
+
+#### Python 的类和 TypeScript 对照
+
+同一个例子，右边注释是对应的 TypeScript：
+
+```python
+from dataclasses import dataclass
+from typing import Literal
+
+@dataclass(frozen=True)                 # frozen=True ≈ 下面每个字段都加 readonly
+class User:                             # type User = {
+    name: str                           #   readonly name: string;
+    age: int                            #   readonly age: number;
+    role: Literal["admin", "guest"]     #   readonly role: "admin" | "guest";
+    nickname: str | None = None         #   readonly nickname?: string | null;
+                                        # };
+
+@dataclass(frozen=True)
+class Login:                            # type Login = {
+    user: User                          #   readonly user: User;
+                                        # };
+
+@dataclass(frozen=True)
+class Logout:                           # type Logout = {
+    reason: str                         #   readonly reason: string;
+                                        # };
+
+Event = Login | Logout                  # type Event = Login | Logout;
+```
+
+##### 创建对象
+
+TS 的 type 只是一张「形状说明」，它本身不能用来创建对象；Python 的 class 是一个真实存在的东西，调用它就能造出对象。
+
+1. python 中 `@dataclass` 会按字段自动生成构造函数，不用手写 `__init__`：
+
+```python
+u = User("Tom", 18, "guest")                          # 按位置传, nickname 有默认值可以不传
+u = User(name="Tom", age=18, role="guest")            # 按名字传, 更清楚
+
+u.name = "Jerry"   # 报错 FrozenInstanceError, 因为 frozen=True
+```
+
+2. TS 里 type 只是类型, 直接写对象字面量
+```ts
+const u: User = { name: "Tom", age: 18, role: "guest" };
+
+u.name = "Jerry"  编译报错, 因为 readonly
+```
+怎么理解对象字面量？
+「字面量」（literal）的意思是：值是什么，代码里就照着写什么，不经过任何函数或构造器去生成：
+```ts
+123                          // 数字字面量
+"Tom"                        // 字符串字面量
+[1, 2, 3]                    // 数组字面量
+{ name: "Tom", age: 18 }     // 对象字面量
+```
+与之相对的是「通过调用生成」：
+```ts
+const a = { name: "Tom" };          // 字面量: 直接写出来
+const b = new Person("Tom");        // 调用构造函数生成
+const c = Object.fromEntries(...);  // 调用函数生成
+```
+三种写法最后都得到一个对象，区别只在于「对象是怎么来的」。
+
+Python 里也有字面量，但写法 {"name": "Tom", "age": 18} 得到的是一个字典（dict），不是 User 对象。想要 User 对象，必须调用 User(...)。这就是两边的区别。
+
+##### 两个需要注意的点
+
+**1. Python 的类在运行时真实存在，TS 的类型编译后就没了**
+Python: 类在运行时真实存在, 直接用 isinstance 判断 (services/ask.py)
+```python
+# Python: 类在运行时真实存在, 直接用 isinstance 判断 (services/ask.py)
+async for event in events:
+    if isinstance(event, TextDelta):
+        parts.append(event.text)          # 类型检查器知道 event 是 TextDelta
+    elif isinstance(event, Completion):
+        record_usage(event.input_tokens)  # 知道 event 是 Completion
+```
+
+type: 编译后被擦掉, 运行时没法问 "你是不是 TextDelta"
+```ts
+// event 可能是 Login, 也可能是 Logout
+function handle(event: Event) {
+  event.user;    // ❌ 编译报错: 万一它是 Logout 呢? Logout 没有 user
+}
+```
+Python 里可以直接问 isinstance(event, Login)，因为 Login 这个类运行时真实存在。
+TS 不行，type Login 编译后就被删掉了，运行时没有 Login 这个东西可以拿来比较。
+
+解决办法：给每种事件加一个「标签」字段 - type ("login" | "logout")
+「收窄类型」就是检查标签之后，TS 自动知道它是哪种
+```ts
+// 所以通常给每种事件加一个 type 字段 (可辨识联合), 靠它收窄类型:
+
+type Login  = { type: "login"; user: string };
+type Logout = { type: "logout" };
+type Event = Login | Logout; // event 可能是 Login, 也可能是 Logout
+
+for await (const event of events) {
+  if (event.type === "login") ...;
+  else ...;
+}
+```
+
+**2. 类型标注运行时不检查**
+`ChatMessage(role="admin", content=123)` 运行时不会报错，只能依赖 mypy 这类独立的检查工具检查。
+这一点和 TS 靠 `tsc` 检查一样，tsc 检查时报错，但编译成 JS 后类型全被删掉，运行时同样不会核对。
+
+运行时真要校验时用 Pydantic（`models.py` 里的请求模型，传错直接 422），相当于 TS 里的 zod。
+所以分工是：**外面进来的数据用 Pydantic，内部自己构造的数据用 dataclass**。
 
 ### 2.4 错误分三类
 
@@ -66,7 +187,7 @@ LLM 和数据库一样，是**不可靠、要花钱、可能被换掉**的外部
 
 | 异常 | 来源 | 重试有用吗 | 错误码（状态码） |
 |---|---|---|---|
-| `LLMNotConfiguredError` | 没设 `ASKFOLIO_ANTHROPIC_API_KEY` | 没用，是部署问题 | `5030301`（503） |
+| `LLMNotConfiguredError` | 没设 `***_API_KEY` | 没用，是部署问题 | `5030301`（503） |
 | `LLMUnavailableError` | 超时、断网、429 限流、5xx / 过载 | **有用**，稍后可能就好 | `5030302`（503） |
 | `LLMRequestError` | 401 key 无效、400 参数错、404 模型名错 | 没用，是我们的配置或代码有错 | `5020301`（502） |
 
@@ -81,14 +202,36 @@ LLM 和数据库一样，是**不可靠、要花钱、可能被换掉**的外部
 `anthropic.Timeout(60, connect=5)`：在流式请求里，read 超时是**两个数据块之间最多等多久**，
 不是整个回答的总时长。模型一直在吐字，回答再长也不会超时；卡住 60 秒不动才会超时。
 
-### 2.6 今天调用 Claude 时的几个参数
+### 2.6 两种协议：Anthropic 和 OpenAI
+
+Anthropic 和 OpenAI 是两家公司，各有自己的模型（Claude、GPT）和自己的 API 格式。可以类比 iOS 和 Android：
+- **OpenAI 的格式像 Android**：被很多厂商照搬。Gemini、DeepSeek、通义千问、OpenRouter 都提供「兼容 OpenAI」的接口，
+  所以一个 `chat/openai.py` 接五家，区别只是 `base_url` 和模型名。
+- **Anthropic 的格式像 iOS**：只有 Claude 用，但有独家能力（effort、拒答兜底），所以单独一个 `chat/anthropic.py`。
+
+两边要表达的东西一样（系统提示词、对话、输出上限、流式文字、token 用量），只是写法不同。网关做的就是把两种写法都翻译成我们自己的 `ChatMessage` / `StreamEvent`：
+
+| 要表达的东西 | Anthropic（Messages API） | OpenAI（Chat Completions） |
+|---|---|---|
+| 发请求 | `client.messages.stream(...)` | `client.chat.completions.create(..., stream=True)` |
+| 模型 | `model="claude-sonnet-5-5"` | `model="gpt-5"` / `"qwen-plus"` / ... |
+| 系统提示词 | 单独的参数 `system="..."` | 消息列表的第一条 `{"role": "system", ...}` |
+| 对话 | `messages=[{"role": "user" / "assistant", ...}]` | 同左 |
+| 输出上限 | `max_tokens`，**必填**（没设就用配置的 16000） | 可选；参数名各家不同：OpenAI 新模型叫 `max_completion_tokens`，其他家叫 `max_tokens` |
+| temperature | **不传**（较新的 Claude 开着思考，不接受） | 用户设了才传；OpenAI 推理模型（gpt-5 等）也不传 |
+| 流里的文字 | `stream.text_stream` 直接给文字 | 每块的 `choices[0].delta.content` |
+| token 用量 | 流结束后 `get_final_message().usage` | 要加 `stream_options={"include_usage": True}`，在最后一块里单独发 |
+| 结束原因 | `stop_reason`：`end_turn` / `max_tokens` / `refusal` | `finish_reason`：`stop` / `length` / `content_filter`，网关换算成左边那套 |
+| 超时、重试 | `Timeout(60, connect=5)`，`max_retries=2` | 同左 |
+
+**只有 Claude 有的调优参数**（只给平台自己的 key 加，`tuned=True`；用户自选的模型不一定支持，传了反而 400）：
 
 | 参数 | 值 | 为什么 |
 |---|---|---|
-| `model` | `claude-sonnet-5-5` | 配置项 `ASKFOLIO_LLM_MODEL`，可以不改代码就换模型 |
 | `output_config.effort` | `low` | 问答属于聊天类任务：让模型少想多答，首字更快，token 更省 |
-| `max_tokens` | 16000 | 输出上限。太低会把回答截在半句话上；成本主要靠 effort 来控制 |
 | `fallbacks` | `"default"`（beta） | 模型出于安全原因拒答时，API 在同一次请求里自动换模型接着答 |
+
+模型名不写死在代码里：平台用哪个由配置项 `ASKFOLIO_LLM_PROVIDER` / `ASKFOLIO_LLM_MODEL` 决定，用户自己的 key 在设置页选。
 
 ---
 
@@ -120,46 +263,8 @@ WebSocket 适合双向、长期保持连接的场景，比如协同编辑、聊�
 浏览器自带的 `EventSource` 只支持 GET，不能带请求体，而提问要 POST 一段文字。
 所以前端用 `fetch` 读流，再用 `lib/sse.ts` 自己按空行切出事件。
 注意：网络传过来的「块」和 SSE 的「事件」不是一一对应的，所以要用 buffer 把数据攒到出现空行为止。
-（EventSource 的其他限制、ChatGPT / Gemini 等产品的做法、事件名为什么叫 `delta`，见专题 [`sse.md`](../learning/sse.md)。）
 
-### 3.3 关键难点：流开始后，状态码就改不了了
-
-HTTP 响应的第一个字节一发出去，状态码（200）也就跟着发出去了。那么：
-
-- **开头就失败**（key 无效、模型过载）：如果直接把流交给 `StreamingResponse`，前端会收到 200 + 一个 error 事件。
-  这样不对：监控会把它算成成功的请求，前端也区分不了「没配置」和「生成到一半断了」。
-- **解决办法**（`services/ask.py` 的 `start_answer`）：先 `await anext(events)` **拿到第一个事件**，再返回响应。
-  拿第一块时就失败 → 抛 `LLMError` → 异常处理器返回正常的 502/503。
-  拿到了 → 之后再出错，才走流里的 `error` 事件。
-
-测试 `test_failure_before_first_chunk_is_a_real_status_code` 和
-`test_failure_mid_stream_becomes_error_event` 分别覆盖这两种情况。
-
-### 3.4 每一跳都不能攒数据
-
-```
-浏览器 fetch ──► Next.js route handler ──► FastAPI ──► Anthropic
-     ◄──── SSE ─────── 原样转发 ◄────────── SSE ◄────── 流式 token
-```
-
-| 环节 | 可能把流攒起来的地方 | 怎么防 |
-|---|---|---|
-| FastAPI | 反向代理缓冲 | 响应头 `X-Accel-Buffering: no` |
-| Next.js → FastAPI | openapi-fetch 默认会 `await response.json()` | `parseAs: "stream"`，直接拿到 `ReadableStream` |
-| Next.js | Server Action 要等函数执行完才一次性返回 | 改用 **Route Handler**，`new Response(stream)` |
-| CDN / 压缩 | 压缩会把小块攒成大块再发 | `Cache-Control: no-cache, no-transform` |
-| 浏览器 | 等整个响应读完再显示 | `res.body.getReader()` 读一块显示一块 |
-
-### 3.5 用户走了，就要停止生成
-
-关掉页面或者点 Stop 之后，如果后端不知道，模型还会在后台一直生成，**token 照样计费**。取消信号要一跳一跳传下去：
-
-1. 浏览器：`AbortController.abort()`（点 Stop 或组件卸载时）
-2. Next.js：`request.signal` 被 abort → 传给 openapi-fetch 的 `signal` → 断开和 FastAPI 的连接
-3. FastAPI：Starlette 发现客户端断开 → 取消响应生成器 → `_prepend` 的 `finally` 调用 `aclose()`
-4. 网关：`async with stream` 退出 → SDK 关掉和 Anthropic 的连接 → 模型停止生成
-
-任何一跳漏掉了，后面所有环节都不会知道用户已经走了。
+关于 sse 更具体的见专题 [`sse.md`](../learning/sse.md)。）
 
 ---
 
@@ -203,5 +308,5 @@ HTTP 响应的第一个字节一发出去，状态码（200）也就跟着发出
 
 | 现象 | 原因 | 怎么定位的 | 结论 |
 |---|---|---|---|
-| 生成的前端类型里，404/502/503 的 content-type 变成了 `text/event-stream` | 路由设置了 `response_class=EventSourceResponse`，`{"model": ErrorResponse}` 会套用这个 media type | 检查导出的 openapi.json | 错误响应手写 `content: {"application/json": ...}`（见 `models.py` 的 `error_response_doc`） |
+| 生成的前端类型里，404/502/503 的 content-type 变成了 `text/event-stream` | 路由设置了 `response_class=EventStreamResponse`，`{"model": ErrorResponse}` 会套用这个 media type | 检查导出的 openapi.json | 错误响应手写 `content: {"application/json": ...}`（见 `models.py` 的 `error_response_doc`） |
 |  |  |  |  |

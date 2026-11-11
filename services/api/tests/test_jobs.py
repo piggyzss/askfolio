@@ -6,6 +6,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+from app.models import IndexStats
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.services import worker
@@ -133,3 +134,84 @@ async def test_job_that_keeps_crashing_workers_is_given_up(db):
     job = await job_repo.get_by_doc(db, doc_id)
     assert job["status"] == "failed"
     assert "Lease expired" in job["last_error"]
+
+
+# - 心跳续租 -
+
+
+async def test_heartbeat_keeps_a_long_job_from_being_reclaimed(db):
+    """任务比租约长: 心跳一直续租, 别的 worker 领不走; 跑完正常收尾, 文档 ready."""
+    doc_id = await seed_job(db)
+    lease = timedelta(seconds=0.3)  # 每 0.1 秒续一次
+
+    async def slow(db_, job):
+        await asyncio.sleep(0.8)  # 比租约长得多
+        return IndexStats(chars=2, parents=1, chunks=1)
+
+    run = asyncio.create_task(
+        worker.run_once(db, worker_id="A", lease=lease, handlers={"index_document": slow})
+    )
+    await asyncio.sleep(0.5)  # 已经超过最初的租约
+    assert await job_repo.claim(db, "B", lease, datetime.now(UTC)) is None
+    assert await run
+    assert (await job_repo.get_by_doc(db, doc_id))["status"] == "succeeded"
+    doc = await db["documents"].find_one({"_id": ObjectId(doc_id)})
+    assert doc["status"] == "ready"
+
+
+async def test_lost_lease_stops_the_handler_and_leaves_the_document_alone(db):
+    """续租落空 (任务已被别人接手): 停下处理函数, 不收尾, 也不改文档状态."""
+    doc_id = await seed_job(db)
+    lease = timedelta(seconds=0.3)
+    finished = False
+
+    async def slow(db_, job):
+        nonlocal finished
+        await asyncio.sleep(5)
+        finished = True
+        return IndexStats(chars=2, parents=1, chunks=1)
+
+    run = asyncio.create_task(
+        worker.run_once(db, worker_id="A", lease=lease, handlers={"index_document": slow})
+    )
+    await asyncio.sleep(0.05)
+    # 模拟 B 接手了这个任务: attempts 变了, A 的围栏令牌失效
+    await db["jobs"].update_one({}, {"$inc": {"attempts": 1}})
+    assert await asyncio.wait_for(run, timeout=2)
+    assert not finished
+    assert (await job_repo.get_by_doc(db, doc_id))["status"] == "running"  # 留给 B 收尾
+    doc = await db["documents"].find_one({"_id": ObjectId(doc_id)})
+    assert doc["status"] == "processing"  # A 不写 ready
+
+
+async def test_requeue_only_touches_the_given_kind(db):
+    """一个文档可以同时有索引和补向量两张单: 重试只重排指定的那张."""
+    doc_id = await seed_job(db)
+    await job_repo.enqueue(db, job_repo.EMBED_JOB, doc_id, "u1")
+    await db["jobs"].update_many({}, {"$set": {"status": "failed"}})
+
+    assert await job_repo.requeue_failed(db, job_repo.EMBED_JOB, doc_id)
+    assert (await job_repo.get_by_doc(db, doc_id, job_repo.EMBED_JOB))["status"] == "queued"
+    assert (await job_repo.get_by_doc(db, doc_id))["status"] == "failed"
+
+
+# - 每日额度的边界 -
+
+
+async def test_zero_limit_allows_nothing(db):
+    from app.repositories import quota as quota_repo
+
+    expires = datetime.now(UTC) + timedelta(days=1)
+    assert not await quota_repo.try_consume(db, "u1:today", 0, expires)
+
+
+async def test_concurrent_first_requests_both_get_a_turn(db):
+    """当天第一次, 两个请求同时扣: 都插入, 后到的撞唯一索引 - 不能因此被当成 "用完了"."""
+    from app.repositories import quota as quota_repo
+
+    expires = datetime.now(UTC) + timedelta(days=1)
+    results = await asyncio.gather(
+        *(quota_repo.try_consume(db, "u1:today", 6, expires) for _ in range(5))
+    )
+    assert all(results)
+    assert await quota_repo.used(db, "u1:today") == 5

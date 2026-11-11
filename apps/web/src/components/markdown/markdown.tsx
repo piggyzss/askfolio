@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Markdown 渲染成我们自己的样式. 两处在用:
  *   answer   回答 (模型输出的 Markdown) - 气泡里, 标题不需要很大
@@ -13,14 +15,17 @@
  * 流式时 Markdown 经常是 "半截的" (比如代码块只出了开头那行 ```): 解析器会先按代码块显示,
  * 后面的字到了自然变完整, 不会报错或乱掉.
  *
- * 以后的引用角标 ¹ ² 也挂在这里: 把 [1] 这样的标记换成可点的角标.
+ * 引用角标: 传了 cite 时, 正文里的 [1] [2] 变成调用方给的元素 (回答里是可点的小角标).
+ * 由一个小的 remark 插件做: 只改普通文字, 代码块和行内代码里的 [1] (比如 arr[1]) 原样保留.
+ * 回答下面的来源列表用 citedNumbers (syntax.ts) 数引用, 和插件是同一条规则.
  */
 
-import { isValidElement, lazy, Suspense } from "react";
+import { createContext, isValidElement, lazy, memo, Suspense, use } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { textLinkClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { CITE_PREFIX, remarkCitations, splitMarkdownBlocks } from "./syntax";
 
 type Variant = "answer" | "document";
 
@@ -47,15 +52,7 @@ const components: Components = {
   ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 marker:text-graphite/70">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5 marker:text-graphite/70">{children}</ol>,
   li: ({ children }) => <li className="pl-1">{children}</li>,
-  // 只有完整的网址才是链接 (新标签页打开). 文档里常见的相对链接 (./other.md#section) 在这里打不开, 只显示文字
-  a: ({ href, children }) =>
-    href && /^(https?:|mailto:)/.test(href) ? (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={textLinkClasses}>
-        {children}
-      </a>
-    ) : (
-      <span className="text-ink">{children}</span>
-    ),
+  a: ({ href, children }) => <LinkOrCite href={href}>{children}</LinkOrCite>,
   blockquote: ({ children }) => (
     <blockquote className="space-y-3 border-l-2 border-line-strong pl-3 text-graphite">{children}</blockquote>
   ),
@@ -85,6 +82,17 @@ const components: Components = {
 // 语法高亮按需下载: 第一次出现代码块时才去取 code-highlight.tsx (约 26 KB)
 const CodeHighlight = lazy(() => import("./code-highlight"));
 
+// 只有完整的网址才是链接 (新标签页打开). 文档里常见的相对链接 (./other.md#section) 在这里打不开, 只显示文字
+function TextLink({ href, children }: { href?: string; children: React.ReactNode }) {
+  return href && /^(https?:|mailto:)/.test(href) ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={textLinkClasses}>
+      {children}
+    </a>
+  ) : (
+    <span className="text-ink">{children}</span>
+  );
+}
+
 // 代码块: 顶部一条浅色栏 (语言 + Copy), 下面代码可以横向滚动, 不折行
 function CodeBlock({ children }: { children: React.ReactNode }) {
   const code = isValidElement<{ className?: string; children?: React.ReactNode }>(children) ? children.props : null;
@@ -112,11 +120,49 @@ const BY_VARIANT: Record<Variant, Components> = {
   document: { ...components, ...HEADINGS.document },
 };
 
-// 只渲染内容本身; 字号, 行高, 块之间的间距由外面的容器决定 (回答气泡和文档抽屉不一样)
-export function Markdown({ text, variant = "answer" }: { text: string; variant?: Variant }) {
+// - 引用角标 -
+
+type Cite = (n: number) => React.ReactNode;
+
+// cite 用 context 传给 a 组件, 而不是每次渲染新建一个 a: components 里的函数变了, React 会把它当成另一种组件,
+// 整棵链接子树卸载重建 (打字机每一帧都会来一次). 现在 components 是模块级常量, 只有 context 的值在变
+const CiteContext = createContext<Cite | undefined>(undefined);
+
+// 链接: 引用角标的占位链接交给 cite 渲染, 其余的是普通链接
+function LinkOrCite({ href, children }: { href?: string; children: React.ReactNode }) {
+  const cite = use(CiteContext);
+  if (cite && href?.startsWith(CITE_PREFIX)) return cite(Number(href.slice(CITE_PREFIX.length)));
+  return <TextLink href={href}>{children}</TextLink>;
+}
+
+const PLUGINS = [remarkGfm];
+const CITE_PLUGINS = [remarkGfm, remarkCitations];
+
+/**
+ * 只渲染内容本身; 字号, 行高, 块之间的间距由外面的容器决定 (回答气泡和文档抽屉不一样).
+ * cite: 传了就开启引用角标, 拿到编号返回要显示的元素 (这个组件不知道来源和路由)
+ */
+export function Markdown({ text, variant = "answer", cite }: { text: string; variant?: Variant; cite?: Cite }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={BY_VARIANT[variant]}>
-      {text}
-    </ReactMarkdown>
+    <CiteContext value={cite}>
+      <ReactMarkdown remarkPlugins={cite ? CITE_PLUGINS : PLUGINS} components={BY_VARIANT[variant]}>
+        {text}
+      </ReactMarkdown>
+    </CiteContext>
   );
+}
+
+// 一块: 文字没变就不重新渲染 (memo). 写完的块一直是同一段文字, 所以只有正在写的最后一块每帧更新
+const MarkdownBlock = memo(function MarkdownBlock({ text, cite }: { text: string; cite?: Cite }) {
+  return <Markdown text={text} cite={cite} />;
+});
+
+/**
+ * 流式回答用: 分块渲染. 回答越长, 整段每帧重新解析 Markdown 越慢 (打字机每秒刷新几十次),
+ * 后半段会掉帧, 看起来像卡住. 分块后, 写完的块不再重新解析, 每帧只处理正在写的那一块.
+ * 写完之后改回整段渲染 (Markdown): 结果和不分块完全一致, 只解析一次.
+ * cite 要稳定 (useCallback), 否则 memo 不起作用.
+ */
+export function StreamingMarkdown({ text, cite }: { text: string; cite?: Cite }) {
+  return splitMarkdownBlocks(text).map((block, i) => <MarkdownBlock key={i} text={block} cite={cite} />);
 }

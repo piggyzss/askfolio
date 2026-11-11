@@ -123,6 +123,24 @@ class DocumentContent(BaseModel):
     truncated: bool
 
 
+# - 回答引用的来源 -
+
+
+class AnswerSource(BaseModel):
+    """回答引用的一段原文: 回答里的 [n] 对应这里的 n.
+
+    char_start / char_end 是这段在原文里的字符区间 (引用锚点): 前端打开文档时用它高亮.
+    deleted: 这份文档后来被删了 (历史里的回答): 前端显示成灰色, 点不开.
+    """
+
+    n: int
+    doc_id: str
+    filename: str
+    char_start: int
+    char_end: int
+    deleted: bool = False
+
+
 # - 问答历史 -
 
 # completed 正常说完 (包括被长度上限截断); stopped 用户中途停止
@@ -141,6 +159,8 @@ class AskHistoryItem(BaseModel):
     status: AskHistoryStatus
     model: str
     created_at: datetime
+    # 这次回答检索到的来源 (回答里用 [n] 引用它们). 检索上线 (Day 6) 之前的记录是空的
+    sources: list[AnswerSource] = []
 
 
 # - 用户设置: 自己的模型和 key -
@@ -155,8 +175,6 @@ class LlmProviderInfo(BaseModel):
     # 建议的模型名 (前端做下拉提示); 用户也可以手填别的
     models: list[str]
     key_url: str
-    # 这家会不会收到用户设的 temperature (Claude 不传, 见 app/llm/claude.py)
-    supports_temperature: bool
 
 
 class LlmCredential(BaseModel):
@@ -166,6 +184,8 @@ class LlmCredential(BaseModel):
     model: str
     key_last4: str
     updated_at: datetime
+    # 这个模型会不会收到用户设的 temperature (Claude, OpenAI 推理模型不收, 见 llm/providers.py)
+    supports_temperature: bool
 
 
 class FreeTurns(BaseModel):
@@ -260,9 +280,9 @@ class Page[T](BaseModel):
 
 # - 响应外壳: 所有 JSON 响应 (成功和失败) 都是 {code, message, data, ...} 这一个形状 -
 #
-#   成功  {"code": 0, "message": "ok", "data": <资源>}                        HTTP 200 / 201
+#   成功  {"code": 0, "message": "ok", "data": <资源>}          HTTP 200 / 201
 #   失败  {"code": 4040101, "message": "...", "data": null,
-#          "retryable": false, "details": {}}                                HTTP 404 (= 错误码前三位)
+#          "retryable": false, "details": {}}                 HTTP 404 (= 错误码前三位)
 #
 # HTTP 状态码照常用真实的: 前端的 openapi-fetch, 浏览器开发者工具, 线上监控都按它区分成功和失败.
 # code 只是把同一件事在 body 里再说一遍, 让前端不看状态码也能判断 (成功固定是 0, 失败是 7 位错误码).

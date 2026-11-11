@@ -1419,7 +1419,7 @@
         },
         "responses": {
           "200": {
-            "description": "SSE 流：若干 delta，最后一个 done 或 error",
+            "description": "SSE 流：先一个 sources，再若干 delta，最后一个 done 或 error",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -2231,6 +2231,45 @@
         "type": "object",
         "title": "AnswerPreferences"
       },
+      "AnswerSource": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "char_start": {
+            "type": "integer",
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "title": "Char End"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "doc_id",
+          "filename",
+          "char_start",
+          "char_end"
+        ],
+        "title": "AnswerSource",
+        "description": "回答引用的一段原文: 回答里的 [n] 对应这里的 n.\n\nchar_start / char_end 是这段在原文里的字符区间 (引用锚点): 前端打开文档时用它高亮.\ndeleted: 这份文档后来被删了 (历史里的回答): 前端显示成灰色, 点不开."
+      },
       "AskHistoryItem": {
         "properties": {
           "id": {
@@ -2261,6 +2300,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
           }
         },
         "type": "object",
@@ -2708,6 +2755,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "supports_temperature": {
+            "type": "boolean",
+            "title": "Supports Temperature"
           }
         },
         "type": "object",
@@ -2715,7 +2766,8 @@
           "provider",
           "model",
           "key_last4",
-          "updated_at"
+          "updated_at",
+          "supports_temperature"
         ],
         "title": "LlmCredential",
         "description": "存着的 key 的 \"名片\": 不含 key 本身, 只有最后 4 位, 用来认出是哪一把."
@@ -2828,10 +2880,6 @@
           "key_url": {
             "type": "string",
             "title": "Key Url"
-          },
-          "supports_temperature": {
-            "type": "boolean",
-            "title": "Supports Temperature"
           }
         },
         "type": "object",
@@ -2839,8 +2887,7 @@
           "id",
           "name",
           "models",
-          "key_url",
-          "supports_temperature"
+          "key_url"
         ],
         "title": "LlmProviderInfo"
       },

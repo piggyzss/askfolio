@@ -3,7 +3,7 @@
 import { VisibilityBadge } from "@/components/ui/badge";
 import { CardGrid } from "@/components/ui/card";
 import type { KnowledgeBase } from "@/lib/api/client";
-import { formatDate } from "@/lib/format";
+import { formatDate, pluralWord } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { KnowledgeBaseCard } from "./card";
 
@@ -31,7 +31,7 @@ function DocumentCount({ count }: { count: number }) {
   return (
     <span className="flex items-baseline gap-1.5 text-sm text-graphite">
       <span className="text-xl leading-none font-medium tracking-[-0.01em] text-ink/70 tabular-nums">{count}</span>
-      {count === 1 ? "document" : "documents"}
+      {pluralWord(count, "document")}
     </span>
   );
 }

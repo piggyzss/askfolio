@@ -1,4 +1,4 @@
-"""LLMGateway 的 Claude 实现. 全项目只有这个文件 import anthropic.
+"""LLMGateway 的 Anthropic 协议实现 (Claude). 全项目只有这个文件 import anthropic.
 
 它负责三件事:
   1. 把我们自己的 ChatMessage 翻译成 SDK 的请求格式
@@ -42,7 +42,7 @@ def _to_param(m: ChatMessage) -> BetaMessageParam:
     return {"role": "assistant", "content": m.content}
 
 
-class ClaudeGateway:
+class AnthropicGateway:
     def __init__(
         self,
         *,

@@ -1,4 +1,4 @@
-# 专题 · SSE：为什么用 fetch 读流，而不是 EventSource
+# 专题 · SSE
 
 > 先读 [`docs/log/day04.md`](../log/day04.md) 第三部分，再读这篇。
 > 日期：2026-11-10 ｜ 专题讨论，没有改代码
@@ -11,16 +11,16 @@
 
 ### 1. SSE 是什么
 
-SSE（Server-Sent Events）是 HTML 标准里的一章，规定了两件事：服务端返回的线上格式（text/event-stream），以及浏览器自带的读取器 EventSource。
+SSE（Server-Sent Events）是 HTML 的一个标准，规定了两件事：服务端返回的线上格式（text/event-stream），以及浏览器自带的读取器 EventSource。
 ```js
-SSE 标准（HTML 规范里的一章）
+SSE
 ├── ① 线上格式 text/event-stream    ← 服务器怎么写响应体
 │     └── 由一个个"事件"组成
-│           └── 每个事件由几行字段组成：event / data / id / retry / 注释，空行表示一个事件结束
+│           └── 每个事件由几行字段组成：event / data / id / retry / 注释，一个空行表示一个事件结束
 └── ② 浏览器 API EventSource        ← 客户端怎么读这种格式（浏览器自带的客户端，负责连接、解析、断线重连）
 ```
 
-客户端通常也使用fetch + ReadableStream：不属于 SSE 标准，是用通用的流式读取能力，自己按 SSE 格式解析。
+客户端通常也使用 `fetch + ReadableStream`：不属于 SSE 标准，是用通用的流式读取能力，自己按 SSE 格式解析。
 
 ### 2. 原理：一个一直不结束的 HTTP 响应
 
@@ -51,7 +51,7 @@ SSE 是"边想边说"：
 普通响应用 Content-Length 告诉对方一共多少字节。
 SSE 不写这个头，HTTP/1.1 下改用分块传输（Transfer-Encoding: chunked），HTTP/2 下就是一帧一帧地发。总之，体可以一段一段地发，发到服务器说"完了"为止。
 
-2. **服务器写一段就立刻发出去（flush）**
+2. **服务器写一段内容就立刻发出去（flush）**
 - 因为从服务器到浏览器之间，还存在反向代理、CDN等，这个过程有可能压缩或缓冲，从而导致数据攒着不发，用户就无法看到真正的SSE输出。解决方法是加Cache-Control: no-transform 和 X-Accel-Buffering: no。
 
 具体讲解
@@ -79,7 +79,7 @@ LLM → FastAPI → Next.js →  [ 反向代理 Nginx / CDN / 压缩层 ] → �
 3. **客户端增量读取，收到一块就处理一块**
 浏览器不等响应结束，收到一块就处理一块：fetch 用 res.body.getReader()，EventSource 由浏览器内部完成。
 
-### 3. 线上格式：一次响应拆开看
+### 3. 线上格式
 
 线上格式 `wire format`：数据在网络上传输时，响应体里的字节具体怎么排列。
 
@@ -89,8 +89,8 @@ HTTP/1.1 200 OK                                  ┐
 Content-Type: text/event-stream; charset=utf-8   │ 响应头
 Cache-Control: no-cache, no-transform            ┘
                                                  ← 空行，下面是响应体
- data: {"text":"你"} - 没写 event:，类型是 "message"┐
-                                                 │
+data: {"text":"你"} - 没写 event:，类型是 "message"┐
+                                                 │ ← 一个空行表示一个事件结束
 event: delta                                     │
 data: {"text": "你"}                             │
                                                  │ 响应体：这部分的排列规则
@@ -107,32 +107,32 @@ data: {"stop_reason": "end_turn"}                │
 告诉对方"里面按什么格式排的"：
 - 普通接口返回 Content-Type: application/json
 - SSE接口返回 Content-Type: text/event-stream
-3、响应体：线上格式 - 真正的排列规则 - SSE 规则：每行一个 字段: 值，一个空行表示一个事件结束
+3、响应体：线上格式（真正的排列规则） - SSE 规则：**每行一个 字段: 值，一个空行表示一个事件结束**
 
 **谁决定返回 SSE？** 是后端接口自己决定的，不看请求是怎么发的。
 
-- `ask.py` 里这个接口声明了 `response_class=EventSourceResponse`，它的 `media_type` 写死成 `text/event-stream`。所以不管用 fetch、curl 还是 EventSource 来调，成功时拿到的都是 SSE。
+- `ask.py` 里这个接口声明了 `response_class=EventStreamResponse`，它的 `media_type` 写死成 `text/event-stream`。所以不管用 fetch、curl 还是 EventSource 来调，成功时拿到的都是 SSE。
 - EventSource 发请求时会自动带上 `Accept: text/event-stream`，但我们的后端不看这个头。所以前端用 fetch 发一个普通的 POST 也能正常拿到 SSE。
-- 失败时返回的是 JSON：因为异常是在 start_answer 里抛出的，这时 EventSourceResponse 还没创建。异常被全局错误处理器接住，返回的是普通的 `JSONResponse`。
+- 失败时返回的是 JSON：因为异常是在 start_answer 里抛出的，这时 EventStreamResponse 还没创建。异常被全局错误处理器接住，返回的是普通的 `JSONResponse`。
 
 ```js
-检查都通过   → return EventSourceResponse(...)  → 200, text/event-stream
+检查都通过   → return EventStreamResponse(...)  → 200, text/event-stream
 检查中途失败 → raise → 错误处理器 → JSONResponse → 4xx/5xx, application/json
 ```
 
 ### 4. 一个事件包含什么
 
-事件由若干行 字段名: 值 组成，遇到一个空行，这个事件就结束。
+事件由若干行 `字段名: 值` 组成，遇到一个空行，这个事件就结束。
 
 规范一共只有 4 个字段，外加注释行：
 
-| 行 | 作用 | 例子 | 我们用了吗 |
+| 行 | 作用 | 例子 |
 |---|---|---|:---:|
-| `event:` | 事件类型；不写时默认是 `message` | `event: delta` | ✅ |
-| `data:` | 内容本身；可以写多行，客户端用 `\n` 拼起来 | `data: {"text":"你"}` | ✅ |
-| `id:` | 事件编号；断线重连时客户端用 `Last-Event-ID` 头带回给服务器，用来续传 | `id: 42` | ❌ |
-| `retry:` | 断线后等多少毫秒再重连 | `retry: 3000` | ❌ |
-| `: 任意文字` | 注释，客户端直接忽略，常用作心跳 | `: ping` | ❌ |
+| `event:` | 事件类型；不写时默认是 `message` | `event: delta` |
+| `data:` | 内容本身；可以写多行，客户端用 `\n` 拼起来 | `data: {"text":"你"}` |
+| `id:` | 事件编号；断线重连时客户端用 `Last-Event-ID` 头带回给服务器，用来续传 | `id: 42` |
+| `retry:` | 断线后等多少毫秒再重连 | `retry: 3000` |
+| `: 任意文字` | 注释，客户端直接忽略，常用作心跳 | `: ping` |
 
 说明：id 和 retry 两个字段是为断线续传设计的，主要服务于 EventSource：
 1. 连接断了，浏览器等 retry 指定的毫秒数。
@@ -166,10 +166,10 @@ const source = new EventSource(url, { withCredentials: true });
   // 解决方法：如果一定要用 EventSource 加 token，就先用 POST 换一个短期、一次性的token（几十秒内有效，用一次就作废），再拼
 // - 专门为这个接口改用 cookie 鉴权：整个系统的鉴权方式就不统一了
 
-// 没有 event: 行的事件 (默认类型 message) 进 onmessage
+// 没有 event 行的事件 (默认类型 message) 进 onmessage
 source.onmessage = (e) => console.log("message", e.data);
 
-// 有 event: 行的事件, 要按名字单独监听
+// 有 event 行的事件, 要按event类型单独监听
 source.addEventListener("delta", (e) => {
   const { text } = JSON.parse((e as MessageEvent).data);
   setAnswer((prev) => prev + text);
@@ -208,7 +208,9 @@ stopButton.onclick = () => source.close();
 完整代码见 `apps/web/src/features/ask/use-ask-stream.ts` 和 `apps/web/src/lib/sse.ts`。
 
 ```ts
-const controller = new AbortController();
+// 0. AbortController 可以理解成「一个遥控器加一个接收器」- 观察者模式
+// signal 是被观察的对象 - fetch 订阅它的事件 - controller.abort() 触发后通知所有订阅者
+const controller = new AbortController(); // 遥控器
 
 async function ask(question: string) {
   try {
@@ -217,7 +219,7 @@ async function ask(question: string) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),
-      signal: controller.signal, // 5. 停止用它
+      signal: controller.signal, // 5. 接收器 (AbortSignal) - 停止用它
     });
 
     // 3. 流开始之前的错误: 能拿到状态码和 JSON 响应体, 按错误码给出不同提示
@@ -229,14 +231,14 @@ async function ask(question: string) {
       return;
     }
 
-    // 读流: 在响应体后面接两段转换水管, 读出来的直接就是一个个完整的事件 (SseParserStream 见下一节)
+    // 读流: 在响应体后面接两段转换pipe, 读出来的直接就是一个个完整的事件 (SseParserStream 见下一节)
     const reader = res.body!                 //  → Uint8Array（字节）
       .pipeThrough(new TextDecoderStream()) // Uint8Array（字节） → string（文字）
       .pipeThrough(new SseParserStream()) // string（文字） → 事件{ event, data }
       .getReader();
     while (true) {
       const { value, done } = await reader.read(); // value: { event, data }
-      if (done) break;
+      if (done) break; // done 来自浏览器的流 API - done: true：流已经结束，没有更多数据了
       const data = JSON.parse(value.data);
       if (value.event === "delta") setAnswer((prev) => prev + data.text);
       if (value.event === "done") setPhase("done");
@@ -253,12 +255,18 @@ async function ask(question: string) {
 }
 
 // 5. 停止: 断开这次请求, 取消一路传到 Next.js → FastAPI → LLM 服务商
-stopButton.onclick = () => controller.abort();
+stopButton.onclick = () => controller.abort(); // 按下遥控器
+// 调用 abort() 之后，会依次发生这几件事：
+// 1. signal.aborted 变成 true；
+// 2. signal 上触发一个 abort 事件；
+// 3. 监听这个事件的 fetch 立刻关掉底层的网络连接；
+// 4. 正在 await 的 fetch(...) 或 reader.read() 抛出 AbortError，代码进入 catch。
 ```
 
 ### 读流的两种写法：手动解码 vs. pipeThrough 串起来
 
-上面写法 B 用的是**写法二：pipeThrough 串起来**，也是项目现在的写法（`apps/web/src/lib/sse.ts`）。之前用的是**写法一：手动解码**：读出来的是字节，解码和切事件都写在同一个循环里。两种写法的效果完全一样，下面只对比"读流"这部分。
+上面写法 B 用的是**写法二：pipeThrough 串起来**，也是项目现在的写法（`apps/web/src/lib/sse.ts`）。
+之前用的是**写法一：手动解码**：读出来的是字节，解码和切事件都写在同一个循环里。两种写法的效果完全一样，下面只对比"读流"这部分。
 
 **写法一：手动解码**（项目之前的写法）
 
@@ -273,16 +281,18 @@ while (true) {
   if (done) break; // 水管关了: 服务器结束了响应
 
   // 第 1 件事: 字节 → 文字
+  // 字节解码成文字，再把文字追加到 buffer 的末尾
   // stream: true - 一个中文字符 3 个字节, 可能被切在两块之间, 留到下一块再拼
   buffer += decoder.decode(value, { stream: true });
 
   // 第 2 件事: 文字 → 事件
   // 一块里可能有半个事件, 也可能有好几个: 遇到空行 (\n\n) 才算一个事件完整 - 这是 SSE 规范的约定
   let end: number;
+  // buffer.indexOf("\n\n"): 找第一个空行  - end = ... : 把这个位置存进 end - !== -1: 找到了就进入循环
   while ((end = buffer.indexOf("\n\n")) !== -1) {
-    const block = buffer.slice(0, end); // "event: delta\ndata: {\"text\":\"你\"}"
+    const parsed = parseBlock(buffer.slice(0, end)); // "event: delta\ndata: {\"text\":\"你\"}"
     buffer = buffer.slice(end + 2);
-    handle(parseBlock(block)); // 第 3 件事: 处理事件
+    handle(parsed); // 第 3 件事: 处理事件
   }
 }
 ```
@@ -307,7 +317,10 @@ class SseParserStream extends TransformStream<string, SseEvent> {
   constructor() {
     let buffer = "";
     super({
-      transform(chunk, controller) {           // 每来一块文字调用一次
+      transform(chunk, controller) {
+        // 它是 Web 标准 Streams API 的一部分
+        // chunk 是上游送进来的东西，这里是一块文字
+        // controller.enqueue(parsed) 把解析好的事件送给下一段，也就是最终 reader.read() 拿到的 value
         buffer += chunk;
         let end: number;
         while ((end = buffer.indexOf("\n\n")) !== -1) {
@@ -332,8 +345,8 @@ while (true) {
 }
 ```
 
-- TextDecoderStream 处理被切开的汉字："好"的 3 个字节被拆在两块里，要拼成一个完整的字。这是字节层面的问题。
-- SseParserStream 处理被切开的事件：event: del 和 ta\ndata: ... 被拆在两块里，要拼成一个完整的事件。这是文字层面的问题。
+- TextDecoderStream：把字节解码成字符串（Uint8Array → string）。顺带处理被切开的汉字："好"的 3 个字节被拆在两块里时，先留着，等下一块拼成完整的字再输出。
+- SseParserStream：把字符串解析成事件（string → { event, data }）。顺带处理被切开的事件：event: del 和 ta\ndata: ... 被拆在两块里时，先攒在 buffer 里，遇到空行再输出。
 
 整条水管长这样：
 
@@ -348,23 +361,13 @@ res.body ──► TextDecoderStream ──► SseParserStream ──► reader.
 
 **几个概念**
 
-- `pipeThrough(转换流)`：把水管接到一个转换流的入口上，返回这个转换流的出口。出口还是一根 ReadableStream，所以可以继续 `.pipeThrough(...)` 往后接。
-- `TransformStream`：一段"进来一种东西、出去另一种东西"的水管。只要写一个 `transform(chunk, controller)`：每进来一块就调用一次，调用 `controller.enqueue(x)` 就往下游送出一个 x。进一块可以送出 0 个，比如只拿到半个事件；也可以送出好几个，比如一块里有三个事件。
-- `flush(controller)`：可选，在上游结束时调用一次，用来把 buffer 里剩下的东西吐出去。SSE 规定结尾没有空行收尾的半个事件要丢弃，所以 `SseParserStream` 不写 flush。
-- `TextDecoderStream`：浏览器自带的转换流，相当于 `TextDecoder` 加 `{ stream: true }`。半个汉字的拼接、结束时的收尾都由它完成。
+- `pipeThrough(转换流)`
+把水管接到一个转换流的入口上，返回这个转换流的出口。出口还是一根 ReadableStream，所以可以继续 `.pipeThrough(...)` 往后接。
+- `TextDecoderStream`
+浏览器自带的转换流，相当于 `TextDecoder` 加 `{ stream: true }`。半个汉字的拼接、结束时的收尾都由它完成。
+- `TransformStream`
+只要写一个 `transform(chunk, controller)`：每进来一块就调用一次，调用 `controller.enqueue(x)` 就往下游送出一个 x。进一块可以送出 0 个，比如只拿到半个事件；也可以送出好几个，比如一块里有三个事件。
 
-**两种写法对比**
-
-| | 写法一：手动解码 | 写法二：pipeThrough |
-|---|---|---|
-| 循环里做几件事 | 解码、切事件、处理事件，混在一起 | 只处理事件 |
-| 半个汉字 | 自己记得写 `{ stream: true }` | `TextDecoderStream` 负责 |
-| 以后加功能 | 继续往循环里加代码 | 再接一段水管，比如支持 `\r\n`、处理心跳 |
-| 换成现成的库 | 要改循环 | 把 `SseParserStream` 换成 `eventsource-parser` 的 `EventSourceParserStream` 就行 |
-| 停止 / 出错 | `reader.read()` 抛 AbortError | 一样：上游出错会沿着水管一路传到 `reader.read()` |
-| 适合 | 学习：每一步都摆在明面上 | 实际项目：每段只做一件事，可以单独替换 |
-
-**一个 TypeScript 的坑**：如果参数写成 `body: ReadableStream<Uint8Array>`，`pipeThrough(new TextDecoderStream())` 会报类型错误。原因是 `TextDecoderStream` 入口接受的类型是 `BufferSource`，比 `Uint8Array` 更宽。把参数改成 `ReadableStream<BufferSource>` 就行，`res.body` 照样能传进来。
 
 **Q&A**
 1. 为什么会有流开始前的错误？
@@ -395,15 +398,12 @@ res.body 是一根水管：服务器那边写一点，这边就流过来一点�
                          res.body（ReadableStream）
 ```
 Uint8Array：流过来的是字节，不是文字
-比如 data: 你 在网上实际是这样的：
+比如 data: hello 在网上实际是这样的（每个英文字母、标点、空格占 1 个字节）：
 ```js
-data: 你（UTF-8 编码占 3 个字节）
-100  97   116  97   58   32    228 189 160
+d    a    t    a    :    空格  h    e    l    l    o
+100  97   116  97   58   32    104  101  108  108  111
 ```
 所以拿到之后要用 TextDecoder 把字节解码成文字，才能按 SSE 的规则去切分
-
-3. 怎么理解「SSE 来自 HTML 标准，fetch 来自 Fetch 标准，流来自 Streams 标准，文字解码来自 Encoding 标准」
-
 
 ### EventSource 的五个限制
 
@@ -437,82 +437,119 @@ data: 你（UTF-8 编码占 3 个字节）
 
 ## 第三部分 · 别的产品怎么做
 
-**ChatGPT 网页版**
-- 读流方式：fetch `POST /backend-api/conversation`
-- 线上格式：SSE，`data: {json}`，最后 `data: [DONE]`
-- 有人观察到 DevTools 的 EventStream 标签页是空的，说明它不是用 EventSource 读的
+只看面向用户的网页和 App：
 
-**OpenAI API**
-- 读流方式：POST
-- 线上格式：SSE。Chat Completions 只有 `data:` 行，用 `[DONE]` 结束；Responses API 改成了带 `event:` 名的事件
+**ChatGPT（网页版）**
+- 请求：POST `/backend-api/conversation`
+- 读取：fetch + ReadableStream
+- 格式：SSE，每个事件只有 `data:` 行，最后一个事件是 `data: [DONE]`
 
-**Anthropic API / claude.ai**
-- 读流方式：POST
-- 线上格式：SSE，有事件名：`message_start`、`content_block_delta`、`message_stop`、`error` 等
+**claude.ai（网页版）**
+- 请求：POST 到对话的 completion 接口
+- 读取：fetch + ReadableStream
+- 格式：SSE，带事件名，和 Anthropic API 的事件名同一套（`message_start`、`content_block_delta`、`message_stop`、`error` 等）
 
-**Gemini API**
-- 读流方式：`POST …:streamGenerateContent?alt=sse`
-- 线上格式：加了 `alt=sse` 才是 SSE；不加时返回分块传输的 JSON 数组
+**Gemini（网页版）**
+- 请求：POST 到内部接口 `…/StreamGenerate`
+- 读取：fetch + ReadableStream
+- 格式：**不是 SSE**。Google 内部的 RPC 格式：开头是防 XSSI 的 `)]}'`，后面是带长度前缀的 JSON 块
 
-**Gemini 网页版**
-- 读流方式：POST 到内部的 `…/StreamGenerate`
-- 线上格式：**不是 SSE**。Google 内部 RPC 格式：开头是防 XSSI 的 `)]}'`，后面是带长度前缀的 JSON 块
-- 来自逆向库 gemini-webapi，没有官方文档
+**DeepSeek（网页版）**
+- 请求：POST `/api/v0/chat/completion`，发请求前先做一次挑战校验（防机器人）
+- 读取：fetch + ReadableStream
+- 格式：未确认
 
-**Vercel AI SDK `useChat`**
-- 读流方式：fetch POST
-- 线上格式：v5 起是 SSE 格式
-- 另有「可恢复流」方案：断线后用一个 GET 接口接着读
+**补充说明**
+- ChatGPT 还用了 WebSocket：这一条来自 OpenAI 官方帮助文档。它会连接 wss://ws.chatgpt.com，文档说是用来做"对话更新和通知"，没说回答本身是不是走这条连接。我在小结里把它理解为多设备同步和推送这类"服务器主动找你"的场景，和一问一答的流式回答是两回事；这是推断，文档没这么说。
+- DeepSeek 网页版发请求前有一次挑战校验：也就是防机器人。但它的响应格式我没查到可靠资料，所以写的是"未确认"。
 
-行业里的通行做法：**线上用 SSE 格式**（好调试，能穿过各种代理，有现成的解析库），**客户端用 fetch 读**（自己写解析器，或者用 `@microsoft/fetch-event-source`、`eventsource-parser`）。Gemini 网页版说明，连格式也不一定要用 SSE，只要是分块传输的 HTTP 响应就能做流式。
+要确认这些产品现在的做法，最可靠的办法是自己打开 DevTools 的 Network 面板看一次。
 
-以上关于网页版内部实现的部分来自第三方观察，不是官方文档，随时可能变。
+Sources:
+- Network recommendations for ChatGPT errors on web and apps (OpenAI) (https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)
+- DeepSeek web client (Hugging Face) (https://huggingface.co/spaces/deepak191z/fastapi-deepchat/blob/53e18b43c8792003c3041f15292a73ed05e2e56e/dsk/api.py)
+- append_message endpoint doc (unofficial) (https://openai-proxy.apifox.cn/project-3008640/api-95329228)
+- ChatGPT web to API (2023) (https://hideaway-7r8.pages.dev/en/posts/2023/03/chatgpt-web-to-api/)
 
----
+**小结**
 
-## 第四部分 · 为什么事件名叫 `delta`，不叫 `data`
+- **请求**：都是 POST，问题放在请求体里。
+- **读取**：网页版都是 fetch + ReadableStream，没有一家用 EventSource。
+- **格式**：大多数用 SSE；Gemini 用自己的格式。这说明只要是分块传输的 HTTP 响应就能做流式，格式本身可以自定义。
+- **WebSocket**：ChatGPT 额外用 WebSocket 推送对话更新，适合多设备同步、后台通知这类"服务器主动找你"的场景，和一问一答的流式回答是两回事。
 
-`event:` 是**字段名**，冒号后面的值由应用自己定，规范只规定了不写 `event:` 时默认是 `message`。我们定了三种：
-
-```
-event: delta     ← 新生成的一小段文字（若干个）
-data: {"text": "你好"}
-
-event: done      ← 正常结束（恰好一个）
-data: {"stop_reason": "end_turn"}
-
-event: error     ← 中途出错（最多一个）
-data: {"code": ..., "message": ...}
-```
-
-为什么不叫 `data`：
-
-1. **会和字段名撞上。** 每个事件本来就有 `data:` 行，写成 `event: data` 再跟一行 `data: ...`，读起来分不清哪个是类型、哪个是内容。
-2. **名字要说明这条事件"是什么"。** 三种事件都带数据，`data` 区分不了它们；`delta` 说的是"这是一段增量"，前端拿到后做 `prev + text`。
-3. **沿用了行业叫法。** delta 是数学里"变化量"的意思。Anthropic 的事件叫 `content_block_delta`，OpenAI 流式响应里每块的字段也叫 `delta`，用同一个词，读过那边文档的人一看就懂。
-
-换成 `chunk`、`token` 也行，关键是前后端约定一致：前端在 `use-ask-stream.ts` 里按事件名分发，后端在 `ask.py` 里按事件名发。
+以上都来自第三方观察或官方文档里的只言片语，网页版的内部实现随时可能变。想确认某个产品的现状，最可靠的办法是自己打开 DevTools 的 Network 面板看一次。
 
 ---
 
-## 第五部分 · EventSource 该用在哪
+## 第四部分 · EventSource & WebSocket
 
-EventSource 适合"订阅一个已经存在的东西"：GET 就够、同源 cookie 能鉴权、断了希望自动接上。
+**服务器单向往外推数据用 SSE，双方都要频繁实时发消息。**
 
-- **项目里现成的候选：文档索引进度。** 现在用轮询（`apps/web/src/features/documents/auto-refresh.tsx`）。改成 `GET /kb/{id}/events` + EventSource 正合适，重连和 `Last-Event-ID` 都是现成的。
-- **问答要做"刷新后接着看"时：** 拆成两步。
-  1. `POST /ask` 开始生成，返回 `run_id`，后端把生成的内容写进 Redis 之类的存储
-  2. `GET /runs/{run_id}/stream` 读流，这一步可以用 EventSource，按 `Last-Event-ID` 续传
+- SSE：服务器单向推送
+共同点是：用户发一次请求，服务器持续往回推，中途用户不需要再发东西。
+- WebSocket：双向、高频、实时
+共同点是：客户端也要持续往上发数据，比如打字、移动光标、说话。SSE 只能服务器往下推，做不了这个。
 
-  代价是要加存储，生成过程也要和 HTTP 连接分开。目前规模下不值得做。
+EventSource 是浏览器内置的 SSE 客户端，但它有几个硬限制，所以真正用它的大多是「只订阅、不提问、能靠 cookie 认身份」的场景。
+
+真实的业务场景：
+- Firebase Realtime Database 的 REST 接口：订阅数据变化
+- Wikimedia EventStreams：维基百科实时编辑流：全世界每一次编辑都推送出来，官方示例直接用 EventSource
+
+WebSocket 
+真实的业务场景：
+- Slack / Discord：聊天消息、在线状态、「对方正在输入」
+- Figma：多人同时编辑，光标和改动实时同步
 
 ---
 
-## 第六部分 · 现在的 `sse.ts` 可以改进的地方（暂不改）
+## 第五部分 · 现在的 `sse.ts` 可以改进的地方（暂不改）
 
 1. **只认 `\n` 换行。** 规范也允许 `\r\n` 和 `\r`。我们自己的后端发的是 `\n`，没问题；以后如果透传第三方的流或经过某些代理，可能会出问题。
 2. **没有心跳。** 模型长时间不出字时，代理或负载均衡可能会以为连接空闲而断开。常见做法是后端定期发一行注释 `: ping\n\n`。现在的解析器会自动忽略它，前端不用改。
 3. **忽略了 `id:` 和 `retry:`。** 不做续传时用不到。
+
+---
+
+## 第六部分 · 待做：文档状态从轮询改成 EventSource（排在 Day 7–8 之后）
+
+现在文档处理进度靠轮询（`apps/web/src/features/documents/auto-refresh.tsx`）：有文档在处理时，每 2 秒 `router.refresh()` 一次，整页的 Server Components 重新渲染、重新取数。
+它是「只订阅、不提问」的场景，正好是 EventSource 适合的地方。下面是讨论过的设计，做的时候照着来。
+
+### 1. 为什么适合
+
+- GET、没有参数、只订阅；浏览器连同源的 Next.js 接口，cookie 自动带上，第二部分说的鉴权限制都不出现。
+- 自动重连对订阅无害：重连只是再拿一次当前状态（幂等）。对比问答：重连 = 模型再答一遍。
+- 收益主要是**实时**（不用等最多 2 秒）和**少做无用功**（只在真有变化时刷新），现在的轮询不算痛点。
+
+### 2. 要解决的问题
+
+1. **服务端的「变化」从哪来**（最关键）
+   - 服务端轮询：每条连接每秒查一次状态，有变化才推。本质还是轮询，但省掉了浏览器请求和整页重渲染。
+   - **MongoDB change streams**（推荐）：数据库主动通知。需要副本集：Atlas 本来就是；本地 docker 的单节点 Mongo 要改成单节点副本集（`--replSet` + 初始化一次），测试环境同样。
+   - 进程内广播（worker 改完状态通知同进程的连接）：**不用**。只在单实例成立，部署时新旧实例重叠或多副本就会漏事件。
+2. **`Last-Event-ID` 不是白送的**：浏览器会带，但服务端要能从第 N 个事件之后续传，就得存事件日志。
+   改用**快照 + 增量**：每次连上先发完整快照，之后只推变化；重连 = 重新拿快照，不会漏，也用不上续传。
+   通用的区分：「现在是什么状态」（状态型）用快照；「发生过哪些事」（事件型，如聊天消息）才需要续传。
+3. **Vercel 的长连接**：函数有最长执行时间，会被定时切断（EventSource 自动重连，可以接受）；而且流式函数**按持续时间计费**。
+   所以只在有文档处理中时连接；全部处理完，服务端发 `idle`，前端**主动** `close()` —— 只是服务端断开的话，EventSource 会当成掉线自动重连。
+4. **心跳**：每 20 秒左右发一行 `: ping`，免得代理把空闲连接断开（见第五部分第 2 条）。
+5. **前端怎么更新**：先用最小改动 —— 收到变化就 `router.refresh()`；以后需要再把文档列表改成客户端状态直接更新。
+6. **断开清理**：Next.js 接口把 `request.signal` 传给后端，后端的生成器退出时关闭 change stream，不泄漏连接和游标（问答接口已有同样的写法）。
+
+### 3. 设计草案
+
+- 后端：`GET /knowledge-bases/{id}/events`，权限和文档列表一样（`require_readable`）。
+  - 连上发 `event: snapshot`（所有文档的状态）→ 状态变化时发 `event: document` → 每 20 秒 `: ping` → 没有处理中的文档时发 `event: idle`
+- Next.js：`app/api/kb/[id]/events/route.ts` 转发流，带上 `request.signal`。
+- 前端：`useDocumentEvents(kbId, active)` 替代 `AutoRefresh`：只在有文档处理中时打开 EventSource，收到变化 `router.refresh()`，收到 `idle` 关闭。
+- 测试：httpx 流式读前几帧，验证快照、状态变化、`idle`；断开后后端的生成器能退出。
+- 开始前先确认：本地 Mongo 改副本集的步骤（会影响开发环境）。
+
+### 4. 能学到什么
+
+订阅型 SSE 和生成型 SSE 的区别；快照 + 增量为什么不需要续传；change streams；心跳；长连接在 Serverless 上的时长和计费。
 
 ---
 
@@ -522,7 +559,7 @@ EventSource 适合"订阅一个已经存在的东西"：GET 就够、同源 cook
 2. 举出三条问答场景不用 EventSource 的理由。
 3. EventSource 自动重连为什么对生成类请求有害？要怎样才能安全地重连？
 4. `event: delta` 里，`event` 和 `delta` 分别是谁定的？
-5. 项目里哪个地方适合换成 EventSource？
+5. 项目里哪个地方适合换成 EventSource？（答案和设计见第六部分）
 
 ## 参考
 
@@ -530,7 +567,8 @@ EventSource 适合"订阅一个已经存在的东西"：GET 就够、同源 cook
 - [Hooking fetch to read ChatGPT's event stream](https://h4fan.github.io/2023/09/11/hooking-fetch-to-read-eventstream.html)
 - [Does ChatGPT use SSE or WebSocket (Svix)](https://www.svix.com/resources/faq/does-chatgpt-use-sse-or-websocket/)
 - [How LLMs stream responses (Chrome for Developers)](https://developer.chrome.com/docs/ai/streaming)
-- [Gemini streaming with `alt=sse`](https://docs.rs/crate/tt-provider-gemini/latest/source/src/stream.rs)
 - [gemini-webapi (PyPI)](https://pypi.org/project/gemini-webapi/)
 - [fetch-event-source SSE guide](https://safeguard.sh/resources/blog/fetch-event-source-sse-guide)
 - [SSE with fetch + ReadableStream (DEV)](https://dev.to/ohugonnot/sse-with-fetch-readablestream-authenticated-streaming-without-eventsource-604)
+- [Network recommendations for ChatGPT errors on web and apps (OpenAI)](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)
+- [DeepSeek web client (Hugging Face)](https://huggingface.co/spaces/deepak191z/fastapi-deepchat/blob/53e18b43c8792003c3041f15292a73ed05e2e56e/dsk/api.py)

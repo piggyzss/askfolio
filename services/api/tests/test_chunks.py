@@ -103,3 +103,22 @@ async def test_deleting_a_knowledge_base_deletes_its_chunks(client, db):
     doc_id = await index(client, db, kb_id=kb_id)
     await client.delete(f"/knowledge-bases/{kb_id}", headers=as_user(ALICE))
     assert await counts(db, doc_id) == (0, 0)
+
+
+async def test_document_deleted_mid_indexing_leaves_no_orphan_chunks(client, db, monkeypatch):
+    """最坏的时机: 索引已经在跑, 用户删掉了文档 (删除那一步的删块已经做完), 之后索引才把块写进去.
+
+    处理函数写完块后会再确认一次文档还在, 不在就自己删掉 - 不留孤儿块占检索名额.
+    """
+    kb_id = await make_kb(client)
+    doc_id = str((await upload(client, kb_id, data=LONG_DOC)).json()["data"]["id"])
+    write = chunk_repo.replace_for_document
+
+    async def user_deletes_then_write(db_, document, parents):
+        r = await client.delete(f"/documents/{doc_id}", headers=as_user(ALICE))
+        assert r.status_code == 204
+        await write(db_, document, parents)
+
+    monkeypatch.setattr(chunk_repo, "replace_for_document", user_deletes_then_write)
+    assert await run_worker(db)
+    assert await counts(db, doc_id) == (0, 0)

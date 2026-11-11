@@ -16,6 +16,8 @@ from httpx import ASGITransport, AsyncClient, Response
 os.environ["ASKFOLIO_DB_NAME"] = "askfolio_test"
 # 后台 worker 不跑, 测试里手动调 run_once 推进状态机
 os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
+# 配置默认按线上处理 (缺服务间密钥会拒绝启动), 测试是开发环境
+os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
 
 from app import db as database  # noqa: E402
 from app.config import Settings, get_settings  # noqa: E402
@@ -177,3 +179,57 @@ def use_own_llm() -> Iterator:
 
     yield install
     app.dependency_overrides.pop(get_gateway_factory, None)
+
+
+class FakeEmbedder:
+    """不联网的 embedding: 按单词计数, 每个词散列到 64 维里的一维, 再归一化.
+
+    用词相同的两段文字向量就相近, 完全不相关的接近 0 - 足够测 "检索能不能找对文档".
+    fail: 设成一个异常时每次调用都抛它 (模拟 embedding 服务不可用).
+    """
+
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.fail = fail
+        self.calls: list[list[str]] = []
+
+    async def embed(self, texts, *, patient=False):
+        self.calls.append(list(texts))
+        if self.fail is not None:
+            raise self.fail
+        return [self.vector(t) for t in texts]
+
+    @staticmethod
+    def vector(text: str) -> list[float]:
+        import re
+        import zlib
+
+        from app.llm.embeddings import normalize
+
+        v = [0.0] * 64
+        for word in re.findall(r"[a-z0-9]+", text.lower()):
+            v[zlib.crc32(word.encode()) % 64] += 1.0
+        return normalize(v)
+
+
+@pytest.fixture(autouse=True)
+def no_embedder(monkeypatch) -> None:
+    """默认没有 embedder: 测试绝不调真实的 embedding 接口 (哪怕本机环境变量里有 key).
+    需要检索的测试用 use_embedder 换成假的."""
+    from app.llm import embeddings
+
+    monkeypatch.setattr(embeddings, "get_embedder", lambda: None)
+
+
+@pytest.fixture
+def use_embedder(monkeypatch) -> Iterator:
+    """use_embedder(FakeEmbedder()): 索引和检索都用这个假 embedder.
+
+    不用这个 fixture 时没有 embedder (见 no_embedder).
+    """
+    from app.llm import embeddings
+
+    def install(fake: FakeEmbedder) -> FakeEmbedder:
+        monkeypatch.setattr(embeddings, "get_embedder", lambda: fake)
+        return fake
+
+    yield install

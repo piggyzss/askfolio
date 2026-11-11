@@ -58,9 +58,12 @@ export function Dialog({
       {session > 0 && (
         <div key={session} ref={panelRef} tabIndex={-1} className="relative p-6 outline-none md:p-7">
           {closable && (
-            <IconButton label="Close" onClick={onClose} className="absolute top-4 right-4 z-10">
-              <CloseIcon />
-            </IconButton>
+            // 定位放在外层: 按钮外面包着提示 (Tooltip), absolute 写在按钮上会相对提示的外层定位
+            <div className="absolute top-4 right-4 z-10">
+              <IconButton label="Close" onClick={onClose}>
+                <CloseIcon />
+              </IconButton>
+            </div>
           )}
           {hero && (
             <>

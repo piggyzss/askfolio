@@ -5,6 +5,7 @@
 
 import { Card } from "@/components/ui/card";
 import type { UsageSummary } from "@/lib/api/client";
+import { pluralWord } from "@/lib/format";
 
 // 12345 → 12.3K: token 数动辄上万, 精确到个位没有意义
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -24,7 +25,7 @@ function Column({ title, data }: { title: string; data: UsageSummary["free"] }) 
       <p className="text-sm text-graphite">{title}</p>
       <p className="mt-2 text-sm text-graphite">
         <span className="text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink">{data.answers}</span>{" "}
-        {data.answers === 1 ? "answer" : "answers"}
+        {pluralWord(data.answers, "answer")}
       </p>
       <p className="mt-2 font-mono text-xs text-graphite">
         {compact.format(data.input_tokens)} in · {compact.format(data.output_tokens)} out tokens

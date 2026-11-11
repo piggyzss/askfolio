@@ -71,6 +71,11 @@ ASKFOLIO_LLM_API_KEY=你的key
   再把 id 加进 `ProviderId`。漏改一处，`tests/test_llm_settings.py` 会失败。
 - **免费额度的次数**：`ASKFOLIO_FREE_TURNS_PER_DAY`（每人每天，默认 6）、
   `ASKFOLIO_PLATFORM_DAILY_TURN_CAP`（全平台每天，默认 500），都在 `app/config.py` 里有说明。
+- **检索用的 embedding**：默认 Gemini 的 `gemini-embedding-001`，平台 LLM 也是 Gemini 时直接用同一把 key，不用另外配。
+  换 embedding 模型要把所有文档重新嵌入一遍。Gemini 免费层每分钟 100 次（一批里每段文字各算一次），
+  后台索引被限流时会等一等接着算，文档只是处理得慢一点。
+- **线上（Railway + Atlas）要加一个变量**：`ASKFOLIO_VECTOR_SEARCH=atlas`。启动时会在 Atlas 上自动建向量索引（要等几十秒才能用）；
+  本地的普通 MongoDB 不支持向量检索，默认 `local`，在 Python 里算相似度。
 - **免费回答的长度上限**：`ASKFOLIO_FREE_MAX_OUTPUT_TOKENS`（默认 4000 token）。用户在设置页把「回答长度上限」调得再大，
   免费回答也最多这么长；用户自己的 key 不受限制。
 

@@ -7,6 +7,8 @@
 别人的私有知识库和不存在的一样, 都是 404 (不泄露 "这个 id 存在").
 """
 
+from collections.abc import Awaitable, Callable
+
 from app.db import Database
 from app.errors import KnowledgeBaseNotFoundError
 from app.models import KnowledgeBase, KnowledgeBaseCreate, KnowledgeBaseUpdate
@@ -15,6 +17,9 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
+
+# require_readable / require_owned 的类型: 别的 service 按 "要哪种权限" 把其中一个传进来
+KbCheck = Callable[[Database, str, str], Awaitable[KnowledgeBase]]
 
 
 def _not_found(kb_id: str) -> KnowledgeBaseNotFoundError:

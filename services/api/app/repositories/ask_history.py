@@ -17,7 +17,7 @@
 from datetime import datetime
 
 from app.db import Database, MongoDoc, parse_object_id
-from app.models import AskHistoryItem, AskHistoryStatus
+from app.models import AnswerSource, AskHistoryItem, AskHistoryStatus
 from app.repositories.llm_usage import Source
 from app.repositories.soft_delete import ALIVE, deleted_fields, ensure_ttl_index
 
@@ -32,6 +32,8 @@ def _to_model(doc: MongoDoc) -> AskHistoryItem:
         status=doc["status"],
         model=doc["model"],
         created_at=doc["created_at"],
+        # 检索上线 (Day 6) 之前的记录没有这个字段
+        sources=[AnswerSource(**src) for src in doc.get("sources", [])],
     )
 
 
@@ -47,6 +49,7 @@ async def record(
     model: str,
     usage_id: str | None,
     now: datetime,
+    sources: list[AnswerSource] | None = None,
 ) -> None:
     await db[COLLECTION].insert_one(
         {
@@ -59,6 +62,9 @@ async def record(
             "model": model,
             # 用户中途停止时没有 Completion, 也就没有用量记录: null
             "usage_id": usage_id,
+            # 引用的来源: 存文件名的快照, 文档以后改名 / 删除, 历史里照样知道当时引用的是哪份.
+            # deleted 不存: 它是 "现在" 的状态, 读的时候再判断 (services/ask.py 的 list_history)
+            "sources": [src.model_dump(exclude={"deleted"}) for src in sources or []],
             "created_at": now,
             "deleted": False,
         }

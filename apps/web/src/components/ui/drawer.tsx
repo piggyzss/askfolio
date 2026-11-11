@@ -8,6 +8,8 @@
  * 所以头部固定, 只有内容区滚动.
  *
  * 受控组件: open 由父组件决定, 用户按 Esc / 点遮罩 / 点关闭按钮时调用 onClose.
+ *
+ * 头部只有两行: 标题 + 一行元信息 (meta). 所有抽屉都是这个样子, 补充信息都放进 meta.
  */
 
 import { IconButton } from "./icon-button";

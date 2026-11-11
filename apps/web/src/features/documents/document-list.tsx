@@ -1,23 +1,24 @@
 /**
  * 知识库详情页的文档列表 (Server Component).
  *
- * 每行 = 文件类型 | 文件名 (点开查看) + 一行小字 | 状态 · View · 删除.
- * 查看不跳页: 链接只是给当前地址加上 ?doc=<id>, 知识库页据此打开抽屉. replace: 开关抽屉不往浏览器历史里加记录.
+ * 每行 = 文件类型 | 文件名 (点开查看) + 一行小字 | 状态 · View.
+ * 查看不跳页: 链接只是给当前地址加上 ?doc=<id>, 知识库页据此打开抽屉.
+ * replace: 开关抽屉不往浏览器历史里加记录 (和回答里的引用, 来源胶囊一致, 见 routes.document).
  * 重试按钮是普通 form + Server Action, 不需要 JS 也能工作, 所以整个列表留在服务端.
  *
- * compact: 知识库页左栏 / 移动端文档抽屉里的窄版 - 放在一个面板里, 行没有自己的边框 (悬停才有底色),
+ * compact: 知识库页左侧栏 / 移动端文档抽屉里的窄版 (主人的工作区) - 行没有自己的边框 (悬停才有底色),
  *          状态并进小字那一行, 不要 View 按钮 (点整行就是查看). 正在抽屉里看的那一行高亮;
- *          上面有按文件名过滤的搜索框 (document-search.tsx); 失败的行在状态胶囊旁边有重试图标.
+ *          上面有按文件名过滤的搜索框 (document-search.tsx); 主人的行有删除, 失败的行在状态胶囊旁边有重试图标.
+ * 宽版只给访客看 (只读): 每行一张小卡片, 有 View 按钮, 失败时显示原因, 没有重试和删除.
  */
 
 import Link from "next/link";
-import { buttonClasses, textLinkClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { FileTileArt } from "@/components/illustrations/scenes";
 import { EyeIcon } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Document } from "@/lib/api/client";
 import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
-import { retryDocumentAction } from "./actions";
 import { DeleteDocumentButton } from "./delete-document-button";
 import { RetryDocumentButton } from "./retry-document-button";
 import { DocumentSearch } from "./document-search";
@@ -26,23 +27,26 @@ import { routes } from "@/lib/routes";
 type ListProps = {
   kbId: string;
   documents: Document[];
-  owner: boolean;
+  /** 窄版: 只出现在主人的工作区, 所以带删除和重试 */
   compact?: boolean;
   /** 正在文档抽屉里看的那一个 (地址里的 ?doc=), 这一行高亮 */
   activeId?: string;
+  /** 窄版搜索框右边的操作 (上传按钮) */
+  searchAction?: React.ReactNode;
 };
 
-export function DocumentList({ documents, ...props }: ListProps) {
+export function DocumentList({ documents, searchAction, ...props }: ListProps) {
   // 窄版: 上面加一个按文件名过滤的搜索框 (空列表时页面根本不渲染列表, 换成拖放区)
   if (props.compact) {
     return (
       <DocumentSearch
+        action={searchAction}
         rows={documents.map((doc) => ({ id: doc.id, name: doc.filename, row: <DocumentRow doc={doc} {...props} /> }))}
       />
     );
   }
   return (
-    <ul className={props.compact ? "space-y-0.5" : "space-y-1.5"}>
+    <ul className="space-y-1.5">
       {documents.map((doc) => (
         <DocumentRow key={doc.id} doc={doc} {...props} />
       ))}
@@ -53,7 +57,6 @@ export function DocumentList({ documents, ...props }: ListProps) {
 function DocumentRow({
   kbId,
   doc,
-  owner,
   compact = false,
   activeId,
 }: Omit<ListProps, "documents"> & { doc: Document }) {
@@ -73,7 +76,7 @@ function DocumentRow({
       {/* 和知识库卡片同一种图块: 浅色圆角底 + 小插画 */}
       <span
         aria-hidden="true"
-        className={`grid shrink-0 place-items-center rounded-xl ${
+        className={`grid shrink-0 place-items-center rounded-lg ${
           compact ? "size-9" : "size-11"
         } ${isMarkdown ? "bg-art-lilac/15" : "bg-art-sky/20"}`}
       >
@@ -97,7 +100,7 @@ function DocumentRow({
           {doc.filename}
         </Link>
         {compact ? (
-          // 状态胶囊 + 大小. 失败时: 胶囊紧挨着一个重试图标 (主人才有); 失败原因不占位置, 悬停胶囊看.
+          // 状态胶囊 + 大小. 失败时: 胶囊紧挨着一个重试图标; 失败原因不占位置, 悬停胶囊看.
           // 用 div 不用 p: 重试按钮是一个 <form>, 放在 <p> 里是不合法的 HTML (水合时会报错)
           <div className="mt-1 flex items-center gap-2 text-xs text-graphite">
             {doc.status === "failed" ? (
@@ -105,7 +108,7 @@ function DocumentRow({
                 <span title={doc.error ?? undefined} className="relative z-10">
                   <StatusPill status={doc.status} />
                 </span>
-                {owner && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
+                <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
               </span>
             ) : (
               <>
@@ -115,17 +118,7 @@ function DocumentRow({
             )}
           </div>
         ) : doc.status === "failed" ? (
-          <form action={retryDocumentAction.bind(null, kbId, doc.id)} className="relative z-10 mt-0.5 text-xs">
-            <span className="text-danger">{doc.error}</span>
-            {owner && (
-              <button
-                type="submit"
-                className={`ml-2 ${textLinkClasses}`}
-              >
-                Retry
-              </button>
-            )}
-          </form>
+          <p className="mt-0.5 text-xs text-danger">{doc.error}</p>
         ) : (
           <p className="mt-0.5 truncate text-xs text-graphite">
             {fileTypeLabel(doc.content_type)} · {formatBytes(doc.size_bytes)}
@@ -135,7 +128,11 @@ function DocumentRow({
         )}
       </div>
 
-      {!compact && (
+      {compact ? (
+        <span className="relative z-10">
+          <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
+        </span>
+      ) : (
         <>
           <StatusPill status={doc.status} />
           {/* hidden 放在外层: buttonClasses 自带 inline-flex, 和 hidden 写在同一个元素上会互相打架 */}
@@ -147,11 +144,7 @@ function DocumentRow({
           </span>
         </>
       )}
-      {owner && (
-        <span className="relative z-10">
-          <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
-        </span>
-      )}
     </li>
   );
 }
+

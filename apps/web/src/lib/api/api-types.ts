@@ -363,6 +363,30 @@ export interface components {
             length: "concise" | "balanced" | "detailed";
         };
         /**
+         * AnswerSource
+         * @description 回答引用的一段原文: 回答里的 [n] 对应这里的 n.
+         *
+         *     char_start / char_end 是这段在原文里的字符区间 (引用锚点): 前端打开文档时用它高亮.
+         *     deleted: 这份文档后来被删了 (历史里的回答): 前端显示成灰色, 点不开.
+         */
+        AnswerSource: {
+            /** N */
+            n: number;
+            /** Doc Id */
+            doc_id: string;
+            /** Filename */
+            filename: string;
+            /** Char Start */
+            char_start: number;
+            /** Char End */
+            char_end: number;
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
+        };
+        /**
          * AskHistoryItem
          * @description 一条问答历史 (只有知识库主人能看).
          *
@@ -387,6 +411,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["AnswerSource"][];
         };
         /** AskRequest */
         AskRequest: {
@@ -600,6 +629,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Supports Temperature */
+            supports_temperature: boolean;
         };
         /**
          * LlmCredentialSave
@@ -642,8 +673,6 @@ export interface components {
             models: string[];
             /** Key Url */
             key_url: string;
-            /** Supports Temperature */
-            supports_temperature: boolean;
         };
         /** LlmSettings */
         LlmSettings: {
@@ -1714,7 +1743,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description SSE 流：若干 delta，最后一个 done 或 error */
+            /** @description SSE 流：先一个 sources，再若干 delta，最后一个 done 或 error */
             200: {
                 headers: {
                     [name: string]: unknown;

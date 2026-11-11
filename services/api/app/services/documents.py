@@ -21,6 +21,7 @@ from app.errors import (
     DocumentNotFoundError,
     DocumentNotRetryableError,
     FileTooLargeError,
+    KnowledgeBaseNotFoundError,
     UnsupportedFileTypeError,
 )
 from app.models import Document, DocumentContent, ParentChunkSpan
@@ -29,9 +30,8 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
-from app.services.knowledge_bases import require_owned, require_readable
-
-INDEX_JOB = "index_document"
+from app.repositories.jobs import INDEX_JOB
+from app.services.knowledge_bases import KbCheck, require_owned, require_readable
 
 # 按扩展名决定类型, **不信任**客户端传的 Content-Type - 那是请求方随便填的
 # PDF 等更多类型在主线完成后再加 (同时在 rag/parser.py 里加对应的解析)
@@ -45,19 +45,29 @@ def _not_found(doc_id: str) -> DocumentNotFoundError:
     return DocumentNotFoundError(f"document {doc_id} not found")
 
 
-async def _readable_document(db: Database, user_id: str, doc_id: str) -> Document:
+async def _document(db: Database, user_id: str, doc_id: str, check: KbCheck) -> Document:
+    """按 id 取文档, 并用知识库的权限规则 (check) 检查它所在的知识库.
+
+    权限只在 services/knowledge_bases.py 判断, 这里不自己比较 owner_id:
+    规则以后变了 (比如加协作者), 只改一处.
+    知识库不可见时报的是 "文档不存在", 不泄露 "这个文档 id 存在".
+    """
     document = await doc_repo.get(db, doc_id)
-    if document is None or await kb_repo.get_readable(db, user_id, document.kb_id) is None:
+    if document is None:
         raise _not_found(doc_id)
+    try:
+        await check(db, user_id, document.kb_id)
+    except KnowledgeBaseNotFoundError:
+        raise _not_found(doc_id) from None
     return document
+
+
+async def _readable_document(db: Database, user_id: str, doc_id: str) -> Document:
+    return await _document(db, user_id, doc_id, require_readable)
 
 
 async def _owned_document(db: Database, user_id: str, doc_id: str) -> Document:
-    # 文档上冗余了 owner_id (见 repositories/documents.py 顶部), 和 "知识库归我" 等价, 少查一次
-    document = await doc_repo.get(db, doc_id)
-    if document is None or document.owner_id != user_id:
-        raise _not_found(doc_id)
-    return document
+    return await _document(db, user_id, doc_id, require_owned)
 
 
 # 核心逻辑: 上传
@@ -195,7 +205,7 @@ async def retry_document(db: Database, owner_id: str, doc_id: str) -> Document:
             f"document is {document.status}, only failed documents can be retried",
             details={"status": document.status},
         )
-    await job_repo.requeue_failed(db, doc_id)
+    await job_repo.requeue_failed(db, INDEX_JOB, doc_id)
     return await _owned_document(db, owner_id, doc_id)
 
 

@@ -1,8 +1,8 @@
 """模型服务商目录: 用户能选哪几家, 每家怎么连.
 
 加一家服务商 = 在 PROVIDERS 里加一行, 不用写代码 - 只要它说下面两种协议之一:
-  anthropic  Claude 自己的 Messages API (app/llm/claude.py)
-  openai     OpenAI 的 Chat Completions 格式 (app/llm/openai_compat.py).
+  anthropic  Claude 自己的 Messages API (app/llm/chat/anthropic.py)
+  openai     OpenAI 的 Chat Completions 格式 (app/llm/chat/openai.py).
              这已经是事实标准: OpenAI, Gemini, DeepSeek, 通义千问, OpenRouter 都提供兼容地址,
              区别只是 base_url 和模型名
 
@@ -35,14 +35,6 @@ class Provider:
     # 去哪里创建 key: 设置页上 "Get a key" 的链接
     key_url: str
     max_tokens_param: MaxTokensParam = "max_tokens"
-
-    @property
-    def supports_temperature(self) -> bool:
-        """temperature 只传给 OpenAI 兼容接口 (理由见 claude.py).
-
-        设置页据此提示 "这个模型不用它".
-        """
-        return self.protocol == "openai"
 
 
 PROVIDERS: dict[ProviderId, Provider] = {
@@ -101,3 +93,18 @@ PROVIDERS: dict[ProviderId, Provider] = {
         ),
     ]
 }
+
+# OpenAI 的推理模型 (o 系列, GPT-5 及以后) 不接受 temperature: 设成多少都 400, 只能不传.
+# 名字带 chat 的 (gpt-5-chat-latest) 不是推理模型, 照常收
+_NO_TEMPERATURE_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
+
+
+def supports_temperature(provider_id: ProviderId, model: str) -> bool:
+    """这个模型会不会收到用户设的 temperature. 不收时网关不传, 设置页提示 "这个模型不用它".
+
+    只能按模型名判断: 模型名可以手填. OpenRouter 的模型名带 "openai/" 这样的前缀, 先去掉.
+    """
+    if PROVIDERS[provider_id].protocol == "anthropic":
+        return False  # 理由见 chat/anthropic.py
+    name = model.rsplit("/", 1)[-1]
+    return "chat" in name or not name.startswith(_NO_TEMPERATURE_PREFIXES)

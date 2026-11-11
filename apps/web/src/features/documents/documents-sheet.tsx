@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 窄屏 (平板竖屏, 手机) 上的文档入口: 一个 "4 documents" 按钮, 点开从右侧滑出抽屉, 里面是文档列表和上传.
+ * 窄屏 (平板竖屏, 手机) 上的文档入口: 一个 "Documents" 按钮 (和 History 一样的灰色文字按钮), 点开从右侧滑出抽屉, 里面是文档列表和上传.
  * 宽屏上文档列表常驻在左栏, 不需要它.
  *
  * 为什么不用 "Ask / Documents" 两个标签: 手机上来这一页多半是为了提问, 文档管理是偶尔的事,
@@ -11,8 +11,10 @@
  */
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { FileIcon } from "@/components/ui/icons";
+import { plural } from "@/lib/format";
 
 export function DocumentsSheet({
   total,
@@ -24,20 +26,18 @@ export function DocumentsSheet({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const label = `${total} ${total === 1 ? "document" : "documents"}`;
+  const label = plural(total, "document");
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm whitespace-nowrap text-ink shadow-card transition hover:border-line-strong focus-ring"
-      >
-        <FileIcon className="size-4 text-graphite" />
-        {label}
-        {/* 有文档在处理: 和左栏 Documents 标题旁的 Indexing 同一个意思 */}
+      {/* 和旁边的 History 一模一样 (ghost, 图标 + 一个词): 标题栏右边的两个入口是一组, 不带数字 -
+          文档数在页面头部的概况那一行, 抽屉打开后标题下面也有 */}
+      <Button variant="ghost" size="compact" onClick={() => setOpen(true)}>
+        <FileIcon />
+        Documents
+        {/* 有文档在处理: 一个跳动的小点 (页面头部的概况那一行也会写 "2 of 6 ready") */}
         {indexing && <span aria-label="Indexing" className="size-1.5 animate-pulse rounded-full bg-brand" />}
-      </button>
+      </Button>
       <Drawer open={open} onClose={() => setOpen(false)} title="Documents" meta={label}>
         <div className="p-4">{children}</div>
       </Drawer>

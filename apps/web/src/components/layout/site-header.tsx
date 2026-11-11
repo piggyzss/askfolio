@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { signOutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
+import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
 import { SettingsIcon } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./wordmark";
 import { routes } from "@/lib/routes";
@@ -23,22 +25,18 @@ export async function SiteHeader() {
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}
             {user && (
-              <Link href={routes.settings} aria-label="Settings" title="Settings" className={iconButtonClasses()}>
-                <SettingsIcon />
-              </Link>
+              // 提示和其他图标按钮一样用黑底的 Tooltip (不用 title 的灰色小框)
+              <Tooltip content="Settings" placement="bottom-end">
+                <Link href={routes.settings} aria-label="Settings" className={iconButtonClasses()}>
+                  <SettingsIcon />
+                </Link>
+              </Tooltip>
             )}
           </div>
           {user ? (
             <>
-              {user.image ? (
-                // 头像来自 GitHub / Google 的 CDN; 用普通 img, 不用为几个外部域名配置 next/image
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.image} alt="" className="size-7 rounded-full border border-line" />
-              ) : (
-                <span className="grid size-7 place-items-center rounded-full border border-line bg-surface text-xs font-medium text-ink uppercase">
-                  {(user.name ?? user.email ?? "?").slice(0, 1)}
-                </span>
-              )}
+              {/* 头像图片加载失败 (访问不到 GitHub / Google 的 CDN) 时换成首字母, 见 avatar.tsx */}
+              <Avatar src={user.image} name={user.name ?? user.email ?? ""} />
               <span className="hidden max-w-40 truncate text-sm text-ink sm:inline">{user.name ?? user.email}</span>
               <form action={signOutAction}>
                 <button type="submit" className={TEXT_LINK}>

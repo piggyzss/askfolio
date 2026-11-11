@@ -43,7 +43,7 @@
 | 1 | 展示层 | 渲染、交互、加载/错误/空状态          | 业务规则 | `apps/web/src/app/` |
 | 2 | 传输层 | HTTP 契约：URL、方法、状态码、类型    | 业务规则 | `apps/web/src/lib/api/client.ts` ↔ FastAPI 的 OpenAPI |
 | 3 | 接口层 | 收参、校验、鉴权、把领域异常翻译成状态码 | 持久化细节 | `services/api/app/routers/` + `deps.py` |
-| 4 | 领域层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | `services/api/app/repositories/`（D2 起加 `services/`） |
+| 4 | 领域层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | `services/api/app/services/`（规则、编排）+ `repositories/`（只有它碰数据库） |
 | 5 | 存储层 | 持久化、索引、查询性能                | 业务规则 | MongoDB   |
 | 6 | 外部依赖 | LLM / embedding / rerank         | 业务规则      | D4 起的 `app/llm/` |
 
@@ -135,7 +135,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 3 | 两条都搬到线上-部署 | 2、全部 | 前后端类型契约（OpenAPI）、部署、配置、监控 |
 | 4 | B | **6**（新增）、3 | LLM 网关、流式 |
 | 5 | A | 4、5 | 解析 + 父块/子块两层切分 + Composer |
-| 6 | A → B | 4、5、6 | 嵌入、向量检索、父块组装、引用溯源、拒答 |
+| 6 | A → B | 4、5、6 | 嵌入、向量检索、父块组装、引用溯源、拒答 ✅ |
 | 7 | 评估 | — | 标注评测集 + Recall@K / 引用准确性 评估脚本 |
 | 8 | B 的质量 | 4、6 | Reranking + 切分策略对比矩阵，**用数据选型** |
 | 9 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线 |

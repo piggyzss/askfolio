@@ -30,3 +30,30 @@ async def test_health_endpoints_need_no_key(client, monkeypatch):
     r = await client.get("/health/ready")
     assert r.status_code == 200
     assert r.json() == {"status": "ok"}
+
+
+def test_production_refuses_to_start_without_internal_key(monkeypatch):
+    """配置默认按线上处理: 不是开发环境又没配服务间密钥, 启动就失败, 而不是带着漏洞上线."""
+    import pytest
+    from app.config import Settings
+    from pydantic import ValidationError
+
+    monkeypatch.delenv("ASKFOLIO_ENVIRONMENT")
+    monkeypatch.delenv("ASKFOLIO_INTERNAL_API_KEY", raising=False)
+    with pytest.raises(ValidationError, match="INTERNAL_API_KEY"):
+        Settings()
+
+    monkeypatch.setenv("ASKFOLIO_INTERNAL_API_KEY", "s3cret")
+    assert Settings().environment == "production"
+
+
+def test_unsupported_embedding_provider_fails_at_startup(monkeypatch):
+    """embedding 服务商拼错或不支持 (Claude 没有 embedding 接口): 启动时就报错, 不要悄悄检索不到."""
+    import pytest
+    from app.config import Settings
+    from pydantic import ValidationError
+
+    for provider in ("gemni", "anthropic"):
+        monkeypatch.setenv("ASKFOLIO_EMBEDDING_PROVIDER", provider)
+        with pytest.raises(ValidationError, match="embedding provider"):
+            Settings()

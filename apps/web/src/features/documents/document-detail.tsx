@@ -12,7 +12,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
 import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
-import { DocumentContent } from "./document-content";
+import { DocumentContent, type Range } from "./document-content";
 
 /** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
 export function DocumentMeta({ doc }: { doc: Document }) {
@@ -29,7 +29,7 @@ export function DocumentMeta({ doc }: { doc: Document }) {
   );
 }
 
-export async function DocumentDetail({ doc }: { doc: Document }) {
+export async function DocumentDetail({ doc, highlight }: { doc: Document; highlight?: Range }) {
   // 内容单独取: 不是 UTF-8 的文件取不出文本, 但抽屉的其余部分照常显示
   let content: Awaited<ReturnType<typeof getDocumentContent>> | null = null;
   let contentError: string | null = null;
@@ -46,6 +46,7 @@ export async function DocumentDetail({ doc }: { doc: Document }) {
     <DocumentContent
       text={content.text}
       markdown={doc.content_type === "text/markdown"}
+      highlight={highlight}
       footer={
         content.truncated && (
           <p className="border-t border-line px-5 py-3 text-sm text-graphite md:px-6">

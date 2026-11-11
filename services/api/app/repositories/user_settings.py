@@ -10,17 +10,60 @@
 
 api_key_enc 是密文 (app/crypto.py), 明文 key 只在内存里出现, 不落库, 不返回给前端;
 前端只看得到 key_last4, 用来认出 "存的是哪一把".
+
+读出来一次就解析成 UserSettings (带类型, 缺的字段补默认值), 上层不再碰原始字典:
+提问时 "用谁的 key" 和 "回答偏好" 都来自同一次读取.
 """
 
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from app.db import Database, MongoDoc
+from app.models import AnswerPreferences, GenerationSettings
 
 COLLECTION = "user_settings"
 
 
-async def get(db: Database, user_id: str) -> MongoDoc | None:
-    return await db[COLLECTION].find_one({"_id": user_id})
+@dataclass(frozen=True)
+class StoredKey:
+    """存着的用户 key (密文). 解密在 services/llm_access.own_key."""
+
+    provider: str
+    model: str
+    api_key_enc: str
+    key_last4: str
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class UserSettings:
+    """一个用户的全部设置. 没存过 (新用户) 就是全默认值."""
+
+    llm: StoredKey | None = None
+    prefer_own_key: bool = False
+    answer: AnswerPreferences = field(default_factory=AnswerPreferences)
+    generation: GenerationSettings = field(default_factory=GenerationSettings)
+
+
+async def get(db: Database, user_id: str) -> UserSettings:
+    doc: MongoDoc = await db[COLLECTION].find_one({"_id": user_id}) or {}
+    llm = doc.get("llm")
+    return UserSettings(
+        llm=(
+            StoredKey(
+                provider=llm["provider"],
+                model=llm["model"],
+                api_key_enc=llm["api_key_enc"],
+                key_last4=llm["key_last4"],
+                updated_at=llm["updated_at"],
+            )
+            if llm
+            else None
+        ),
+        prefer_own_key=bool(doc.get("prefer_own_key")),
+        answer=AnswerPreferences.model_validate(doc.get("answer") or {}),
+        generation=GenerationSettings.model_validate(doc.get("generation") or {}),
+    )
 
 
 async def set_llm(

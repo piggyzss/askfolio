@@ -16,6 +16,7 @@
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
+from typing import cast
 
 from app.config import get_settings
 from app.crypto import decrypt
@@ -36,8 +37,8 @@ from app.llm import (
 )
 from app.llm.providers import ProviderId
 from app.repositories import quota as quota_repo
-from app.repositories import user_settings as settings_repo
 from app.repositories.llm_usage import Source
+from app.repositories.user_settings import UserSettings
 
 
 @dataclass(frozen=True)
@@ -76,22 +77,21 @@ def platform_key(now: datetime) -> str:
     return f"*:{now.date().isoformat()}"
 
 
-async def own_key(db: Database, user_id: str) -> tuple[OwnKey | None, bool]:
+def own_key(stored: UserSettings) -> tuple[OwnKey | None, bool]:
     """用户自己的 key (解密后) 和 "总是用我的 key" 开关.
 
     "用户有没有 key" 全项目只在这里判断: 提问, 设置页, 只换模型时沿用旧 key, 都调它.
     解不开的 key (主密钥换过了) 一律当作没存过 - 设置页就会提示重新填,
     而不是显示 "已保存, 总是用我的 key", 提问时却悄悄在扣免费额度.
     """
-    doc = await settings_repo.get(db, user_id) or {}
-    llm = doc.get("llm")
-    key = decrypt(llm["api_key_enc"]) if llm else None
+    llm = stored.llm
+    key = decrypt(llm.api_key_enc) if llm else None
     own = (
-        OwnKey(llm["provider"], llm["model"], key, llm["key_last4"], llm["updated_at"])
+        OwnKey(cast(ProviderId, llm.provider), llm.model, key, llm.key_last4, llm.updated_at)
         if llm and key
         else None
     )
-    return own, bool(doc.get("prefer_own_key")) and own is not None
+    return own, stored.prefer_own_key and own is not None
 
 
 def user_gateway(
@@ -105,9 +105,10 @@ async def acquire(
     platform: LLMGateway | None,
     factory: GatewayFactory,
     user_id: str,
+    stored: UserSettings,
     now: datetime,
 ) -> Lease:
-    own, prefer_own = await own_key(db, user_id)
+    own, prefer_own = own_key(stored)
     if own and prefer_own:
         return _user_lease(factory, own)
 

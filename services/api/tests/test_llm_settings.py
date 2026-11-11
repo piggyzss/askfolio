@@ -242,7 +242,7 @@ def test_provider_ids_match_the_catalog():
 
 
 def test_openai_stop_reasons_use_the_same_names_as_claude():
-    from app.llm.openai_compat import _STOP_REASONS
+    from app.llm.chat.openai import _STOP_REASONS
 
     # 前端只认 end_turn / max_tokens / refusal (use-ask-stream.ts 的 STOP_NOTES)
     expected = {"stop": "end_turn", "length": "max_tokens", "content_filter": "refusal"}
@@ -285,7 +285,7 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     """换平台模型只改环境变量: 千问走 OpenAI 兼容网关, 用目录里千问的地址."""
     from app.config import get_settings
     from app.llm import build_gateway, get_llm
-    from app.llm.openai_compat import OpenAICompatGateway
+    from app.llm.chat.openai import OpenAIGateway
 
     monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "qwen")
     monkeypatch.setenv("ASKFOLIO_LLM_MODEL", "qwen-plus")
@@ -295,9 +295,27 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
 
     gateway = get_llm()
 
-    assert isinstance(gateway, OpenAICompatGateway)
+    assert isinstance(gateway, OpenAIGateway)
     assert str(gateway._client.base_url).startswith("https://dashscope.aliyuncs.com")
     get_settings.cache_clear()
+
+
+def test_reasoning_models_do_not_receive_temperature():
+    """OpenAI 的推理模型收到 temperature 会 400 (设成多少都不行), 网关必须不传."""
+    from app.llm import build_gateway, supports_temperature
+
+    assert not supports_temperature("anthropic", "claude-sonnet-5-5")
+    assert not supports_temperature("openai", "gpt-5")
+    assert not supports_temperature("openai", "gpt-5-mini")
+    assert not supports_temperature("openai", "o4-mini")
+    assert not supports_temperature("openrouter", "openai/gpt-5")
+    assert supports_temperature("openai", "gpt-5-chat-latest")
+    assert supports_temperature("openai", "gpt-4.1")
+    assert supports_temperature("gemini", "gemini-3.6-flash")
+    assert supports_temperature("qwen", "qwen-plus")
+
+    assert build_gateway("openai", "gpt-5", "sk-test")._send_temperature is False  # type: ignore[attr-defined]
+    assert build_gateway("deepseek", "deepseek-chat", "sk-test")._send_temperature is True  # type: ignore[attr-defined]
 
 
 def test_old_anthropic_key_variable_still_works(monkeypatch):

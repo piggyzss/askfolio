@@ -6,8 +6,11 @@
  * footer: 气泡下面的一行, 和气泡左对齐 - 引用的来源文档, 时间, "回答没写完" 之类的说明.
  */
 
+import { useCallback } from "react";
 import { FolioMark } from "@/components/illustrations/scenes";
-import { Markdown } from "@/components/markdown/markdown";
+import { Markdown, StreamingMarkdown } from "@/components/markdown/markdown";
+import type { AnswerSource } from "@/lib/api/client";
+import { CitationMark } from "./citations";
 
 export function Exchange({
   question,
@@ -42,10 +45,24 @@ export function Exchange({
 // 回答正文: 按 Markdown 渲染 (components/markdown/markdown.tsx). 块之间 space-y-3.
 // 流式时光标跟在最后一块的末尾: 用 CSS 的 ::after 加在最后一个段落 / 列表项 / 标题上 (见 globals.css 的 .answer-caret),
 // 不用往 Markdown 文本里插字符 - 插进去会破坏语法 (比如插进代码块里)
-export function AnswerText({ text, streaming = false }: { text: string; streaming?: boolean }) {
+// 正文里的 [n] 变成引用角标 (citations.tsx 的 CitationMark), 指向 sources 里编号为 n 的来源.
+// cite 用 useCallback 记住: 打字机每一帧都重新渲染, 来源没变就是同一个函数
+export function AnswerText({
+  text,
+  streaming = false,
+  sources,
+  kbId,
+}: {
+  text: string;
+  streaming?: boolean;
+  sources: AnswerSource[];
+  kbId: string;
+}) {
+  const cite = useCallback((n: number) => <CitationMark n={n} sources={sources} kbId={kbId} />, [sources, kbId]);
   return (
     <div className={`min-w-0 space-y-3 text-[15px] leading-7 text-ink ${streaming ? "answer-caret" : ""}`}>
-      <Markdown text={text} />
+      {/* 还在写: 分块渲染, 写完的段落不再重新解析 (长回答不掉帧); 写完了: 整段渲染一次 */}
+      {streaming ? <StreamingMarkdown text={text} cite={cite} /> : <Markdown text={text} cite={cite} />}
     </div>
   );
 }

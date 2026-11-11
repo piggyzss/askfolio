@@ -20,7 +20,7 @@ export function RetryDocumentButton({ kbId, docId, filename }: { kbId: string; d
 function Spinning({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <IconButton type="submit" label={label} disabled={pending} className="size-6">
+    <IconButton type="submit" label={label} disabled={pending} size="xs">
       <RetryIcon className={`size-3.5 ${pending ? "animate-spin" : ""}`} />
     </IconButton>
   );
