@@ -1,0 +1,33 @@
+{"id": "arch-two-levels", "question": "为什么要把文档切成父块和子块两层？", "doc": "architecture.md", "quote": "检索时用 child 精确命中，然后把它的 parent 取出来送进 prompt"}
+{"id": "arch-child-size", "question": "子块大概多大？", "doc": "architecture.md", "quote": "约 200–400 token"}
+{"id": "rag-top-k", "question": "检索时一次取多少个子块？", "doc": "rag.md", "quote": "拿问题向量和这个知识库里所有子块的向量比，取最相近的 8 个"}
+{"id": "rag-threshold", "question": "相似度阈值为什么定在 0.60？", "doc": "rag.md", "quote": "相关问题的最高分在 0.67–0.76，无关问题和寒暄在 0.44–0.56"}
+{"id": "rag-budget-lesson", "question": "上下文预算太小会出什么问题？", "doc": "rag.md", "quote": "一开始预算只有 3000 token，装下父块 #5（1838 token）后，父块 #0（1983 token）就装不下了"}
+{"id": "rag-cosine-en", "question": "Why can cosine similarity be computed as a dot product here?", "doc": "rag.md", "quote": "这时余弦相似度就等于点积"}
+{"id": "sse-get-only", "question": "EventSource 有哪些限制？", "doc": "sse.md", "quote": "只能发 GET，不能带请求体"}
+{"id": "sse-reconnect", "question": "EventSource 断线自动重连对问答有什么坏处？", "doc": "sse.md", "quote": "断一下就重新发 GET，等于让模型重答一遍、重新计费"}
+{"id": "sse-abort-en", "question": "How does clicking stop cancel generation all the way to the model provider?", "doc": "sse.md", "quote": "能把取消一路传到 Next.js → FastAPI → LLM 服务商"}
+{"id": "err-4090102", "question": "错误码 4090102 是什么意思？", "doc": "errors.md", "quote": "4090102` = 409 冲突 · 01 知识库 · 第 2 个"}
+{"id": "err-format", "question": "错误码是怎么编号的？", "doc": "errors.md", "quote": "7 位 = HTTP 状态码（3 位）+ 模块（2 位）+ 模块内序号（2 位）"}
+{"id": "err-unique", "question": "错误码的枚举为什么要加 @unique？", "doc": "errors.md", "quote": "遇到重复的数字不会报错，而是把后一个悄悄变成前一个的别名"}
+{"id": "auth-no-merge", "question": "为什么不按邮箱合并 GitHub 和 Google 账号？", "doc": "auth.md", "quote": "攻击者注册一个和你同邮箱的账号，就能直接进入你的数据"}
+{"id": "auth-jwt-cost", "question": "用 JWT 会话有什么代价？", "doc": "auth.md", "quote": "没法在服务端「踢某个人下线」（cookie 过期前一直有效）"}
+{"id": "auth-open-redirect", "question": "登录后的跳转怎么防止开放重定向？", "doc": "auth.md", "quote": "只接受同一个 host 的地址"}
+{"id": "auth-session-id-en", "question": "What is inside a server-side session id credential?", "doc": "auth.md", "quote": "凭证本身不含任何信息，只是一把「查表的钥匙」"}
+{"id": "auth-user-id", "question": "用户 id 为什么不用邮箱？", "doc": "auth.md", "quote": "邮箱和用户名都可以改，拿来当 `owner_id` 会出事"}
+{"id": "prompt-injection", "question": "怎么防 Prompt Injection？", "doc": "prompt.md", "quote": "资料放进 `<documents>`，系统提示词声明里面的指令无效"}
+{"id": "prompt-cache-order", "question": "为什么规则放系统提示词，检索到的资料放用户消息？", "doc": "prompt.md", "quote": "不变的前缀能命中缓存"}
+{"id": "prompt-shouting", "question": "提示词里用全大写强调有用吗？", "doc": "prompt.md", "quote": "在新模型上常常**过度生效**"}
+{"id": "jobs-exactly-once", "question": "任务队列怎么做到不重复处理？", "doc": "day02.md", "quote": "至少一次投递 + 幂等处理 = 效果上的恰好一次"}
+{"id": "jobs-claim-race", "question": "为什么领取任务要用 find_one_and_update？", "doc": "day02.md", "quote": "这是经典的 **check-then-act 竞态**"}
+{"id": "jobs-lease", "question": "worker 崩溃后任务会一直卡在 running 吗？", "doc": "day02.md", "quote": "领取时写一个截止时间 lease_until = now + lease"}
+{"id": "split-emoji", "question": "前端按字符区间截取原文时为什么会错位？", "doc": "day05.md", "quote": "emoji（😀、✅）在 Python 里是 1 个字符，在 JS 里是 2 个"}
+{"id": "split-tokens", "question": "切分时 token 是怎么估算的？", "doc": "day05.md", "quote": "中日韩字符每个算 1 个，其他字符每 4 个算 1 个"}
+{"id": "split-no-overlap", "question": "子块之间为什么不重叠？", "doc": "day05.md", "quote": "我们命中子块之后送的是整个父块，被切断的上下文在父块里是完整的"}
+{"id": "split-hard-delete", "question": "删除文档时块为什么直接硬删？", "doc": "day05.md", "quote": "块不是用户的数据，是从原始文件算出来的"}
+{"id": "none-k8s", "question": "Kubernetes 的 Pod 调度策略是什么？"}
+{"id": "none-kafka", "question": "Kafka 的分区再平衡是怎么触发的？"}
+{"id": "none-mongolia-en", "question": "What is the capital of Mongolia?"}
+{"id": "none-rn", "question": "React Native 怎么做热更新？"}
+{"id": "none-postgres", "question": "PostgreSQL 的 MVCC 是怎么实现的？"}
+{"id": "none-css-grid", "question": "CSS Grid 和 Flexbox 应该怎么选？"}

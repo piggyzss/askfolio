@@ -1,6 +1,6 @@
 # Askfolio —— AI 知识库平台
 
-10 天全链路冲刺项目。计划见 [`PLAN.md`](./PLAN.md)，每日学习日志在 [`docs/log/`](./docs/log/)，按主题整理的学习笔记在 [`docs/learning/`](./docs/learning/)。
+10 天全链路冲刺项目。计划见 [`docs/architecture.md`](./docs/architecture.md) 第三节（10 天计划），项目定位和验收清单见 [`PLAN.md`](./PLAN.md)；每日学习日志在 [`docs/log/`](./docs/log/)，按主题整理的学习笔记在 [`docs/learning/`](./docs/learning/)，还没排期的新想法在 [`docs/ideas/`](./docs/ideas/)。
 
 ## 环境要求
 

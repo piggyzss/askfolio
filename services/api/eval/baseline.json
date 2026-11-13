@@ -1,0 +1,37 @@
+{
+  "questions": 33,
+  "answerable": 27,
+  "chunks": 152,
+  "recall": {
+    "@1": 0.741,
+    "@3": 0.963,
+    "@5": 1.0,
+    "@8": 1.0
+  },
+  "mrr": 0.847,
+  "threshold": {
+    "current": 0.6,
+    "current_accuracy": 0.97,
+    "best": 0.62,
+    "best_accuracy": 0.97
+  },
+  "context_recall": {
+    "top5/3000": 0.741,
+    "top5/5000": 0.889,
+    "top5/8000": 0.963,
+    "top5/12000": 0.963,
+    "top8/3000": 0.741,
+    "top8/5000": 0.889,
+    "top8/8000": 0.963,
+    "top8/12000": 0.963,
+    "top12/3000": 0.741,
+    "top12/5000": 0.889,
+    "top12/8000": 0.963,
+    "top12/12000": 0.963
+  },
+  "answers": {
+    "citation_rate": 1.0,
+    "citation_accuracy": 0.963,
+    "refusal_rate": 1.0
+  }
+}

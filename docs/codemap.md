@@ -183,7 +183,8 @@ services/api/app/
     └── ask_history.py        ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
                               ✅ D6  子块加 embedding；检索两种实现：本地在 Python 里算（vector_search=local），线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）
 
-eval/                         🌱 D7  评测集 + Recall@K、引用准确性脚本
+services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py
+                                     运行：cd services/api && uv run python -m eval.run [--answers]；结果写到 report.md / baseline.json
                                   D8  切分策略和 rerank 的对比矩阵
 .github/workflows/            🌱 D9  CI：测试 + lint + 评估回归基线
 （D7–8 之后）                 🌿      文档状态从轮询改成 EventSource：快照 + 增量、change streams（设计见 docs/learning/sse.md 第六部分）
