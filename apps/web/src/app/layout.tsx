@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Figtree, Source_Code_Pro } from "next/font/google";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -28,16 +26,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col bg-canvas font-sans text-graphite antialiased">
-        <SiteHeader />
-
-        {/* 手机上上下留白收紧: 第一屏放下尽量多的内容.
-            overflow-x-clip: 有些装饰 (首页的光晕, 渐隐遮罩) 故意伸出页面边缘, 不能因此出现横向滚动条.
-            用 clip 不用 hidden: hidden 会让 main 变成滚动容器, 里面的 sticky 就失效了 */}
-        <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-clip px-6 pt-6 pb-14 md:px-10 md:pt-12 md:pb-24">
-          {children}
-        </main>
-
-        <SiteFooter />
+        {/* 顶栏, 页脚在路由分组的布局里: 普通页面 (site) 有, 单独看文档的页面 (viewer) 没有. 见 components/layout/site-chrome.tsx */}
+        {children}
       </body>
     </html>
   );

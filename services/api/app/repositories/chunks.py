@@ -21,6 +21,7 @@
   也不需要 deleted 字段 - 这两个集合的查询不用记得带 ALIVE.
 """
 
+import re
 from collections.abc import Iterable, Sequence
 
 from pymongo import ReplaceOne, UpdateOne
@@ -30,7 +31,9 @@ from app.config import get_settings
 from app.db import Database, MongoDoc
 from app.llm.embeddings import Vector
 from app.models import ChunkSpan, Document, ParentChunkSpan
-from app.rag.composer import Hit, ParentKey
+from app.rag.composer import ParentKey
+from app.rag.keyword import bm25_scores
+from app.rag.ranking import Candidate
 from app.rag.types import Chunk, ParentChunk
 
 PARENTS = "parent_chunks"
@@ -99,7 +102,7 @@ def _dot(a: Sequence[float], b: Sequence[float]) -> float:
 
 async def search_local(
     db: Database, owner_id: str, kb_id: str, query: Vector, *, limit: int
-) -> list[Hit]:
+) -> list[Candidate]:
     """本地的向量检索: 把这个知识库的子块向量全读出来, 逐个算相似度, 取最高的 limit 个.
 
     本地的普通 MongoDB 没有向量检索. 几百上千个子块, 每个 768 个数, 在 Python 里算也就几十毫秒;
@@ -108,11 +111,54 @@ async def search_local(
     """
     cursor = db[CHILDREN].find(
         {"kb_id": kb_id, "owner_id": owner_id, "embedding": {"$exists": True}},
-        {"_id": 0, "doc_id": 1, "parent_seq": 1, "embedding": 1},
+        {"_id": 0, "doc_id": 1, "seq": 1, "parent_seq": 1, "text": 1, "embedding": 1},
     )
-    hits = [Hit(c["doc_id"], c["parent_seq"], _dot(query, c["embedding"])) async for c in cursor]
+    hits = [
+        Candidate(c["doc_id"], c["seq"], c["parent_seq"], c["text"], _dot(query, c["embedding"]))
+        async for c in cursor
+    ]
     hits.sort(key=lambda h: h.score, reverse=True)
     return hits[:limit]
+
+
+async def search_keyword(
+    db: Database, owner_id: str, kb_id: str, question: str, *, limit: int
+) -> list[Candidate]:
+    """关键词检索 (BM25, 见 rag/keyword.py): 把这个知识库的子块文字读出来, 在 Python 里打分.
+
+    本地和线上 (Atlas) 用的都是这一个实现, 两边结果一致. 和本地的向量检索一样,
+    知识库在几千个子块以内没问题; 再大就该换成数据库自己的全文检索 (Atlas Search).
+    一个词都没对上的块 (0 分) 不算候选. 只搜有向量的块: 和向量检索看到的是同一批块.
+    """
+    rows = await db[CHILDREN].find(
+        {"kb_id": kb_id, "owner_id": owner_id, "embedding": {"$exists": True}},
+        {"_id": 0, "doc_id": 1, "seq": 1, "parent_seq": 1, "text": 1},
+    ).to_list(None)
+    scores = bm25_scores(question, [r["text"] for r in rows])
+    hits = [
+        Candidate(r["doc_id"], r["seq"], r["parent_seq"], r["text"], score)
+        for r, score in zip(rows, scores, strict=True)
+        if score > 0
+    ]
+    hits.sort(key=lambda h: h.score, reverse=True)
+    return hits[:limit]
+
+
+async def mentions_any(db: Database, owner_id: str, kb_id: str, names: Sequence[str]) -> bool:
+    """这个知识库里, 有没有子块原样包含其中某个标识符 (不区分大小写). 给门槛的 "标识符放行" 用.
+
+    只在问题里有标识符时才查 (大多数问题没有), 找到一个就停.
+    """
+    for name in names:
+        query = {
+            "kb_id": kb_id,
+            "owner_id": owner_id,
+            "embedding": {"$exists": True},
+            "text": {"$regex": re.escape(name), "$options": "i"},
+        }
+        if await db[CHILDREN].find_one(query, {"_id": 1}) is not None:
+            return True
+    return False
 
 
 # Atlas 向量索引的名字和定义. filter 字段让 "只搜这个知识库, 这个主人的块" 在同一次检索里完成,
@@ -137,7 +183,7 @@ def _vector_index_definition(dimensions: int) -> MongoDoc:
 
 async def search_atlas(
     db: Database, owner_id: str, kb_id: str, query: Vector, *, limit: int
-) -> list[Hit]:
+) -> list[Candidate]:
     """线上的向量检索: MongoDB Atlas 的 $vectorSearch (近似最近邻, 不用逐个算).
 
     numCandidates: 先粗选多少个候选再精排出 limit 个, 一般取 limit 的 10-20 倍, 越大越准越慢.
@@ -158,13 +204,15 @@ async def search_atlas(
             "$project": {
                 "_id": 0,
                 "doc_id": 1,
+                "seq": 1,
                 "parent_seq": 1,
+                "text": 1,
                 "score": {"$meta": "vectorSearchScore"},
             }
         },
     ]
     return [
-        Hit(c["doc_id"], c["parent_seq"], c["score"] * 2 - 1)
+        Candidate(c["doc_id"], c["seq"], c["parent_seq"], c["text"], c["score"] * 2 - 1)
         async for c in db[CHILDREN].aggregate(pipeline)
     ]
 

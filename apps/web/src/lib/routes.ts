@@ -24,8 +24,12 @@ export const routes = {
    */
   document: (kbId: string, docId: string, range?: { from: number; to: number }) =>
     `/kb/${kbId}?doc=${docId}${range ? `&from=${range.from}&to=${range.to}` : ""}`,
+  /** 单独一页看文档 (抽屉里 Preview 时的「Open in new tab」): 只有文档的预览, 周围深色 */
+  documentView: (docId: string) => `/documents/${docId}`,
   /** 浏览器直接请求的 Route Handler */
   api: {
     ask: (kbId: string) => `/api/kb/${kbId}/ask`,
+    /** 原始文件 (PDF 用浏览器自带的阅读器看, Word 由前端取下来渲染) */
+    documentFile: (docId: string) => `/api/documents/${docId}/file`,
   },
 } as const;

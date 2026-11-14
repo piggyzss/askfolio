@@ -2,10 +2,10 @@
 
 /**
  * 上传入口, 两种形态, 同一个 Server Action:
- *   button   带文字的 "Upload" 小胶囊, 宽屏侧栏标题栏的右边; 悬停时下方弹出格式说明.
- *            配合 PanelDrop (panel-drop.tsx): 文件拖到整个侧栏都能上传
- *   icon     只有图标的圆形按钮, 窄屏文档抽屉里搜索框的右边 (抽屉顶上已经有标题和关闭按钮)
- *   dropzone 还没有文档时, 文档面板里的整块拖放区: 第一次进来一眼就知道从哪里开始
+ *   icon     只有图标的圆形按钮, 在搜索框的右边 (宽屏侧栏和窄屏抽屉都是); 悬停时下方弹出格式说明.
+ *            宽屏侧栏的这个配合 PanelDrop (panel-drop.tsx): 文件拖到整个侧栏都能上传
+ *   dropzone 还没有文档时, 文档面板里的整块拖放区: 第一次进来一眼就知道从哪里开始.
+ *            里面的 "Upload file" 按钮宽度跟着文字走
  *            (新知识库的分步引导见 app/kb/[id]/page.tsx 的 Tour, 各步在 documents-panel.tsx 和 kb-workspace.tsx)
  *
  * 都是 "透明的原生 file input 铺满整个区域": 点击, 拖放都由浏览器原生处理, 不用自己写拖放逻辑.
@@ -37,7 +37,9 @@ function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolea
       aria-describedby={describedBy}
       // 空 title: 不然鼠标停在上面时浏览器会弹出原生提示 "未选择任何文件" (input 铺满整个区域, 到处都会弹)
       title=""
-      className="absolute inset-0 z-10 cursor-pointer opacity-0 disabled:cursor-progress"
+      // file: 是 input 里面原生的 "选择文件" 按钮 (::file-selector-button): 浏览器不把 input 的 cursor 用到它上面,
+      // 要单独设. 圆形按钮只有 36px 宽, 整块都落在这个原生按钮上, 不设就没有小手
+      className="absolute inset-0 z-10 cursor-pointer opacity-0 file:cursor-pointer disabled:cursor-progress disabled:file:cursor-progress"
       onChange={(e) => e.currentTarget.form?.requestSubmit()}
       onDragEnter={() => onDragChange?.(true)}
       onDragLeave={() => onDragChange?.(false)}
@@ -46,15 +48,13 @@ function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolea
   );
 }
 
-// 上传按钮都用 Button 的样式, 不另写一套颜色:
-//   拖放区里的 Choose file: primary (黑色, 和首页的 New 一样) - 整块区域里唯一的按钮, 要醒目
-//   侧栏标题栏的 Upload, 窄屏抽屉里搜索框右边的圆形按钮: brand (品牌紫实心 + 白色字 / 图标)
-// 带文字的是小胶囊 (sm), 只有图标的是和搜索框一样高的圆 (icon).
+// 上传按钮都用 Button 的样式, 不另写一套颜色, 都是 brand (品牌紫实心 + 白色字 / 图标):
+//   搜索框右边的圆形按钮 (icon, 和搜索框一样高), 拖放区里的 "Upload file" (sm, 宽度跟着文字走)
 // panelDrop: 这个按钮配了 PanelDrop (宽屏侧栏), 说明里顺带告诉用户可以拖到整个侧栏上
-function ButtonTrigger({ withText, panelDrop }: { withText: boolean; panelDrop: boolean }) {
+function ButtonTrigger({ panelDrop }: { panelDrop: boolean }) {
   const { pending } = useFormStatus();
   return (
-    // 悬停 (或键盘聚焦) 按钮时, 下方弹出格式说明; 气泡往左展开 (bottom-end) - 按钮在侧栏 / 抽屉的右边缘
+    // 悬停 (或键盘聚焦) 按钮时, 下方弹出格式说明; 按钮在搜索框右边, 靠近侧栏 / 抽屉的右边缘, 气泡往左展开
     <Tooltip
       placement="bottom-end"
       wide
@@ -70,13 +70,12 @@ function ButtonTrigger({ withText, panelDrop }: { withText: boolean; panelDrop: 
         <label
           className={buttonClasses(
             "brand",
-            withText ? "sm" : "icon",
+            "icon",
             "relative cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-brand/30",
           )}
         >
           <FileInput describedBy={tipId} />
-          <UploadIcon className={`${withText ? "size-3.5" : "size-[18px]"} ${pending ? "animate-pulse" : ""}`} />
-          {withText && (pending ? "Uploading…" : "Upload")}
+          <UploadIcon className={`size-[18px] ${pending ? "animate-pulse" : ""}`} />
         </label>
       )}
     </Tooltip>
@@ -113,9 +112,9 @@ function DropzoneTrigger({ guide }: { guide?: TourStepProps }) {
       {/* 整个区域都能点 (file input 铺满), 这里只是看起来像按钮 */}
       <span className="mt-5 flex justify-center">
         <MaybeGuide guide={guide}>
-          <span className={buttonClasses("primary", "sm")}>
+          <span className={buttonClasses("brand", "sm")}>
             <UploadIcon className={`size-4 ${pending ? "animate-pulse" : ""}`} />
-            {pending ? "Uploading…" : "Choose file"}
+            {pending ? "Uploading…" : "Upload file"}
           </span>
         </MaybeGuide>
       </span>
@@ -136,15 +135,15 @@ function MaybeGuide({ guide, children }: { guide?: TourStepProps; children: Reac
 
 export function UploadForm({
   kbId,
-  variant = "button",
+  variant = "icon",
   id,
   guide,
 }: {
   kbId: string;
-  variant?: "button" | "icon" | "dropzone";
+  variant?: "icon" | "dropzone";
   /** form 的 id: PanelDrop 靠它找到这个表单, 把拖进来的文件交给它提交 */
   id?: string;
-  /** 拖放区的分步引导 (页面的 Tour 里的一步), 指向 Choose file 按钮 */
+  /** 拖放区的分步引导 (页面的 Tour 里的一步), 指向 Upload file 按钮 */
   guide?: TourStepProps;
 }) {
   // bind 把 kbId 预先塞进 action 的第一个参数.
@@ -159,7 +158,7 @@ export function UploadForm({
       {variant === "dropzone" ? (
         <DropzoneTrigger guide={guide} />
       ) : (
-        <ButtonTrigger withText={variant === "button"} panelDrop={id !== undefined} />
+        <ButtonTrigger panelDrop={id !== undefined} />
       )}
       {/* 结果用弹出提示显示, 不在页面上占位置 */}
       <Toast id={state.at} message={state.error ?? state.notice} tone={state.error ? "danger" : "info"} />

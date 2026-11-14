@@ -6,6 +6,8 @@
  * 不写 timeZone, 部署上线后所有时间都会慢 8 小时.
  */
 
+import { fileType } from "./file-types";
+
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Shanghai",
   month: "short",
@@ -87,9 +89,7 @@ export function pluralWord(n: number, word: string): string {
   return n === 1 ? word : `${word}s`;
 }
 
-/** 文件类型的人话名称: 列表的小字, 文档抽屉的元信息用 */
+/** 文件类型的人话名称: 列表的小字, 文档抽屉的元信息用 (格式表在 file-types.ts) */
 export function fileTypeLabel(contentType: string): string {
-  if (contentType === "text/markdown") return "Markdown";
-  if (contentType === "text/plain") return "Plain text";
-  return contentType;
+  return fileType(contentType).label;
 }

@@ -31,3 +31,19 @@
 {"id": "none-rn", "question": "React Native 怎么做热更新？"}
 {"id": "none-postgres", "question": "PostgreSQL 的 MVCC 是怎么实现的？"}
 {"id": "none-css-grid", "question": "CSS Grid 和 Flexbox 应该怎么选？"}
+{"id": "hard-kw-xaccel", "question": "X-Accel-Buffering: no 这个响应头是干什么的？", "set": "hard", "doc": "sse.md", "quote": "这个头是 Nginx 专用的，X-Accel 是 Nginx 内部机制的名字"}
+{"id": "hard-kw-last-event-id", "question": "Last-Event-ID 请求头有什么用？", "set": "hard", "doc": "sse.md", "quote": "断线重连时客户端用 `Last-Event-ID` 头带回给服务器，用来续传"}
+{"id": "hard-kw-5030301", "question": "5030301 和 5030302 有什么区别？", "set": "hard", "doc": "errors.md", "quote": "没配 key，等多久都不会好"}
+{"id": "hard-kw-setoninsert", "question": "$setOnInsert 在入队时起什么作用？", "set": "hard", "doc": "day02.md", "quote": "`(kind, doc_id)` 唯一索引 + `$setOnInsert`，同一文档不会产生第二个任务"}
+{"id": "hard-kw-max-attempts", "question": "max_attempts 用完之后任务会怎样？", "set": "hard", "doc": "day02.md", "quote": "`max_attempts=3`。用完进 `failed`，等人看"}
+{"id": "hard-kw-auth-secret", "question": "AUTH_SECRET 怎么生成？", "set": "hard", "doc": "auth.md", "quote": "另外生成一个：`openssl rand -base64 33`"}
+{"id": "hard-kw-effort", "question": "effort 参数在平台 key 上设成什么，为什么？", "set": "hard", "doc": "prompt.md", "quote": "少想多答，首字更快、更省"}
+{"id": "hard-en-lease", "question": "What happens if a worker crashes while it is holding a job?", "set": "hard", "doc": "day02.md", "quote": "过了这个时间我还没做完，就当我崩了，别人可以重新领"}
+{"id": "hard-en-error-digits", "question": "How are the numeric error codes structured?", "set": "hard", "doc": "errors.md", "quote": "7 位 = HTTP 状态码（3 位）+ 模块（2 位）+ 模块内序号（2 位）"}
+{"id": "hard-en-emoji", "question": "Why do character offsets drift between Python and JavaScript?", "set": "hard", "doc": "day05.md", "quote": "emoji（😀、✅）在 Python 里是 1 个字符，在 JS 里是 2 个"}
+{"id": "hard-en-no-transform", "question": "Why does the streaming route send Cache-Control: no-transform?", "set": "hard", "doc": "sse.md", "quote": "no-transform 是 HTTP 标准里的指令，意思是\"中间人不许改动响应体\"，压缩也算改动"}
+{"id": "hard-en-heartbeat", "question": "Why might a proxy cut off a long streaming answer, and how is that usually prevented?", "set": "hard", "doc": "sse.md", "quote": "模型长时间不出字时，代理或负载均衡可能会以为连接空闲而断开"}
+{"id": "hard-para-upsert", "question": "两个 worker 同时往同一篇文档写块，怎样才不会出现重复的块？", "set": "hard", "doc": "day05.md", "quote": "谁后写谁为准，两份内容本来就一样"}
+{"id": "hard-para-byok", "question": "用户填的 API key 在服务器上是怎么保存的？", "set": "hard", "doc": "day05.md", "quote": "用户 key 的加密存储（Fernet），接口只返回后 4 位"}
+{"id": "hard-none-4290301", "question": "错误码 4290301 表示什么？", "set": "hard"}
+{"id": "hard-none-redis-lock-en", "question": "How does a Redis distributed lock watchdog renew its lease?", "set": "hard"}

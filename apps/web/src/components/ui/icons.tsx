@@ -64,7 +64,7 @@ export const FileIcon = ({ className = "size-4" }: IconProps) => (
   </svg>
 );
 // 侧栏开关: 一个窗口, 左边一条竖线隔出侧栏 (ChatGPT, Claude 等侧栏开关的通用图形)
-export const SidebarIcon = ({ className = "size-[18px]" }: IconProps) => (
+export const SidebarIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={1.75}>
     <rect x="3" y="3.5" width="18" height="17" rx="3.5" />
     <path d="M9.5 3.5v17" />
@@ -84,6 +84,13 @@ export const BookIcon = ({ className = "size-4" }: IconProps) => (
 export const UploadIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </svg>
+);
+// 在新标签页打开: 圆角方框里一个指向右上的箭头. 方框的大小, 圆角和复制图标 (CopyIcon) 一样, 两个放在一起不显得一大一小
+export const ExternalLinkIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M9 15l6-6M10 9h5v5" />
   </svg>
 );
 export const EyeIcon = ({ className = "size-4" }: IconProps) => (

@@ -2,6 +2,7 @@
 
 // 复制一段文字 (文档全文, 一条回答), 复制成功后 2 秒内显示对勾.
 // subtle: 跟在回答气泡下面的小号版本 (灰色小字, 不像按钮), 不抢回答的风头
+// 普通版本在手机上只显示图标 (顶栏放不下几段文字), 文字只给读屏软件 (sr-only); 大屏幕上照常显示
 import { useState } from "react";
 import { Button } from "./button";
 import { CheckIcon, CopyIcon } from "./icons";
@@ -32,7 +33,7 @@ export function CopyButton({ text, subtle = false }: { text: string; subtle?: bo
   return (
     <Button variant="ghost" size="sm" onClick={copy} aria-live="polite">
       {copied ? <CheckIcon className="size-4 text-ok" /> : <CopyIcon />}
-      {copied ? "Copied" : "Copy"}
+      <span className="sr-only sm:not-sr-only">{copied ? "Copied" : "Copy"}</span>
     </Button>
   );
 }

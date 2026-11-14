@@ -1137,6 +1137,107 @@
         }
       }
     },
+    "/documents/{doc_id}/file": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document File",
+        "description": "原始文件 (PDF 查看器用), 不是 JSON 信封. 权限和查看文本一样.\n\n类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;\nnosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.\nPDF 用 inline (在页面里打开), 其他格式一律当附件下载.",
+        "operationId": "get_document_file_documents__doc_id__file_get",
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始文件",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在，或你没有权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/documents/{doc_id}/chunks": {
       "get": {
         "tags": [
@@ -2477,6 +2578,14 @@
             "type": "string",
             "title": "Content Type"
           },
+          "text_format": {
+            "type": "string",
+            "enum": [
+              "markdown",
+              "plain"
+            ],
+            "title": "Text Format"
+          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -2488,6 +2597,20 @@
           "truncated": {
             "type": "boolean",
             "title": "Truncated"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
           }
         },
         "type": "object",
@@ -2495,6 +2618,7 @@
           "id",
           "filename",
           "content_type",
+          "text_format",
           "text",
           "total_chars",
           "truncated"

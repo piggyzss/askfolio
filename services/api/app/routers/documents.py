@@ -16,6 +16,7 @@ router 按 "操作和返回的是什么资源" 分, 不按 URL 前缀分. 这两
 """
 
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, Response, UploadFile, status
 
@@ -102,6 +103,35 @@ async def get_document_content(
     只返回文本, 不提供原始文件下载. 超过 20 万字符只返回前面部分 (truncated=true).
     """
     return ok(await service.get_document_content(db, user_id, doc_id))
+
+
+@documents.get(
+    "/file",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "原始文件"}},
+)
+async def get_document_file(doc_id: str, db: Db, user_id: CurrentUserId) -> Response:
+    """原始文件 (PDF, Word 的原件视图用), 不是 JSON 信封. 权限和查看文本一样.
+
+    类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;
+    nosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.
+    PDF 用 inline (浏览器自带的阅读器在页面里打开); 其他格式一律是附件 -
+    Word 的原件视图是前端 fetch 下来自己渲染的, 不受这个头影响.
+    """
+    document, data = await service.get_document_file(db, user_id, doc_id)
+    inline = document.content_type == "application/pdf"
+    disposition = "inline" if inline else "attachment"
+    return Response(
+        content=data,
+        media_type=document.content_type,
+        headers={
+            # 文件名可能有中文: 按 RFC 5987 编码
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(document.filename)}",
+            "X-Content-Type-Options": "nosniff",
+            # 只给登录的人看, 浏览器可以缓存, 中间的 CDN 不能缓存
+            "Cache-Control": "private, max-age=300",
+        },
+    )
 
 
 @documents.get("/chunks")

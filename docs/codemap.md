@@ -56,7 +56,7 @@ features/documents/upload-form.tsx → documents/actions.ts uploadDocumentAction
 services/worker.py run_forever
   → jobs.claim()                     原子领取 + 租约（处理期间每 1/3 个租约续一次：心跳）
   → services/indexing.py index_document
-      ├ rag/parser.py parse()          字节 → 纯文本（目前只有 UTF-8 解码）
+      ├ rag/parser/ parse()            原始文件（md / txt / pdf / docx）→ 规范文本，存进 document_texts
       ├ rag/splitter.py split()        纯文本 → 父块[]，每个父块里有子块[]，都带原文区间
       ├ repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
       ├ llm/embeddings.py              子块 → 向量，写回子块（被限流就等）
@@ -119,7 +119,7 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `apps/web/src/lib/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败） |
 | `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（会话里的用户 id `github:123`），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向 |
-| `apps/web/src/app/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
+| `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
 | `.claude/skills/askfolio-ui-style/SKILL.md` | 界面规范：颜色 token、字号、圆角、**有哪些基础组件**（改界面前必读） |
 
 ### ⭐ 用到再看
@@ -157,7 +157,7 @@ services/api/app/
 │   ├── providers.py          ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
 │   ├── chat/                 ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter
 │   ├── embeddings.py         ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
-│                                 D8  + rerank
+│   ├── rerank.py             ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 ├── routers/settings.py       ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
 ├── routers/ask.py            ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
@@ -170,13 +170,21 @@ services/api/app/
 │   │                         ✅ D6  + 嵌入子块；写完复查文档还在；backfill_embeddings 给旧文档补向量（scripts/ 手动运行）
 │   ├── worker.py             ✅ D2  领取 → 执行（心跳续租）→ 带围栏收尾；embed_document 这类后台任务不改文档状态
 │   ├── retriever.py          ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
+│                             ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
+│                                    各项由配置开关，默认只开标识符放行（评测结论见 eval/matrix.md）
 ├── rag/                      ✅ D5  纯函数，不碰数据库、不调模型
-│   ├── parser.py             ✅ D5  字节 → 纯文本（文档抽屉和索引共用）；主线完成后加 PDF
-│   ├── splitter.py           ✅ D5  父块 / 子块两层切分；D8 对比不同大小、要不要重叠
+│   ├── parser/               ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
+│   │                         ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
+│   ├── splitter.py           ✅ D5  父块 / 子块两层切分；D8 大小由配置决定（chunk_*_max_tokens），用评测矩阵对比
+│   ├── headers.py            ✅ D8  上下文标签：子块算向量前拼上「文件名 > 各级标题」（只改向量，不改存的块）
+│   ├── keyword.py            ✅ D8  关键词检索 BM25；中文按二元组切词
+│   ├── fusion.py             ✅ D8  RRF：几路排名合成一个（只看名次，不看分数）
+│   ├── ranking.py            ✅ D8  候选 → 门槛（按子块 / 按问题）→ 融合 → 按重排分数排 → 交给 composer 的 Hit
 │   └── composer.py           ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
 └── repositories/
     ├── soft_delete.py        ✅      软删除的公共部分
-    ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除
+    ├── texts.py              ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
+    ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除；D8 + search_keyword（BM25，本地和线上同一个实现）
     ├── user_settings.py      ✅      每个用户一份：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
     ├── quota.py              ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
     ├── llm_usage.py          ✅      用量流水：谁、用谁的 key、哪个模型、多少 token
@@ -185,7 +193,8 @@ services/api/app/
 
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py
                                      运行：cd services/api && uv run python -m eval.run [--answers]；结果写到 report.md / baseline.json
-                                  D8  切分策略和 rerank 的对比矩阵
+                              ✅ D8  + 16 道难题（单独统计）；pipeline.py（评测和线上走同一套检索函数）；
+                                     matrix.py：切分 × 检索方案的对比矩阵 → matrix.md / matrix.json
 .github/workflows/            🌱 D9  CI：测试 + lint + 评估回归基线
 （D7–8 之后）                 🌿      文档状态从轮询改成 EventSource：快照 + 增量、change streams（设计见 docs/learning/sse.md 第六部分）
 
@@ -212,12 +221,19 @@ apps/web/src/features/
 │   ├── use-sidebar-state.ts  ✅      侧栏收起状态：收起 / 展开、cookie、动画期间标记、⌘B 快捷键、跟随服务端改成展开
 │   └── kb-workspace.tsx      ✅      主人的工作区：一整块白色卡片，左边可收起的文档侧栏（开关 SidebarToggle 固定在问答标题 Ask 左边；收起后侧栏整个消失；「推开」动画）+ 右边问答；文档 / 问答由页面作为插槽传入（feature 之间不互相导入）
 │   ├── document-drawer.tsx   ✅      在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
-│   ├── document-content.tsx  ✅      抽屉正文：Markdown 文档 Preview / Source 切换，纯文本只显示原文
+│   ├── viewers/              ✅ D8  抽屉正文的查看器：每种格式一个（策略模式），index.ts 是登记表 viewerFor(格式)
+│   │                                markdown（md：Preview / Source）、docx（Original 用 docx-preview 渲染 / Source）、plain（txt）、
+│   │                                pdf（Original 浏览器自带阅读器 / Text，引用能查出第几页）；
+│   │                                text-view.tsx 是共用的吸顶栏、视图切换（Preview / Indexed）、带高亮的原文
+│   │                                「Open in new tab」：PDF 直接打开原文件，其他格式打开 app/(viewer)/documents/[docId]（同一套查看器，周围深色，没有站点顶栏）
 │   ├── documents-sheet.tsx   ✅      窄屏的文档入口：Documents 按钮（和 History 同样式）+ 抽屉（宽屏文档在左栏）
 │   ├── document-search.tsx   ✅      窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   ├── retry-document-button.tsx ✅  失败文档的重试图标（提交中转圈）
 │   └── document-detail.tsx   ✅      抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
-apps/web/src/app/kb/[id]/documents/[docId]/   ✅  旧的文档查看页地址，只做跳转（→ /kb/{id}?doc={docId}）
+apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
+apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
+                                                     分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
+apps/web/src/app/(site)/kb/[id]/documents/[docId]/   ✅  旧的文档查看页地址，只做跳转（→ /kb/{id}?doc={docId}）
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action
 ```
 
@@ -375,7 +391,7 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
    - `doc_repo.set_status(..., "processing")`。
    - 按任务类型从 `DEFAULT_HANDLERS` 找到处理函数 `index_document`，运行期间定时续租（`_run_with_heartbeat`）。
 8. `services/indexing.py` → `index_document`：链路 A 的主干，下面 9–12 步都由它依次调用。
-9. `rag/parser.py` → `parse`：字节 → 纯文本（UTF-8 解码）。
+9. `rag/parser` → `parse`：原始文件 → 规范文本（md / txt 按 UTF-8 解码，pdf 逐页抽文字，docx 转 Markdown）。在线程里跑（`asyncio.to_thread`），解析完先存进 `document_texts`（`repositories/texts.py`），切块的字符区间和查看页都基于它。
 10. `rag/splitter.py` → `split`：纯文本 → 父块（≤ 2000 token），每个父块内部再切子块（≤ 400 token）。内部函数：`_split`（按标题、空行、句末递归切开）→ `_pack`（贪心合并）。
 11. `repositories/chunks.py` → `replace_for_document`：父块写进 `parent_chunks`，子块写进 `child_chunks`（还没有向量）。
 12. `llm/embeddings.py`：
@@ -410,7 +426,8 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 8. `services/retriever.py` → `retrieve`：**问题变成向量、找到原文**：
    - `embeddings.get_embedder().embed([question])`：和流程 1 第 12 步同一个模型。这里没传 `patient`，被限流就直接报忙，不让用户干等。
    - `chunk_repo.search_local` 或 `search_atlas`（由 `ASKFOLIO_VECTOR_SEARCH` 决定）：只在这个知识库、这个用户的子块里找最相近的 8 个（`retrieval_top_k`）。
-   - 丢掉相似度 < 0.60（`retrieval_min_score`）的。
+   - 丢掉相似度 < 0.60（`retrieval_min_score`）的；问题里的标识符（错误码、配置名）在知识库里原样出现时不看阈值（`rag/keyword.identifiers` + `chunk_repo.mentions_any`，D8）。
+   - （D8，默认关）混合检索 `chunk_repo.search_keyword` + `rag/fusion.rrf`；重排 `llm/rerank.py`。排序的纯函数在 `rag/ranking.py`。
    - `chunk_repo.get_parents`：取出命中子块所在的父块。
    - `rag/composer.py` → `compose`：换成父块 → 去重 → 按 8000 token 预算挑 → 按原文排序 → 合并相邻 → 编号。
    - 返回 `Context`：`sources`（编号 → 文档、字符区间）和 `texts`（原文）。
@@ -446,4 +463,4 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 18. `features/ask/citations.tsx`：
     - `CitationMark`：`[n]` 变成角标，链接到 `?doc=…&from=…&to=…`。
     - `CitedSources`：回答下面列出真正被引用的来源。
-19. `features/documents/document-content.tsx`：文档抽屉打开原文，把 `from`–`to` 这一段用 `<mark>` 高亮，并滚动到那里。
+19. `features/documents/viewers/`：文档抽屉按格式选一个查看器（`viewerFor`），在规范文本里把 `from`–`to` 这一段用 `<mark>` 高亮（`text-view.tsx` 的 `TextView`），并滚动到那里；PDF 还会用 `pages` 查出这段在原文件第几页。

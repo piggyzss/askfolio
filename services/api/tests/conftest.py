@@ -220,6 +220,14 @@ def no_embedder(monkeypatch) -> None:
     monkeypatch.setattr(embeddings, "get_embedder", lambda: None)
 
 
+@pytest.fixture(autouse=True)
+def no_reranker(monkeypatch) -> None:
+    """默认不重排: 测试绝不调真实的重排接口. 需要的测试自己换成假的 (见 test_retrieval.py)."""
+    from app.services import retriever
+
+    monkeypatch.setattr(retriever, "get_reranker", lambda: None)
+
+
 @pytest.fixture
 def use_embedder(monkeypatch) -> Iterator:
     """use_embedder(FakeEmbedder()): 索引和检索都用这个假 embedder.

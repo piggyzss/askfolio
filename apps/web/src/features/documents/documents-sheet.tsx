@@ -39,7 +39,8 @@ export function DocumentsSheet({
         {indexing && <span aria-label="Indexing" className="size-1.5 animate-pulse rounded-full bg-brand" />}
       </Button>
       <Drawer open={open} onClose={() => setOpen(false)} title="Documents" meta={label}>
-        <div className="p-4">{children}</div>
+        {/* 上方少 8px: 搜索框自己有 pt-4 (见 document-search.tsx), 合起来和以前一样 */}
+        <div className="px-4 pt-2 pb-4">{children}</div>
       </Drawer>
     </>
   );

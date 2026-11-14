@@ -50,6 +50,16 @@
   /* 插画里的 "纸" 和纸上的横线: 跟着主题变, 深色模式下纸是深灰 */
   --color-art-paper: #ffffff;
   --color-art-rule: #e6e2ee;
+  /* 文档原件的纸张 (Word 原件视图): 两种模式都是白的, 不在 .dark 里覆盖.
+     原件里的文字颜色是文档自己定的 (默认黑色), 纸跟着主题变黑就看不见了 - 和 PDF 阅读器一样, 原件就是白纸黑字.
+     纸上用到的颜色也都固定成浅色模式的值 (不能用 ink / line / brand: 它们在深色模式下变浅, 白纸上就看不见了) */
+  --color-page: #ffffff;
+  --color-page-ink: #16151a;
+  --color-page-line: #e9e7e2;
+  --color-page-link: #6a5ad6;
+  /* 单独看文档的页面 (app/(viewer)/) 周围的深色, 和上面的小字: 两种模式都一样 (像浏览器的 PDF 阅读器) */
+  --color-viewer-backdrop: #2a2930;
+  --color-viewer-text: #b9b6c4;
 
   /* 字标 askfolio 里三个彩色字母 (紫, 黄, 蓝). 浅色底上粉彩太淡看不清, 所以浅色模式用深一档的同色,
      深色模式直接用粉彩 (在 .dark 里覆盖) */
@@ -360,4 +370,97 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Word 原件视图 (features/documents/viewers/docx-viewer.tsx): docx-preview 自带的样式是灰底 + 白纸 + 黑色投影,
+   这里换成我们的 token. 选择器多一层 .docx-original, 不管样式表的先后都压过它自带的那一套 */
+.docx-original .docx-wrapper {
+  background: var(--color-canvas);
+  padding: 1.25rem 1rem 0;
+}
+/* 单独的文档查看页: 白纸直接放在深色背景上 (外面已经有深色了), 不要灰底和四周的留白 */
+.docx-original.docx-bare .docx-wrapper {
+  background: transparent;
+  padding: 0;
+}
+/* 页边距不用文档自己的: 有的文档是 0 (飞书, Google Docs 导出的), 字贴着纸边; Word 默认的 2.5cm 在抽屉里又太宽.
+   统一成我们的阅读边距. docx-preview 把页边距写在行内 style 上, 只能用 !important 压过 */
+.docx-original .docx-wrapper > section.docx {
+  padding: clamp(1.25rem, 5vw, 2.5rem) clamp(1rem, 4vw, 2rem) !important;
+  width: 100%;
+  background: var(--color-page);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+/* 只改「原样显示反而难看」的部分, 保留文档自己表达的东西 (加粗, 特意设置的颜色和底色, 对齐缩进, 表格结构).
+   全用 CSS: docx-preview 把文档的样式写成生成的样式表 + 行内 style, 这里用 !important 压过它们 (行内 style 只能这样压). */
+.docx-original .docx {
+  /* 文档默认的黑色换成墨色: 纯黑在白纸上对比太硬. 文档特意设置的颜色写在行内, 照样生效 */
+  color: var(--color-page-ink);
+  font-family: var(--font-sans);
+}
+/* 字体: 文档写的字体 (Calibri, 等线, 宋体...) 浏览器大多没装, 显示的是浏览器随便挑的替代字体, 统一用站点的字体.
+   代码 (行内 style 写着等宽字体的) 换成站点的等宽字体: 属性选择器更具体, 压过上一条 */
+.docx-original .docx :is(p, span, td, th, a) {
+  font-family: var(--font-sans) !important;
+}
+.docx-original .docx :is([style*="mono" i], [style*="consolas" i], [style*="courier" i], [style*="menlo" i]) {
+  font-family: var(--font-mono) !important;
+}
+/* 行距统一放宽: 有的文档是单倍行距, 中文挤在一起不好读 */
+.docx-original .docx p {
+  line-height: 1.7 !important;
+}
+/* 段距: 有的文档段前段后都是 0, 一行挨一行. 正文段落 (article 的直接子元素) 后面加一点;
+   表格里的段落不加 (表格行会被撑高). 用 padding 加在文档自己的 margin 上, 不覆盖它 */
+.docx-original .docx article > p {
+  padding-bottom: 0.4em;
+}
+/* 标题字号: Word 的标题 (Title 常是 28-36pt) 在抽屉里太大. 按标题级别给定字号, 层级关系保留.
+   字号常写在标题里面的 span 上, 所以连 span 一起改 */
+.docx-original .docx :is(p.docx_title, p.docx_title span) {
+  font-size: 1.75rem !important;
+}
+.docx-original .docx :is(p.docx_heading1, p.docx_heading1 span) {
+  font-size: 1.375rem !important;
+}
+.docx-original .docx :is(p.docx_heading2, p.docx_heading2 span) {
+  font-size: 1.1875rem !important;
+}
+.docx-original .docx :is(p.docx_heading3, p.docx_heading3 span) {
+  font-size: 1.0625rem !important;
+}
+/* 没有边框的表格只是几列字: 加一条很淡的分隔线和一点内边距. 文档自己设了边框的写在行内, 照样生效 */
+.docx-original .docx table {
+  margin: 0.5em 0;
+}
+.docx-original .docx td,
+.docx-original .docx th {
+  border-bottom: 1px solid var(--color-page-line);
+  padding: 0.45em 0.75em 0.45em 0;
+}
+/* 链接和站内其他链接一致: 品牌紫 + 下划线 (文档里的蓝色写在链接里面的文字上, 所以要连里面一起改) */
+.docx-original .docx a[href],
+.docx-original .docx a[href] * {
+  color: var(--color-page-link) !important;
+}
+.docx-original .docx a[href] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--color-page-link) 35%, transparent);
+}
+/* 深色模式: 整张纸反色 (白纸黑字 → 深纸浅字), 再把色相转回来, 蓝色标题仍然偏蓝. 图片再反一次, 恢复原样.
+   不逐个改颜色: 文档里的颜色组合千变万化, 反色一次全部变成暗色版本; 颜色和原件略有偏差, 原件视图主要看排版, 可以接受.
+   0.9 而不是 1: 纸变成深灰而不是纯黑, 字也不是纯白, 不刺眼 */
+.dark .docx-original .docx-wrapper > section.docx {
+  filter: invert(0.9) hue-rotate(180deg);
+  box-shadow: none;
+  /* 滤镜连边框一起反: 先给浅色边框, 反过来正好是深色的分隔线 */
+  border-color: var(--color-page-line);
+}
+.dark .docx-original section.docx img,
+.dark .docx-original section.docx svg image {
+  filter: invert(1) hue-rotate(180deg);
 }

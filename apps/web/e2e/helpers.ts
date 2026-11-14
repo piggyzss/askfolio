@@ -5,6 +5,8 @@
  * 测试用户有自己独立的 id, 本地开发时它的数据和你自己账号的数据互不影响.
  */
 
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import type { APIRequestContext } from "@playwright/test";
 
 export const E2E_USER = { id: "github:e2e-user", name: "E2E Tester", email: "e2e@example.com" };
@@ -32,15 +34,66 @@ export async function createKnowledgeBase(request: APIRequestContext, name: stri
   return ((await res.json()) as { data: { id: string } }).data.id;
 }
 
+/** content: 文字 (md / txt) 或者文件的字节 (pdf, 见 makePdf). 类型由后端按扩展名定, mimeType 随便填 */
 export async function uploadDocument(
   request: APIRequestContext,
   kbId: string,
   name: string,
-  text: string,
+  content: string | Buffer,
 ): Promise<string> {
+  const buffer = typeof content === "string" ? Buffer.from(content) : content;
   const res = await request.post(`${API_URL}/knowledge-bases/${kbId}/documents`, {
     headers: headers(),
-    multipart: { file: { name, mimeType: "text/markdown", buffer: Buffer.from(text) } },
+    multipart: { file: { name, mimeType: "application/octet-stream", buffer } },
   });
   return ((await res.json()) as { data: { id: string } }).data.id;
+}
+
+/**
+ * 每页一行英文的最小 PDF (和后端测试 tests/test_parser.py 的 make_pdf 一样).
+ * 对象的字节偏移 (xref) 要算准, 否则 PDF 阅读器会报损坏.
+ */
+export function makePdf(...pages: string[]): Buffer {
+  const objects: string[] = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  pages.forEach((text, i) => {
+    const content = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`,
+    );
+    objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  });
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((body, n) => {
+    offsets.push(out.length);
+    out += `${n + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((off) => `${String(off).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+/**
+ * 一份 Word 文档 (标题 + 段落 + 列表), 用后端的 python-docx 现场生成: 自己拼 docx (zip + XML) 太繁琐,
+ * 后端的环境本来就在 (跑 e2e 要开着 FastAPI).
+ */
+export function makeDocx(): Buffer {
+  const script = [
+    "import base64, io, sys",
+    "from docx import Document",
+    "d = Document()",
+    "d.add_heading('Deploy guide', level=1)",
+    "d.add_paragraph('Push to railway to deploy.')",
+    "d.add_paragraph('Set the api key', style='List Bullet')",
+    "out = io.BytesIO(); d.save(out)",
+    "sys.stdout.write(base64.b64encode(out.getvalue()).decode())",
+  ].join("\n");
+  const api = path.resolve(__dirname, "../../../services/api");
+  return Buffer.from(execFileSync("uv", ["run", "python", "-c", script], { cwd: api }).toString(), "base64");
 }

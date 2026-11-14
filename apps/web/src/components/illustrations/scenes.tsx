@@ -363,7 +363,15 @@ export function NewFolderArt({ className }: { className?: string }) {
 }
 
 /** 文档列表行首的小文件, 上面写着扩展名. 用调浅的颜色: 一列文件图标排在一起, 原色太抢眼 */
-export function FileTileArt({ ext, color, className }: { ext: string; color: "lilac" | "sky"; className?: string }) {
+export function FileTileArt({
+  ext,
+  color,
+  className,
+}: {
+  ext: string;
+  color: "lilac" | "sky" | "peach" | "butter";
+  className?: string;
+}) {
   return (
     <Art viewBox="0 0 36 44" className={className}>
       <path d="M5 1h18l12 12v26a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4z" className={TINT[color].light} />

@@ -233,12 +233,35 @@ export async function listAskHistory(kbId: string, before?: string) {
   );
 }
 
+/** 一个文档 (独立的文档查看页用; 知识库页从列表里直接找, 不单独请求). */
+export async function getDocument(docId: string) {
+  return unwrap(
+    await client.GET("/documents/{doc_id}", { params: { path: { doc_id: docId } }, cache: "no-store" }),
+    "Loading document",
+  );
+}
+
 /** 文档的文本内容 (文档抽屉). 超过 20 万字符只返回前面部分, truncated=true. */
 export async function getDocumentContent(docId: string) {
   return unwrap(
     await client.GET("/documents/{doc_id}/content", { params: { path: { doc_id: docId } }, cache: "no-store" }),
     "Loading document content",
   );
+}
+
+/**
+ * 原始文件 (PDF 查看器用): 返回后端的响应, 由 Route Handler 原样转给浏览器 (不读进内存).
+ * 失败时抛 ApiError (没权限 / 不存在都是 404).
+ */
+export async function getDocumentFile(docId: string, signal: AbortSignal) {
+  const result = await client.GET("/documents/{doc_id}/file", {
+    params: { path: { doc_id: docId } },
+    parseAs: "stream",
+    cache: "no-store",
+    signal,
+  });
+  checked(result, "Loading document file");
+  return result.response;
 }
 
 /** 当前用户的模型设置: 可选的服务商, 存着的 key (只有后 4 位), 今天的免费额度. */

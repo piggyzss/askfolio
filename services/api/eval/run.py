@@ -1,31 +1,27 @@
-"""跑一遍 RAG 评测, 打印报告并写到 eval/report.md.
+"""跑一遍 RAG 评测 (现在的配置), 打印报告并写到 eval/report.md.
 
 运行 (在 services/api 下):
-    uv run python -m eval.run              只评检索 (不调回答模型; embedding 有缓存)
+    uv run python -m eval.run              只评检索 (不调回答模型; embedding, 重排都有缓存)
     uv run python -m eval.run --answers    再让模型真的回答一遍, 评引用和拒答 (每题调一次模型)
+    uv run python -m eval.matrix           对比多种切分 × 检索方案 (Day 8), 写到 eval/matrix.md
 
 流程:
   1. 在单独的库 askfolio_eval 里, 用和线上一样的流水线 (上传 → worker 切分 → 算向量)
-     把 corpus/ 索引一遍.
-     每次都清空重建 (几秒); 向量缓存在 eval/.cache/ (不进 git): 内容没变就不再调 embedding 接口
-  2. 每个问题: 算问题向量 → 检索前 20 个子块 (不设阈值) → 看答案所在的父块排第几
-  3. 算指标:
-     检索      Recall@1/3/5/8, MRR                        "找到了没有"
+     把 corpus/ 索引一遍. 每次都清空重建; 向量缓存在 eval/.cache/ (不进 git)
+  2. 每个问题: 两路候选 (向量 + 关键词) → 按现在的配置走门槛, 融合, 重排 → 组装上下文
+  3. 算指标, 原题 (Day 7 的 33 题) 和难题 (Day 8 补的) 分开统计:
+     检索      Recall@1/3/5, MRR (按门槛之后的最终排名)   "找到了没有"
      拒答      不同阈值下, "该答 / 不该答" 判断对了多少      "阈值定在哪"
      上下文    不同 top_k × 预算下, 答案进没进送给模型的段落   "找到的进上下文了没有"
      回答      (--answers) 引用率, 引用准确率, 拒答率           "进了上下文模型用了没有"
-
-用的是 config 里现在的设置 (retrieval_top_k, retrieval_min_score, context_max_tokens), 报告里写明.
 """
 
 import argparse
 import asyncio
-import hashlib
 import json
 import os
 import time
 from collections.abc import Sequence
-from datetime import timedelta
 from pathlib import Path
 
 # 必须在读配置之前: 评测用单独的库, 不碰开发库里的数据
@@ -35,142 +31,73 @@ from app import db as database  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.errors import LLMUnavailableError  # noqa: E402
 from app.llm import ChatMessage, TextDelta, embeddings, get_llm  # noqa: E402
-from app.llm.embeddings import Embedder, Vector  # noqa: E402
-from app.models import AnswerPreferences, AnswerSource, KnowledgeBaseCreate  # noqa: E402
-from app.rag.composer import Hit, ParentKey, compose  # noqa: E402
-from app.rag.types import Chunk  # noqa: E402
+from app.llm.rerank import get_reranker  # noqa: E402
+from app.models import AnswerPreferences  # noqa: E402
 from app.repositories import chunks as chunk_repo  # noqa: E402
-from app.repositories import documents as doc_repo  # noqa: E402
-from app.services import documents as doc_service  # noqa: E402
-from app.services import knowledge_bases as kb_service  # noqa: E402
-from app.services import worker  # noqa: E402
 from app.services.ask import build_system_prompt, build_user_message  # noqa: E402
 from app.services.retriever import Context  # noqa: E402
 
 from eval import metrics  # noqa: E402
 from eval.dataset import ROOT, load_corpus, load_questions  # noqa: E402
-from eval.metrics import Span  # noqa: E402
+from eval.pipeline import (  # noqa: E402
+    CACHE_DIR,
+    CachedEmbedder,
+    CachedReranker,
+    Outcome,
+    Retrieved,
+    Summary,
+    Variant,
+    build_index,
+    by_set,
+    pct,
+    retrieve,
+    run_variant,
+)
 
-OWNER = "eval:owner"
-SEARCH_LIMIT = 20  # 检索指标看前 20 个, 比线上的 top_k 多, 才能看出 "放宽 top_k 有没有用"
-RECALL_KS = (1, 3, 5, 8)
 THRESHOLDS = [round(0.50 + 0.02 * i, 2) for i in range(12)]  # 0.50 ... 0.72
 TOP_KS = (5, 8, 12)
 BUDGETS = (3000, 5000, 8000, 12000)
-CACHE = ROOT / ".cache" / "embeddings.json"
-ANSWERS = ROOT / ".cache" / "answers.json"
+ANSWERS = CACHE_DIR / "answers.json"
 REPORT = ROOT / "report.md"
 BASELINE = ROOT / "baseline.json"
 
 
-class CachedEmbedder:
-    """在真实的 embedder 外面包一层文件缓存: 同一个模型, 同一段文字, 只算一次.
-
-    评测每次都重建索引, 不缓存的话每跑一次都要把几百个子块重新算一遍
-    (免费层每分钟 100 段, 要好几分钟).
-    """
-
-    def __init__(self, inner: Embedder, key: str) -> None:
-        self._inner = inner
-        self._key = key  # 模型名 + 维数: 换了模型, 旧的向量自然对不上, 不会被误用
-        self._cache: dict[str, Vector] = json.loads(CACHE.read_text()) if CACHE.exists() else {}
-
-    def _hash(self, text: str) -> str:
-        return hashlib.sha256(f"{self._key}\n{text}".encode()).hexdigest()
-
-    async def embed(self, texts: Sequence[str], *, patient: bool = False) -> list[Vector]:
-        keys = [self._hash(t) for t in texts]
-        missing = [t for t, k in zip(texts, keys, strict=True) if k not in self._cache]
-        if missing:
-            # 评测不着急: 被限流就等 (patient), 不要中途失败
-            vectors = await self._inner.embed(missing, patient=True)
-            for t, v in zip(missing, vectors, strict=True):
-                self._cache[self._hash(t)] = v
-            CACHE.parent.mkdir(exist_ok=True)
-            CACHE.write_text(json.dumps(self._cache))
-        return [self._cache[k] for k in keys]
-
-
-async def build_index(db: database.Database, corpus: dict[str, str]) -> str:
-    """清空评测库, 建一个知识库, 把 corpus 传上去, 让 worker 处理完. 返回知识库 id."""
-    for name in await db.list_collection_names():
-        await db.drop_collection(name)
-    from app.repositories import ensure_all_indexes
-
-    await ensure_all_indexes(db)
-    kb = await kb_service.create(db, OWNER, KnowledgeBaseCreate(name="eval corpus"))
+def current_variant() -> Variant:
     s = get_settings()
-    for name, text in corpus.items():
-        await doc_service.upload(
-            db, OWNER, kb.id, name, text.encode(), max_bytes=s.max_upload_bytes
-        )
-    while await worker.run_once(db, worker_id="eval", lease=timedelta(minutes=30)):
-        pass
-    return kb.id
-
-
-async def search(
-    db: database.Database, kb_id: str, embedder: Embedder, question: str
-) -> tuple[list[Hit], dict[ParentKey, Chunk], dict[str, str]]:
-    """一个问题的检索结果: 前 SEARCH_LIMIT 个子块 (按分数), 它们的父块, 文档 id → 文件名."""
-    [query] = await embedder.embed([question])
-    hits = await chunk_repo.search_local(db, OWNER, kb_id, query, limit=SEARCH_LIMIT)
-    parents = await chunk_repo.get_parents(db, ((h.doc_id, h.parent_seq) for h in hits))
-    names = await doc_repo.filenames(db, list({h.doc_id for h in hits}))
-    return hits, parents, names
-
-
-def hit_span(h: Hit, parents: dict[ParentKey, Chunk], names: dict[str, str]) -> Span:
-    """一个命中的子块所在父块的区间."""
-    p = parents[(h.doc_id, h.parent_seq)]
-    return Span(names[h.doc_id], p.char_start, p.char_end)
-
-
-def ranked_spans(
-    hits: list[Hit], parents: dict[ParentKey, Chunk], names: dict[str, str]
-) -> list[Span]:
-    """命中按分数排, 换成它们的父块区间 (同一个父块只算一次, 排在它第一次出现的位置)."""
-    seen: set[ParentKey] = set()
-    out: list[Span] = []
-    for h in hits:
-        key = (h.doc_id, h.parent_seq)
-        if key in seen or key not in parents:
-            continue
-        seen.add(key)
-        out.append(hit_span(h, parents, names))
-    return out
-
-
-def context_for(
-    hits: list[Hit],
-    parents: dict[ParentKey, Chunk],
-    names: dict[str, str],
-    *,
-    top_k: int,
-    min_score: float,
-    budget: int,
-) -> tuple[list[Span], Context]:
-    """和线上 retriever 一样的组装: 前 top_k 个, 过阈值, 按预算装父块.
-
-    返回段落区间和送给模型的上下文.
-    """
-    kept = [h for h in hits[:top_k] if h.score >= min_score]
-    passages = compose(kept, parents, max_tokens=budget)
-    spans = [Span(names[p.doc_id], p.char_start, p.char_end) for p in passages]
-    context = Context(
-        sources=[
-            AnswerSource(
-                n=p.n,
-                doc_id=p.doc_id,
-                filename=names[p.doc_id],
-                char_start=p.char_start,
-                char_end=p.char_end,
-            )
-            for p in passages
-        ],
-        texts=[p.text for p in passages],
+    rerank = s.rerank_provider != "none"
+    scope = "问题" if s.retrieval_min_score_scope == "question" else "子块"
+    name = f"{s.retrieval_mode} · 阈值按{scope}"
+    if rerank:
+        name += f" · 重排 {s.rerank_provider}"
+    if s.retrieval_exact_match:
+        name += " · 标识符放行"
+    return Variant(
+        name, s.retrieval_mode, s.retrieval_min_score_scope, rerank, s.retrieval_exact_match
     )
-    return spans, context
+
+
+def install_cached_embedder() -> CachedEmbedder:
+    """评测和索引流水线 (indexing.py 调 embeddings.get_embedder()) 都走带缓存的 embedder."""
+    s = get_settings()
+    inner = embeddings.get_embedder()
+    if inner is None:
+        raise SystemExit("eval needs an embedding key (see .env.example)")
+    cached = CachedEmbedder(inner, f"{s.embedding_model}:{s.embedding_dimensions}")
+    embeddings.get_embedder = lambda: cached  # type: ignore[assignment]
+    return cached
+
+
+def cached_reranker(provider: str | None = None) -> CachedReranker | None:
+    """平台配置的重排器 (或指定的服务商), 包一层缓存. 没配 / 缺 key 时 None."""
+    s = get_settings()
+    if provider is not None:
+        s.rerank_provider = provider  # type: ignore[assignment]
+    get_reranker.cache_clear()
+    inner = get_reranker()
+    if inner is None:
+        return None
+    # LLM 打分占用回答模型每分钟的请求数: 歇得久一点; 专用接口限得松
+    return CachedReranker(inner, pause=4.0 if s.rerank_provider == "llm" else 0.5)
 
 
 async def answer(context: Context, question: str) -> str:
@@ -193,18 +120,54 @@ async def answer(context: Context, question: str) -> str:
     raise SystemExit("LLM kept failing; try again later")
 
 
-def pct(x: float) -> str:
-    return f"{x * 100:.0f}%"
+def summary_lines(sets: dict[str, Summary]) -> list[str]:
+    out = []
+    for label, sm in sets.items():
+        if not sm.questions:
+            continue
+        recall = "，".join(f"R@{k} {pct(v)}" for k, v in sm.recall.items())
+        out.append(
+            f"- **{label}**（{sm.questions} 题）：{recall}，MRR {sm.mrr:.3f}，"
+            f"答案进上下文 {pct(sm.context)}，该不该答判断对 {pct(sm.gate)}"
+            + (f"，重排平均 {sm.rerank_ms:.0f}ms" if sm.rerank_ms is not None else "")
+        )
+    return out
+
+
+def miss_lines(outcomes: Sequence[Outcome], retrieved: dict[str, Retrieved]) -> list[str]:
+    """答案排在第 3 名以后, 或者没进上下文的题: 每题一行, 方便逐个看原因."""
+    out = []
+    for o in outcomes:
+        q = o.question
+        if q.gold is None or (o.rank is not None and o.rank <= 3 and o.in_context):
+            continue
+        r = retrieved[q.id]
+        gold = q.gold
+        gold_score = next(
+            (
+                c.score
+                for c in r.vector
+                if (p := r.parents.get((c.doc_id, c.parent_seq)))
+                and metrics.covers(metrics.Span(r.names[c.doc_id], p.char_start, p.char_end), gold)
+            ),
+            None,
+        )
+        tag = "难题" if q.hard else "原题"
+        out.append(
+            f"- `{q.id}`（{tag}，{q.question}）：答案排第 {o.rank or '—（没找到）'}，"
+            f"{'进了' if o.in_context else '没进'}上下文；向量最高分 {o.top_score:.3f}，"
+            f"答案所在子块的向量分 {f'{gold_score:.3f}' if gold_score is not None else '不在前 20'}"
+        )
+    return out or ["- 没有"]
 
 
 async def main(with_answers: bool) -> None:
     s = get_settings()
-    inner = embeddings.get_embedder()
-    if inner is None:
-        raise SystemExit("eval needs an embedding key (see .env.example)")
-    embedder = CachedEmbedder(inner, f"{s.embedding_model}:{s.embedding_dimensions}")
-    # 索引流水线 (indexing.py) 也走这个缓存: 它调用的是 embeddings.get_embedder()
-    embeddings.get_embedder = lambda: embedder  # type: ignore[assignment]
+    embedder = install_cached_embedder()
+    variant = current_variant()
+    reranker = cached_reranker() if variant.rerank else None
+    if variant.rerank and reranker is None:
+        raise SystemExit(f"rerank_provider={s.rerank_provider} but no key / LLM configured")
 
     corpus = load_corpus()
     questions = load_questions(corpus)
@@ -214,155 +177,126 @@ async def main(with_answers: bool) -> None:
     kb_id = await build_index(db, corpus)
     chunks = await db[chunk_repo.CHILDREN].count_documents({})
 
-    answerable = [q for q in questions if q.gold]
-    ranks: list[int | None] = []
-    top_answerable: list[float] = []
-    top_none: list[float] = []
-    ctx_hits = {(k, b): 0 for k in TOP_KS for b in BUDGETS}
-    misses: list[str] = []
-    ctx_misses: list[str] = []
-    gen = {"answered": 0, "cited": 0, "correct": 0, "refused": 0}
+    retrieved: dict[str, Retrieved] = {}
+    outcomes: list[Outcome] = []
+    grid: dict[tuple[int, int], list[Outcome]] = {(k, b): [] for k in TOP_KS for b in BUDGETS}
     gen_rows: list[str] = []
+    gen = {"answered": 0, "cited": 0, "correct": 0, "refused": 0, "none": 0}
     answers: list[dict[str, str]] = []  # 模型的原始回答, 写到 .cache/answers.json, 排查用
 
     for q in questions:
-        hits, parents, names = await search(db, kb_id, embedder, q.question)
-        top = hits[0].score if hits else 0.0
-        if q.gold is None:
-            top_none.append(top)
-        else:
-            top_answerable.append(top)
-            rank = metrics.first_hit_rank(ranked_spans(hits, parents, names), q.gold)
-            ranks.append(rank)
-            if rank is None or rank > 3:
-                misses.append(
-                    f"- `{q.id}`（{q.question}）：答案排第 {rank or '20 名以外'}，最高分 {top:.3f}"
+        r = retrieved[q.id] = await retrieve(db, kb_id, embedder, q.question)
+        o = await run_variant(
+            q,
+            r,
+            variant,
+            min_score=s.retrieval_min_score,
+            top_k=s.retrieval_top_k,
+            budget=s.context_max_tokens,
+            reranker=reranker,
+        )
+        outcomes.append(o)
+        for k, b in grid:
+            grid[(k, b)].append(
+                await run_variant(
+                    q,
+                    r,
+                    variant,
+                    min_score=s.retrieval_min_score,
+                    top_k=k,
+                    budget=b,
+                    reranker=reranker,
                 )
-            for k in TOP_KS:
-                for b in BUDGETS:
-                    spans, _ = context_for(
-                        hits, parents, names, top_k=k, min_score=s.retrieval_min_score, budget=b
-                    )
-                    ctx_hits[(k, b)] += any(metrics.covers(sp, q.gold) for sp in spans)
-            spans, _ = context_for(
-                hits,
-                parents,
-                names,
-                top_k=s.retrieval_top_k,
-                min_score=s.retrieval_min_score,
-                budget=s.context_max_tokens,
             )
-            if not any(metrics.covers(sp, q.gold) for sp in spans):
-                gold_score = next(
-                    (h.score for h in hits if metrics.covers(hit_span(h, parents, names), q.gold)),
-                    None,
-                )
-                why = (
-                    "检索前 20 名里没有"
-                    if gold_score is None
-                    else f"答案所在子块的分数 {gold_score:.3f}"
-                )
-                ctx_misses.append(f"- `{q.id}`（{q.question}）：{why}")
 
         if with_answers:
-            spans, context = context_for(
-                hits,
-                parents,
-                names,
-                top_k=s.retrieval_top_k,
-                min_score=s.retrieval_min_score,
-                budget=s.context_max_tokens,
-            )
-            text = await answer(context, q.question)
-            cited = bool(metrics.cited_numbers(text))
+            text = await answer(o.context, q.question)
             answers.append({"id": q.id, "question": q.question, "answer": text})
+            tag = "（难题）" if q.hard else ""
             if q.gold is None:
                 refused = metrics.is_refusal(text)
+                gen["none"] += 1
                 gen["refused"] += refused
-                gen_rows.append(f"- `{q.id}`：{'拒答 ✓' if refused else '当成有答案回答了 ✗'}")
+                gen_rows.append(f"- `{q.id}`{tag}：{'拒答 ✓' if refused else '当成有答案回答了 ✗'}")
             else:
-                ok = metrics.citation_correct(text, spans, q.gold)
+                cited = bool(metrics.cited_numbers(text))
+                ok = metrics.citation_correct(text, o.spans, q.gold)
                 gen["answered"] += 1
                 gen["cited"] += cited
                 gen["correct"] += ok
                 gen_rows.append(
-                    f"- `{q.id}`："
+                    f"- `{q.id}`{tag}："
                     + ("引用正确 ✓" if ok else "有引用但没指到答案 ✗" if cited else "没有引用 ✗")
                 )
             await asyncio.sleep(4)  # 免费层每分钟的请求数有限, 别连着打
 
     await database.disconnect()
 
-    best_t = metrics.best_threshold(top_answerable, top_none, THRESHOLDS)
-    summary = {
-        "questions": len(questions),
-        "answerable": len(answerable),
+    sets = by_set(outcomes)
+    top_yes = [o.top_score for o in outcomes if o.question.gold]
+    top_no = [o.top_score for o in outcomes if o.question.gold is None]
+    best_t = metrics.best_threshold(top_yes, top_no, THRESHOLDS)
+    summary: dict[str, object] = {
+        "config": {
+            "embedding": s.embedding_model,
+            "chunk": [s.chunk_parent_max_tokens, s.chunk_child_max_tokens],
+            "context_headers": s.chunk_context_headers,
+            "variant": variant.name,
+            "top_k": s.retrieval_top_k,
+            "min_score": s.retrieval_min_score,
+            "budget": s.context_max_tokens,
+        },
         "chunks": chunks,
-        "recall": {f"@{k}": round(metrics.recall_at(ranks, k), 3) for k in RECALL_KS},
-        "mrr": round(metrics.mrr(ranks), 3),
-        "threshold": {
-            "current": s.retrieval_min_score,
-            "current_accuracy": round(
-                metrics.threshold_accuracy(top_answerable, top_none, s.retrieval_min_score), 3
-            ),
-            "best": best_t,
-            "best_accuracy": round(metrics.threshold_accuracy(top_answerable, top_none, best_t), 3),
-        },
-        "context_recall": {
-            f"top{k}/{b}": round(ctx_hits[(k, b)] / len(answerable), 3)
-            for k in TOP_KS
-            for b in BUDGETS
-        },
+        **{label: sm.as_dict() for label, sm in sets.items()},
+        "threshold": {"current": s.retrieval_min_score, "best": best_t},
     }
     if with_answers:
         summary["answers"] = {
             "citation_rate": round(gen["cited"] / gen["answered"], 3),
             "citation_accuracy": round(gen["correct"] / gen["answered"], 3),
-            "refusal_rate": round(gen["refused"] / len(top_none), 3),
+            "refusal_rate": round(gen["refused"] / gen["none"], 3),
         }
 
+    answerable = [q for q in questions if q.gold]
     lines = [
         "# RAG 评测报告",
         "",
-        f"- 语料：{len(corpus)} 篇文档，{chunks} 个子块；"
-        f"问题：{len(questions)} 个（有答案 {len(answerable)}，没答案 {len(top_none)}）",
-        f"- 配置：embedding `{s.embedding_model}`，top_k={s.retrieval_top_k}，"
-        f"阈值 {s.retrieval_min_score}，"
+        f"- 语料：{len(corpus)} 篇文档，{chunks} 个子块；问题：{len(questions)} 个"
+        f"（原题 {sum(not q.hard for q in questions)}，难题 {sum(q.hard for q in questions)}；"
+        f"有答案 {len(answerable)}，没答案 {len(questions) - len(answerable)}）",
+        f"- 配置：embedding `{s.embedding_model}`，切分 {s.chunk_parent_max_tokens}/"
+        f"{s.chunk_child_max_tokens}"
+        + ("（带上下文标签）" if s.chunk_context_headers else "")
+        + f"，检索 {variant.name}，top_k={s.retrieval_top_k}，阈值 {s.retrieval_min_score}，"
         f"上下文预算 {s.context_max_tokens} token",
         f"- 用时 {time.monotonic() - started:.0f}s",
         "",
-        "## 检索：找到了没有",
+        "## 总览",
         "",
-        *[f"- Recall@{k}：{pct(metrics.recall_at(ranks, k))}" for k in RECALL_KS],
-        f"- MRR：{metrics.mrr(ranks):.3f}",
+        *summary_lines(sets),
         "",
-        "答案排在第 3 名以后的问题：",
+        "## 检索：答案排在第 3 名以后，或者没进上下文的题",
         "",
-        *(misses or ["- 没有"]),
+        *miss_lines(outcomes, retrieved),
         "",
-        "## 拒答：阈值定在哪",
+        "## 拒答：阈值定在哪（看每题的向量最高分）",
         "",
-        f"- 有答案的问题，最高分：{min(top_answerable):.3f} – {max(top_answerable):.3f}",
-        f"- 没答案的问题，最高分：{min(top_none):.3f} – {max(top_none):.3f}",
+        f"- 有答案的问题，最高分：{min(top_yes):.3f} – {max(top_yes):.3f}",
+        f"- 没答案的问题，最高分：{min(top_no):.3f} – {max(top_no):.3f}",
         *[
-            f"- 阈值 {t:.2f}："
-            f"判断准确率 {pct(metrics.threshold_accuracy(top_answerable, top_none, t))}"
+            f"- 阈值 {t:.2f}：判断准确率 {pct(metrics.threshold_accuracy(top_yes, top_no, t))}"
             + ("（现在）" if abs(t - s.retrieval_min_score) < 1e-9 else "")
             + ("（最好）" if t == best_t else "")
             for t in THRESHOLDS
         ],
         "",
-        "## 上下文：答案进没进送给模型的段落（阈值用现在的设置）",
+        "## 上下文：答案进没进送给模型的段落（全部有答案的题）",
         "",
         *[
             f"- top_k={k}："
-            + "，".join(f"预算 {b} → {pct(ctx_hits[(k, b)] / len(answerable))}" for b in BUDGETS)
+            + "，".join(f"预算 {b} → {pct(by_set(grid[(k, b)])['全部'].context)}" for b in BUDGETS)
             for k in TOP_KS
         ],
-        "",
-        "用现在的设置，答案没进上下文的问题：",
-        "",
-        *(ctx_misses or ["- 没有"]),
     ]
     if with_answers:
         a = summary["answers"]
@@ -378,7 +312,7 @@ async def main(with_answers: bool) -> None:
             *gen_rows,
         ]
     if answers:
-        CACHE.parent.mkdir(exist_ok=True)
+        CACHE_DIR.mkdir(exist_ok=True)
         ANSWERS.write_text(json.dumps(answers, ensure_ascii=False, indent=2))
     report = "\n".join(lines) + "\n"
     print(report)

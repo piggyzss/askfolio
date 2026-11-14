@@ -3,7 +3,9 @@
 embedding 用 conftest 里的 FakeEmbedder (按单词计数): 用词相同就相近, 不联网.
 """
 
+from app.config import get_settings
 from app.errors import LLMUnavailableError
+from app.services import retriever
 from app.services.ask import SYSTEM_PROMPT
 from bson import ObjectId
 from tests.conftest import ALICE, BOB, FakeEmbedder, FakeLLM, as_user, make_kb, run_worker, upload
@@ -176,3 +178,118 @@ async def test_failed_backfill_keeps_the_document_ready_and_retries_next_start(
     assert await backfill_embeddings(db) == 1
     assert await run_worker(db, now=later + timedelta(minutes=5))
     assert await db.child_chunks.count_documents({"embedding": {"$exists": False}}) == 0
+
+
+# --------------------------Day 8: 混合检索, 重排, 上下文标签--------------------------
+
+ERROR_CODES = b"# Errors\n\nError 4090102 means a duplicate filename in the knowledge base."
+
+
+class FakeReranker:
+    """按给定的打分规则重排; fail 设成异常时每次都抛它 (模拟重排服务超时)."""
+
+    name = "fake"
+
+    def __init__(self, score=None, fail: Exception | None = None) -> None:
+        self.score = score
+        self.fail = fail
+
+    async def rerank(self, query, documents):
+        if self.fail is not None:
+            raise self.fail
+        return [self.score(d) for d in documents]
+
+
+async def test_hybrid_finds_an_exact_code_that_vector_search_scores_too_low(
+    client, db, use_llm, use_embedder, monkeypatch
+):
+    use_embedder(FakeEmbedder())
+    use_llm(FakeLLM(["ok [1]."]))
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY), ("errors.md", ERROR_CODES))
+    question = "deploy the api to railway, then I got error 4090102"
+    settings = get_settings()
+    # 单独看混合检索: 关掉标识符放行 (否则 4090102 在门槛那一步就被放行了)
+    monkeypatch.setattr(settings, "retrieval_exact_match", False)
+
+    # 只用向量: errors.md 和问题只有两个词重合, 相似度不到阈值, 被挡在外面
+    r = await ask(client, kb_id, question)
+    assert [s["filename"] for s in parse_sse(r.text)[0][1]["items"]] == ["deploy.md"]
+
+    # 混合检索: 关键词那一路按 4090102 找到了它
+    monkeypatch.setattr(settings, "retrieval_mode", "hybrid")
+    monkeypatch.setattr(settings, "retrieval_min_score_scope", "question")
+    r = await ask(client, kb_id, question)
+    names = {s["filename"] for s in parse_sse(r.text)[0][1]["items"]}
+    assert names == {"deploy.md", "errors.md"}
+
+
+async def test_reranker_decides_which_passage_comes_first(
+    client, db, use_llm, use_embedder, monkeypatch
+):
+    use_embedder(FakeEmbedder())
+    use_llm(FakeLLM(["ok [1]."]))
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY), ("errors.md", ERROR_CODES))
+    settings = get_settings()
+    monkeypatch.setattr(settings, "retrieval_mode", "hybrid")
+    monkeypatch.setattr(settings, "retrieval_min_score_scope", "question")
+    reranker = FakeReranker(score=lambda text: 10.0 if "4090102" in text else 1.0)
+    monkeypatch.setattr(retriever, "get_reranker", lambda: reranker)
+
+    r = await ask(client, kb_id, "deploy the api to railway, then I got error 4090102")
+
+    # 重排把 errors.md 排到了第一, 它就是 [1]
+    assert parse_sse(r.text)[0][1]["items"][0]["filename"] == "errors.md"
+
+
+async def test_rerank_failure_falls_back_to_retrieval_order(
+    client, db, use_llm, use_embedder, monkeypatch
+):
+    use_embedder(FakeEmbedder())
+    use_llm(FakeLLM(["Use railway [1]."]))
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY))
+    reranker = FakeReranker(fail=LLMUnavailableError("rerank timed out"))
+    monkeypatch.setattr(retriever, "get_reranker", lambda: reranker)
+
+    r = await ask(client, kb_id, "how do I deploy the api to railway?")
+
+    # 重排挂了, 提问照常: 用向量检索的顺序
+    assert parse_sse(r.text)[0][1]["items"][0]["filename"] == "deploy.md"
+
+
+async def test_context_headers_change_only_what_gets_embedded(
+    client, db, use_embedder, monkeypatch
+):
+    fake = use_embedder(FakeEmbedder())
+    monkeypatch.setattr(get_settings(), "chunk_context_headers", True)
+    await kb_with(client, db, ("deploy.md", DEPLOY))
+
+    [embedded] = fake.calls[0]
+    # 块本身从 "# Deploy" 开始, 标题已经在正文里: 标签只有文件名
+    assert embedded == "deploy.md\n\n" + DEPLOY.decode()
+    # 存进库里的块还是原文 (引用溯源靠它)
+    [child] = await db.child_chunks.find().to_list(None)
+    assert child["text"] == DEPLOY.decode()
+
+
+async def test_exact_code_in_the_knowledge_base_passes_the_gate(
+    client, db, use_llm, use_embedder, monkeypatch
+):
+    use_embedder(FakeEmbedder())
+    use_llm(FakeLLM(["ok [1]."]))
+    kb_id = await kb_with(client, db, ("errors.md", ERROR_CODES))
+    settings = get_settings()
+    monkeypatch.setattr(settings, "retrieval_exact_match", False)
+    # 向量只对上一个词, 分数远低于阈值
+    question = "what about 4090102 then"
+
+    r = await ask(client, kb_id, question)
+    assert parse_sse(r.text)[0][1]["items"] == []
+
+    # 打开标识符放行: 4090102 在知识库里原样出现, 放行
+    monkeypatch.setattr(settings, "retrieval_exact_match", True)
+    r = await ask(client, kb_id, question)
+    assert [s["filename"] for s in parse_sse(r.text)[0][1]["items"]] == ["errors.md"]
+
+    # 不存在的编号照样拦住
+    r = await ask(client, kb_id, "what about 4290301 then")
+    assert parse_sse(r.text)[0][1]["items"] == []

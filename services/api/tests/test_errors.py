@@ -35,14 +35,15 @@ async def test_unsupported_file_type_lists_allowed_types(client):
     kb_id = await make_kb(client)
     r = await client.post(
         f"/knowledge-bases/{kb_id}/documents",
-        files={"file": ("a.pdf", b"%PDF", "application/pdf")},
+        # 老的 .doc (二进制格式) 不支持, 只支持 .docx
+        files={"file": ("a.doc", b"\xd0\xcf\x11\xe0", "application/msword")},
         headers=as_user(ALICE),
     )
     assert r.status_code == 415
     error = r.json()
     assert error["code"] == ErrorCode.UNSUPPORTED_FILE_TYPE
     # 前端用 details 自己拼文案, 不去解析 message
-    assert error["details"] == {"allowed": [".md", ".txt"]}
+    assert error["details"] == {"allowed": [".md", ".txt", ".pdf", ".docx"]}
 
 
 async def test_file_too_large_carries_the_limit(client, monkeypatch):

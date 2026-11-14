@@ -43,11 +43,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <BackLink href={routes.home}>Back</BackLink>
-      <section className="mt-8 animate-rise">
-        <PageHeader eyebrow="Account" title="Settings" description="Choose which model answers your questions, and how it answers." />
+      <section className="mt-5 animate-rise">
+        <PageHeader title="Settings" description="Choose which model answers your questions, and how it answers." />
       </section>
 
-      <div className="mt-10">
+      <div className="mt-7">
         <LinkTabs
           label="Settings sections"
           current={tab}
@@ -58,14 +58,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <TabPanel id={tab}>
         {tab === "model" && (
           <>
-            <section className="mt-10">
+            <section className="mt-7">
               <SectionHeader title="Free answers" description="Answers from Askfolio's model, a few each day. No setup needed." />
               <div className="mt-5">
                 <FreeTurns turns={settings.free_turns} />
               </div>
             </section>
 
-            <section className="mt-14">
+            <section className="mt-8">
               <SectionHeader
                 title="Your own model"
                 description="Bring an API key from one of these providers. When free answers run out, Askfolio switches to it."
@@ -76,7 +76,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </section>
 
             {usage && (
-              <section className="mt-14">
+              <section className="mt-8">
                 <SectionHeader
                   title="This month"
                   description={`Answers and tokens since ${monthStart(usage.since)}. Stopped answers aren't counted.`}
@@ -90,7 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
 
         {tab === "answers" && (
-          <section className="mt-10">
+          <section className="mt-7">
             <SectionHeader title="Answers" description="How answers are written. Saved as you change them." />
             <div className="mt-5">
               <AnswerPreferences initial={settings.answer} />
@@ -99,7 +99,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
 
         {tab === "parameters" && (
-          <section className="mt-10">
+          <section className="mt-7">
             <SectionHeader
               title="Model parameters"
               description="Apply to both free answers and your own model. Saved as you change them."

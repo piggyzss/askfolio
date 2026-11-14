@@ -118,9 +118,14 @@ class DocumentContent(BaseModel):
     id: str
     filename: str
     content_type: str
+    # 规范文本的格式: 前端按它决定怎么渲染 (md, docx 是 markdown; txt, pdf 是 plain),
+    # 不需要知道原文件是什么格式
+    text_format: Literal["markdown", "plain"]
     text: str
     total_chars: int
     truncated: bool
+    # 只有 PDF: 第 i 页从规范文本的第几个字开始. 前端用引用的字符区间查出 "在原文件的第几页"
+    pages: list[int] | None = None
 
 
 # - 回答引用的来源 -

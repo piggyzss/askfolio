@@ -17,6 +17,7 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
+from app.repositories import texts as text_repo
 
 # require_readable / require_owned 的类型: 别的 service 按 "要哪种权限" 把其中一个传进来
 KbCheck = Callable[[Database, str, str], Awaitable[KnowledgeBase]]
@@ -75,5 +76,6 @@ async def delete(db: Database, owner_id: str, kb_id: str) -> None:
     await doc_repo.soft_delete_blobs(db, doc_ids)
     await job_repo.soft_delete_by_docs(db, doc_ids)
     await chunk_repo.delete_by_docs(db, doc_ids)
+    await text_repo.delete_by_docs(db, doc_ids)
     await history_repo.soft_delete_by_kb(db, kb_id)
     await kb_repo.soft_delete(db, owner_id, kb_id)

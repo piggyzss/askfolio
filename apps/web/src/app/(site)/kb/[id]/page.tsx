@@ -78,7 +78,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
       <BackLink href={routes.home}>Back</BackLink>
 
       {/* 工作区用紧凑的页面头部: 省下高度, 下面两块面板 (上传, 提问框) 第一屏就能完整看到 */}
-      <section className={`animate-rise ${owner ? "mt-5" : "mt-8"}`}>
+      <section className="mt-5 animate-rise">
         <PageHeader
           compact={owner}
           eyebrow={owner ? undefined : "Public knowledge base"}
@@ -123,7 +123,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
               documents={summary}
               // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
               quota={llm ? quotaSummary(llm) : undefined}
-              className="lg:min-h-[max(32rem,calc(100dvh_-_18rem))]"
+              className="lg:min-h-[max(32rem,calc(100dvh_-_16rem))]"
               // Ask 左边: 宽屏的文档侧栏开关 (收起 / 展开都是它, 位置不变)
               headerLeading={<SidebarToggle />}
               // 标题栏 History 旁边的 Documents 入口: 只在窄屏 (点开是抽屉)

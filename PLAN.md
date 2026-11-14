@@ -3,10 +3,10 @@
 > 来源：`123.pdf`（AI 全栈 / 用增方向）
 > 节奏：最初按 28 天 × 每天 2 小时规划。
 
-> **2026-11-13 更新：实际执行已改为 10 天计划，见 [`docs/architecture.md`](docs/architecture.md) 第三节，进度以那里为准。**
+> **2026-11-13 更新：实际执行已改为 10 天计划（2026-11-14 插入 LangGraph 两天后为 12 天），见 [`docs/architecture.md`](docs/architecture.md) 第三节，进度以那里为准。**
 > 本文件里仍然有效的：第一节（项目定位、核心模块、用户旅程）、第四节（最终验收清单）。
 > 已废弃、只作历史记录的：第三节的 28 天周期表，以及第五、六、七节里按 28 天编号的 Day（如 D15、D20）。第七节的部分决策后来也变了，比如 embedding 实际用的是 `gemini-embedding-001`（Day 6），以各天的 [`docs/log/`](docs/log/) 为准。
-> 10 天计划之后的新方向（想法，还没排期）放在 [`docs/ideas/`](docs/ideas/)。
+> 新方向的想法放在 [`docs/ideas/`](docs/ideas/)。
 
 ---
 
@@ -29,7 +29,7 @@
 | 1 | 认证与多租户隔离（user / workspace / kb） | Python 后端、权限、数据隔离 |
 | 2 | 文档管理 + 异步索引任务 | MongoDB 建模、索引、任务状态机、幂等重试 |
 | 3 | RAG 问答（流式 + 来源引用 + 拒答） | LLM 应用、检索质量、Prompt Injection 隔离 |
-| 4 | 工作流 / 任务中心（进度、重试、历史） | 编排、失败恢复、人工介入（第一个具体形态的想法：[学习链路](docs/ideas/learning-loop.md)，10 天计划之后再做） |
+| 4 | 工作流 / 任务中心（进度、重试、历史） | 编排、失败恢复、人工介入（第一个具体形态：[学习链路](docs/ideas/learning-loop.md)，最小版排在 Day 9–10） |
 | 5 | 评估与可观测（评测集、延迟、Token 成本） | 质量度量、成本控制 |
 | 6 | 增长埋点（PostHog 漏斗 + 一个 A/B 实验） | 用增方向加分项 |
 | 7 | Agent 工程 Harness（规则、Hooks、CI、案例） | JD 明确要求的 Claude Code 深度使用 |

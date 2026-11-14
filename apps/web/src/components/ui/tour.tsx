@@ -72,16 +72,18 @@ export function Tour({
 export type TourStepProps = { step: number; title: string; text: string };
 
 const PLACEMENT = {
-  bottom: { bubble: "top-full left-0 mt-3", caret: "-top-1.5 left-6" },
+  bottom: { bubble: "top-full left-0 mt-3", caret: "-top-[3px] left-6" },
   // top: 目标下面是会变化的内容 (比如刚上传的文档列表) 时用, 不挡住它
-  top: { bubble: "bottom-full left-0 mb-3", caret: "-bottom-1.5 left-6" },
+  top: { bubble: "bottom-full left-0 mb-3", caret: "-bottom-[3px] left-6" },
   // bottom-end: 目标在右边缘 (标题栏右侧的按钮), 气泡往左展开, 不超出屏幕
-  "bottom-end": { bubble: "top-full right-0 mt-3", caret: "-top-1.5 right-6" },
-  "bottom-center": { bubble: "top-full left-1/2 mt-3 -translate-x-1/2", caret: "-top-1.5 left-1/2 -translate-x-1/2" },
-  // right: 手机上右边放不下, 回到下方
+  "bottom-end": { bubble: "top-full right-0 mt-3", caret: "-top-[3px] right-6" },
+  // right: 手机上右边放不下, 回到下方.
+  // 小角不能落在气泡的圆角 (rounded-2xl, 16px) 上, 否则和弧线拼在一起很难看: 放在左边直线段上 (离顶边 19px),
+  // 气泡整体往上提 8px (-top-2), 小角的中心 (19 + 5 - 8 = 16px) 正好对着一个 h-8 按钮的中线.
+  // 小角都只往外露一点 (3px 压在气泡里, 露出约 5px 的小尖), 露太多像贴上去的一块方块
   right: {
-    bubble: "top-full left-1/2 mt-3 -translate-x-1/2 sm:top-0 sm:left-full sm:mt-0 sm:ml-3 sm:-translate-x-0",
-    caret: "-top-1.5 left-1/2 -translate-x-1/2 sm:top-2.5 sm:-left-1.5 sm:-translate-x-0",
+    bubble: "top-full left-1/2 mt-3 -translate-x-1/2 sm:-top-2 sm:left-full sm:mt-0 sm:ml-3 sm:-translate-x-0",
+    caret: "-top-[3px] left-1/2 -translate-x-1/2 sm:top-[19px] sm:-left-[3px] sm:-translate-x-0",
   },
 } as const;
 
@@ -118,9 +120,12 @@ export function TourStep({
           aria-label={title}
           // 目标可能在 label 里 (上传拖放区的按钮): 点气泡本身不能触发 label 去打开文件选择框
           onClick={(e) => e.preventDefault()}
-          className={`absolute z-30 block w-72 max-w-[calc(100vw-2rem)] animate-rise rounded-2xl bg-primary p-4 text-left text-on-fill shadow-composer-focus ${place.bubble}`}
+          // 品牌紫底 + 白字 (深色模式淡紫底 + 深色字, 都是 token). 普通投影, 不用输入框聚焦时那圈浅色光晕:
+          // 光晕包住气泡却包不住小角, 小角看着像贴上去的一块
+          className={`absolute z-30 block w-72 max-w-[calc(100vw-2rem)] animate-rise rounded-2xl bg-brand p-4 text-left text-on-fill shadow-composer ${place.bubble}`}
         >
-          <span aria-hidden="true" className={`absolute size-3 rotate-45 rounded-[2px] bg-primary ${place.caret}`} />
+          {/* 小角: 10px 的方块转 45° 压在气泡边上, 露出一半是个小三角. 不加圆角 (加了显得发胖) */}
+          <span aria-hidden="true" className={`absolute size-2.5 rotate-45 bg-brand ${place.caret}`} />
           <span className="relative flex items-start justify-between gap-3">
             <span className="text-sm font-medium">{title}</span>
             <button
@@ -140,7 +145,7 @@ export function TourStep({
             <button
               type="button"
               onClick={tour.next}
-              className="h-7 rounded-full bg-on-fill px-3.5 text-sm font-medium text-primary transition hover:bg-on-fill/90 focus-ring"
+              className="h-7 rounded-full bg-on-fill px-3.5 text-sm font-medium text-brand transition hover:bg-on-fill/90 focus-ring"
             >
               {step + 1 === tour.total ? "Got it" : "Next"}
             </button>

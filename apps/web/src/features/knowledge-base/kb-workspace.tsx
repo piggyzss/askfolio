@@ -4,7 +4,7 @@
  * 主人看自己的知识库: 一整块白色卡片, 左边文档侧栏, 右边问答 (空知识库也一样, 只是侧栏里是拖放区).
  * 只管摆放, 内容由页面传进来:
  *   documents  文档侧栏的内容 (features/documents/documents-panel.tsx)
- *   ask        问答 (features/ask/ask-panel.tsx, 自己不画卡片外框); 宽屏上要给它 lg:min-h-[max(32rem,calc(100dvh_-_18rem))]
+ *   ask        问答 (features/ask/ask-panel.tsx, 自己不画卡片外框); 宽屏上要给它 lg:min-h-[max(32rem,calc(100dvh_-_16rem))]
  * (feature 之间不互相导入, 所以由页面把它们组装起来; 侧栏开关 SidebarToggle 也由页面放进问答的标题栏)
  *
  * 一整块卡片: 页面容器只有 1024px, 两块卡片并排显得局促; 合成一块, 两边的标题栏连成一条线, 像一个完整的工作台.

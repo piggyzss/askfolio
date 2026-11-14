@@ -62,11 +62,12 @@ export function Composer({
   }
 
   return (
-    // 点外框任意位置都聚焦到输入区
+    // 点外框任意位置都聚焦到输入区.
+    // 不能提问时 (没有文档, 还在处理...) 整块是禁止光标: 一眼看出现在不能输入 (框里的 ⓘ 还是小手, 照样能看说明)
     <form
       onSubmit={submit}
       onClick={() => inputRef.current?.focus()}
-      className={`rounded-2xl shadow-composer ${composerFrameClasses(!disabled)} ${disabled ? "cursor-default" : "cursor-text"}`}
+      className={`rounded-2xl shadow-composer ${composerFrameClasses(!disabled)} ${disabled ? "cursor-not-allowed" : "cursor-text"}`}
     >
       <textarea
         ref={inputRef}
@@ -78,7 +79,8 @@ export function Composer({
         placeholder={placeholder}
         maxLength={2000}
         aria-label="Question"
-        className="block max-h-52 w-full resize-none bg-transparent px-5 pt-4 text-base leading-relaxed text-ink outline-none placeholder:text-graphite/60"
+        // disabled:cursor-not-allowed: 禁用的输入框浏览器默认是箭头, 不会继承外框的光标
+        className="block max-h-52 w-full resize-none bg-transparent px-5 pt-4 text-base leading-relaxed text-ink outline-none placeholder:text-graphite/60 disabled:cursor-not-allowed"
       />
       <div className="flex items-center justify-between gap-3 py-2.5 pr-2.5 pl-5">
         {/* 左下角: 快捷键提示 (手机上没有键盘, 隐藏) + ⓘ: 这次提问用谁的模型, 免费额度还剩多少 */}
@@ -100,6 +102,8 @@ export function Composer({
             tone="brand"
             disabled={!value.trim() || disabled}
             size="lg"
+            // 整个提问框不能用时, 发送键也是禁止光标 (和外框一致); 只是还没输入内容时保持箭头 (全站禁用按钮的规则)
+            className={disabled ? "disabled:cursor-not-allowed" : ""}
           >
             <ArrowUpIcon />
           </IconButton>

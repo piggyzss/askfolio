@@ -11,6 +11,7 @@
   所以: repository 负责和数据库打交道, service 负责 编排.
 """
 
+import asyncio
 import hashlib
 from pathlib import PurePath
 
@@ -25,17 +26,18 @@ from app.errors import (
     UnsupportedFileTypeError,
 )
 from app.models import Document, DocumentContent, ParentChunkSpan
-from app.rag.parser import parse
+from app.rag import parser
 from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
+from app.repositories import texts as text_repo
 from app.repositories.jobs import INDEX_JOB
 from app.services.knowledge_bases import KbCheck, require_owned, require_readable
 
-# 按扩展名决定类型, **不信任**客户端传的 Content-Type - 那是请求方随便填的
-# PDF 等更多类型在主线完成后再加 (同时在 rag/parser.py 里加对应的解析)
-ALLOWED_TYPES = {".md": "text/markdown", ".txt": "text/plain"}
+# 支持哪些格式由 rag/parser 的 FORMATS 决定 (加格式只改那里): 按扩展名决定类型,
+# **不信任**客户端传的 Content-Type - 那是请求方随便填的
+ALLOWED_EXTENSIONS = [f.extension for f in parser.FORMATS]
 
 # 文档抽屉最多显示这么多字符: 再多页面会卡, 查看也只需要看个大概
 MAX_VIEW_CHARS = 200_000
@@ -100,12 +102,19 @@ async def upload(
 
     # ----------- step2: 文件名, 类型, 大小校验 -----------
     name = PurePath(filename).name.strip()[:255]  # 去掉客户端可能带上的路径
-    content_type = ALLOWED_TYPES.get(PurePath(name).suffix.lower())
-    if not name or content_type is None:
+    fmt = parser.by_extension(PurePath(name).suffix)
+    if not name or fmt is None:
         raise UnsupportedFileTypeError(
-            f"only {', '.join(ALLOWED_TYPES)} files are supported",
-            details={"allowed": list(ALLOWED_TYPES)},
+            f"only {', '.join(ALLOWED_EXTENSIONS)} files are supported",
+            details={"allowed": ALLOWED_EXTENSIONS},
         )
+    # 二进制格式看文件头: 改了扩展名的假文件 (比如 .txt 改成 .pdf) 在这里就拒掉, 不等到解析才失败
+    if not fmt.looks_valid(data):
+        raise UnsupportedFileTypeError(
+            f"file content is not a valid {fmt.extension} file",
+            details={"allowed": ALLOWED_EXTENSIONS},
+        )
+    content_type = fmt.content_type
     if len(data) > max_bytes:
         raise FileTooLargeError(
             f"file exceeds {max_bytes} bytes", details={"max_bytes": max_bytes}
@@ -165,22 +174,37 @@ async def get_document(db: Database, user_id: str, doc_id: str) -> Document:
 async def get_document_content(db: Database, user_id: str, doc_id: str) -> DocumentContent:
     """文档抽屉: 和 "能看文档列表" 是同一条规则.
 
-    文本用的是和索引任务同一个 parse: 页面上看到的, 就是被切分, 被检索的那份文本.
-    解析失败抛 UnreadableContentError (422).
+    显示的是索引时存下的规范文本 (document_texts): 页面上看到的, 就是被切分, 被检索的那份文本,
+    引用的字符区间也指向它.
+    还没有规范文本时 (还在排队, 或者是 Day 8 之前索引的 md / txt) 现场解析一次. 解析失败抛 422.
     """
     document = await _readable_document(db, user_id, doc_id)
-    data = await doc_repo.load_blob(db, doc_id)
-    if data is None:
-        raise _not_found(doc_id)
-    text = parse(data)
+    parsed = await text_repo.get(db, doc_id)
+    if parsed is None:
+        data = await doc_repo.load_blob(db, doc_id)
+        if data is None:
+            raise _not_found(doc_id)
+        parsed = await asyncio.to_thread(parser.parse, data, document.content_type)
+    text = parsed.text
     return DocumentContent(
         id=document.id,
         filename=document.filename,
         content_type=document.content_type,
+        text_format=parsed.text_format,
+        pages=parsed.pages,
         text=text[:MAX_VIEW_CHARS],
         total_chars=len(text),
         truncated=len(text) > MAX_VIEW_CHARS,
     )
+
+
+async def get_document_file(db: Database, user_id: str, doc_id: str) -> tuple[Document, bytes]:
+    """原始文件 (PDF, Word 的原件视图用). 权限和查看文本一样: 主人, 或公开知识库的登录用户."""
+    document = await _readable_document(db, user_id, doc_id)
+    data = await doc_repo.load_blob(db, doc_id)
+    if data is None:
+        raise _not_found(doc_id)
+    return document, data
 
 
 async def get_document_chunks(db: Database, user_id: str, doc_id: str) -> list[ParentChunkSpan]:
@@ -226,4 +250,5 @@ async def delete_document(db: Database, owner_id: str, doc_id: str) -> None:
     await doc_repo.soft_delete_blobs(db, [doc_id])
     await job_repo.soft_delete_by_docs(db, [doc_id])
     await chunk_repo.delete_by_docs(db, [doc_id])
+    await text_repo.delete_by_docs(db, [doc_id])
     await kb_repo.increment_document_count(db, document.kb_id, -1)

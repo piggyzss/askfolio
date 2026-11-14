@@ -12,7 +12,7 @@ const STEPS = [
   {
     Art: UploadArt,
     title: "Upload your files",
-    text: "Drop in Markdown or plain-text documents: handbooks, notes, specs.",
+    text: "Drop in Markdown, PDF or Word documents: handbooks, notes, specs.",
   },
   {
     Art: IndexArt,

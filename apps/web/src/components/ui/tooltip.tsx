@@ -29,6 +29,7 @@ export function Tooltip({
   wide = false,
   bubbleClassName = "",
   className = "",
+  id: givenId,
   children,
 }: {
   content: React.ReactNode;
@@ -39,9 +40,12 @@ export function Tooltip({
   /** 位置的特殊情况 (比如手机和桌面往不同方向展开), 会覆盖 placement */
   bubbleClassName?: string;
   className?: string;
+  /** 气泡的 id: 触发元素在 Tooltip 外面时 (比如分段选择的选项里的 ⓘ), 由外面生成, 外面的元素用它关联说明 */
+  id?: string;
   children: React.ReactNode | ((tooltipId: string) => React.ReactNode);
 }) {
-  const id = useId();
+  const ownId = useId();
+  const id = givenId ?? ownId;
   return (
     <span className={`group/tip relative inline-flex ${className}`}>
       {typeof children === "function" ? children(id) : children}

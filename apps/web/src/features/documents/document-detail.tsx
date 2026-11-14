@@ -2,8 +2,9 @@
  * 文档详情 (Server Component): 抽屉里显示的内容. 内容在服务端取好再渲染, 不需要客户端再请求一次.
  *
  * 权限和文档列表一样 (后端判断): 主人, 或公开知识库的登录用户. 只显示文本, 不提供原始文件下载.
- * Markdown 文档默认显示渲染后的样子, 可以切到 Source 看原始文本 (正是会被切分, 检索的内容);
- * 纯文本只显示原文. 切换在 document-content.tsx (客户端组件), 这里只负责取内容.
+ * 内容是后端存下的规范文本 (不管原文件是 md, txt, pdf 还是 docx), 正是会被切分, 检索的内容.
+ * 这里只负责取内容, 怎么显示交给查看器: viewerFor(格式) 从登记表里选一个 (viewers/index.ts, 策略模式),
+ * 每种格式一个查看器 (Markdown 有 Preview / Source, PDF 多一个原文件视图), 这里不分格式写 if.
  * 切分结果 (父块 / 子块) 是内部实现, 不给用户看.
  */
 
@@ -12,7 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
 import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
-import { DocumentContent, type Range } from "./document-content";
+import { type Range, viewerFor } from "./viewers";
 
 /** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
 export function DocumentMeta({ doc }: { doc: Document }) {
@@ -29,8 +30,17 @@ export function DocumentMeta({ doc }: { doc: Document }) {
   );
 }
 
-export async function DocumentDetail({ doc, highlight }: { doc: Document; highlight?: Range }) {
-  // 内容单独取: 不是 UTF-8 的文件取不出文本, 但抽屉的其余部分照常显示
+/** standalone: 在单独的文档查看页里 (app/documents/[docId]), 不是知识库页的抽屉里 */
+export async function DocumentDetail({
+  doc,
+  highlight,
+  standalone,
+}: {
+  doc: Document;
+  highlight?: Range;
+  standalone?: boolean;
+}) {
+  // 内容单独取: 读不出文本的文件 (编码不对, 损坏, 扫描版 PDF) 取不到内容, 但抽屉的其余部分照常显示
   let content: Awaited<ReturnType<typeof getDocumentContent>> | null = null;
   let contentError: string | null = null;
   try {
@@ -42,11 +52,14 @@ export async function DocumentDetail({ doc, highlight }: { doc: Document; highli
 
   if (!content) return <p className="px-5 py-10 text-center text-sm text-graphite">{contentError}</p>;
 
+  const Viewer = viewerFor(doc.content_type, content.text_format);
   return (
-    <DocumentContent
+    <Viewer
+      docId={doc.id}
       text={content.text}
-      markdown={doc.content_type === "text/markdown"}
+      pages={content.pages}
       highlight={highlight}
+      standalone={standalone}
       footer={
         content.truncated && (
           <p className="border-t border-line px-5 py-3 text-sm text-graphite md:px-6">

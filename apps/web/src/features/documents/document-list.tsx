@@ -18,6 +18,7 @@ import { FileTileArt } from "@/components/illustrations/scenes";
 import { EyeIcon } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Document } from "@/lib/api/client";
+import { fileType } from "@/lib/file-types";
 import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
 import { DeleteDocumentButton } from "./delete-document-button";
 import { RetryDocumentButton } from "./retry-document-button";
@@ -31,7 +32,7 @@ type ListProps = {
   compact?: boolean;
   /** 正在文档抽屉里看的那一个 (地址里的 ?doc=), 这一行高亮 */
   activeId?: string;
-  /** 窄版搜索框右边的操作 (上传按钮) */
+  /** 窄版搜索框右边的操作 (圆形上传按钮) */
   searchAction?: React.ReactNode;
 };
 
@@ -61,7 +62,7 @@ function DocumentRow({
   activeId,
 }: Omit<ListProps, "documents"> & { doc: Document }) {
   const viewHref = routes.document(kbId, doc.id);
-  const isMarkdown = doc.content_type === "text/markdown";
+  const type = fileType(doc.content_type);
   const active = doc.id === activeId;
 
   return (
@@ -78,11 +79,11 @@ function DocumentRow({
         aria-hidden="true"
         className={`grid shrink-0 place-items-center rounded-lg ${
           compact ? "size-9" : "size-11"
-        } ${isMarkdown ? "bg-art-lilac/15" : "bg-art-sky/20"}`}
+        } ${type.tile}`}
       >
         <FileTileArt
-          ext={isMarkdown ? "MD" : "TXT"}
-          color={isMarkdown ? "lilac" : "sky"}
+          ext={type.ext}
+          color={type.color}
           className={`${compact ? "w-6" : "w-7"} transition-transform duration-300 group-hover:-rotate-6`}
         />
       </span>

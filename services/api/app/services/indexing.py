@@ -1,6 +1,7 @@
 """索引任务的处理函数 (handler): 链路 A 的 "解析 → 切分 → 存储".
 
-    原始字节 ──parse──▶ 纯文本 ──split──▶ 父块[] / 子块[] ──存储──▶ parent_chunks / child_chunks
+    原始字节 ──parse──▶ 规范文本 (存进 document_texts)
+            ──split──▶ 父块[] / 子块[] ──存储──▶ parent_chunks / child_chunks
                                                     ──embed──▶ 子块的向量 (child_chunks.embedding)
                                                                     + 文档 ready (附统计)
 
@@ -22,15 +23,20 @@ handler 必须**幂等**: 同样的输入跑两遍, 结果和跑一遍一样.
 (带围栏的 mark_succeeded) 之后再写 ready. 否则一个租约已经过期的 worker 也能把文档改成 ready.
 """
 
+import asyncio
+
+from app.config import get_settings
 from app.db import Database
 from app.errors import PermanentJobError, UnreadableContentError
 from app.llm import embeddings
 from app.models import IndexStats
+from app.rag.headers import headings, path_at, with_header
 from app.rag.parser import parse
 from app.rag.splitter import split
 from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
+from app.repositories import texts as text_repo
 from app.repositories.jobs import EMBED_JOB, Job
 
 
@@ -43,13 +49,22 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     if data is None:
         raise PermanentJobError("Original file is missing")
 
-    # 解析失败 (编码不对) 重试也不会好: 转成永久错误, 不浪费重试次数
+    # 解析失败 (编码不对, 文件损坏, 扫描版 PDF) 重试也不会好: 转成永久错误, 不浪费重试次数.
+    # 解析 PDF / DOCX 是吃 CPU 的同步代码: 放到线程里, 别卡住事件循环 (API 请求和 worker 共用它)
     try:
-        text = parse(data)
+        parsed = await asyncio.to_thread(parse, data, document.content_type)
     except UnreadableContentError as e:
         raise PermanentJobError(e.message) from e
+    text = parsed.text
+    # 先存规范文本, 再切块: 块的字符区间指的就是这份文本里的位置, 查看页显示的也是它
+    await text_repo.save(db, document.id, parsed)
 
-    parents = split(text)
+    s = get_settings()
+    parents = split(
+        text,
+        parent_max_tokens=s.chunk_parent_max_tokens,
+        child_max_tokens=s.chunk_child_max_tokens,
+    )
     if not parents:
         raise PermanentJobError("File contains no text")
 
@@ -59,8 +74,16 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     embedder = embeddings.get_embedder()
     if embedder is not None:
         children = [c for p in parents for c in p.children]
+        texts = [c.text for c in children]
+        if s.chunk_context_headers:
+            # 只改算向量用的文字, 存进库里的块不变 (见 rag/headers.py)
+            marks = headings(text)
+            texts = [
+                with_header(document.filename, path_at(marks, c.char_start), c.text)
+                for c in children
+            ]
         # patient: 后台任务不着急, 被限流就等一等接着算 (见 embeddings.py)
-        vectors = await embedder.embed([c.text for c in children], patient=True)
+        vectors = await embedder.embed(texts, patient=True)
         await chunk_repo.set_embeddings(db, document.id, vectors)
 
     # 写完再确认一次文档还在: 用户可能在我们切块, 算向量的这段时间里删掉了它.
@@ -70,6 +93,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     # 两种交错都不会留下孤儿块 ("先写, 再检查" 不能反过来, 先检查再写会漏掉中间的删除)
     if await doc_repo.get(db, job.doc_id) is None:
         await chunk_repo.delete_by_docs(db, [job.doc_id])
+        await text_repo.delete_by_docs(db, [job.doc_id])
         raise PermanentJobError("Document was deleted")
 
     return IndexStats(

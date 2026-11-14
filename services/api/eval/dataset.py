@@ -6,6 +6,7 @@
 每个有答案的问题标注两样: 答案在哪份文档 (doc), 原文里能作为答案依据的一句话 (quote).
 quote 必须是原文里一字不差的片段: 加载时找不到就直接报错, 不会带着错误的标注跑出一个假的分数.
 没有 doc 的是 "文档里没有答案" 的问题, 用来校准拒答 (相似度阈值).
+带 "set": "hard" 的是难题, 报告里单独统计 (见 Question.hard).
 """
 
 import json
@@ -24,6 +25,9 @@ class Question:
     id: str
     question: str
     gold: Span | None  # None: 文档里没有答案
+    # 难题 (Day 8 补的): 专有名词 / 错误码 / 配置项, 跨语言, 换说法, 话题很像但文档里没有.
+    # 原来的 33 题 (Day 7) 已经接近满分, 看不出新方法有没有用; 难题单独统计, 原题照样能和 Day 7 比
+    hard: bool = False
 
 
 def load_corpus() -> dict[str, str]:
@@ -46,5 +50,5 @@ def load_questions(corpus: dict[str, str]) -> list[Question]:
             if start < 0:
                 raise ValueError(f"questions.jsonl:{line_no}: quote not found in {row['doc']}")
             gold = Span(row["doc"], start, start + len(row["quote"]))
-        out.append(Question(row["id"], row["question"], gold))
+        out.append(Question(row["id"], row["question"], gold, hard=row.get("set") == "hard"))
     return out

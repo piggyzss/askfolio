@@ -5,7 +5,7 @@ import { UploadIcon } from "@/components/ui/icons";
 import { UPLOAD_RULES } from "./upload-rules";
 
 /**
- * 整块面板都能接住拖进来的文件 (配合 variant="button" 的 UploadForm, 用 formId 找到它).
+ * 整块面板都能接住拖进来的文件 (配合侧栏搜索框右边的 UploadForm, 用 formId 找到它).
  * 平时完全透明, 不挡任何点击; 只有页面上正拖着文件时, 才在面板上盖一层 "Drop to upload".
  * 文件放下后交给表单里那个 name="file" 的 input, 再提交 - 和点按钮选文件走同一条路.
  */

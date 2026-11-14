@@ -103,6 +103,48 @@ class Settings(BaseSettings):
     # 评测: 答案进上下文的比例 3000 → 74%, 5000 → 89%, 8000 → 96%, 12000 → 96%
     context_max_tokens: int = 8000
 
+    # - 检索的质量 (Day 8): 每一项都用评测数据选 (49 题: 原题 33 + 难题 16), 结果见 eval/matrix.md -
+    # 阈值作用在哪:
+    #   chunk     每个子块单独比: 低于阈值的子块不要 (Day 6, 7 的做法)
+    #   question  只看这个问题的最高分: 最高分都不到阈值 = 文档里没有, 什么都不送; 过了就不再逐块筛.
+    #             混合检索, 重排都要用它: 被逐块筛掉的块, 后面的步骤就没机会把它排上来
+    # 评测: 不开重排时两种的检索结果几乎一样, 但 question 每次多送约 1000 token (5290 → 6282,
+    # 低分的块也进了上下文). 所以默认 chunk; 打开重排时改成 question (重排要靠它拿到候选:
+    # Day 7 那道跨语言题的答案块只有 0.571, 就是 question + 重排救回来的)
+    retrieval_min_score_scope: Literal["chunk", "question"] = "chunk"
+    # 标识符放行: 问题里的错误码 / 配置名 / 函数名在知识库里原样出现时, 不看阈值, 向量候选全部放行.
+    # 见 rag/keyword.identifiers, rag/ranking.passes_gate.
+    # 评测: 救回 "5030301 和 5030302 有什么区别" (向量最高分 0.574); 不存在的编号照样拦住
+    retrieval_exact_match: bool = True
+    # 检索方式:
+    #   vector  只用向量 (按意思找)
+    #   hybrid  向量 + 关键词 (BM25, 按字面找), 两路排名用 RRF 融合
+    # 评测: hybrid 没有净收益 - 这份语料里的专有名词题, 只用向量就已经排第 1;
+    # RRF 反而把两道题挤出了上下文. 留着开关, 语料变了 (代码, 日志, 大量编号) 再评
+    retrieval_mode: Literal["vector", "hybrid"] = "vector"
+    # 每一路先取前多少个候选 (融合, 重排都在这些候选里做)
+    retrieval_candidates: int = 20
+    # 重排: none 不重排; llm 让平台的 LLM 打分; jina / cohere / voyage 专用的 rerank 接口 (要 key)
+    # 评测: LLM 重排是唯一稳定有效的手段 (答案进上下文 95% → 100%, MRR 0.84 → 0.88),
+    # 但每次提问首字晚约 2 秒, 还多调一次平台模型. 先不开: 等专用接口 (几百毫秒) 对比完再定
+    rerank_provider: Literal["none", "llm", "jina", "cohere", "voyage"] = "none"
+    # 不设: 用各家的默认模型 (见 app/llm/rerank.py 的 RERANK_APIS)
+    rerank_model: str | None = None
+    rerank_api_key: SecretStr | None = None
+    # 重排在提问的路径上: 超时了就退回重排前的顺序, 不让用户等太久
+    rerank_timeout_seconds: float = 10.0
+
+    # - 切分 (Day 5, Day 8 用评测对比) -
+    # 改了以后, 已经索引过的文档不会自动重切: 要重新索引才用上新参数.
+    # 评测: 子块 600, 父块 1000 都更差; 子块 200 难题略好, 原题略差, 子块数翻倍
+    # (只差一两道题, 算噪声).
+    # 保持 2000 / 400
+    chunk_parent_max_tokens: int = 2000
+    chunk_child_max_tokens: int = 400
+    # 子块算向量前, 在前面拼上 "文件名 > 各级标题" (只影响向量, 存的块不变). 见 app/rag/headers.py
+    # 评测: 单独打开时难题略差, 不开
+    chunk_context_headers: bool = False
+
 
     @field_validator("llm_provider")
     @classmethod
@@ -135,6 +177,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ASKFOLIO_INTERNAL_API_KEY is required outside development "
                 "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _hybrid_needs_question_gate(self) -> "Settings":
+        """混合检索里, 关键词找到的块不一定有向量分数, 没法逐块和阈值比: 只能看问题的最高分."""
+        if self.retrieval_mode == "hybrid" and self.retrieval_min_score_scope == "chunk":
+            raise ValueError(
+                "ASKFOLIO_RETRIEVAL_MODE=hybrid needs ASKFOLIO_RETRIEVAL_MIN_SCORE_SCOPE=question"
             )
         return self
 

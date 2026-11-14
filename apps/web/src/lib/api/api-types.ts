@@ -157,6 +157,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{doc_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document File
+         * @description 原始文件 (PDF 查看器用), 不是 JSON 信封. 权限和查看文本一样.
+         *
+         *     类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;
+         *     nosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.
+         *     PDF 用 inline (在页面里打开), 其他格式一律当附件下载.
+         */
+        get: operations["get_document_file_documents__doc_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{doc_id}/chunks": {
         parameters: {
             query?: never;
@@ -497,12 +521,19 @@ export interface components {
             filename: string;
             /** Content Type */
             content_type: string;
+            /**
+             * Text Format
+             * @enum {string}
+             */
+            text_format: "markdown" | "plain";
             /** Text */
             text: string;
             /** Total Chars */
             total_chars: number;
             /** Truncated */
             truncated: boolean;
+            /** Pages */
+            pages?: number[] | null;
         };
         /**
          * FreeTurns
@@ -1575,6 +1606,67 @@ export interface operations {
                 };
             };
             /** @description 文件不是 UTF-8 文本（DOCUMENT_UNREADABLE） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_document_file_documents__doc_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 原始文件 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
             422: {
                 headers: {
                     [name: string]: unknown;
