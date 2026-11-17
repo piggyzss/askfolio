@@ -6,9 +6,9 @@
  * replace: 开关抽屉不往浏览器历史里加记录 (和回答里的引用, 来源胶囊一致, 见 routes.document).
  * 重试按钮是普通 form + Server Action, 不需要 JS 也能工作, 所以整个列表留在服务端.
  *
- * compact: 知识库页左侧栏 / 移动端文档抽屉里的窄版 (主人的工作区) - 行没有自己的边框 (悬停才有底色),
- *          状态并进小字那一行, 不要 View 按钮 (点整行就是查看). 正在抽屉里看的那一行高亮;
- *          上面有按文件名过滤的搜索框 (document-search.tsx); 主人的行有删除, 失败的行在状态胶囊旁边有重试图标.
+ * compact: 知识库页 Documents 标签里主人的列表 - 一个文档一行 (名字, 状态, 类型, 大小, 添加日期, 删除),
+ *          上面一行表头, 列宽固定 (COL) 才对得齐; 行之间一条细分隔线 (和 Learn 的章节目录一样), 悬停有底色, 不要 View 按钮 (点整行就是查看).
+ *          正在抽屉里看的那一行高亮; 上面有按文件名过滤的搜索框 (document-search.tsx); 失败的行在状态胶囊旁边有重试图标.
  * 宽版只给访客看 (只读): 每行一张小卡片, 有 View 按钮, 失败时显示原因, 没有重试和删除.
  */
 
@@ -17,6 +17,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { FileTileArt } from "@/components/illustrations/scenes";
 import { EyeIcon } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/status-pill";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { Document } from "@/lib/api/client";
 import { fileType } from "@/lib/file-types";
 import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
@@ -36,12 +37,38 @@ type ListProps = {
   searchAction?: React.ReactNode;
 };
 
+// 主人的列表 (compact) 一行一个文档, 各列固定宽度, 表头和每一行共用这几个类, 列才对得齐.
+// 窄屏只留 图块 + 名字 + 状态 + 删除; 宽一点依次加上大小, 类型, 添加日期 (块数是内部细节, 不给用户看)
+const COL = {
+  // 窄屏状态列不占固定宽度 (表头也不写), 名字才放得下
+  status: "shrink-0 sm:w-32",
+  type: "hidden w-20 shrink-0 md:block",
+  size: "hidden w-16 shrink-0 text-right sm:block",
+  added: "hidden w-28 shrink-0 lg:block",
+  actions: "w-8 shrink-0",
+};
+
+/** 主人列表的表头: 小号灰字, 和每一行同样的列宽 */
+function ColumnHeader() {
+  return (
+    <div aria-hidden="true" className="flex items-center gap-4 border-b border-line px-3 pt-1 pb-2 text-xs text-graphite">
+      <span className="min-w-0 flex-1">Name</span>
+      <span className={`hidden sm:block ${COL.status}`}>Status</span>
+      <span className={COL.type}>Type</span>
+      <span className={COL.size}>Size</span>
+      <span className={COL.added}>Added</span>
+      <span className={COL.actions} />
+    </div>
+  );
+}
+
 export function DocumentList({ documents, searchAction, ...props }: ListProps) {
-  // 窄版: 上面加一个按文件名过滤的搜索框 (空列表时页面根本不渲染列表, 换成拖放区)
+  // 主人的列表: 上面加一个按文件名过滤的搜索框和表头 (空列表时页面根本不渲染列表, 换成拖放区)
   if (props.compact) {
     return (
       <DocumentSearch
         action={searchAction}
+        header={<ColumnHeader />}
         rows={documents.map((doc) => ({ id: doc.id, name: doc.filename, row: <DocumentRow doc={doc} {...props} /> }))}
       />
     );
@@ -65,27 +92,69 @@ function DocumentRow({
   const type = fileType(doc.content_type);
   const active = doc.id === activeId;
 
+  if (compact) {
+    return (
+      // 一行: 图块 | 名字 | 状态 | 类型 | 大小 | 添加日期 | 删除. 整行可点 (文件名链接的 ::after 铺满整行),
+      // 重试和删除抬到它上面 (relative z-10)
+      <li
+        className={`group relative flex items-center gap-4 px-3 py-2.5 transition-colors duration-200 ${
+          active ? "bg-brand-wash" : "hover:bg-brand-wash"
+        }`}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-lg ${type.tile}`}>
+            <FileTileArt ext={type.ext} color={type.color} className="w-6 transition-transform duration-300 group-hover:-rotate-6" />
+          </span>
+          <Link
+            href={viewHref}
+            replace
+            scroll={false}
+            aria-current={active ? "page" : undefined}
+            className="truncate text-sm font-medium text-ink transition group-hover:text-brand after:absolute after:inset-0 after:rounded-xl focus-ring"
+          >
+            {doc.filename}
+          </Link>
+        </span>
+        {/* 失败: 胶囊紧挨着一个重试图标; 失败原因不占位置, 悬停胶囊看.
+            用 div 不用 p: 重试按钮是一个 <form>, 放在 <p> 里是不合法的 HTML (水合时会报错) */}
+        <div className={`flex items-center gap-0.5 ${COL.status}`}>
+          {doc.status === "pending" || doc.status === "processing" ? (
+            // 还在处理: 悬停 (或键盘聚焦) 胶囊时说明 "在后台处理, 一般几秒" (代替原来新手引导里的那一步)
+            <Tooltip
+              describe
+              wide
+              content="Indexing runs in the background. Each file goes from Queued to Ready, usually in a few seconds."
+              className="relative z-10"
+            >
+              <span tabIndex={0} className="rounded-full focus-ring">
+                <StatusPill status={doc.status} />
+              </span>
+            </Tooltip>
+          ) : (
+            <span title={doc.error ?? undefined} className="relative z-10">
+              <StatusPill status={doc.status} />
+            </span>
+          )}
+          {doc.status === "failed" && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
+        </div>
+        <span className={`text-xs text-graphite ${COL.type}`}>{type.label}</span>
+        <span className={`font-mono text-xs text-graphite ${COL.size}`}>{formatBytes(doc.size_bytes)}</span>
+        <span className={`text-xs text-graphite ${COL.added}`}>{formatDate(doc.created_at)}</span>
+        <span className={`relative z-10 ${COL.actions}`}>
+          <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
+        </span>
+      </li>
+    );
+  }
+
   return (
     // 整行可点: 文件名链接的 ::after 铺满整行 (li 是 relative). 行里另外能点的 (Retry, View, 删除) 抬到它上面 (relative z-10)
     <li
-      className={`group relative flex items-center transition-colors duration-200 ${
-        compact
-          ? `gap-3 rounded-xl p-2 ${active ? "bg-brand-wash" : "hover:bg-canvas"}`
-          : "gap-3.5 rounded-2xl border border-line bg-surface py-2.5 pr-2.5 pl-2.5 shadow-card hover:border-brand/40 hover:bg-brand-wash md:pr-3.5"
-      }`}
+      className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface py-2.5 pr-2.5 pl-2.5 shadow-card transition-colors duration-200 hover:border-brand/40 hover:bg-brand-wash md:pr-3.5"
     >
       {/* 和知识库卡片同一种图块: 浅色圆角底 + 小插画 */}
-      <span
-        aria-hidden="true"
-        className={`grid shrink-0 place-items-center rounded-lg ${
-          compact ? "size-9" : "size-11"
-        } ${type.tile}`}
-      >
-        <FileTileArt
-          ext={type.ext}
-          color={type.color}
-          className={`${compact ? "w-6" : "w-7"} transition-transform duration-300 group-hover:-rotate-6`}
-        />
+      <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-lg ${type.tile}`}>
+        <FileTileArt ext={type.ext} color={type.color} className="w-7 transition-transform duration-300 group-hover:-rotate-6" />
       </span>
 
       <div className="min-w-0 flex-1">
@@ -93,32 +162,11 @@ function DocumentRow({
           href={viewHref}
           replace
           scroll={false}
-          aria-current={active ? "page" : undefined}
-          className={`block truncate text-sm transition group-hover:text-brand after:absolute after:inset-0 after:rounded-xl focus-ring ${
-            compact ? (active ? "text-ink" : "text-ink/80") : "font-medium text-ink"
-          }`}
+          className="block truncate text-sm font-medium text-ink transition group-hover:text-brand after:absolute after:inset-0 after:rounded-xl focus-ring"
         >
           {doc.filename}
         </Link>
-        {compact ? (
-          // 状态胶囊 + 大小. 失败时: 胶囊紧挨着一个重试图标; 失败原因不占位置, 悬停胶囊看.
-          // 用 div 不用 p: 重试按钮是一个 <form>, 放在 <p> 里是不合法的 HTML (水合时会报错)
-          <div className="mt-1 flex items-center gap-2 text-xs text-graphite">
-            {doc.status === "failed" ? (
-              <span className="flex items-center gap-0.5">
-                <span title={doc.error ?? undefined} className="relative z-10">
-                  <StatusPill status={doc.status} />
-                </span>
-                <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
-              </span>
-            ) : (
-              <>
-                <StatusPill status={doc.status} />
-                {formatBytes(doc.size_bytes)}
-              </>
-            )}
-          </div>
-        ) : doc.status === "failed" ? (
+        {doc.status === "failed" ? (
           <p className="mt-0.5 text-xs text-danger">{doc.error}</p>
         ) : (
           <p className="mt-0.5 truncate text-xs text-graphite">
@@ -129,22 +177,14 @@ function DocumentRow({
         )}
       </div>
 
-      {compact ? (
-        <span className="relative z-10">
-          <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
-        </span>
-      ) : (
-        <>
-          <StatusPill status={doc.status} />
-          {/* hidden 放在外层: buttonClasses 自带 inline-flex, 和 hidden 写在同一个元素上会互相打架 */}
-          <span className="relative z-10 hidden sm:block">
-            <Link href={viewHref} replace scroll={false} aria-label={`View ${doc.filename}`} className={buttonClasses("ghost", "sm")}>
-              <EyeIcon />
-              View
-            </Link>
-          </span>
-        </>
-      )}
+      <StatusPill status={doc.status} />
+      {/* hidden 放在外层: buttonClasses 自带 inline-flex, 和 hidden 写在同一个元素上会互相打架 */}
+      <span className="relative z-10 hidden sm:block">
+        <Link href={viewHref} replace scroll={false} aria-label={`View ${doc.filename}`} className={buttonClasses("ghost", "sm")}>
+          <EyeIcon />
+          View
+        </Link>
+      </span>
     </li>
   );
 }

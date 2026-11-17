@@ -8,6 +8,16 @@
  * 键盘上下键切换, 表单提交都是浏览器原生行为.
  */
 
+/**
+ * 选项卡片的样子 (全站一种): 白底细边框, 悬停边框加深; 选中是品牌色边框 + 一圈淡光晕.
+ * 用 JS 控制选中的单选卡片 (Learn 的题型设置, 一轮里的题型选择) 用它; 这里的原生 radio 版本用 has-checked 写同一套
+ */
+export function optionCardClasses(selected: boolean) {
+  return `rounded-2xl border bg-surface transition focus-ring ${
+    selected ? "border-brand ring-3 ring-brand/15" : "border-line-strong hover:border-graphite/40"
+  }`;
+}
+
 type RadioCardOption = {
   value: string;
   label: string;

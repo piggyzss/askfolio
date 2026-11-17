@@ -7,6 +7,8 @@
  * 例外: middleware.ts 的 matcher 必须是字面量 (Next.js 构建时静态读取), 不能引用这里.
  */
 
+import type { KbTab } from "./kb-tab";
+
 export const routes = {
   home: "/",
   /** 登录后回到首页并自动打开新建弹窗 (见 features/knowledge-base/new-knowledge-base.tsx) */
@@ -16,6 +18,14 @@ export const routes = {
   /** 用户设置 (之后放 LLM 提供方, API key 等) */
   settings: "/settings",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
+  /**
+   * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),
+   * quiz = 就这一问开一轮 Learn (Ask 的 "Quiz me on this")
+   */
+  knowledgeBaseTab: (kbId: string, tab: KbTab, extra?: { ask?: string; quiz?: string }) => {
+    const params = new URLSearchParams({ tab, ...extra });
+    return `/kb/${kbId}?${params}`;
+  },
   /**
    * 在知识库页上打开文档抽屉; 带 range 时打开原文并高亮这一段 (回答里的引用点过来).
    * 链到这里的 <Link> 一律加 replace: 抽屉和标签页一样是页面上的一个视图, 不占浏览器历史.
@@ -29,6 +39,8 @@ export const routes = {
   /** 浏览器直接请求的 Route Handler */
   api: {
     ask: (kbId: string) => `/api/kb/${kbId}/ask`,
+    /** 知识库里文档状态的指纹 (自动刷新用: 变了才重新渲染整页) */
+    documentStatus: (kbId: string) => `/api/kb/${kbId}/documents/status`,
     /** 原始文件 (PDF 用浏览器自带的阅读器看, Word 由前端取下来渲染) */
     documentFile: (docId: string) => `/api/documents/${docId}/file`,
   },

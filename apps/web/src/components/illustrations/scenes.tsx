@@ -2,7 +2,8 @@
  * 场景插画: 每个都是一张完整的 SVG, 由 parts.tsx 的零件拼成. 纯装饰, 一律 aria-hidden.
  * 尺寸由调用方的 className 决定 (宽度), 高度按 viewBox 比例自动算.
  *
- *   UploadArt / IndexArt / AskArt   首页 "How it works" 三步 (UploadArt 也用在上传拖放区)
+ *   UploadArt / IndexArt / AskArt / LearnArt   首页 "How it works" 四步 (UploadArt 也用在上传拖放区)
+ *                                   LearnArt 也用在知识库的 Learn 标签: 题卡 + Folio + 对勾气泡
  *   SignInArt                       登录页
  *   LostArt                         404
  *   OopsArt                         出错页
@@ -11,10 +12,11 @@
  *   NewFolderArt                    新建知识库弹窗的头图
  *   FileTileArt                     文档列表行首的小文件 (写着扩展名)
  *   FolioMark                       单独的吉祥物 (首页预览卡片上坐着的那只)
+ *   FolioFaceArt                    只有 Folio, 可选表情 (闪卡自评的按钮)
  *   SparkleMark                     单独的一颗星
  */
 
-import { type ArtColor, Bubble, Dot, Folio, Paper, type Place, place, Sparkle, type SparkColor, TINT } from "./parts";
+import { type ArtColor, Bubble, Dot, Folio, type Mood, Paper, type Place, place, Sparkle, type SparkColor, TINT } from "./parts";
 
 function Art({ viewBox, className = "", children }: { viewBox: string; className?: string; children: React.ReactNode }) {
   return (
@@ -151,6 +153,70 @@ export function AskArt({ className }: { className?: string }) {
       <Sparkle x={12} y={116} r={5} color="peach" />
       <Dot x={120} y={118} r={3.5} color="coral" />
     </Art>
+  );
+}
+
+/**
+ * 学习: Folio 举着两张翻开的题卡 (一张写 A, 一张写 ?), 旁边一个薄荷绿的对勾气泡.
+ * mood: Learn 首页是 happy, 一轮结束的 "收获" 是 wow
+ */
+export function LearnArt({ className, mood = "happy" }: { className?: string; mood?: "happy" | "wow" }) {
+  return (
+    <Art viewBox="0 0 200 150" className={className}>
+      <Halo cx={100} cy={76} r={60} color="fill-art-butter/20" />
+      <QuizCard x={106} y={18} rotate={14} stripe="fill-art-sky" mark="?" />
+      {/* 放在带 group 的容器里时, 悬停前面那张题卡往上抽一点 (和另外两张的纸, Folio 一样) */}
+      <g className="transition-transform duration-300 ease-out group-hover:-translate-y-2">
+        <QuizCard x={56} y={22} rotate={-12} stripe="fill-art-peach" mark="A" />
+      </g>
+      <Folio x={62} y={46} scale={0.95} mood={mood} />
+      <Bubble x={134} y={74} w={40} h={28} color="mint">
+        <path d="M145 88l5 5 10-10" className="fill-none stroke-art-ink" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </Bubble>
+      <Sparkle x={40} y={40} r={8} color="butter" />
+      <Sparkle x={170} y={40} r={6} color="lilac" />
+      <Sparkle x={28} y={112} r={5} color="sky" />
+      <Dot x={182} y={124} r={3.5} color="coral" />
+      <Dot x={44} y={72} r={2.5} color="mint" />
+    </Art>
+  );
+}
+
+/**
+ * 单独一个 Folio: 闪卡自评的三个按钮 (还在学 sad / 差不多 happy / 记得 wow);
+ * Learn 首页的文档卡片 (表情跟着这份文档的状态: 没开始 calm / 在学 happy / 金星 wow), 颜色跟着卡片的色块
+ */
+export function FolioFaceArt({
+  mood,
+  color = "lilac",
+  pale = false,
+  className,
+}: {
+  mood: Mood;
+  color?: ArtColor;
+  /** 很淡的一档 (Learn 首页文档卡片) */
+  pale?: boolean;
+  className?: string;
+}) {
+  return (
+    <Art viewBox="4 0 76 96" className={className}>
+      <Folio mood={mood} color={color} tone={pale ? "pale" : "full"} />
+    </Art>
+  );
+}
+
+/** 题卡: 一张纸, 顶上一条色带, 中间一个和色带同色的大字 (A / ?), 下面两行横线 */
+function QuizCard({ x, y, rotate, stripe, mark }: { x: number; y: number; rotate: number; stripe: string; mark: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rotate} 34 42)`}>
+      <rect width="68" height="84" rx="8" className="fill-art-paper stroke-art-rule" strokeWidth="1.5" />
+      <rect x="10" y="11" width="22" height="7" rx="3.5" className={stripe} />
+      <text x="34" y="52" textAnchor="middle" fontSize="26" fontWeight="500" className={`${stripe} font-sans`}>
+        {mark}
+      </text>
+      <rect x="10" y="64" width="48" height="4" rx="2" className="fill-art-rule" />
+      <rect x="10" y="72" width="30" height="4" rx="2" className="fill-art-rule" />
+    </g>
   );
 }
 
@@ -330,7 +396,7 @@ export function FolderArt({
         ))
       ) : (
         <g className="transition-transform duration-300 ease-out group-hover:-translate-y-3">
-          <Folio x={36} y={2} scale={0.56} rotate={-6} mood="wow" color={folio} soft />
+          <Folio x={36} y={2} scale={0.56} rotate={-6} mood="wow" color={folio} tone="soft" />
         </g>
       )}
 

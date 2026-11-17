@@ -1,5 +1,6 @@
 /**
- * 文档抽屉: 在知识库页上点文件名打开, 不跳页; 打开状态记在地址里 (?doc=), 关闭, 旧地址跳转; 窄屏上的文档入口.
+ * 文档抽屉: 在知识库页上点文件名打开, 不跳页; 打开状态记在地址里 (?doc=), 关闭, 旧地址跳转;
+ * 知识库页的三个标签: 第一次进落在哪, 记住上次的标签.
  */
 
 import { expect, test } from "@playwright/test";
@@ -10,9 +11,9 @@ test.beforeEach(async ({ request }) => resetUser(request));
 test("view a document in a drawer without leaving the page", async ({ page, request }) => {
   const kbId = await createKnowledgeBase(request, "Drawer notes");
   const docId = await uploadDocument(request, kbId, "notes.md", "# Hello\n\nDrawer body text.");
-  await page.goto(`/kb/${kbId}`);
+  await page.goto(`/kb/${kbId}?tab=documents`);
 
-  // 宽屏: 文档在左栏的紧凑列表里, 点文件名打开抽屉
+  // 文档在 Documents 标签的列表里, 点文件名打开抽屉
   await page.getByRole("link", { name: "notes.md" }).click();
   const drawer = page.getByRole("dialog", { name: "notes.md" });
   await expect(drawer).toBeVisible();
@@ -38,16 +39,26 @@ test("the old document address opens the drawer", async ({ page, request }) => {
   await expect(page.getByRole("dialog", { name: "old.md" }).getByText("Still works.")).toBeVisible();
 });
 
-test("on a narrow screen, documents open from the button next to Ask", async ({ page, request }) => {
-  const kbId = await createKnowledgeBase(request, "Phone notes");
-  await uploadDocument(request, kbId, "phone.md", "On the go.");
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto(`/kb/${kbId}`);
+test("the knowledge base page opens on the right tab and remembers the last one", async ({ page, request }) => {
+  const tabs = page.getByRole("navigation", { name: "Knowledge base sections" });
+  const current = tabs.locator('[aria-current="page"]');
 
-  // 按钮叫 Documents, 文档数是它旁边单独的一行字 (不是按钮名的一部分)
-  await page.getByRole("button", { name: "Documents", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Documents" });
-  await expect(sheet.getByRole("link", { name: "phone.md" })).toBeVisible();
+  // 第一次进: 空知识库先上传 (Documents), 有文档就去提问 (Ask)
+  const emptyId = await createKnowledgeBase(request, "Empty notes");
+  await page.goto(`/kb/${emptyId}`);
+  await expect(current).toContainText("Documents");
+
+  const kbId = await createKnowledgeBase(request, "Tab notes");
+  await uploadDocument(request, kbId, "tabs.md", "Remember me.");
+  await page.goto(`/kb/${kbId}`);
+  await expect(current).toContainText("Ask");
+
+  // 换到 Documents, 再不带 ?tab= 进来: 还在 Documents (每个知识库各记各的, 空的那个不受影响)
+  await tabs.getByRole("link", { name: /Documents/ }).click();
+  await expect(page).toHaveURL(/\?tab=documents$/);
+  await expect(page.getByRole("link", { name: "tabs.md" })).toBeVisible();
+  await page.goto(`/kb/${kbId}`);
+  await expect(current).toContainText("Documents");
 });
 
 test("a PDF opens as the original file, and a citation can jump to its page", async ({ page, request }) => {

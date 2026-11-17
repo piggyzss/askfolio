@@ -25,9 +25,9 @@ import { type KnowledgeBase, listKnowledgeBases, listPublicKnowledgeBases } from
 import { getUserId } from "@/lib/auth/session";
 import { AnswerPreview } from "@/features/home/answer-preview";
 import { HowItWorks } from "@/features/home/how-it-works";
+import { YourKnowledgeBases } from "@/features/knowledge-base/browser";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/grid";
 import { NewKnowledgeBase } from "@/features/knowledge-base/new-knowledge-base";
-import { StarterGrid } from "@/features/knowledge-base/starter-grid";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -74,8 +74,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </h1>
           {/* 手机上: 比标题窄, 字小一号, 行距松一点 - 和标题拉开层次; text-balance 让几行一样长, 最后一行不会只剩一两个词 */}
           <p className="mt-4 max-w-[19.5rem] text-[15px] leading-[1.7] font-light text-balance text-graphite md:mt-6 md:max-w-md md:text-lg md:leading-relaxed md:text-pretty">
-            Create a knowledge base and <span className="text-ink">upload your files</span>. Askfolio indexes them in the
-            background, so you can <span className="text-ink">ask questions and get answers</span> in seconds.
+            Create a knowledge base and <span className="text-ink">upload your files</span>.
+            {/* 后半句另起一行: 前一句是 "放进来", 这一句是 "用起来" (问 → 学) */}
+            <span className="mt-2 block md:mt-3">
+              <span className="text-ink">Ask questions</span> and get answers with sources, then{" "}
+              <span className="text-ink">learn what&apos;s inside</span> in short rounds of questions.
+            </span>
           </p>
           <div className="mt-7 md:mt-8">
             <NewKnowledgeBase signedIn={signedIn} autoOpen={create === "1"} />
@@ -87,43 +91,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      {/* 还没开始用的人 (没登录 / 没有知识库) 先看三步说明; 已经在用的人直接看自己的列表 */}
+      {/* 还没开始用的人 (没登录 / 没有知识库) 先看四步说明; 已经在用的人直接看自己的列表 */}
       {(!signedIn || mine?.total === 0) && <HowItWorks className="mt-16 md:mt-24" />}
 
-      {/* 未登录不展示列表: 知识库是私有的, 公开的也要登录后才能看 */}
+      {/* 未登录不展示列表: 知识库是私有的, 公开的也要登录后才能看.
+          自己的知识库: 区块头右边是 All / Private / Public 筛选 + 搜索框 (features/knowledge-base/browser.tsx) */}
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
-          <SectionHeader
-            title="Your knowledge bases"
-            badges={!!mine?.total && <CountBadge>{mine.total}</CountBadge>}
-            description={
-              mine?.total === 0 && (
-                <span className="text-brand">
-                  You don&apos;t have any yet. Not sure where to start? Pick an idea and we&apos;ll fill in the details.
-                </span>
-              )
-            }
-          />
-          <div className="mt-6">
-            {error ? (
-              <Alert title="Couldn't load your knowledge bases">
-                <p>Something went wrong on our side. Refresh the page to try again.</p>
-                {IS_DEV && (
-                  <>
-                    <p className="mt-3 font-mono text-xs break-all">{error.detail}</p>
-                    <p className="mt-2 text-xs">
-                      Check, in order: is MongoDB running → is FastAPI up (curl $ASKFOLIO_API_URL/health) → do
-                      ASKFOLIO_API_URL and ASKFOLIO_INTERNAL_API_KEY match?
-                    </p>
-                  </>
-                )}
-              </Alert>
-            ) : mine && mine.total > 0 ? (
-              <KnowledgeBaseGrid items={mine.items} />
-            ) : (
-              <StarterGrid />
-            )}
-          </div>
+          {error ? (
+            <Alert title="Couldn't load your knowledge bases">
+              <p>Something went wrong on our side. Refresh the page to try again.</p>
+              {IS_DEV && (
+                <>
+                  <p className="mt-3 font-mono text-xs break-all">{error.detail}</p>
+                  <p className="mt-2 text-xs">
+                    Check, in order: is MongoDB running → is FastAPI up (curl $ASKFOLIO_API_URL/health) → do
+                    ASKFOLIO_API_URL and ASKFOLIO_INTERNAL_API_KEY match?
+                  </p>
+                </>
+              )}
+            </Alert>
+          ) : (
+            <YourKnowledgeBases items={mine?.items ?? []} />
+          )}
         </section>
       )}
 

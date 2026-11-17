@@ -4,7 +4,7 @@
  * 问答面板: 链路 B 在页面上的入口. 只管界面, 请求和流的状态机在 use-ask-stream.ts,
  * 提问框在 composer.tsx, 能不能问 (以及对应的文案) 在 blockers.tsx.
  *
- * 从上到下: (标题栏: Ask + History) → 提问框 → 还没问时是建议问题和开场白, 问了之后是当前这一问一答.
+ * 从上到下: 右上角的 History → 提问框 → 还没问时是建议问题和开场白, 问了之后是当前这一问一答.
  * 提问框放在最上面: 不管回答多长, 第一屏都能看到它. 主区域只放当前这一问, 以前的在 History 抽屉里 -
  * 这不是聊天产品, 每次提问是独立的, 不需要一直往下堆.
  *
@@ -13,20 +13,23 @@
  */
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { textLinkClasses } from "@/components/ui/button";
+import { useSearchParams } from "next/navigation";
+import { KbTabLink, useTabActive } from "@/components/layout/kb-nav";
+import { useEffect, useRef, useState } from "react";
+import { Button, buttonClasses, textLinkClasses } from "@/components/ui/button";
+import { PlusIcon, RetryIcon, SparkleIcon } from "@/components/ui/icons";
 import { AskArt } from "@/components/illustrations/scenes";
 import { Chip } from "@/components/ui/chip";
-import { PanelHeader } from "@/components/ui/panel-header";
 import { CopyButton } from "@/components/ui/copy-button";
 import { TypingDots } from "@/components/ui/typing-dots";
 import type { DocumentSummary } from "@/types/documents";
+import { LEARN_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
 import { CitedSources } from "./citations";
 import { Composer } from "./composer";
-import { AnswerText, Exchange } from "./exchange";
 import { HistoryDrawer } from "./history-drawer";
+import { AnswerText, Exchange } from "./exchange";
 import { useAskStream } from "./use-ask-stream";
 import { useFollowScroll } from "./use-follow-scroll";
 import { useTypewriter } from "./use-typewriter";
@@ -36,20 +39,12 @@ export function AskPanel({
   kbName,
   documents,
   quota,
-  headerLeading,
-  headerExtra,
-  className = "",
 }: {
   kbId: string;
   kbName: string;
   documents: DocumentSummary;
   /** 提问框左下角 ⓘ 里的额度说明 (见 quota.ts) */
   quota?: string;
-  /** 标题 Ask 左边的东西 (宽屏的文档侧栏开关) */
-  headerLeading?: React.ReactNode;
-  /** 标题栏右边的其他东西 (窄屏的文档入口) */
-  headerExtra?: React.ReactNode;
-  className?: string;
 }) {
   const copy = askCopy(documents);
   const { answer, sources, phase, message, fixInSettings, ask, stop } = useAskStream(kbId);
@@ -58,13 +53,42 @@ export function AskPanel({
   // 当前这一问: 发出去之后清空输入框, 问题显示在下面的对话里 (右侧的气泡)
   const [asked, setAsked] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // 建议问题现在显示第几组 ("More ideas" 换一组)
+  const [group, setGroup] = useState(0);
+
+  // 带过来的问题变了就填进输入框, 并收起之前的那一问一答 (不然新问题下面还挂着上一个回答, 互相干扰).
+  // 在渲染时比较, 不用 effect: 和 LinkTabs 跟随地址的做法一样
+  // 从别的标签带过来的问题 (地址里的 ?ask=, 比如 Learn 的 "Ask about this"): 填进输入框, 用户可以改一改再发.
+  // 在浏览器里读地址 (换标签不回服务器, 服务端看不到这次的 ?ask=)
+  const prefill = useSearchParams().get("ask") ?? undefined;
+  const [seenPrefill, setSeenPrefill] = useState<string | undefined>(undefined);
+  if (prefill && prefill !== seenPrefill) {
+    setSeenPrefill(prefill);
+    setQuestion(prefill);
+    setAsked(null);
+  }
+
+  // "New question": 收起当前的一问一答, 回到还没提问的样子 (建议问题和 "More ideas" 也回来了).
+  // 还在生成就先停下 (不再计费); 显示 "Stopped." 也没关系, 那一问已经收起来了
+  function startOver() {
+    if (streaming) stop();
+    setAsked(null);
+    setQuestion("");
+    inputRef.current?.focus();
+  }
+  // 填进去之后聚焦输入框 (只是聚焦, 不改状态)
+  useEffect(() => {
+    if (prefill) inputRef.current?.focus();
+  }, [prefill]);
 
   // 屏幕上露出来的回答: 收到的字匀速吐出来 (use-typewriter.ts). 流结束了字可能还没吐完, 吐完才算 "写完了"
-  const shown = useTypewriter(answer, !streaming);
+  // 不是当前标签 (被隐藏) 时不播打字动画, 直接到全文: 没人看, 不白白每秒刷新 60 次
+  const active = useTabActive();
+  const shown = useTypewriter(answer, !streaming, !active);
   const typing = streaming || shown.length < answer.length;
   // 发出去了, 第一个字还没到: 模型在 "思考"
   const thinking = streaming && !shown;
-  const body = useFollowScroll<HTMLDivElement>(shown);
+  const body = useFollowScroll<HTMLDivElement>(shown, active);
 
   function submit(q: string) {
     body.follow();
@@ -98,24 +122,22 @@ export function AskPanel({
     phase === "error" ? message : phase === "done" && !typing ? (message ?? "Answer ready.") : null;
 
   return (
-    // 不画自己的卡片外框: 和文档侧栏合在同一块卡片里 (knowledge-base/kb-workspace.tsx)
-    // data-thinking: 发出问题, 第一个字还没到. 知识库工作区据此让标题带的光晕流动起来 (纯 CSS 的 :has, 见 kb-workspace.tsx)
-    <div data-thinking={thinking || undefined} className={`flex flex-col ${className}`}>
-      <PanelHeader
-        leading={headerLeading}
-        title="Ask"
-        aside={
-          // History 和 Documents 两个按钮 (compact 尺寸) 紧挨着就是一组; -mr-2: 最右边按钮的文字对齐标题栏的右边距,
-          // 整组往右靠, 和左边的 Ask 拉开距离
-          <span className="-mr-2 flex items-center">
-            {/* 问答面板只在主人的工作区出现, 历史也只给主人看 */}
-            <HistoryDrawer kbId={kbId} kbName={kbName} />
-            {headerExtra}
-          </span>
-        }
-      />
+    // 不画自己的卡片外框: 卡片由知识库页画
+    <div className="flex flex-col">
+      {/* History 在卡片右上角, 单独一行很矮的: -mr: 按钮文字对齐提问框的右边缘. 问答只给主人, 历史也只给主人看 */}
+      <div className="flex justify-end px-3 pt-2 md:px-4">
+        <span className="-mr-2 flex items-center">
+          {hasResult && (
+            <Button variant="ghost" size="compact" onClick={startOver}>
+              <PlusIcon />
+              New question
+            </Button>
+          )}
+          <HistoryDrawer kbId={kbId} kbName={kbName} />
+        </span>
+      </div>
 
-      <div className="p-3 md:p-4">
+      <div className="px-3 pt-1 pb-3 md:px-4 md:pb-4">
         <Composer
           value={question}
           onChange={setQuestion}
@@ -128,14 +150,22 @@ export function AskPanel({
           inputRef={inputRef}
         />
 
-        {/* 还没问: 建议问题紧跟在提问框下面, 点一下填进去 */}
+        {/* 还没问: 建议问题紧跟在提问框下面, 点一下填进去; 最后一个 "More ideas" 换一组 */}
         {!hasResult && !copy.blocked && (
-          <div className="mt-3 flex flex-wrap gap-2 px-1">
-            {SUGGESTIONS.map((text) => (
+          <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
+            {suggestionGroup(group).map((text) => (
               <Chip key={text} mono={false} onClick={() => pick(text)}>
                 {text}
               </Chip>
             ))}
+            <button
+              type="button"
+              onClick={() => setGroup(group + 1)}
+              className="inline-flex items-center gap-1 rounded-full px-1.5 text-xs text-graphite transition hover:text-ink focus-ring"
+            >
+              <RetryIcon className="size-3.5" />
+              More ideas
+            </button>
           </div>
         )}
       </div>
@@ -157,6 +187,16 @@ export function AskPanel({
                   <CitedSources text={answer} sources={sources} kbId={kbId} />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <CopyButton text={answer} subtle />
+                    {/* Ask → Learn: 就这一问出几道题. 回答被停止 / 出错时没有 (没什么可考的) */}
+                    {LEARN_ENABLED && phase === "done" && !message && (
+                      <KbTabLink
+                        href={routes.knowledgeBaseTab(kbId, "learn", { quiz: asked })}
+                        className="inline-flex items-center gap-1 rounded-full text-xs text-graphite transition hover:text-brand focus-ring"
+                      >
+                        <SparkleIcon className="size-3.5" />
+                        Quiz me on this
+                      </KbTabLink>
+                    )}
                     {note}
                   </div>
                 </div>
@@ -178,17 +218,43 @@ export function AskPanel({
             )}
           </Exchange>
         ) : (
-          <Intro kbName={kbName} blocked={copy.blocked} note={copy.note} />
+          <Intro
+            kbName={kbName}
+            blocked={copy.blocked}
+            note={copy.note}
+            // 还没有文档: 和 Learn 的空状态一样给一个去 Documents 的入口 (代替原来的新手引导气泡)
+            uploadHref={documents.total === 0 ? routes.knowledgeBaseTab(kbId, "documents") : undefined}
+          />
         )}
       </div>
     </div>
   );
 }
 
-const SUGGESTIONS = ["Summarize these documents", "What topics are covered?", "Where should I start reading?"];
+// 建议问题: 现在是通用的几组 (假数据). 以后换成从真实文档里出的题 (LangGraph 的主题提取那一步顺带生成,
+// 每份文档存几道, 新上传的文档优先; 见 docs/ideas/learning-loop.md 七点五), "More ideas" 在它们之间换组
+const SUGGESTIONS = [
+  ["Summarize these documents", "What topics are covered?", "Where should I start reading?"],
+  ["What are the key terms I should know?", "What decisions do these documents describe?", "What is still unclear or open?"],
+  ["Give me a one-paragraph overview", "What changed most recently?", "What would a newcomer ask first?"],
+];
 
-// 还没提问时下面的空白处: 插画 + 一句话 + 说明 (不能问的时候说明原因)
-function Intro({ kbName, blocked, note }: { kbName: string; blocked: boolean; note: React.ReactNode }) {
+function suggestionGroup(n: number): string[] {
+  return SUGGESTIONS[n % SUGGESTIONS.length];
+}
+
+// 还没提问时下面的空白处: 插画 + 一句话 + 说明 (不能问的时候说明原因); 没有文档时再给一个去上传的按钮
+function Intro({
+  kbName,
+  blocked,
+  note,
+  uploadHref,
+}: {
+  kbName: string;
+  blocked: boolean;
+  note: React.ReactNode;
+  uploadHref?: string;
+}) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-8 text-center">
       <AskArt className="w-32" />
@@ -196,6 +262,11 @@ function Intro({ kbName, blocked, note }: { kbName: string; blocked: boolean; no
         {blocked ? "Nothing to answer from yet" : <>Answers about {kbName} show up here</>}
       </p>
       <p className="mt-1 text-sm leading-relaxed text-graphite">{note}</p>
+      {uploadHref && (
+        <KbTabLink href={uploadHref} className={buttonClasses("primary", "sm", "mt-5")}>
+          Upload a file
+        </KbTabLink>
+      )}
     </div>
   );
 }

@@ -49,6 +49,18 @@ export async function uploadDocument(
   return ((await res.json()) as { data: { id: string } }).data.id;
 }
 
+/** 等这个知识库的文档都处理完 (后台 worker 切分, 嵌入; 本地一般一两秒). 超时就抛错, 测试失败时看得出卡在哪 */
+export async function waitUntilReady(request: APIRequestContext, kbId: string, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await request.get(`${API_URL}/knowledge-bases/${kbId}/documents`, { headers: headers() });
+    const { items } = ((await res.json()) as { data: { items: { status: string }[] } }).data;
+    if (items.length > 0 && items.every((d) => d.status === "ready")) return;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`documents in ${kbId} were not ready after ${timeoutMs}ms`);
+}
+
 /**
  * 每页一行英文的最小 PDF (和后端测试 tests/test_parser.py 的 make_pdf 一样).
  * 对象的字节偏移 (xref) 要算准, 否则 PDF 阅读器会报损坏.

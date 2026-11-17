@@ -1,0 +1,62 @@
+# Askfolio
+
+一个学习型项目：RAG 知识库（上传文档 → 带引用的问答）+ 学习链路（按文档出题、批改、复习）。
+作者在借它学 RAG 和 LangGraph，所以**讲清楚「为什么」和写对代码一样重要**；和作者交流、写文档都用中文。
+
+## 先读这几份
+
+- `docs/architecture.md`：两条链路、五层、逐日计划表（**以它为准**，`PLAN.md` 已废弃）
+- `docs/codemap.md`：每个目录 / 文件做什么，前端目录的依赖方向
+- `docs/engineering/harness.md`：这套「约束 + 验证 + 反馈」环境的现状和计划；`harness-plan.md` 是按天推进的清单
+- 改界面之前：`.claude/skills/askfolio-ui-style/SKILL.md`（token、组件、禁止清单）
+
+## 目录
+
+- `apps/web`：Next.js 15 App Router（前端 + 少量 Route Handler），开发服务器在 **:3001**
+- `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
+- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/` / `learning/`（通用知识笔记）/ `engineering/`
+
+## 命令
+
+| 做什么 | 在哪 | 命令 |
+|---|---|---|
+| 一条命令起本地环境（MongoDB + API + Web） | 仓库根 | `./scripts/dev.sh` |
+| 前端类型检查 / lint / 单元测试 | `apps/web` | `pnpm typecheck` / `pnpm lint` / `pnpm test` |
+| 前端端到端测试（要 dev 服务器和 MongoDB 开着） | `apps/web` | `pnpm test:e2e`（单个：`pnpm exec playwright test e2e/learn.spec.ts`） |
+| 后端测试 / lint / 类型 | `services/api` | `uv run pytest` / `uv run ruff check <文件>` / `uv run mypy app` |
+| 后端接口变了，重新生成前端类型 | `apps/web` | `pnpm gen:api` |
+| RAG 评测（`--answers` 会调模型，花钱） | `services/api` | `uv run python -m eval.run` |
+
+## 改完要跑什么
+
+- **前端**：`pnpm typecheck` + `pnpm lint` + 相关的 e2e（全部 e2e 约 1.5 分钟）；纯函数规则改了跑 `pnpm test`
+- **后端**：`uv run pytest` + 对改到的文件 `uv run ruff check`
+- **检索 / 切分 / 提示词**：跑评测，和 `services/api/eval/baseline.json` 比
+- 说「做完了」之前要有证据（测试结果 / 截图），失败了照实说
+
+## 不要做（前两条有 hook 拦着）
+
+- **不要在本机跑 `pnpm build` / `next build`**：会覆盖 `apps/web/.next`，弄坏作者正在 :3001 跑的 `next dev`。检查用 `pnpm typecheck`
+- **不要对整个目录跑 `ruff format`**：作者的文件没按 ruff 排版，会重排他手写的注释。只格式化自己新建的文件
+- 不要杀掉或重启作者的 dev 服务器（:3001、:8000），也不要按端口 kill 进程
+- **不经允许不 `git commit`**
+- 不要把作者的邮箱等个人信息发给外部服务
+
+## 工作方式
+
+- **计划优先**：先把 `architecture.md` 里排好的天做完。中途冒出的新想法只讨论可行性，定下来后记到 `docs/ideas/`，不直接开工
+- **主观的视觉改动先出方案**：颜色、图标、位置这类，先截 2–3 个方案的图让作者挑，选定后再改，并清理掉没选中的方案留下的代码
+- **组件库优先**：界面用 `apps/web/src/components/ui/` 里的组件和 `globals.css` 的 token，缺了就加到组件库，不在页面里各写一份
+
+## 文档约定
+
+- `docs/log/dayNN.md`：开头的格式见 `.cursor/rules/learning-docs.mdc`；开头先画两条链路，今天完成的一步写成 `【🟡步骤名】`，之前的 `✅`、没做的 `❌`。**只记产品形态、架构、取舍和教训，不记 UI 小调整**
+- `docs/product/design-log.md`：产品决定的过程（试过什么、为什么放弃）
+- `docs/learning/*.md`：**只写通用知识**，不写本项目的参数和决定（那些进 log / codemap）
+- 措辞要降低阅读门槛：名词具体、术语先定义再用、一个概念只用一个叫法、逻辑讲完整但不啰嗦
+
+## 自动检查（`.claude/settings.json` 的 hooks，脚本在 `.claude/hooks/`）
+
+- 执行命令前：拦下 build 和整个目录的 `ruff format`（`guard-bash.mjs`，测试：`node .claude/hooks/guard-bash.test.mjs`）
+- 改完一个文件：前端 `.ts/.tsx` 跑 eslint，后端 `.py` 跑 `ruff check`（先跳过 E501：已有的长注释还没整理），不通过会把错误交回来
+- 结束一轮前：前端有改动就跑一次 `tsc`，不通过不让结束（同一批改动通过过就不再跑）

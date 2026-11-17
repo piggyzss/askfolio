@@ -7,11 +7,16 @@ import { formatDate, pluralWord } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { KnowledgeBaseCard } from "./card";
 
-export function KnowledgeBaseGrid({ items }: { items: KnowledgeBase[] }) {
+/** stagger: 卡片依次进场 (首页筛选切换时), 一张接一张错开 45ms, 最多错开 8 张 */
+export function KnowledgeBaseGrid({ items, stagger = false }: { items: KnowledgeBase[]; stagger?: boolean }) {
   return (
     <CardGrid>
-      {items.map((kb) => (
-        <li key={kb.id}>
+      {items.map((kb, i) => (
+        <li
+          key={kb.id}
+          className={stagger ? "animate-card-in" : undefined}
+          style={stagger ? { animationDelay: `${Math.min(i, 8) * 45}ms` } : undefined}
+        >
           <KnowledgeBaseCard
             href={routes.knowledgeBase(kb.id)}
             title={kb.name}

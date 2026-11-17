@@ -10,6 +10,7 @@
  * 受控组件: open 由父组件决定, 用户按 Esc / 点遮罩 / 点关闭按钮时调用 onClose.
  *
  * 头部只有两行: 标题 + 一行元信息 (meta). 所有抽屉都是这个样子, 补充信息都放进 meta.
+ * 可选: actions (头部右边、关闭按钮前的小按钮, 如上一个 / 下一个), footer (底部固定的一条操作栏).
  */
 
 import { IconButton } from "./icon-button";
@@ -29,12 +30,19 @@ export function Drawer({
   onClose,
   title,
   meta,
+  actions,
+  footer,
+  footerClassName = "",
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   meta?: React.ReactNode;
+  actions?: React.ReactNode;
+  footer?: React.ReactNode;
+  /** 底部操作栏的额外类名 (比如只在手机上显示: md:hidden) */
+  footerClassName?: string;
   children?: React.ReactNode;
 }) {
   const { dialogProps, panelRef, titleId, session } = useNativeDialog(open, onClose);
@@ -50,11 +58,13 @@ export function Drawer({
               </h2>
               {meta && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-graphite">{meta}</div>}
             </div>
+            {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
             <IconButton label="Close" onClick={onClose} className="-mr-1.5">
               <CloseIcon />
             </IconButton>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          {footer && <footer className={`flex items-center gap-3 border-t border-line px-5 py-3 md:px-6 ${footerClassName}`}>{footer}</footer>}
         </div>
       )}
     </dialog>

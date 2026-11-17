@@ -39,3 +39,6 @@ htmlcov/
 # Editor
 .idea/
 .vscode/
+
+# Claude Code hooks: 上次通过检查时的改动指纹 (本机状态)
+.claude/hooks/.state

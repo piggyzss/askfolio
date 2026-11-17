@@ -15,6 +15,17 @@ export function summarizeDocuments(items: Document[]): DocumentSummary {
 }
 
 /**
+ * 文档状态的 "指纹": 每份文档的 id 和状态拼成一串. 自动刷新先拿它和服务端的比, 变了才重新渲染整页
+ * (新上传的, 处理完的, 失败的, 删掉的都会让它变)
+ */
+export function statusKey(items: Pick<Document, "id" | "status">[]): string {
+  return items
+    .map((d) => `${d.id}:${d.status}`)
+    .sort()
+    .join(",");
+}
+
+/**
  * 页面头部概况里的文档统计: 文档数 (有没就绪的时候是 "就绪数 / 总数"), 块数.
  * chunks 是检索的单位 (见 DocumentStats), 只有处理完的文档才有.
  * 不算总大小: 用户关心有几份文档, 能不能问, 大小没用

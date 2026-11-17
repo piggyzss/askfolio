@@ -1,4 +1,6 @@
-// 输入框 / 多行输入框
+// 输入框 / 多行输入框 / 搜索框
+import { SearchIcon } from "./icons";
+
 // 输入控件的外框 (Input, Textarea, Select 共用)
 export const fieldShellClasses =
   "w-full min-w-0 rounded-xl border bg-surface px-3.5 text-sm text-ink outline-none transition";
@@ -20,6 +22,39 @@ export function Textarea({ className = "", ...props }: React.ComponentProps<"tex
 export function composerFrameClasses(interactive = true) {
   const states = "hover:border-graphite/40 focus-within:border-brand/50 focus-within:shadow-composer-focus";
   return `border border-line-strong bg-surface transition-[border-color,box-shadow] duration-200 ${interactive ? states : ""}`;
+}
+
+/**
+ * 搜索框: 两边半圆, 左边放大镜, 外框和提问框同一种 (composerFrameClasses). 知识库列表, 文档列表, 章节目录共用.
+ * 宽度和外面的布局由 className 决定 (比如 flex-1, sm:w-64)
+ */
+export function SearchField({
+  value,
+  onChange,
+  placeholder,
+  label,
+  className = "",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  /** 给读屏软件的名字 */
+  label: string;
+  className?: string;
+}) {
+  return (
+    <label className={`flex h-9 min-w-0 items-center gap-2 rounded-full px-3.5 text-graphite ${composerFrameClasses()} ${className}`}>
+      <SearchIcon className="size-3.5 shrink-0" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+        className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-graphite/60"
+      />
+    </label>
+  );
 }
 
 // 表单项: 标签 + 输入控件 + 提示 / 错误. 错误优先于提示显示

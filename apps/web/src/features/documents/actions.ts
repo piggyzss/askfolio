@@ -11,14 +11,12 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteDocument, retryDocument, uploadDocument } from "@/lib/api/client";
 import { type ApiError, ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
 import { UPLOAD_RULES } from "./upload-rules";
 import { routes } from "@/lib/routes";
-import { SIDEBAR_COOKIE } from "@/lib/sidebar-cookie";
 
 // 每个 action 只把 "用户能自己解决" 的错误转成提示留在页面上 (isApiError 列出的错误码).
 // 其余的 (500, 网络) 照样抛给错误边界
@@ -44,11 +42,6 @@ export async function uploadDocumentAction(
 
   try {
     const { document, created } = await uploadDocument(kbId, file);
-    // 从空知识库的拖放区传的第一个文件: 文档侧栏展开 (哪怕上次在别的知识库收起过),
-    // 用户要看着它从 Queued 变成 Ready. 表单里的 openSidebar 只有拖放区带 (见 upload-form.tsx)
-    if (formData.get("openSidebar")) {
-      (await cookies()).set(SIDEBAR_COOKIE, "open", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-    }
     revalidatePath(routes.knowledgeBase(kbId));
     return created
       ? { at: Date.now() }

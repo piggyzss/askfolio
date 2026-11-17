@@ -17,7 +17,8 @@ export function place({ x = 0, y = 0, scale = 1, rotate = 0 }: Place, cx: number
   return `translate(${x} ${y}) scale(${scale}) rotate(${rotate} ${cx} ${cy})`;
 }
 
-type Mood = "happy" | "sad" | "wow";
+/** calm: 平静的一字嘴 (Learn 里 "还没开始" 的文档) */
+export type Mood = "happy" | "sad" | "wow" | "calm";
 
 const FILL = {
   lilac: "fill-art-lilac",
@@ -55,21 +56,36 @@ export const TINT: Record<ArtColor, { light: string; mid: string }> = {
   },
 };
 
-/** 吉祥物 Folio, 自身尺寸 84 × 100 (含脚下的影子) */
+// 放在 group/folio 里时, 悬停这个容器 Folio 的细节会动一下 (表情不换): 嘴巴放大一点, 眼睛略睁大, 腮红变深.
+// 用具名的 group, 别处 (知识库卡片等) 普通的 group 悬停不会牵动它
+const LIVELY = "[transform-box:fill-box] origin-center transition-transform duration-200 ease-out";
+
+// 很淡的一档 (Learn 首页文档卡片上的 Folio): 身体是 40% 粉彩色 + 卡片底色, 折角 65%.
+// 颜色从 style 里的 --folio 取, 一条类名管五种颜色
+const PALE_BODY = "fill-[color-mix(in_srgb,var(--folio)_40%,var(--color-surface))]";
+const PALE_FOLD = "fill-[color-mix(in_srgb,var(--folio)_65%,var(--color-surface))]";
+
+/**
+ * 吉祥物 Folio, 自身尺寸 84 × 100 (含脚下的影子).
+ * tone: full 粉彩原色 (默认) / soft 淡一点, 眼睛也淡 (空知识库卡片里探头的那个) / pale 很淡 (Learn 首页的文档卡片)
+ */
 export function Folio({
   mood = "happy",
   color = "lilac",
-  soft = false,
+  tone = "full",
   ...at
-}: Place & { mood?: Mood; color?: ArtColor; soft?: boolean }) {
-  const body = soft ? TINT[color].light : FILL[color];
+}: Place & { mood?: Mood; color?: ArtColor; tone?: "full" | "soft" | "pale" }) {
+  const soft = tone === "soft";
+  const body = tone === "pale" ? PALE_BODY : soft ? TINT[color].light : FILL[color];
   const ink = soft ? "fill-art-ink/70" : "fill-art-ink";
   const inkStroke = soft ? "stroke-art-ink/70" : "stroke-art-ink";
   return (
-    <g transform={place(at, 42, 48)}>
+    <g transform={place(at, 42, 48)} style={tone === "pale" ? ({ "--folio": `var(--color-art-${color})` } as React.CSSProperties) : undefined}>
       <ellipse cx="42" cy="98" rx="26" ry="3" className="fill-art-ink/10" />
       <path d="M16 4H54L76 26V84Q76 92 68 92H16Q8 92 8 84V12Q8 4 16 4Z" className={body} />
-      {color === "lilac" && !soft ? (
+      {tone === "pale" ? (
+        <path d="M54 4V18Q54 26 62 26H76Z" className={PALE_FOLD} />
+      ) : color === "lilac" && !soft ? (
         <path d="M54 4V18Q54 26 62 26H76Z" className="fill-art-lilac-deep" />
       ) : (
         <>
@@ -77,10 +93,10 @@ export function Folio({
           <path d="M54 4V18Q54 26 62 26H76Z" className={soft ? "fill-art-ink/8" : "fill-art-ink/15"} />
         </>
       )}
-      <circle cx="23" cy="60" r="4.5" className="fill-art-peach/80" />
-      <circle cx="61" cy="60" r="4.5" className="fill-art-peach/80" />
+      <circle cx="23" cy="60" r="4.5" className="fill-art-peach/80 transition-[fill] duration-200 group-hover/folio:fill-art-peach" />
+      <circle cx="61" cy="60" r="4.5" className="fill-art-peach/80 transition-[fill] duration-200 group-hover/folio:fill-art-peach" />
       {[32, 52].map((cx) => (
-        <g key={cx}>
+        <g key={cx} className={`${LIVELY} group-hover/folio:scale-y-110`}>
           <ellipse cx={cx} cy="49" rx="3.8" ry={mood === "wow" ? 5.8 : 5} className={ink} />
           <circle cx={cx + 1.3} cy="46.8" r="1.3" className="fill-white" />
         </g>
@@ -89,11 +105,13 @@ export function Folio({
         <path d="M27 41.5 35 38.5M57 41.5 49 38.5" className={`fill-none ${inkStroke}`} strokeWidth="2.4" strokeLinecap="round" />
       )}
       {mood === "wow" ? (
-        <ellipse cx="42" cy="63" rx="3.2" ry="3.8" className={ink} />
+        <ellipse cx="42" cy="63" rx="3.2" ry="3.8" className={`${ink} ${LIVELY} group-hover/folio:scale-125`} />
+      ) : mood === "calm" ? (
+        <path d="M37 62H47" className={`fill-none ${inkStroke} ${LIVELY} group-hover/folio:scale-x-125`} strokeWidth="3" strokeLinecap="round" />
       ) : (
         <path
           d={mood === "happy" ? "M36 60Q42 66 48 60" : "M36 65Q42 59 48 65"}
-          className={`fill-none ${inkStroke}`}
+          className={`fill-none ${inkStroke} ${LIVELY} group-hover/folio:scale-125`}
           strokeWidth="3"
           strokeLinecap="round"
         />

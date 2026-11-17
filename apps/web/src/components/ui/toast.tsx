@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 
+// 整块实色填充 (品牌紫 / 红) + on-fill 字: 白底的提示在页面角落很容易被忽略
 const TONES = {
   info: "bg-brand",
   danger: "bg-danger",
@@ -43,11 +44,16 @@ export function Toast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm animate-rise items-start gap-3 rounded-2xl border border-line bg-surface py-3 pr-2 pl-4 text-sm text-ink shadow-composer-focus md:inset-x-auto md:right-6 md:bottom-6"
+      className={`fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm animate-rise items-start gap-3 rounded-2xl py-3 pr-2 pl-4 text-sm text-on-fill shadow-composer-focus md:inset-x-auto md:right-6 md:bottom-6 ${TONES[tone]}`}
     >
-      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${TONES[tone]}`} />
       <p className="min-w-0 flex-1 leading-relaxed">{message}</p>
-      <IconButton label="Dismiss" onClick={() => setVisible(false)} size="sm" tip={false} className="-my-1">
+      <IconButton
+        label="Dismiss"
+        onClick={() => setVisible(false)}
+        size="sm"
+        tip={false}
+        className="-my-1 text-on-fill/75 hover:bg-on-fill/15 hover:text-on-fill"
+      >
         <CloseIcon className="size-3.5" />
       </IconButton>
     </div>

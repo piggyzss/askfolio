@@ -19,8 +19,8 @@ type FileType = {
 
 const FILE_TYPES: Record<string, FileType> = {
   "text/markdown": { label: "Markdown", ext: "MD", color: "lilac", tile: "bg-art-lilac/15" },
-  "text/plain": { label: "Plain text", ext: "TXT", color: "sky", tile: "bg-art-sky/20" },
-  "application/pdf": { label: "PDF", ext: "PDF", color: "peach", tile: "bg-art-peach/20" },
+  "text/plain": { label: "Plain text", ext: "TXT", color: "peach", tile: "bg-art-peach/20" },
+  "application/pdf": { label: "PDF", ext: "PDF", color: "sky", tile: "bg-art-sky/20" },
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
     label: "Word",
     ext: "DOCX",

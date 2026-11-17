@@ -5,14 +5,16 @@
  * 只有需要浏览器能力的部分才拆成客户端组件: 提问框, 上传表单, 自动刷新, 主人的操作按钮.
  *
  * 主人和访客看到的不一样: 这里只取数, 再选一种布局 -
- *   主人   左右两栏的工作区: 文档 + 问答 (features/knowledge-base/kb-workspace.tsx)
+ *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/learning-loop.md);
+ *          打开哪个标签见 lib/kb-tab.ts (?tab= → 上次停在的标签 → 空知识库 Documents, 否则 Ask);
+ *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/kb-workspace.tsx)
  *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/read-only-documents.tsx)
  * 这只是界面; 权限由后端保证 (访客调用这些接口一样是 404).
  *
  * 数据流:
  *   选文件 → 上传 → Server Action → FastAPI 存下来并入队 → 返回 pending
  *   → revalidatePath 让列表出现这条 pending 文档
- *   → AutoRefresh 每 2 秒 router.refresh(), 直到没有 pending/processing
+ *   → AutoRefresh 每 2 秒问一次文档状态的指纹, 变了才 router.refresh(), 直到没有 pending/processing
  *   → 后台 worker 处理完, 下一次刷新看到 ready
  *
  * 查看文档不离开这一页: 地址带上 ?doc=<id> 时在右侧抽屉里打开 (features/documents/document-drawer.tsx).
@@ -24,7 +26,6 @@ import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { VisibilityBadge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { Tour } from "@/components/ui/tour";
 import { getKnowledgeBase, getLlmSettings, listDocuments } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { isOwner } from "@/lib/auth/session";
@@ -35,24 +36,28 @@ import { quotaSummary } from "@/features/ask/quota";
 import { AutoRefresh } from "@/features/documents/auto-refresh";
 import { DocumentDetail, DocumentDetailSkeleton, DocumentMeta } from "@/features/documents/document-detail";
 import { DocumentDrawer } from "@/features/documents/document-drawer";
-import { DocumentsButton, DocumentsPanel } from "@/features/documents/documents-panel";
+import { DocumentsPanel } from "@/features/documents/documents-panel";
 import { ReadOnlyDocuments } from "@/features/documents/read-only-documents";
 import { DocumentStats } from "@/features/documents/document-stats";
-import { summarizeDocuments } from "@/features/documents/summary";
-import { KbWorkspace, SidebarToggle } from "@/features/knowledge-base/kb-workspace";
-import { SIDEBAR_COOKIE } from "@/lib/sidebar-cookie";
+import { statusKey, summarizeDocuments } from "@/features/documents/summary";
+import { KbWorkspace } from "@/features/knowledge-base/kb-workspace";
+import { LearnComingSoon } from "@/features/learn/coming-soon";
+import { LearnPanel } from "@/features/learn/learn-panel";
+import { LEARN_ENABLED } from "@/lib/features";
+import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";
 import { KnowledgeBaseActions } from "@/features/knowledge-base/owner-actions";
 
 type Props = {
   params: Promise<{ id: string }>;
   // doc: 打开哪个文档; from / to: 从回答的引用点过来时, 原文里要高亮的字符区间
-  searchParams: Promise<{ doc?: string; from?: string; to?: string }>;
+  // tab: 打开哪个标签 (分享的链接带着它). ?ask= / ?quiz= 由 Ask / Learn 自己在浏览器里读 (换标签不回服务器)
+  searchParams: Promise<{ doc?: string; from?: string; to?: string; tab?: string }>;
 };
 
 export default async function KnowledgeBasePage({ params, searchParams }: Props) {
   // Next.js 15 起 params 是 Promise, 要 await
   const { id } = await params;
-  const { doc: docId, from, to } = await searchParams;
+  const { doc: docId, from, to, tab: tabParam } = await searchParams;
   const highlight = from && to ? { from: Number(from), to: Number(to) } : undefined;
   const [kb, docs, llm] = await loadPage(
     Promise.all([
@@ -69,12 +74,13 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
   // 要打开的文档直接从列表里找: 不用再请求一次; 找不到 (已删除, 别的知识库的 id) 就当没打开
   const openDoc = docs.items.find((d) => d.id === docId);
   const documents = { kbId: id, documents: docs.items, summary, activeId: docId };
-  // 文档侧栏上次是不是收起的 (宽屏才有侧栏): 服务端就按它渲染, 打开页面不闪
-  const sidebarCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
+  // 上次停在哪个标签 (cookie 只属于这个知识库的路径): 服务端就按它渲染, 打开页面不闪
+  const tab = resolveKbTab(tabParam, (await cookies()).get(KB_TAB_COOKIE)?.value, empty);
 
   return (
-    // 新知识库 (主人, 还没有文档) 的分步引导: 上传 → 后台索引 → 提问. 叉掉或走完一遍后不再出现
-    <Tour id="new-kb" total={3} enabled={owner && empty} skipFirstWhenDisabled>
+    // 新知识库没有分步引导: 每个标签的空状态自己说明下一步 (Documents 的拖放区, Ask / Learn 的 "Upload a file"),
+    // Documents 标签旁的小点和状态胶囊的悬停说明告诉你 "在后台处理"
+    <>
       <BackLink href={routes.home}>Back</BackLink>
 
       {/* 工作区用紧凑的页面头部: 省下高度, 下面两块面板 (上传, 提问框) 第一屏就能完整看到 */}
@@ -86,7 +92,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           actions={owner && <KnowledgeBaseActions kb={kb} />}
           description={kb.description}
           // 知识库的概况都在这一行: 可见性, 文档统计, 创建时间. 和前面的描述同一种字体, 字号 (13px 灰色),
-          // 只有文档数, 块数大一点 (MetaFigure), 颜色不变; 日期不强调. 文档数原来在侧栏标题旁的数字徽标里, 挪到这里
+          // 只有文档数, 块数大一点 (MetaFigure), 颜色不变; 日期不强调
           meta={
             <>
               <VisibilityBadge visibility={kb.visibility} />
@@ -108,28 +114,21 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
 
       {/* 文档抽屉开着时不轮询: 每次刷新都会在服务端重新取一遍抽屉里的原文 (几十 KB), 而它不会变.
           关上抽屉就接着轮询; 抽屉开着的这段时间, 列表和提问框的状态停在打开时那一刻 */}
-      <AutoRefresh active={summary.inFlight && !openDoc} />
+      <AutoRefresh kbId={id} statusKey={statusKey(docs.items)} active={summary.inFlight && !openDoc} />
 
       {owner ? (
+        // 和设置页一样: 标签在上面, 下面一块白色卡片放标签的内容. 三块都在这里渲染好, 换标签只在浏览器里换显示 (见 KbWorkspace)
         <KbWorkspace
-          empty={empty}
+          kbId={id}
+          initialTab={tab}
           indexing={summary.inFlight}
-          initialCollapsed={sidebarCollapsed}
-          documents={<DocumentsPanel {...documents} />}
-          ask={
-            <AskPanel
-              kbId={id}
-              kbName={kb.name}
-              documents={summary}
-              // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
-              quota={llm ? quotaSummary(llm) : undefined}
-              className="lg:min-h-[max(32rem,calc(100dvh_-_16rem))]"
-              // Ask 左边: 宽屏的文档侧栏开关 (收起 / 展开都是它, 位置不变)
-              headerLeading={<SidebarToggle />}
-              // 标题栏 History 旁边的 Documents 入口: 只在窄屏 (点开是抽屉)
-              headerExtra={!empty && <DocumentsButton {...documents} />}
-            />
-          }
+          panels={{
+            documents: <DocumentsPanel {...documents} />,
+            // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
+            ask: <AskPanel kbId={id} kbName={kb.name} documents={summary} quota={llm ? quotaSummary(llm) : undefined} />,
+            // Learn 还是假数据: 线上先显示 "即将推出", 本地开发照常 (lib/features.ts)
+            learn: LEARN_ENABLED ? <LearnPanel kbId={id} documents={summary} /> : <LearnComingSoon />,
+          }}
         />
       ) : (
         <ReadOnlyDocuments {...documents} />
@@ -153,6 +152,6 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
             : null
         }
       />
-    </Tour>
+    </>
   );
 }

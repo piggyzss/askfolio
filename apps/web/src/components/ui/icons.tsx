@@ -63,13 +63,6 @@ export const FileIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M14 3v5h5M9 13h6M9 17h4" />
   </svg>
 );
-// 侧栏开关: 一个窗口, 左边一条竖线隔出侧栏 (ChatGPT, Claude 等侧栏开关的通用图形)
-export const SidebarIcon = ({ className = "size-4" }: IconProps) => (
-  <svg className={className} {...base} strokeWidth={1.75}>
-    <rect x="3" y="3.5" width="18" height="17" rx="3.5" />
-    <path d="M9.5 3.5v17" />
-  </svg>
-);
 export const HistoryIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={1.75}>
     <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
@@ -79,6 +72,23 @@ export const HistoryIcon = ({ className = "size-4" }: IconProps) => (
 export const BookIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={1.75}>
     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+  </svg>
+);
+// Learn 的题型: 闪电 = Quick check, 两张叠着的卡 = Flashcards (Explain it 用 EditIcon)
+export const BoltIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M13 3 5 14h6l-1 7 8-11h-6z" />
+  </svg>
+);
+export const PlayIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+  </svg>
+);
+export const CardsIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <rect x="7" y="7" width="13" height="13" rx="2.5" />
+    <path d="M16 7V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1" />
   </svg>
 );
 export const UploadIcon = ({ className = "size-4" }: IconProps) => (
@@ -125,6 +135,11 @@ export const CheckIcon = ({ className = "size-4" }: IconProps) => (
 export const ChevronLeftIcon = ({ className = "size-3.5" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={2}>
     <path d="M15 18l-6-6 6-6" />
+  </svg>
+);
+export const ChevronRightIcon = ({ className = "size-3.5" }: IconProps) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <path d="M9 18l6-6-6-6" />
   </svg>
 );
 export const ArrowUpIcon = ({ className = "size-4" }: IconProps) => (

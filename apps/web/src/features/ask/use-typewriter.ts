@@ -22,7 +22,8 @@
 import { useEffect, useRef, useState } from "react";
 import { playbackSpeed } from "./playback";
 
-export function useTypewriter(target: string, done: boolean): string {
+/** instant: 直接显示全文, 不播动画 (面板被隐藏时: 没人看, 不白白每帧刷新) */
+export function useTypewriter(target: string, done: boolean, instant = false): string {
   const [shown, setShown] = useState(target);
   // 播放状态放在 ref 里: 每帧都要读写, 放 state 会每帧多渲染一次
   const play = useRef({ pos: target.length, text: target, firstAt: 0, raf: 0, last: 0 });
@@ -63,7 +64,7 @@ export function useTypewriter(target: string, done: boolean): string {
     const p = play.current;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // 新的一问 (回答清空或换了内容): 直接对齐, 重新开始计时
-    if (reduced || !target.startsWith(p.text)) {
+    if (reduced || instant || !target.startsWith(p.text)) {
       p.pos = target.length;
       p.text = target;
       p.firstAt = 0;
@@ -76,7 +77,7 @@ export function useTypewriter(target: string, done: boolean): string {
       p.last = performance.now();
       p.raf = requestAnimationFrame(tick.current);
     }
-  }, [target, done]);
+  }, [target, done, instant]);
 
   // 卸载时停掉循环
   useEffect(() => () => cancelAnimationFrame(play.current.raf), []);

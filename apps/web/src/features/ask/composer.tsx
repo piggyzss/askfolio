@@ -6,6 +6,7 @@
  */
 
 import { useLayoutEffect } from "react";
+import { useTabActive } from "@/components/layout/kb-nav";
 import { IconButton } from "@/components/ui/icon-button";
 import { ArrowUpIcon } from "@/components/ui/icons";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -37,14 +38,14 @@ export function Composer({
   /** 输入框: 外面点了建议问题后要聚焦它 */
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-  // 输入框随内容长高: 先清掉高度, 再按内容的实际高度设回去; 超过 CSS 的 max-h 后改为内部滚动.
+  // 输入框随内容长高: 先清掉高度, 再按内容的实际高度设回去; 超过 CSS 的 max-h 后改为内部滚动, 低于 min-h 时按 min-h.
   // 用 useLayoutEffect 而不是 useEffect: 在浏览器绘制之前改好高度, 不会闪一下
+  // Ask 不是当前标签时整块是隐藏的 (切标签不丢状态, 见 kb-workspace.tsx): 隐藏时量不出高度 (是 0), 会把输入框压成一条缝.
+  // 所以隐藏时不量, 重新显示时 (active 变回 true) 再量一次
+  const active = useTabActive();
   useLayoutEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, inputRef]);
+    if (active) resizeToContent(inputRef.current);
+  }, [value, inputRef, active]);
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     // Enter 发送, Shift+Enter 换行.
@@ -80,7 +81,8 @@ export function Composer({
         maxLength={2000}
         aria-label="Question"
         // disabled:cursor-not-allowed: 禁用的输入框浏览器默认是箭头, 不会继承外框的光标
-        className="block max-h-52 w-full resize-none bg-transparent px-5 pt-4 text-base leading-relaxed text-ink outline-none placeholder:text-graphite/60 disabled:cursor-not-allowed"
+        // min-h-[4.25rem]: 至少两行高, 空着的时候也像一个能写东西的框, 不是一条线
+        className="block max-h-52 min-h-[4.25rem] w-full resize-none bg-transparent px-5 pt-4 text-base leading-relaxed text-ink outline-none placeholder:text-graphite/60 disabled:cursor-not-allowed"
       />
       <div className="flex items-center justify-between gap-3 py-2.5 pr-2.5 pl-5">
         {/* 左下角: 快捷键提示 (手机上没有键盘, 隐藏) + ⓘ: 这次提问用谁的模型, 免费额度还剩多少 */}
@@ -111,4 +113,11 @@ export function Composer({
       </div>
     </form>
   );
+}
+
+/** 按内容设输入框的高度 */
+function resizeToContent(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
 }

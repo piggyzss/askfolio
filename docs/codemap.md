@@ -135,7 +135,7 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `apps/web/src/features/documents/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
 | `apps/web/src/features/documents/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
-| `apps/web/src/lib/sidebar-cookie.ts` | 知识库页文档侧栏收起状态的 cookie 名：页面读、`kb-workspace.tsx` 写、空知识库传第一个文件时上传的 Server Action 设成展开 |
+| `apps/web/src/lib/kb-tab.ts` | 知识库页的三个标签（documents / ask / learn）和「上次停在哪个标签」：打开哪个（`?tab=` → cookie → 空知识库 Documents，否则 Ask）；cookie 的 path 是知识库自己的地址，每个知识库各一份 |
 | `apps/web/src/lib/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
 | `services/api/Dockerfile`、`railway.json` | 部署出问题时 |
 
@@ -213,20 +213,31 @@ apps/web/src/features/
 │   └── use-ask-stream.ts     ✅ D6  流式请求的状态机；第一个事件 sources 存下来，给角标和来源用；新提问先中断上一次；回答结束后 router.refresh() 更新免费额度
 ├── settings/                 ✅      设置页（三个标签 ?tab=model / answers / parameters）：免费额度、自己的 key 和模型、先用谁；这个月的用量（usage.tsx）；回答语言 / 长度（answer-preferences.tsx）；temperature / 回答长度上限（model-parameters.tsx）；改了就存（auto-save.ts）
 ├── documents/                ✅      列表、上传、删除；之后加新格式（upload-rules.ts）
-│   ├── panel-drop.tsx        ✅      文件拖到整个侧栏都能上传（拖着文件时才盖一层遮罩）
+│   ├── panel-drop.tsx        ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
 │   ├── document-stats.tsx    ✅      页面头部概况里的文档统计（7 documents · 255 chunks；有没就绪的是 2 of 7 ready），数字用 MetaFigure
-│   ├── documents-panel.tsx   ✅      主人工作区的文档：宽屏左栏面板（DocumentsPanel）、窄屏 Documents 入口（DocumentsButton）
+│   ├── documents-panel.tsx   ✅      主人工作区 Documents 标签的内容：搜索框 + Upload file + 一行一个文档的列表（带表头；空知识库是拖放区）
 │   └── read-only-documents.tsx ✅    访客看公开知识库：只读的文档列表
 ├── knowledge-base/           ✅      卡片、表单、设置 / 删除
-│   ├── use-sidebar-state.ts  ✅      侧栏收起状态：收起 / 展开、cookie、动画期间标记、⌘B 快捷键、跟随服务端改成展开
-│   └── kb-workspace.tsx      ✅      主人的工作区：一整块白色卡片，左边可收起的文档侧栏（开关 SidebarToggle 固定在问答标题 Ask 左边；收起后侧栏整个消失；「推开」动画）+ 右边问答；文档 / 问答由页面作为插槽传入（feature 之间不互相导入）
+│   ├── kb-tabs.tsx           ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
+│   └── kb-workspace.tsx      ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
+├── learn/                    🚧 D9  学习链路的 Learn 标签，现在是假数据（mock.ts），见 docs/ideas/learning-loop.md
+│   ├── learn-panel.tsx       🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；题型设置
+│   ├── home.tsx              🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落的题型设置
+│   ├── doc-view.tsx          🚧      「学到哪了」：进度 + Next up + 按文档顺序编号的章节目录（带搜索）；悬停一行，编号变成开练的小三角
+│   ├── section-drawer.tsx    🚧      章节抽屉「掌握得怎样」：状态的依据、原文（原地展开整节）、答过的题、上一节 / 下一节；只看，手机上底部才有 Practice
+│   ├── round.tsx             🚧      一次一道题；题型由系统按掌握程度选（标 auto），一轮里随时能换；快速检查 / 用自己的话讲（追问一次）/ 闪卡
+│   ├── type-picker.tsx       🚧      一轮里的题型选择：平时收成一行（是哪种 · auto · 为什么 · Change），点开原地展开三张选项卡片
+│   ├── choice-step.tsx / explain-step.tsx / card-step.tsx  🚧  三种题型各一个文件；共用的题目块、讲解、底部按钮在 step-parts.tsx
+│   ├── summary.tsx           🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done
+│   ├── parts.tsx             🚧      文档图块、软状态（四档）、细进度条、带角标的讲解、原文引用
+│   ├── model.ts              🚧      数据形状和规则（纯函数，有单元测试 model.test.ts）：软状态、Next up、自动选题型、没做完的一轮、进度一句话
+│   └── mock.ts               🚧      假数据：文档 → 章节、题库、答过的题（接上 LangGraph 后只换这个文件）
 │   ├── document-drawer.tsx   ✅      在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
 │   ├── viewers/              ✅ D8  抽屉正文的查看器：每种格式一个（策略模式），index.ts 是登记表 viewerFor(格式)
 │   │                                markdown（md：Preview / Source）、docx（Original 用 docx-preview 渲染 / Source）、plain（txt）、
 │   │                                pdf（Original 浏览器自带阅读器 / Text，引用能查出第几页）；
 │   │                                text-view.tsx 是共用的吸顶栏、视图切换（Preview / Indexed）、带高亮的原文
 │   │                                「Open in new tab」：PDF 直接打开原文件，其他格式打开 app/(viewer)/documents/[docId]（同一套查看器，周围深色，没有站点顶栏）
-│   ├── documents-sheet.tsx   ✅      窄屏的文档入口：Documents 按钮（和 History 同样式）+ 抽屉（宽屏文档在左栏）
 │   ├── document-search.tsx   ✅      窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   ├── retry-document-button.tsx ✅  失败文档的重试图标（提交中转圈）
 │   └── document-detail.tsx   ✅      抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
@@ -276,7 +287,7 @@ src/
 ├── components/        跨功能共享、有 JSX 的组件
 │   ├── ui/               基础组件，和业务无关
 │   ├── markdown/         Markdown 渲染（回答 + 文档预览共用）：markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
-│   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）
+│   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）；kb-nav.tsx：知识库页换标签不回服务器（KbTabLink 跨标签链接，useTabActive 告诉面板自己是否正被看着）
 │   └── auth/             登录弹窗、登录按钮
 └── lib/               没有 JSX 的通用逻辑
     ├── api/              API 客户端、错误、页面取数；api-types / openapi / error-codes 是生成的

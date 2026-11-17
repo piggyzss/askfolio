@@ -36,6 +36,11 @@ test("ask a question and see the streamed answer", async ({ page, request }) => 
   await expect(page.getByText("Use Railway.")).toBeVisible();
   // 两段之间的空行变成了两个段落
   await expect(page.getByText("Then set the key.")).toBeVisible();
+
+  // Ask → Learn: 就这一问开一轮
+  await page.getByRole("link", { name: "Quiz me on this" }).click();
+  await expect(page).toHaveURL(/tab=learn&quiz=How(\+|%20)do(\+|%20)we(\+|%20)deploy/);
+  await expect(page.getByText("From your question")).toBeVisible();
 });
 
 test("history drawer opens and shows the empty state", async ({ page, request }) => {
@@ -49,4 +54,29 @@ test("history drawer opens and shows the empty state", async ({ page, request })
   // 每次打开现取: 新知识库还没有问过
   await expect(page.getByText("Questions you ask will show up here.")).toBeVisible();
   await expect(page.getByText("0 questions")).toBeVisible();
+});
+
+test("switching away while an answer streams keeps it, and the box keeps its height", async ({ page, request }) => {
+  const kbId = await createKnowledgeBase(request, "Switch notes");
+  await uploadDocument(request, kbId, "notes.md", "# Deploy\n\nUse Railway.");
+  // 回答慢慢来: 先给一段, 过一会儿才给完 (切走的时候还在生成)
+  await page.route("**/api/kb/*/ask", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: sse(["Use ", "Railway."]) });
+  });
+  await page.goto(`/kb/${kbId}?tab=ask`);
+  const input = page.getByRole("textbox", { name: "Question" });
+  await expect(input).toBeEnabled({ timeout: 10_000 });
+  await input.fill("How do we deploy?");
+  await input.press("Enter");
+
+  const tabs = page.getByRole("navigation", { name: "Knowledge base sections" });
+  await tabs.getByRole("link", { name: "Learn" }).click();
+  await page.waitForTimeout(1200);
+  await tabs.getByRole("link", { name: "Ask" }).click();
+
+  // 回来时回答完整, 输入框还是正常高度 (隐藏时没被量成 0)
+  await expect(page.getByText("Use Railway.")).toBeVisible();
+  const height = await input.evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeGreaterThan(20);
 });

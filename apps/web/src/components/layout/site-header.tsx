@@ -16,7 +16,7 @@ export async function SiteHeader() {
   const user = await getCurrentUser();
 
   return (
-    // sticky: 页面往下滚时顶栏一直在; z-40 盖住页面里的浮层 (引导气泡是 z-30), 弹窗在浏览器顶层, 不受影响
+    // sticky: 页面往下滚时顶栏一直在; z-40 盖住页面里的浮层 (提示气泡, 吸顶的搜索框都在 z-30 以下), 弹窗在浏览器顶层, 不受影响
     <header className="sticky top-0 z-40 border-b border-line bg-canvas">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-6 md:h-16 md:px-10">
         <Wordmark />
