@@ -213,7 +213,7 @@ async def search_atlas(
     ]
     return [
         Candidate(c["doc_id"], c["seq"], c["parent_seq"], c["text"], c["score"] * 2 - 1)
-        async for c in db[CHILDREN].aggregate(pipeline)
+        async for c in await db[CHILDREN].aggregate(pipeline)
     ]
 
 

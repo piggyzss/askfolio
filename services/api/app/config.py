@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
 
     # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
-    # 前端的说明文字在 apps/web/src/features/documents/upload-rules.ts, 两边一起改
+    # 前端的说明文字在 apps/web/src/features/documents/utils/upload-rules.ts, 两边一起改
     max_upload_bytes: int = 4_000_000
     # 测试里关掉后台 worker, 改为手动调 run_once 推进状态机
     worker_enabled: bool = True
@@ -42,6 +42,17 @@ class Settings(BaseSettings):
     internal_api_key: str | None = None
     # 不设就不上报, 本地和测试里 Sentry 是关的
     sentry_dsn: str | None = None
+
+    # 手机号登录的短信: 阿里云 "号码认证服务 - 短信认证" (个人开发者不用申请签名和模板).
+    #   fake    不发短信, 验证码固定是 000000 (打印在后端日志里). 只在开发环境生效:
+    #           其他环境配 fake = 手机号登录关闭 (接口返回 503), 万能验证码不会被带上线
+    #   aliyun  真的发. 要配下面四项; AccessKey 用只有短信认证权限的 RAM 子账号
+    sms_provider: Literal["fake", "aliyun"] = "fake"
+    aliyun_access_key_id: str | None = None
+    aliyun_access_key_secret: SecretStr | None = None
+    # 控制台 "赠送签名配置" 和 "赠送模板配置" 里的签名名称, 模板编号 (系统赠送的两者必须配套用)
+    aliyun_sms_sign_name: str | None = None
+    aliyun_sms_template_code: str | None = None
 
     # 平台的 LLM (Day 4), 用来回答免费额度内的问题. 服务商从 app/llm/providers.py 的目录里选
     # (anthropic / openai / gemini / deepseek / qwen / openrouter).
@@ -178,6 +189,25 @@ class Settings(BaseSettings):
                 "ASKFOLIO_INTERNAL_API_KEY is required outside development "
                 "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _aliyun_sms_complete(self) -> "Settings":
+        """选了阿里云就要配全: 少一项的话, 启动时报错, 而不是等第一个人收不到验证码."""
+        if self.sms_provider == "aliyun":
+            missing = [
+                name
+                for name in (
+                    "aliyun_access_key_id",
+                    "aliyun_access_key_secret",
+                    "aliyun_sms_sign_name",
+                    "aliyun_sms_template_code",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                names = ", ".join(f"ASKFOLIO_{n.upper()}" for n in missing)
+                raise ValueError(f"ASKFOLIO_SMS_PROVIDER=aliyun needs {names}")
         return self
 
     @model_validator(mode="after")

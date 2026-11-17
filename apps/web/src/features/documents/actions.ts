@@ -17,7 +17,7 @@ import { type ApiError, ErrorCode, errorMessage, isApiError } from "@/lib/api/er
 import { formatBytes } from "@/lib/format";
 import { getT } from "@/lib/i18n-server";
 import type { Dictionary } from "@/locales";
-import { UPLOAD_RULES } from "./upload-rules";
+import { UPLOAD_RULES } from "./utils/upload-rules";
 import { routes } from "@/lib/routes";
 
 // 每个 action 只把 "用户能自己解决" 的错误转成提示留在页面上 (isApiError 列出的错误码).

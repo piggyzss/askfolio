@@ -2,11 +2,27 @@
 export const auth = {
   continueWithGithub: "Continue with GitHub",
   continueWithGoogle: "Continue with Google",
+  or: "or",
+  // 手机号验证码登录 (只支持中国大陆号码)
+  phone: {
+    label: "Phone number",
+    prefix: "+86",
+    placeholder: "Mobile number",
+    getCode: "Get code",
+    resendIn: (seconds: number) => `Resend in ${seconds}s`,
+    codeLabel: "Verification code",
+    codePlaceholder: "6-digit code",
+    submit: "Sign in",
+    sent: "Code sent. It's valid for 5 minutes.",
+    invalidPhone: "Enter an 11-digit mainland China mobile number.",
+    newAccount: "First time with this number? We'll create your account.",
+  },
   login: {
     eyebrow: "Welcome",
     title: "Sign in to Askfolio",
-    description: "Your knowledge bases are *private to your account*. Pick a provider to continue.",
-    privacy: "We only read your name, email and avatar. GitHub and Google accounts are kept separate, even with the same email.",
+    description: "Your knowledge bases are *private to your account*. Choose how to sign in.",
+    privacy:
+      "We keep only what sign-in needs: your phone number, or your name and avatar from GitHub / Google. Never your email. Each sign-in method is a separate account.",
   },
   // Auth.js 失败时带回来的 ?error=<代码>. 只翻译常见的几种, 其余用 failed 兜底
   errors: {

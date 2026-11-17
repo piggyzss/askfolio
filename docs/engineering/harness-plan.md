@@ -41,7 +41,7 @@
   - `guard-bash.mjs`（执行命令前）：拦下 `pnpm build` / `next build` 和整个目录的 `ruff format`；只看真正执行的程序，`echo "pnpm build"`、`grep build` 不会被误拦
   - `check-edited-file.mjs`（改完一个文件）：前端 `.ts/.tsx` 跑 eslint（警告也算），后端 `.py` 跑 `ruff check`（暂时跳过 E501）
   - `stop-check.mjs`（结束一轮前）：前端有改动就跑 `tsc`，不通过不让结束；有防死循环；同一批改动通过过就不再跑
-- 做完的标准：`node .claude/hooks/guard-bash.test.mjs` 13 条全过；故意写一个有未用 import 的文件，hook 当场报错（已验证）
+- 做完的标准：`node .claude/hooks/guard-bash.test.mjs` 全过（Day 10 修了把 `>/dev/null` 当成目录的误判，现在 15 条）；故意写一个有未用 import 的文件，hook 当场报错（已验证）
 - 留下的尾巴：E501 只是跳过了，见下面「以后」
 
 ### H3 · 组件库的 ESLint 规则

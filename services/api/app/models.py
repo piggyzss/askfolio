@@ -6,10 +6,11 @@
 把它们合成一个类, 客户端就能伪造 id / owner_id / created_at.
 """
 
+import re
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from app.errors import ErrorCode
 
@@ -281,6 +282,62 @@ class Page[T](BaseModel):
     def of(cls, items: list[T]) -> "Page[T]":
         """不分页的列表: total 就是条数. 以后真分页时 total 是总条数, 和 items 长度不同."""
         return cls(items=items, total=len(items))
+
+
+# - 登录 (Next.js 服务端在登录那一刻调用, 见 app/routers/auth.py) -
+
+
+def _normalize_phone(value: str) -> str:
+    """规整成 11 位大陆手机号: 去掉空格, 横线, 前面的 +86 / 86. 不是手机号就报错 (→ 422).
+
+    "+86 138-0013-8000" 和 "13800138000" 是同一个号码, 要变成同一个字符串,
+    否则同一个人会因为输入格式不同, 登录成两个账号.
+    """
+    digits = re.sub(r"[\s-]", "", value)
+    digits = re.sub(r"^(\+?86)(?=1\d{10}$)", "", digits)
+    if not re.fullmatch(r"1[3-9]\d{9}", digits):
+        raise ValueError("not a mainland China mobile number")
+    return digits
+
+
+PhoneNumber = Annotated[str, Field(max_length=20), AfterValidator(_normalize_phone)]
+
+
+class OAuthSignIn(BaseModel):
+    """GitHub / Google 登录成功后, 告诉后端 "这个第三方账号登录了", 换回我们的用户 id.
+
+    不传邮箱: 我们不存邮箱 (见 app/repositories/users.py).
+    """
+
+    provider: Literal["github", "google"]
+    provider_account_id: str = Field(min_length=1, max_length=100)
+    name: str | None = Field(default=None, max_length=200)
+    image: str | None = Field(default=None, max_length=1000)
+
+
+class PhoneCodeRequest(BaseModel):
+    phone: PhoneNumber
+    # 发起请求的浏览器 IP (Next.js 从请求头里取了转过来): 按 IP 限制发送次数. 拿不到就不限
+    client_ip: str | None = Field(default=None, max_length=64)
+
+
+class PhoneCodeSent(BaseModel):
+    resend_after: int  # 多少秒后才能再发 (前端倒计时)
+
+
+class PhoneSignIn(BaseModel):
+    phone: PhoneNumber
+    code: str = Field(pattern=r"^\d{4,8}$")
+
+
+class SignedInUser(BaseModel):
+    """登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它."""
+
+    id: str
+    name: str | None
+    image: str | None
+    # 手机号用户没有名字时, 界面显示 "用户 8000" 这种 (尾号); 其他用户是 None
+    phone_last4: str | None = None
 
 
 # - 响应外壳: 所有 JSON 响应 (成功和失败) 都是 {code, message, data, ...} 这一个形状 -

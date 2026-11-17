@@ -54,7 +54,7 @@ export const learn: Dictionary["learn"] = {
     title: "题型",
     description: "练习时怎么安排题型。",
     recommended: " · 推荐",
-    switchHint: "练习中随时可以换题型。",
+    switchHint: "从下一轮开始生效。",
     options: {
       auto: {
         label: "自动",
@@ -108,7 +108,6 @@ export const learn: Dictionary["learn"] = {
       explain: "因为这一节还在学",
       cards: "因为这一节你已经熟悉",
     },
-    yourPick: "这一轮剩下的题都用它",
     yourDefault: "你在学习首页设的默认题型",
     progress: (n, total) => `第 ${n} 题，共 ${total} 题`,
     question: (n) => `第 ${n} 题`,
@@ -119,9 +118,6 @@ export const learn: Dictionary["learn"] = {
   },
   typePicker: {
     auto: "自动",
-    done: "完成",
-    change: "更换",
-    label: "题型",
   },
   choice: {
     choices: "选项",

@@ -9,13 +9,20 @@
 
 import { auth } from "./config";
 
-type CurrentUser = { id: string; name: string | null; email: string | null; image: string | null };
+// phoneLast4: 只有手机号用户有 (没有名字时界面显示 "用户 8000")
+type CurrentUser = { id: string; name: string | null; email: string | null; image: string | null; phoneLast4: string | null };
 
 /** 当前登录用户; 没登录返回 null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const user = (await auth())?.user;
   if (!user?.id) return null;
-  return { id: user.id, name: user.name ?? null, email: user.email ?? null, image: user.image ?? null };
+  return {
+    id: user.id,
+    name: user.name ?? null,
+    email: user.email ?? null,
+    image: user.image ?? null,
+    phoneLast4: user.phoneLast4 ?? null,
+  };
 }
 
 /** 当前登录用户的 id; 没登录返回 null. */

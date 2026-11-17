@@ -139,16 +139,19 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 7 | 评估 | — | 标注评测集 + Recall@K / 引用准确性 评估脚本 ✅ |
 | 8 | B 的质量 | 4、6 | Reranking + 切分策略对比矩阵，**用数据选型** ✅ |
 | 9 | 新功能 | 3 | 学习链路的界面：知识库页三个标签 Documents › Ask › Learn，Learn 先用假数据（设计见 [`ideas/learning-loop.md`](ideas/learning-loop.md)） ✅ |
-| 10–13 | 新功能 | 3、6 | LangGraph 逐步实现：线性图 → interrupt + MongoDB checkpointer → 追问循环 → 题型节点可替换 → 主题提取 |
-| 14 | 新功能 | 3 | 学习链路接上界面：接口 + SSE，标签之间的连接 |
-| 15 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph） |
-| 16 | 验收 | — | 整体复盘与讲解演练 |
+| 10 | 新功能 | 3、6 | LangGraph 线性图（设计见 [`ideas/learn-graph.md`](ideas/learn-graph.md)） ✅ |
+| 11 | 支撑设施 | 2、5 | 驱动换成 PyMongo 异步客户端；`users` / `accounts` 集合；手机号验证码登录（阿里云短信认证） ✅ |
+| 12–14 | 新功能 | 3、6 | LangGraph 接着做：interrupt + MongoDB checkpointer → 追问循环 → 题型节点可替换 → 切节 |
+| 15 | 新功能 | 3 | 学习链路接上界面：接口 + SSE，标签之间的连接 |
+| 16 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph） |
+| 17 | 验收 | — | 整体复盘与讲解演练 |
 
 这张表是项目的实际计划（`PLAN.md` 里最初的 28 天周期表已废弃）。
 最初是 10 天；2026-11-14 在 Day 8 和工程化之间插入了两天 LangGraph（原 Day 9、10 顺延为 Day 11、12）；
 2026-11-15 定下学习链路的产品形态后，LangGraph 部分拉长成 Day 9–14（先界面，再一步一步做 LangGraph，方便学清楚），工程化和验收顺延为 Day 15、16：
 先把 RAG 收尾（Day 8 可能改切分，测试要引用块的位置，切分先定下来才不返工），
 工程化放在后面，故障演练、成本统计和 CI 能一起覆盖 LangGraph。
+2026-11-17 在 Day 10 之后插入一天「用户表 + 手机号登录」（作者决定先做），LangGraph 的后几步和之后的天数都顺延一天。
 
 **Day 1 做的是这两条链路的最简退化版**：
 链路 A 退化成「建一个空知识库」（没有文档、没有切分、没有嵌入），

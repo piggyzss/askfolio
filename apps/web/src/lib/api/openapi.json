@@ -1143,7 +1143,7 @@
           "documents"
         ],
         "summary": "Get Document File",
-        "description": "原始文件 (PDF 查看器用), 不是 JSON 信封. 权限和查看文本一样.\n\n类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;\nnosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.\nPDF 用 inline (在页面里打开), 其他格式一律当附件下载.",
+        "description": "原始文件 (PDF, Word 的原件视图用), 不是 JSON 信封. 权限和查看文本一样.\n\n类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;\nnosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.\nPDF 用 inline (浏览器自带的阅读器在页面里打开); 其他格式一律是附件 -\nWord 的原件视图是前端 fetch 下来自己渲染的, 不受这个头影响.",
         "operationId": "get_document_file_documents__doc_id__file_get",
         "parameters": [
           {
@@ -2200,6 +2200,283 @@
         }
       }
     },
+    "/auth/oauth": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign In Oauth",
+        "operationId": "sign_in_oauth_auth_oauth_post",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_SignedInUser_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/phone/code": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Send Phone Code",
+        "operationId": "send_phone_code_auth_phone_code_post",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_PhoneCodeSent_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "不是大陆手机号, 或短信服务说这个号码收不了",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "发得太频繁 (details.retry_after 秒后再试)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "手机号登录没开, 或短信服务暂时不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/phone/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign In Phone",
+        "operationId": "sign_in_phone_auth_phone_verify_post",
+        "parameters": [
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneSignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_SignedInUser_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "验证码不对或过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "核对次数太多",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "手机号登录没开, 或短信服务暂时不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -3059,6 +3336,55 @@
         ],
         "title": "LlmSettings"
       },
+      "OAuthSignIn": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github",
+              "google"
+            ],
+            "title": "Provider"
+          },
+          "provider_account_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Provider Account Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_account_id"
+        ],
+        "title": "OAuthSignIn",
+        "description": "GitHub / Google 登录成功后, 告诉后端 \"这个第三方账号登录了\", 换回我们的用户 id.\n\n不传邮箱: 我们不存邮箱 (见 app/repositories/users.py)."
+      },
       "Page_AskHistoryItem_": {
         "properties": {
           "items": {
@@ -3178,6 +3504,65 @@
           "children"
         ],
         "title": "ParentChunkSpan"
+      },
+      "PhoneCodeRequest": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone"
+          },
+          "client_ip": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Ip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "PhoneCodeRequest"
+      },
+      "PhoneCodeSent": {
+        "properties": {
+          "resend_after": {
+            "type": "integer",
+            "title": "Resend After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resend_after"
+        ],
+        "title": "PhoneCodeSent"
+      },
+      "PhoneSignIn": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{4,8}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone",
+          "code"
+        ],
+        "title": "PhoneSignIn"
       },
       "Resp_DocumentContent_": {
         "properties": {
@@ -3363,6 +3748,52 @@
         ],
         "title": "Resp[Page[ParentChunkSpan]]"
       },
+      "Resp_PhoneCodeSent_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PhoneCodeSent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[PhoneCodeSent]"
+      },
+      "Resp_SignedInUser_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SignedInUser"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[SignedInUser]"
+      },
       "Resp_UsageSummary_": {
         "properties": {
           "code": {
@@ -3385,6 +3816,55 @@
           "data"
         ],
         "title": "Resp[UsageSummary]"
+      },
+      "SignedInUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "image"
+        ],
+        "title": "SignedInUser",
+        "description": "登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它."
       },
       "UsageBySource": {
         "properties": {
@@ -3453,7 +3933,11 @@
           4290301,
           4220301,
           5030401,
-          4220401
+          4220401,
+          4010501,
+          4290501,
+          4220501,
+          5030501
         ],
         "title": "ErrorCode",
         "type": "integer"

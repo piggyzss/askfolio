@@ -42,5 +42,15 @@ export const errors = {
     userLlmRejected: "Your model provider rejected the request. Check your API key, balance and model name in Settings.",
     credentialsNotConfigured: "Saving API keys isn't set up on this server yet.",
     apiKeyRequired: "Enter an API key for this provider.",
+    phoneCodeInvalid: "That code is wrong or has expired. Check the latest text message, or get a new code.",
+    phoneCodeTooFrequent: "Too many tries. Please wait a bit and try again.",
+    phoneCodeTooFrequentIn: (seconds: number) =>
+      seconds < 60
+        ? `Too many tries. Try again in ${seconds} seconds.`
+        : seconds < 3600
+          ? `Too many tries. Try again in ${Math.ceil(seconds / 60)} minutes.`
+          : `Too many tries. Try again in ${Math.ceil(seconds / 3600)} hours.`,
+    phoneNumberRejected: "This number can't receive verification codes. Try another one.",
+    phoneSignInUnavailable: "Phone sign-in isn't available right now. Try again later, or continue with GitHub or Google.",
   },
 };

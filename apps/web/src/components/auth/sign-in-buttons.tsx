@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * GitHub / Google 两个登录按钮. 登录页和 "创建知识库时弹出的登录弹窗" 共用.
+ * GitHub / Google 两个登录按钮 (放在 SignInOptions 里, 手机号登录的下面).
  * 客户端组件只是为了用 useT() 取按钮文案; 服务端组件里照样能直接渲染.
  * 按钮仍是 form + Server Action: JS 加载前 (服务端渲染出的 HTML) 就能提交.
  */

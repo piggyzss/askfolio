@@ -1,15 +1,15 @@
 /**
  * 登录页 (直接访问需要登录的页面时会被带到这里; 首页的入口在右上角和创建弹窗里).
- * 两个按钮各是一个 form + Server Action: 点击后在服务端调 signIn,
- * Auth.js 把浏览器重定向到 GitHub / Google 的授权页, 授权完回到 /api/auth/callback/<provider>,
- * 签发会话 cookie, 再跳回 callbackUrl (用户原本想去的页面).
- *
- * 整个过程不需要客户端 JS: 没有 "use client", 按钮在 JS 加载前就能用.
+ * 两种登录 (见 components/auth/sign-in-options.tsx):
+ *   - 手机号验证码: 发码和登录都是 Server Action, 成功后跳回 callbackUrl
+ *   - GitHub / Google: 每个按钮是一个 form + Server Action, 点击后在服务端调 signIn,
+ *     Auth.js 把浏览器重定向到授权页, 授权完回到 /api/auth/callback/<provider>,
+ *     签发会话 cookie, 再跳回 callbackUrl (用户原本想去的页面). 这两个按钮在 JS 加载前就能用
  */
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SignInButtons } from "@/components/auth/sign-in-buttons";
+import { SignInOptions } from "@/components/auth/sign-in-options";
 import { SignInArt } from "@/components/illustrations/scenes";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
@@ -43,7 +43,7 @@ export default async function LoginPage({ searchParams }: Props) {
       />
 
       <div className="mt-8">
-        <SignInButtons redirectTo={redirectTo} />
+        <SignInOptions redirectTo={redirectTo} />
       </div>
 
       {error && (

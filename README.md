@@ -103,5 +103,5 @@ cd apps/web && pnpm typecheck
        → FastAPI 路由 (app/routers/knowledge_bases.py)
        → 依赖注入解析当前用户 (app/deps.py)
        → repository (app/repositories/knowledge_bases.py)
-       → Motor → MongoDB
+       → PyMongo 异步客户端 → MongoDB
 ```

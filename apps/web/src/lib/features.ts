@@ -7,3 +7,10 @@
 
 /** Learn 标签: 现在是假数据的界面 (LangGraph 还没接上). 关掉时标签还在, 内容是 "即将推出" */
 export const LEARN_ENABLED = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_FEATURE_LEARN === "on";
+
+/**
+ * 手机号登录: 线上要先配好阿里云短信认证 (后端的 ASKFOLIO_SMS_PROVIDER=aliyun 等), 再设 NEXT_PUBLIC_FEATURE_PHONE=on.
+ * 不开时登录页只有 GitHub / Google. 后端没配短信时接口本来也会返回 "暂时不可用", 这个开关只是不让用户看到一个用不了的表单
+ */
+export const PHONE_SIGN_IN_ENABLED =
+  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_FEATURE_PHONE === "on";

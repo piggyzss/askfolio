@@ -14,7 +14,7 @@
 |---|---|
 | 前端 | Next.js 15（App Router，Server Components / Server Actions），Auth.js 登录（GitHub / Google） |
 | 后端 | FastAPI（Python 3.12，全异步），Pydantic 校验，mypy strict |
-| 数据库 | MongoDB（Motor 异步驱动），任务队列也用 MongoDB 自己实现 |
+| 数据库 | MongoDB（PyMongo 自带的异步客户端），任务队列也用 MongoDB 自己实现 |
 | LLM | 自己封装的网关：Claude 原生协议 + OpenAI 兼容协议，覆盖 6 家服务商 |
 | 部署 | 前端 Vercel，后端 Docker on Railway，数据库 MongoDB Atlas，Sentry 监控 |
 | 测试 | pytest（真实 MongoDB，139 个用例），Playwright e2e（10 个用例） |

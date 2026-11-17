@@ -30,8 +30,8 @@ from app.config import get_settings
 from app.deps import require_internal_key
 from app.errors import DomainError, ErrorCode
 from app.models import ErrorResponse, error_response_doc
-from app.repositories import ensure_all_indexes
-from app.routers import ask, documents, knowledge_bases, settings
+from app.repositories import ensure_all_indexes, users
+from app.routers import ask, auth, documents, knowledge_bases, settings
 from app.services import worker
 
 
@@ -52,6 +52,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     db = database.get_db()
     # 创建索引
     await ensure_all_indexes(db)
+    # 用户设置并进 users 集合 (接手机号登录时): 旧集合还在就搬过来, 搬完删掉; 之后每次启动什么都不做
+    await users.migrate_user_settings(db)
     # 检索上线 (Day 6) 之前的旧文档补向量是一次性迁移, 不在这里做: scripts/backfill_embeddings.py
 
     # asyncio: Python 版的事件循环
@@ -159,6 +161,7 @@ for router in (
     documents.documents,
     ask.router,
     settings.router,
+    auth.router,
 ):
     internal.include_router(router)
 app.include_router(internal)

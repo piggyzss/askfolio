@@ -11,7 +11,7 @@ import type { KbTab } from "./kb-tab";
 
 export const routes = {
   home: "/",
-  /** 登录后回到首页并自动打开新建弹窗 (见 features/knowledge-base/new-knowledge-base.tsx) */
+  /** 登录后回到首页并自动打开新建弹窗 (见 features/knowledge-base/components/new-knowledge-base.tsx) */
   homeWithCreate: "/?create=1",
   /** 登录页; 传 callbackUrl 时登录完回到那里 */
   login: (callbackUrl?: string) => (callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login"),

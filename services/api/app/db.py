@@ -1,22 +1,28 @@
 """数据库连接的生命周期管理.
 
 关键点: 连接池在应用启动时建一次, 不是每个请求建一次.
-Motor 的 AsyncIOMotorClient 本身就是带连接池的, 全局共享一个实例即可.
+AsyncMongoClient 本身就是带连接池的, 全局共享一个实例即可.
+
+驱动是 PyMongo 自带的异步客户端 (pymongo.AsyncMongoClient). 以前用 Motor,
+MongoDB 官方已弃用 Motor、推荐换成它; 学习链路的存档器 (LangGraph checkpointer) 也用它,
+两边共用这一个客户端, 只开一个连接池 (Day 11 迁移).
+和 Motor 用法几乎一样, 一处不同: aggregate() 要先 await 才拿到游标.
 """
 
 from typing import Any
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 
-# Motor 的类型是泛型的: 一个集合里装的是什么形状的文档.
+# 客户端和数据库的类型是泛型的: 一个集合里装的是什么形状的文档.
 # Mongo 文档本质是 dict[str, Any], 所以这里收口成两个别名,
-# 全项目统一用它们, 不要到处写裸的 AsyncIOMotorDatabase.
+# 全项目统一用它们, 不要到处写裸的 AsyncDatabase.
 MongoDoc = dict[str, Any]
-Database = AsyncIOMotorDatabase[MongoDoc]
+Database = AsyncDatabase[MongoDoc]
 
-_client: AsyncIOMotorClient[MongoDoc] | None = None
+_client: AsyncMongoClient[MongoDoc] | None = None
 _db: Database | None = None
 
 
@@ -24,7 +30,7 @@ async def connect(mongo_url: str, db_name: str) -> None:
     global _client, _db
     # tz_aware=True 很关键: 不加的话, pymongo 读回来的时间是 naive 的 (丢了时区),
     # 前端 new Date("2026-10-21T08:00:00") 会按**本地时区**解析, 白白差 8 小时.
-    _client = AsyncIOMotorClient(mongo_url, tz_aware=True)
+    _client = AsyncMongoClient(mongo_url, tz_aware=True)
     _db = _client[db_name]
     await _client.admin.command("ping")  # 启动即验证, 别等第一个请求才发现连不上
 
@@ -32,7 +38,7 @@ async def connect(mongo_url: str, db_name: str) -> None:
 async def disconnect() -> None:
     global _client, _db
     if _client is not None:
-        _client.close()
+        await _client.close()
     _client, _db = None, None
 
 

@@ -36,6 +36,7 @@
                       parent_chunks / child_chunks（派生数据，删除时硬删）
 
     纯函数   services/api/app/rag/                parser / splitter / composer：不碰数据库、不调模型，可以单独测试
+    编排     services/api/app/learn/              学习一轮的 LangGraph 图：state（状态）/ ports（取原文、出题的接口）/ nodes（节点）/ graph（搭图）
 
  ⑥ 外部依赖 services/api/app/llm/                 LLM 网关：领域层通过它调模型，不直接用 SDK
 ```
@@ -43,7 +44,7 @@
 ### 旅程一：上传文档（链路 A，慢、异步）
 
 ```
-features/documents/upload-form.tsx → documents/actions.ts uploadDocumentAction → lib/api/client.ts uploadDocument()
+features/documents/components/upload-form.tsx → documents/actions.ts uploadDocumentAction → lib/api/client.ts uploadDocument()
   → routers/documents.py（kb_documents：/knowledge-bases/{kb_id}/documents 这一组）
     → services/documents.py upload()
         ├ services/knowledge_bases.py require_owned()   只有主人能传
@@ -65,13 +66,13 @@ services/worker.py run_forever
   → repositories/documents.py        这时才写文档 ready + stats（过期的 worker 改不了文档状态）
   → jobs.mark_succeeded / schedule_retry / mark_failed
                                       ↓
-features/documents/auto-refresh.tsx 每 2 秒 router.refresh() → 页面看到「已就绪」（文档抽屉开着时暂停，免得反复重取原文）
+features/documents/components/auto-refresh.tsx 每 2 秒 router.refresh() → 页面看到「已就绪」（文档抽屉开着时暂停，免得反复重取原文）
 ```
 
 ### 旅程二：提问（链路 B，快、流式）
 
 ```
-features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fetch /api/kb/{id}/ask
+features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fetch /api/kb/{id}/ask
   → app/api/kb/[id]/ask/route.ts      Route Handler，原样转发流，不解析
   → lib/api/client.ts askStream()     parseAs: "stream"，带上 request.signal
   → routers/ask.py                    把事件写成 SSE：delta* → done | error
@@ -118,7 +119,7 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/app/rag/composer.py` | 命中 → 带引用编号的上下文：先按分数挑、再按原文排；Day 6 接上检索 |
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `apps/web/src/lib/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败） |
-| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（会话里的用户 id `github:123`），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向 |
+| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码的 Server Action，`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮） |
 | `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
 | `.claude/skills/askfolio-ui-style/SKILL.md` | 界面规范：颜色 token、字号、圆角、**有哪些基础组件**（改界面前必读） |
 
@@ -132,8 +133,8 @@ features/ask/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fe
 | `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
 | `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
-| `apps/web/src/features/documents/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
-| `apps/web/src/features/documents/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
+| `apps/web/src/features/documents/utils/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
+| `apps/web/src/features/documents/utils/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
 | `apps/web/src/lib/kb-tab.ts` | 知识库页的三个标签（documents / ask / learn）和「上次停在哪个标签」：打开哪个（`?tab=` → cookie → 空知识库 Documents，否则 Ask）；cookie 的 path 是知识库自己的地址，每个知识库各一份 |
 | `apps/web/src/lib/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
@@ -160,11 +161,14 @@ services/api/app/
 │   ├── rerank.py             ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 ├── routers/settings.py       ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
+├── routers/auth.py           ✅ D11 /auth/*：登录那一刻 Next.js 来问「这个账号 / 手机号是哪个用户」（不带 X-User-Id）
+├── sms.py                    ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）
 ├── routers/ask.py            ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
 ├── services/
 │   ├── ask.py                ✅ D6  校验 → 检索 → 选 key → LLM；系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）；先发 sources 再发回答
 │   ├── llm_access.py         ✅      每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
 │   ├── user_settings.py      ✅      保存 key 前先验证；只回传后 4 位
+│   ├── auth.py               ✅ D11 第三方账号 / 手机号 → 用户（找不到就建）；发验证码和核对的次数限制
 │   ├── knowledge_bases.py    ✅      权限入口 + 修改设置 + 级联软删除
 │   ├── indexing.py           ✅ D5  解析 → 切分 → 存块；返回统计，ready 由 worker 写
 │   │                         ✅ D6  + 嵌入子块；写完复查文档还在；backfill_embeddings 给旧文档补向量（scripts/ 手动运行）
@@ -185,7 +189,9 @@ services/api/app/
     ├── soft_delete.py        ✅      软删除的公共部分
     ├── texts.py              ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
     ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除；D8 + search_keyword（BM25，本地和线上同一个实现）
-    ├── user_settings.py      ✅      每个用户一份：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
+    ├── users.py              ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来
+    ├── accounts.py           ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…"，天然唯一）
+    ├── user_settings.py      ✅      用户设置（存在 users 文档里）：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
     ├── quota.py              ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
     ├── llm_usage.py          ✅      用量流水：谁、用谁的 key、哪个模型、多少 token
     └── ask_history.py        ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
@@ -198,49 +204,66 @@ services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ q
 .github/workflows/            🌱 D9  CI：测试 + lint + 评估回归基线
 （D7–8 之后）                 🌿      文档状态从轮询改成 EventSource：快照 + 增量、change streams（设计见 docs/learning/sse.md 第六部分）
 
-apps/web/src/features/
+apps/web/src/features/        每个功能：actions.ts（Server Action）+ components/ + hooks/ + utils/（纯逻辑，测试放旁边）
 ├── ask/                      ✅ D4  问答放在知识库页顶部（没有单独的问答页）
-│   ├── exchange.tsx          ✅      一问一答的样子 (问题气泡 + 回答气泡 + 下面一行说明), 主区域和历史抽屉共用
-│   ├── history-drawer.tsx    ✅      问答历史抽屉：最新的在最上，按天分组，每次打开现取最新一页，「Show earlier questions」往后接更早的
 │   ├── actions.ts            ✅      取历史的 Server Action
-│   ├── use-typewriter.ts     ✅      回答匀速打字：先攒一点再播，按平均来字速度匀速吐，把网络的忽快忽慢抹平
-│   ├── playback.ts           ✅      打字机的播放速度（纯函数，有单元测试）
-│   ├── stream-pace.ts        ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
-│   ├── composer.tsx          ✅      提问框：输入框随内容长高、Enter 发送 / 输入法确认不发送、发送 / 停止键
-│   ├── blockers.tsx          ✅      能不能提问（没有文档 / 还在处理 / 都失败）和对应的文案
-│   ├── use-follow-scroll.ts  ✅      回答生成时整页跟着新字往下滚，用户往上翻了就不打扰
-│   ├── citations.tsx         ✅ D6  回答里的 [n] → 角标；被引用的来源胶囊；点了打开文档抽屉并高亮原文那一段（?doc=&from=&to=）；数引用用 markdown.tsx 的 citedNumbers（和渲染同一条规则，代码里的 [n] 不算）
-│   └── use-ask-stream.ts     ✅ D6  流式请求的状态机；第一个事件 sources 存下来，给角标和来源用；新提问先中断上一次；回答结束后 router.refresh() 更新免费额度
-├── settings/                 ✅      设置页（三个标签 ?tab=model / answers / parameters）：免费额度、自己的 key 和模型、先用谁；这个月的用量（usage.tsx）；回答语言 / 长度（answer-preferences.tsx）；temperature / 回答长度上限（model-parameters.tsx）；改了就存（auto-save.ts）
-├── documents/                ✅      列表、上传、删除；之后加新格式（upload-rules.ts）
-│   ├── panel-drop.tsx        ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
-│   ├── document-stats.tsx    ✅      页面头部概况里的文档统计（7 documents · 255 chunks；有没就绪的是 2 of 7 ready），数字用 MetaFigure
-│   ├── documents-panel.tsx   ✅      主人工作区 Documents 标签的内容：搜索框 + Upload file + 一行一个文档的列表（带表头；空知识库是拖放区）
-│   └── read-only-documents.tsx ✅    访客看公开知识库：只读的文档列表
-├── knowledge-base/           ✅      卡片、表单、设置 / 删除
-│   ├── kb-tabs.tsx           ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
-│   └── kb-workspace.tsx      ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
-├── learn/                    🚧 D9  学习链路的 Learn 标签，现在是假数据（mock.ts），见 docs/ideas/learning-loop.md
-│   ├── learn-panel.tsx       🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；题型设置
-│   ├── home.tsx              🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落的题型设置
-│   ├── doc-view.tsx          🚧      「学到哪了」：进度 + Next up + 按文档顺序编号的章节目录（带搜索）；悬停一行，编号变成开练的小三角
-│   ├── section-drawer.tsx    🚧      章节抽屉「掌握得怎样」：状态的依据、原文（原地展开整节）、答过的题、上一节 / 下一节；只看，手机上底部才有 Practice
-│   ├── round.tsx             🚧      一次一道题；题型由系统按掌握程度选（标 auto），一轮里随时能换；快速检查 / 用自己的话讲（追问一次）/ 闪卡
-│   ├── type-picker.tsx       🚧      一轮里的题型选择：平时收成一行（是哪种 · auto · 为什么 · Change），点开原地展开三张选项卡片
-│   ├── choice-step.tsx / explain-step.tsx / card-step.tsx  🚧  三种题型各一个文件；共用的题目块、讲解、底部按钮在 step-parts.tsx
-│   ├── summary.tsx           🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done
-│   ├── parts.tsx             🚧      文档图块、软状态（四档）、细进度条、带角标的讲解、原文引用
-│   ├── model.ts              🚧      数据形状和规则（纯函数，有单元测试 model.test.ts）：软状态、Next up、自动选题型、没做完的一轮、进度一句话
-│   └── mock.ts               🚧      假数据：文档 → 章节、题库、答过的题（接上 LangGraph 后只换这个文件）
-│   ├── document-drawer.tsx   ✅      在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
-│   ├── viewers/              ✅ D8  抽屉正文的查看器：每种格式一个（策略模式），index.ts 是登记表 viewerFor(格式)
+│   ├── components/
+│   │   ├── exchange.tsx      ✅      一问一答的样子 (问题气泡 + 回答气泡 + 下面一行说明), 主区域和历史抽屉共用
+│   │   ├── history-drawer.tsx ✅     问答历史抽屉：最新的在最上，按天分组，每次打开现取最新一页，「Show earlier questions」往后接更早的
+│   │   ├── composer.tsx      ✅      提问框：输入框随内容长高、Enter 发送 / 输入法确认不发送、发送 / 停止键
+│   │   ├── blockers.tsx      ✅      能不能提问（没有文档 / 还在处理 / 都失败）和对应的文案
+│   │   └── citations.tsx     ✅ D6  回答里的 [n] → 角标；被引用的来源胶囊；点了打开文档抽屉并高亮原文那一段（?doc=&from=&to=）；数引用用 markdown.tsx 的 citedNumbers（和渲染同一条规则，代码里的 [n] 不算）
+│   ├── hooks/
+│   │   ├── use-ask-stream.ts ✅ D6  流式请求的状态机；第一个事件 sources 存下来，给角标和来源用；新提问先中断上一次；回答结束后 router.refresh() 更新免费额度
+│   │   ├── use-typewriter.ts ✅      回答匀速打字：先攒一点再播，按平均来字速度匀速吐，把网络的忽快忽慢抹平
+│   │   └── use-follow-scroll.ts ✅   回答生成时整页跟着新字往下滚，用户往上翻了就不打扰
+│   └── utils/
+│       ├── playback.ts       ✅      打字机的播放速度（纯函数，有单元测试）
+│       └── stream-pace.ts    ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
+├── settings/                 ✅      设置页（三个标签 ?tab=model / answers / parameters）：免费额度、自己的 key 和模型、先用谁；
+│                                    这个月的用量（components/usage.tsx）；回答语言 / 长度（components/answer-preferences.tsx）；
+│                                    temperature / 回答长度上限（components/model-parameters.tsx）；改了就存（hooks/auto-save.ts）
+├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）
+│   ├── actions.ts            ✅      上传、重试、删除的 Server Action
+│   ├── components/
+│   │   ├── panel-drop.tsx    ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
+│   │   ├── document-stats.tsx ✅     页面头部概况里的文档统计（7 documents · 255 chunks；有没就绪的是 2 of 7 ready），数字用 MetaFigure
+│   │   ├── documents-panel.tsx ✅    主人工作区 Documents 标签的内容：搜索框 + Upload file + 一行一个文档的列表（带表头；空知识库是拖放区）
+│   │   ├── read-only-documents.tsx ✅ 访客看公开知识库：只读的文档列表
+│   │   ├── document-drawer.tsx ✅    在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
+│   │   ├── document-search.tsx ✅    窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
+│   │   ├── retry-document-button.tsx ✅ 失败文档的重试图标（提交中转圈）
+│   │   ├── document-detail.tsx ✅    抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
+│   │   └── viewers/          ✅ D8  抽屉正文的查看器：每种格式一个（策略模式），index.ts 是登记表 viewerFor(格式)
 │   │                                markdown（md：Preview / Source）、docx（Original 用 docx-preview 渲染 / Source）、plain（txt）、
 │   │                                pdf（Original 浏览器自带阅读器 / Text，引用能查出第几页）；
 │   │                                text-view.tsx 是共用的吸顶栏、视图切换（Preview / Indexed）、带高亮的原文
 │   │                                「Open in new tab」：PDF 直接打开原文件，其他格式打开 app/(viewer)/documents/[docId]（同一套查看器，周围深色，没有站点顶栏）
-│   ├── document-search.tsx   ✅      窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
-│   ├── retry-document-button.tsx ✅  失败文档的重试图标（提交中转圈）
-│   └── document-detail.tsx   ✅      抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
+│   │                                查看器专用的逻辑（pages.ts）和类型跟着放在这里，不拆到 utils/
+│   └── utils/
+│       ├── summary.ts        ✅      页面头部和提问框共用的「文档准备好了没」（有单元测试）
+│       └── upload-rules.ts   ✅      上传格式和大小的说明文字
+├── knowledge-base/           ✅      卡片、表单、设置 / 删除
+│   ├── actions.ts            ✅      新建、修改、删除知识库的 Server Action
+│   ├── components/
+│   │   ├── kb-tabs.tsx       ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
+│   │   └── kb-workspace.tsx  ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
+│   └── utils/form-schema.ts  ✅      表单字段的校验规则
+├── home/components/          ✅      首页的演示卡片、「怎么用」
+└── learn/                    🚧 D9  学习链路的 Learn 标签，现在是假数据（utils/mock.ts），见 docs/ideas/learning-loop.md
+    ├── components/
+    │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；题型设置
+    │   ├── home.tsx          🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落的题型设置
+    │   ├── doc-view.tsx      🚧      「学到哪了」：进度 + Next up + 按文档顺序编号的章节目录（带搜索）；悬停一行，编号变成开练的小三角
+    │   ├── section-drawer.tsx 🚧     章节抽屉「掌握得怎样」：状态的依据、原文（原地展开整节）、答过的题、上一节 / 下一节；只看，手机上底部才有 Practice
+    │   ├── round.tsx         🚧      一次一道题；题型在一轮开始前定好（系统按掌握程度选、标 auto，或首页设置里固定一种），一轮里不能换；快速检查 / 用自己的话讲（追问一次）/ 闪卡
+    │   ├── type-row.tsx      🚧      一轮里题目上方的一行：这一轮的题型 · auto · 为什么（只是说明，不能点）
+    │   ├── choice-step.tsx / explain-step.tsx / card-step.tsx  🚧  三种题型各一个文件；共用的题目块、讲解、底部按钮在 step-parts.tsx
+    │   ├── summary.tsx       🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done
+    │   └── parts.tsx         🚧      文档图块、软状态（四档）、细进度条、带角标的讲解、原文引用
+    └── utils/
+        ├── model.ts          🚧      数据形状和规则（纯函数，有单元测试 model.test.ts）：软状态、Next up、自动选题型、没做完的一轮、进度一句话
+        └── mock.ts           🚧      假数据：文档 → 章节、题库、答过的题（接上 LangGraph 后只换这个文件）
 apps/web/src/locales/                         ✅      界面文案：en/（基准）和 zh/，按功能分文件；lib/i18n.ts 选语言，lib/i18n-server.ts 的 getT() 给服务端用
 apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
@@ -280,10 +303,17 @@ apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Hand
 src/
 ├── middleware.ts      Next.js 只认项目根目录或 src/ 下的这个文件
 ├── app/               只放路由：page / layout / route。取数 + 组装，不写组件
-├── features/          按功能分组：组件 + hook + Server Action + 这个功能的规则
+├── features/          按功能分组，每个功能目录里按文件类型再分一层（参考 bulletproof-react）：
+│   │                 actions.ts   Server Action（写操作），一个功能一个，留在根目录
+│   │                 components/  组件（.tsx）
+│   │                 hooks/       自定义 Hook（use-*.ts）
+│   │                 utils/       纯逻辑、规则、常量（不含 JSX），单元测试放在被测文件旁边
+│   │                 没有的类型就不建对应的子目录；功能内部互相导入用相对路径
 │   ├── knowledge-base/   卡片、表单、设置 / 删除、新建入口
-│   ├── documents/        列表、上传、删除、状态汇总、上传规则
+│   ├── documents/        列表、上传、删除、状态汇总、上传规则、文档查看器
 │   ├── ask/              问答面板 + 流式状态机
+│   ├── settings/         设置页
+│   ├── learn/            学习链路（Learn 标签）
 │   └── home/             首页的演示卡片
 ├── components/        跨功能共享、有 JSX 的组件
 │   ├── ui/               基础组件，和业务无关
@@ -383,7 +413,7 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 
 **前端：把文件交给后端**
 
-1. `features/documents/upload-form.tsx` → `UploadForm`：`<form action={formAction}>`，选文件或拖文件进来都提交这个表单。
+1. `features/documents/components/upload-form.tsx` → `UploadForm`：`<form action={formAction}>`，选文件或拖文件进来都提交这个表单。
 2. `features/documents/actions.ts` → `uploadDocumentAction`：Server Action，在 Next.js 服务端执行。可预期的错误（类型不对、太大、重复）返回给表单，用 Toast 显示。
 3. `lib/api/client.ts` → `uploadDocument`：把文件装进 `FormData`，`POST /knowledge-bases/{kb_id}/documents`。`onRequest` 给每个请求加上 `X-User-Id`（当前登录用户）和 `X-Internal-Key`。
 
@@ -416,15 +446,15 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 
 **前端：看到状态变化**
 
-14. `features/documents/auto-refresh.tsx` → `AutoRefresh`：有文档还没处理完时，每 2 秒 `router.refresh()`，列表从 Queued → Processing → Ready。
+14. `features/documents/components/auto-refresh.tsx` → `AutoRefresh`：有文档还没处理完时，每 2 秒 `router.refresh()`，列表从 Queued → Processing → Ready。
 
 ### 流程 2 · 提一个问题，流式拿到带出处的回答（链路 B）
 
 **前端：发出问题**
 
-1. `features/ask/composer.tsx` → `Composer`：Enter 提交（中文输入法选词时不提交），调用 `onSubmit(question)`。
-2. `features/ask/ask-panel.tsx` → `AskPanel`：把 `onSubmit` 接到 `useAskStream(kbId).ask`。
-3. `features/ask/use-ask-stream.ts` → `ask`：`fetch` `POST /api/kb/{id}/ask`（打到 Next.js 自己的路由），带上 `AbortController` 的 `signal`，用于停止。
+1. `features/ask/components/composer.tsx` → `Composer`：Enter 提交（中文输入法选词时不提交），调用 `onSubmit(question)`。
+2. `features/ask/components/ask-panel.tsx` → `AskPanel`：把 `onSubmit` 接到 `useAskStream(kbId).ask`。
+3. `features/ask/hooks/use-ask-stream.ts` → `ask`：`fetch` `POST /api/kb/{id}/ask`（打到 Next.js 自己的路由），带上 `AbortController` 的 `signal`，用于停止。
 
 **Next.js：只做转发**
 
@@ -464,16 +494,16 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 **前端：读流、显示**
 
 14. `lib/sse.ts` → `readSse`：`res.body` → `TextDecoderStream`（字节 → 文字）→ `SseParserStream`（文字 → 事件），逐个产出 `{ event, data }`。
-15. `features/ask/use-ask-stream.ts` → `ask` 的 `for await` 循环：
+15. `features/ask/hooks/use-ask-stream.ts` → `ask` 的 `for await` 循环：
     - `sources` → `setSources`
     - `delta` → `setAnswer(prev + text)`
     - `done` → 结束
     - `error` → 按错误码提示
     - 循环走完却没收到 `done` / `error` → 连接中途断了
     - `stream-pace.ts`：开发环境下统计收字节奏，和后端的 `StreamPace` 对照，判断卡顿出在哪一层。
-16. `features/ask/use-typewriter.ts` → `useTypewriter`：把一块块到达的文字匀速「打」出来，每帧露出几个字。速度由 `playback.ts` → `playbackSpeed` 算（欠得越多吐得越快）。
-17. `features/ask/exchange.tsx` → `Exchange` / `AnswerText`：生成中用 `StreamingMarkdown`，完成后用 `Markdown` 渲染（`components/markdown/markdown.tsx`）。`remarkCitations`（`components/markdown/syntax.ts`）把正文里的 `[n]` 交给 `cite`。
-18. `features/ask/citations.tsx`：
+16. `features/ask/hooks/use-typewriter.ts` → `useTypewriter`：把一块块到达的文字匀速「打」出来，每帧露出几个字。速度由 `playback.ts` → `playbackSpeed` 算（欠得越多吐得越快）。
+17. `features/ask/components/exchange.tsx` → `Exchange` / `AnswerText`：生成中用 `StreamingMarkdown`，完成后用 `Markdown` 渲染（`components/markdown/markdown.tsx`）。`remarkCitations`（`components/markdown/syntax.ts`）把正文里的 `[n]` 交给 `cite`。
+18. `features/ask/components/citations.tsx`：
     - `CitationMark`：`[n]` 变成角标，链接到 `?doc=…&from=…&to=…`。
     - `CitedSources`：回答下面列出真正被引用的来源。
-19. `features/documents/viewers/`：文档抽屉按格式选一个查看器（`viewerFor`），在规范文本里把 `from`–`to` 这一段用 `<mark>` 高亮（`text-view.tsx` 的 `TextView`），并滚动到那里；PDF 还会用 `pages` 查出这段在原文件第几页。
+19. `features/documents/components/viewers/`：文档抽屉按格式选一个查看器（`viewerFor`），在规范文本里把 `from`–`to` 这一段用 `<mark>` 高亮（`text-view.tsx` 的 `TextView`），并滚动到那里；PDF 还会用 `pages` 查出这段在原文件第几页。

@@ -121,4 +121,10 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
 
   [ErrorCode.CREDENTIALS_NOT_CONFIGURED]: (_, m) => m.credentialsNotConfigured,
   [ErrorCode.API_KEY_REQUIRED]: (_, m) => m.apiKeyRequired,
+
+  [ErrorCode.PHONE_CODE_INVALID]: (_, m) => m.phoneCodeInvalid,
+  [ErrorCode.PHONE_CODE_TOO_FREQUENT]: (d, m) =>
+    typeof d.retry_after === "number" ? m.phoneCodeTooFrequentIn(d.retry_after) : m.phoneCodeTooFrequent,
+  [ErrorCode.PHONE_NUMBER_REJECTED]: (_, m) => m.phoneNumberRejected,
+  [ErrorCode.PHONE_SIGN_IN_UNAVAILABLE]: (_, m) => m.phoneSignInUnavailable,
 };

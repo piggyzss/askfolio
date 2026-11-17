@@ -7,8 +7,8 @@
  * 主人和访客看到的不一样: 这里只取数, 再选一种布局 -
  *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/learning-loop.md);
  *          打开哪个标签见 lib/kb-tab.ts (?tab= → 上次停在的标签 → 空知识库 Documents, 否则 Ask);
- *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/kb-workspace.tsx)
- *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/read-only-documents.tsx)
+ *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/components/kb-workspace.tsx)
+ *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/components/read-only-documents.tsx)
  * 这只是界面; 权限由后端保证 (访客调用这些接口一样是 404).
  *
  * 数据流:
@@ -17,7 +17,7 @@
  *   → AutoRefresh 每 2 秒问一次文档状态的指纹, 变了才 router.refresh(), 直到没有 pending/processing
  *   → 后台 worker 处理完, 下一次刷新看到 ready
  *
- * 查看文档不离开这一页: 地址带上 ?doc=<id> 时在右侧抽屉里打开 (features/documents/document-drawer.tsx).
+ * 查看文档不离开这一页: 地址带上 ?doc=<id> 时在右侧抽屉里打开 (features/documents/components/document-drawer.tsx).
  */
 
 import { cookies } from "next/headers";
@@ -32,21 +32,21 @@ import { isOwner } from "@/lib/auth/session";
 import { formatCalendarDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
-import { AskPanel } from "@/features/ask/ask-panel";
-import { quotaSummary } from "@/features/ask/quota";
-import { AutoRefresh } from "@/features/documents/auto-refresh";
-import { DocumentDetail, DocumentDetailSkeleton, DocumentMeta } from "@/features/documents/document-detail";
-import { DocumentDrawer } from "@/features/documents/document-drawer";
-import { DocumentsPanel } from "@/features/documents/documents-panel";
-import { ReadOnlyDocuments } from "@/features/documents/read-only-documents";
-import { DocumentStats } from "@/features/documents/document-stats";
-import { statusKey, summarizeDocuments } from "@/features/documents/summary";
-import { KbWorkspace } from "@/features/knowledge-base/kb-workspace";
-import { LearnComingSoon } from "@/features/learn/coming-soon";
-import { LearnPanel } from "@/features/learn/learn-panel";
+import { AskPanel } from "@/features/ask/components/ask-panel";
+import { quotaSummary } from "@/features/ask/utils/quota";
+import { AutoRefresh } from "@/features/documents/components/auto-refresh";
+import { DocumentDetail, DocumentDetailSkeleton, DocumentMeta } from "@/features/documents/components/document-detail";
+import { DocumentDrawer } from "@/features/documents/components/document-drawer";
+import { DocumentsPanel } from "@/features/documents/components/documents-panel";
+import { ReadOnlyDocuments } from "@/features/documents/components/read-only-documents";
+import { DocumentStats } from "@/features/documents/components/document-stats";
+import { statusKey, summarizeDocuments } from "@/features/documents/utils/summary";
+import { KbWorkspace } from "@/features/knowledge-base/components/kb-workspace";
+import { LearnComingSoon } from "@/features/learn/components/coming-soon";
+import { LearnPanel } from "@/features/learn/components/learn-panel";
 import { LEARN_ENABLED } from "@/lib/features";
 import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";
-import { KnowledgeBaseActions } from "@/features/knowledge-base/owner-actions";
+import { KnowledgeBaseActions } from "@/features/knowledge-base/components/owner-actions";
 
 type Props = {
   params: Promise<{ id: string }>;

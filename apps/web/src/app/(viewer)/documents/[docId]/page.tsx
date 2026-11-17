@@ -5,7 +5,7 @@
  * 新标签页是用来读文档的; 想看被检索的文字 (Indexed), 回到抽屉里看.
  * 文件名在浏览器标签的标题里; 页面里另有一个只给读屏软件的 h1.
  *
- * 和抽屉用的是同一套查看器 (features/documents/viewers, 按格式选), 传 standalone 时只渲染预览:
+ * 和抽屉用的是同一套查看器 (features/documents/components/viewers, 按格式选), 传 standalone 时只渲染预览:
  * md 渲染成 Markdown, docx 显示排版 (白纸直接放在深色背景上), txt 排成好读的样子.
  *
  * 权限由后端判断 (和抽屉一样: 主人, 或公开知识库的登录用户); 看不到就是 404.
@@ -13,7 +13,7 @@
 
 import type { Metadata } from "next";
 import { cache, Suspense } from "react";
-import { DocumentDetail, DocumentDetailSkeleton } from "@/features/documents/document-detail";
+import { DocumentDetail, DocumentDetailSkeleton } from "@/features/documents/components/document-detail";
 import { getDocument } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { routes } from "@/lib/routes";

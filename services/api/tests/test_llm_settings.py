@@ -98,7 +98,7 @@ async def test_saving_a_key_verifies_it_and_never_returns_it(client, db, use_own
     assert credential["key_last4"] == "abcd"
     assert KEY not in r.text
     # 数据库里也只有密文
-    stored = await db["user_settings"].find_one({"_id": ALICE})
+    stored = await db["users"].find_one({"_id": ALICE})
     assert KEY not in str(stored)
 
 
@@ -256,7 +256,7 @@ async def test_undecryptable_key_counts_as_not_saved(client, db, use_llm, use_ow
     kb_id = await make_ready_kb(client, db)
     await save_key(client)
     await client.patch("/me/llm-settings", json={"prefer_own_key": True}, headers=as_user(ALICE))
-    await db["user_settings"].update_one(
+    await db["users"].update_one(
         {"_id": ALICE}, {"$set": {"llm.api_key_enc": "not-a-valid-token"}}
     )
 

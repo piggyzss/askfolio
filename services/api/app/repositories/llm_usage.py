@@ -48,7 +48,7 @@ async def summarize(db: Database, user_id: str, since: datetime) -> dict[Source,
     聚合在数据库里做 ($group), 不把流水一条条读回来: 用得多的用户一个月可能有上千条.
     走 (user_id, created_at) 索引.
     """
-    rows = db[COLLECTION].aggregate(
+    rows = await db[COLLECTION].aggregate(
         [
             {"$match": {"user_id": user_id, "created_at": {"$gte": since}}},
             {

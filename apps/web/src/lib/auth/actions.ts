@@ -3,13 +3,16 @@
 /**
  * 登录 / 退出的 Server Actions. 服务端组件 (登录页, 顶栏) 和客户端组件 (登录弹窗) 都能调用.
  *
- * 它们不调 FastAPI, 只和 Auth.js 打交道: 属于 "身份" 这件事, 所以和其他鉴权代码放在 lib/auth/ 下,
- * 而不是放在某个页面旁边.
+ * 属于 "身份" 这件事, 所以和其他鉴权代码放在 lib/auth/ 下, 而不是放在某个页面旁边.
+ * 手机号登录多一个 "发验证码" (直接调后端); 用验证码登录仍然走 Auth.js (见 config.ts 的 phone).
  */
 
+import { AuthError } from "next-auth";
 import { headers } from "next/headers";
-import { signIn, signOut } from "./config";
+import { sendPhoneCode } from "./backend";
+import { PhoneSignInError, signIn, signOut } from "./config";
 import { safeRedirect } from "./redirect";
+import { ApiError, ErrorCode } from "@/lib/api/errors";
 import { routes } from "@/lib/routes";
 
 type SignInProvider = "github" | "google";
@@ -18,6 +21,39 @@ export async function signInAction(provider: SignInProvider, redirectTo: string)
   // redirectTo 是客户端传来的 (会被序列化进请求), 不能信任 - 和登录页的 callbackUrl 走同一道检查
   const target = safeRedirect(redirectTo, (await headers()).get("host"));
   await signIn(provider, { redirectTo: target });
+}
+
+/** 发验证码的结果. 失败时带错误码 (表单按它显示文案) 和要等多少秒 (发太频繁时). */
+export type SendCodeResult = { ok: true; resendAfter: number } | { ok: false; code: ErrorCode; retryAfter?: number };
+
+export async function sendPhoneCodeAction(phone: string): Promise<SendCodeResult> {
+  // 按 IP 限制发送次数要知道是谁在发: 浏览器 → (Vercel) → Next.js → FastAPI, 真实 IP 在 x-forwarded-for 的第一个
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip");
+  try {
+    const sent = await sendPhoneCode(phone, ip ?? null);
+    return { ok: true, resendAfter: sent.resend_after };
+  } catch (e) {
+    if (!(e instanceof ApiError)) return { ok: false, code: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE };
+    const retryAfter = typeof e.details.retry_after === "number" ? e.details.retry_after : undefined;
+    return { ok: false, code: e.code, retryAfter };
+  }
+}
+
+/**
+ * 用验证码登录. 成功时 signIn 会跳转到 redirectTo (抛出 Next.js 的重定向, 不能吞掉);
+ * 失败时返回错误码, 表单留在原地显示原因.
+ */
+export async function phoneSignInAction(phone: string, code: string, redirectTo: string): Promise<{ error: ErrorCode }> {
+  const target = safeRedirect(redirectTo, (await headers()).get("host"));
+  try {
+    await signIn("phone", { phone, code, redirectTo: target });
+  } catch (e) {
+    if (e instanceof PhoneSignInError) return { error: Number(e.code) as ErrorCode };
+    if (e instanceof AuthError) return { error: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE };
+    throw e; // 成功时的重定向
+  }
+  return { error: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE }; // 走不到: 成功一定会重定向
 }
 
 export async function signOutAction() {

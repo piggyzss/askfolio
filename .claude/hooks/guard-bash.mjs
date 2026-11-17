@@ -41,7 +41,8 @@ for (const part of command.split(/&&|\|\||;|\|/)) {
     );
   }
   if (program === "ruff" && args[0] === "format") {
-    const targets = args.slice(1).filter((w) => !w.startsWith("-"));
+    // 参数里去掉选项 (-x / --x) 和重定向 (>/dev/null, 2>&1): 剩下的才是要格式化的文件
+    const targets = args.slice(1).filter((w) => !w.startsWith("-") && !/^\d*[<>]/.test(w));
     if (targets.length === 0 || targets.some((t) => !t.endsWith(".py"))) {
       block(
         "不要对整个目录跑 ruff format: 会重排 services/api 里已有的注释. 只格式化自己改的文件, 例如 `uv run ruff format app/foo.py`",

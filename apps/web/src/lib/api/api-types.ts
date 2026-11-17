@@ -166,11 +166,12 @@ export interface paths {
         };
         /**
          * Get Document File
-         * @description 原始文件 (PDF 查看器用), 不是 JSON 信封. 权限和查看文本一样.
+         * @description 原始文件 (PDF, Word 的原件视图用), 不是 JSON 信封. 权限和查看文本一样.
          *
          *     类型按我们的格式表定 (上传时按扩展名 + 文件头决定的), 不信任文件自称的类型;
          *     nosniff 不让浏览器自己猜类型 - 否则一个内容像 HTML 的文件可能被当成网页在我们的域名下执行.
-         *     PDF 用 inline (在页面里打开), 其他格式一律当附件下载.
+         *     PDF 用 inline (浏览器自带的阅读器在页面里打开); 其他格式一律是附件 -
+         *     Word 的原件视图是前端 fetch 下来自己渲染的, 不受这个头影响.
          */
         get: operations["get_document_file_documents__doc_id__file_get"];
         put?: never;
@@ -315,6 +316,57 @@ export interface paths {
         get: operations["get_usage_me_usage_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign In Oauth */
+        post: operations["sign_in_oauth_auth_oauth_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Phone Code */
+        post: operations["send_phone_code_auth_phone_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/phone/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign In Phone */
+        post: operations["sign_in_phone_auth_phone_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -716,6 +768,25 @@ export interface components {
             answer: components["schemas"]["AnswerPreferences"];
             generation: components["schemas"]["GenerationSettings"];
         };
+        /**
+         * OAuthSignIn
+         * @description GitHub / Google 登录成功后, 告诉后端 "这个第三方账号登录了", 换回我们的用户 id.
+         *
+         *     不传邮箱: 我们不存邮箱 (见 app/repositories/users.py).
+         */
+        OAuthSignIn: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "github" | "google";
+            /** Provider Account Id */
+            provider_account_id: string;
+            /** Name */
+            name?: string | null;
+            /** Image */
+            image?: string | null;
+        };
         /** Page[AskHistoryItem] */
         Page_AskHistoryItem_: {
             /** Items */
@@ -756,6 +827,25 @@ export interface components {
             tokens: number;
             /** Children */
             children: components["schemas"]["ChunkSpan"][];
+        };
+        /** PhoneCodeRequest */
+        PhoneCodeRequest: {
+            /** Phone */
+            phone: string;
+            /** Client Ip */
+            client_ip?: string | null;
+        };
+        /** PhoneCodeSent */
+        PhoneCodeSent: {
+            /** Resend After */
+            resend_after: number;
+        };
+        /** PhoneSignIn */
+        PhoneSignIn: {
+            /** Phone */
+            phone: string;
+            /** Code */
+            code: string;
         };
         /** Resp[DocumentContent] */
         Resp_DocumentContent_: {
@@ -877,6 +967,36 @@ export interface components {
             message: string;
             data: components["schemas"]["Page_ParentChunkSpan_"];
         };
+        /** Resp[PhoneCodeSent] */
+        Resp_PhoneCodeSent_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["PhoneCodeSent"];
+        };
+        /** Resp[SignedInUser] */
+        Resp_SignedInUser_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["SignedInUser"];
+        };
         /** Resp[UsageSummary] */
         Resp_UsageSummary_: {
             /**
@@ -891,6 +1011,20 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["UsageSummary"];
+        };
+        /**
+         * SignedInUser
+         * @description 登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.
+         */
+        SignedInUser: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Image */
+            image: string | null;
+            /** Phone Last4 */
+            phone_last4?: string | null;
         };
         /** UsageBySource */
         UsageBySource: {
@@ -918,7 +1052,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -2241,6 +2375,201 @@ export interface operations {
             };
             /** @description 服务器内部错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in_oauth_auth_oauth_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthSignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_SignedInUser_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_phone_code_auth_phone_code_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PhoneCodeSent_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不是大陆手机号, 或短信服务说这个号码收不了 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 发得太频繁 (details.retry_after 秒后再试) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 手机号登录没开, 或短信服务暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in_phone_auth_phone_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneSignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_SignedInUser_"];
+                };
+            };
+            /** @description 验证码不对或过期 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 核对次数太多 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 手机号登录没开, 或短信服务暂时不可用 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

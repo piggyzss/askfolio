@@ -11,6 +11,34 @@ import type { APIRequestContext } from "@playwright/test";
 
 export const E2E_USER = { id: "github:e2e-user", name: "E2E Tester", email: "e2e@example.com" };
 
+/** 手机号登录用的测试号码. 开发环境是假短信, 验证码固定 000000 (services/api/app/sms.py 的 FakeSms) */
+export const E2E_PHONE = { number: "13900000000", code: "000000" };
+
+/**
+ * 删掉测试号码登录建出来的用户, 以及发验证码的计数 (每个号码每天只能发 10 条, 不清掉的话多跑几次测试就会被限住).
+ * 后端没有 "删除账号" 接口, 所以直接在开发库里删; 只碰这个测试号码和本机 IP 的计数.
+ */
+export function resetPhoneUser(phone: string): void {
+  const script = [
+    "import asyncio, sys",
+    "from pymongo import AsyncMongoClient",
+    "from app.config import get_settings",
+    "from app.services.auth import _phone_key",
+    "async def main(phone):",
+    "    s = get_settings()",
+    "    db = AsyncMongoClient(s.mongo_url)[s.db_name]",
+    "    account = await db.accounts.find_one({'_id': 'phone:' + phone})",
+    "    if account:",
+    "        await db.users.delete_one({'_id': account['user_id']})",
+    "        await db.accounts.delete_one({'_id': account['_id']})",
+    "    key = _phone_key(phone)",
+    "    await db.quota.delete_many({'_id': {'$regex': f'^sms:(phone:{key}|check:{key}|ip:)'}})",
+    "asyncio.run(main(sys.argv[1]))",
+  ].join("\n");
+  const api = path.resolve(__dirname, "../../../services/api");
+  execFileSync("uv", ["run", "python", "-c", script, phone], { cwd: api });
+}
+
 const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
 function headers(): Record<string, string> {

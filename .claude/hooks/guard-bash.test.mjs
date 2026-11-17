@@ -17,6 +17,8 @@ const cases = [
   ["uv run ruff format", "block"],
   ["ruff format services/api", "block"],
   ["uv run ruff format app/main.py", "allow"],
+  ["uv run ruff format app/a.py app/b.py >/dev/null 2>&1", "allow"],
+  ["uv run ruff format app >/dev/null", "block"],
   ['echo "pnpm build"', "allow"],
   ["grep -rn build src | head", "allow"],
   ["pnpm typecheck && pnpm exec playwright test", "allow"],

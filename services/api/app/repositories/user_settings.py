@@ -1,7 +1,8 @@
-"""用户设置的数据访问层: 每个用户一份文档, _id 就是用户 id.
+"""用户设置的数据访问层. 设置存在用户自己的文档里 (users 集合, 见 users.py),
+这里只读写其中设置的几个字段:
 
     {
-      _id: "github:1",
+      _id: "github:1",                                                ← 用户 id
       llm: { provider, model, api_key_enc, key_last4, updated_at },   ← 没填过 key 时没有这个字段
       prefer_own_key: false,
       answer: { language, length },                                   ← 回答偏好, 没改过时没有
@@ -20,8 +21,7 @@ from datetime import datetime
 
 from app.db import Database, MongoDoc
 from app.models import AnswerPreferences, GenerationSettings
-
-COLLECTION = "user_settings"
+from app.repositories.users import COLLECTION
 
 
 @dataclass(frozen=True)

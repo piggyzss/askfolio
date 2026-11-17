@@ -205,7 +205,7 @@ stopButton.onclick = () => source.close();
 
 ### 写法 B：fetch + ReadableStream（项目里的做法，简化版）
 
-完整代码见 `apps/web/src/features/ask/use-ask-stream.ts` 和 `apps/web/src/lib/sse.ts`。
+完整代码见 `apps/web/src/features/ask/hooks/use-ask-stream.ts` 和 `apps/web/src/lib/sse.ts`。
 
 ```ts
 // 0. AbortController 可以理解成「一个遥控器加一个接收器」- 观察者模式
@@ -514,7 +514,7 @@ WebSocket
 
 ## 第六部分 · 待做：文档状态从轮询改成 EventSource（排在 Day 7–8 之后）
 
-现在文档处理进度靠轮询（`apps/web/src/features/documents/auto-refresh.tsx`）：有文档在处理时，每 2 秒 `router.refresh()` 一次，整页的 Server Components 重新渲染、重新取数。
+现在文档处理进度靠轮询（`apps/web/src/features/documents/components/auto-refresh.tsx`）：有文档在处理时，每 2 秒 `router.refresh()` 一次，整页的 Server Components 重新渲染、重新取数。
 它是「只订阅、不提问」的场景，正好是 EventSource 适合的地方。下面是讨论过的设计，做的时候照着来。
 
 ### 1. 为什么适合

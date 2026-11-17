@@ -5,7 +5,7 @@
  */
 export const panelClasses = "rounded-2xl border border-line bg-surface shadow-card";
 
-// 带内边距的内容卡片 (静态容器). 可点击的知识库卡片外壳在 features/knowledge-base/card.tsx 里, 它是半透明的
+// 带内边距的内容卡片 (静态容器). 可点击的知识库卡片外壳在 features/knowledge-base/components/card.tsx 里, 它是半透明的
 export function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
   return <div className={`${panelClasses} p-5 md:p-6 ${className}`}>{children}</div>;
 }

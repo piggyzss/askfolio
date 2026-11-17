@@ -138,7 +138,7 @@ async def count_by_status(db: Database, kb_id: str) -> dict[DocumentStatus, int]
         {"$match": {"kb_id": kb_id, **ALIVE}},
         {"$group": {"_id": "$status", "n": {"$sum": 1}}},
     ]
-    return {row["_id"]: row["n"] async for row in db[COLLECTION].aggregate(pipeline)}
+    return {row["_id"]: row["n"] async for row in await db[COLLECTION].aggregate(pipeline)}
 
 
 async def soft_delete(db: Database, owner_id: str, doc_id: str) -> bool:

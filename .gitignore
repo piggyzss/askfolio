@@ -42,3 +42,6 @@ htmlcov/
 
 # Claude Code hooks: 上次通过检查时的改动指纹 (本机状态)
 .claude/hooks/.state
+
+# 别人的文章原文: 只留在本机供学习, 不进 git (版权归原作者)
+docs/learning/sources/

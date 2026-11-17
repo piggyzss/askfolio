@@ -11,7 +11,7 @@
  *     → Next.js 服务端渲染这个组件
  *       → listKnowledgeBases() 发 HTTP 请求到 FastAPI
  *         → FastAPI 依赖注入解析 X-User-Id, 调 repository
- *           → Motor 查 MongoDB
+ *           → PyMongo 异步客户端查 MongoDB
  *         ← 返回 JSON
  *       → 组件渲染成 RSC Payload
  *     ← 浏览器收到 HTML + RSC Payload, hydrate 客户端组件
@@ -26,11 +26,11 @@ import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBase, listKnowledgeBases, listPublicKnowledgeBases } from "@/lib/api/client";
 import { getUserId } from "@/lib/auth/session";
-import { AnswerPreview } from "@/features/home/answer-preview";
-import { HowItWorks } from "@/features/home/how-it-works";
-import { YourKnowledgeBases } from "@/features/knowledge-base/browser";
-import { KnowledgeBaseGrid } from "@/features/knowledge-base/grid";
-import { NewKnowledgeBase } from "@/features/knowledge-base/new-knowledge-base";
+import { AnswerPreview } from "@/features/home/components/answer-preview";
+import { HowItWorks } from "@/features/home/components/how-it-works";
+import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";
+import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
+import { NewKnowledgeBase } from "@/features/knowledge-base/components/new-knowledge-base";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -96,7 +96,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {(!signedIn || mine?.total === 0) && <HowItWorks className="mt-16 md:mt-24" />}
 
       {/* 未登录不展示列表: 知识库是私有的, 公开的也要登录后才能看.
-          自己的知识库: 区块头右边是 All / Private / Public 筛选 + 搜索框 (features/knowledge-base/browser.tsx) */}
+          自己的知识库: 区块头右边是 All / Private / Public 筛选 + 搜索框 (features/knowledge-base/components/browser.tsx) */}
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
           {error ? (

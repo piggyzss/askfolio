@@ -4,7 +4,7 @@
 不解析 message (message 是写给开发者和日志看的英文).
 
 编号规则: 7 位 = HTTP 状态码 (3 位) + 模块 (2 位) + 模块内序号 (2 位)
-  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置
+  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录
   例: 4090102 = 409 冲突 · 01 知识库 · 第 2 个
 
   - 模块按后端的业务对象分, 不按页面分: 同一个 "知识库不存在" 会出现在详情页, 上传, 提问里,
@@ -53,6 +53,11 @@ class ErrorCode(IntEnum):
     # 04 设置
     CREDENTIALS_NOT_CONFIGURED = 5030401
     API_KEY_REQUIRED = 4220401
+    # 05 登录 (手机号验证码)
+    PHONE_CODE_INVALID = 4010501
+    PHONE_CODE_TOO_FREQUENT = 4290501
+    PHONE_NUMBER_REJECTED = 4220501
+    PHONE_SIGN_IN_UNAVAILABLE = 5030501
 
     @property
     def http_status(self) -> int:
@@ -229,3 +234,33 @@ def llm_status_error(status_code: int) -> LLMError:
     if status_code == 429 or status_code >= 500:
         return LLMUnavailableError(f"LLM is busy (HTTP {status_code})")
     return LLMRequestError(f"LLM rejected the request (HTTP {status_code})")
+
+
+# - 登录 (手机号验证码) -
+
+
+class PhoneCodeInvalidError(DomainError):
+    """验证码不对, 过期了, 或者被新发的一条顶掉了 (短信服务分不清这几种, 统一说 "不对或过期")."""
+
+    code = ErrorCode.PHONE_CODE_INVALID
+
+
+class PhoneCodeTooFrequentError(DomainError):
+    """发验证码太频繁 (同一个号码 / 同一个 IP), 或校验次数太多.
+
+    details 带 retry_after (秒): 前端据此显示倒计时. 短信按条收费, 不限制会被人刷.
+    """
+
+    code = ErrorCode.PHONE_CODE_TOO_FREQUENT
+
+
+class PhoneNumberRejectedError(DomainError):
+    """格式像手机号, 但短信服务说这个号码发不了 (空号, 不支持的号段)."""
+
+    code = ErrorCode.PHONE_NUMBER_REJECTED
+
+
+class PhoneSignInUnavailableError(DomainError):
+    """手机号登录用不了: 线上没配短信服务, 或短信服务出错 / 欠费. 不是用户的错."""
+
+    code = ErrorCode.PHONE_SIGN_IN_UNAVAILABLE

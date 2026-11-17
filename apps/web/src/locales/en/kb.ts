@@ -1,6 +1,6 @@
 /** 知识库: 首页的列表, 新建 / 设置 / 删除, 知识库页的头部和标签 */
 export const kb = {
-  /** 首页 "Your knowledge bases" 区块 (features/knowledge-base/browser.tsx) */
+  /** 首页 "Your knowledge bases" 区块 (features/knowledge-base/components/browser.tsx) */
   browser: {
     title: "Your knowledge bases",
     emptyHint: "You don't have any yet. Not sure where to start? Pick an idea and we'll fill in the details.",
@@ -18,7 +18,7 @@ export const kb = {
   },
   /** 卡片底部 "3 documents": 数字单独放大, 这里只是数字后面的词 */
   documentsWord: (n: number) => (n === 1 ? "document" : "documents"),
-  /** 还没有知识库时的示例想法 (features/knowledge-base/starter-grid.tsx), 顺序和那里的示例文件名对应 */
+  /** 还没有知识库时的示例想法 (features/knowledge-base/components/starter-grid.tsx), 顺序和那里的示例文件名对应 */
   starter: {
     badge: "Idea",
     ideas: [

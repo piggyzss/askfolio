@@ -2,7 +2,7 @@
  * Learn 标签 (现在是假数据). 每一层只回答一个问题:
  *   首页 (我现在该练什么) → 文档页 (学到哪了) → 章节抽屉 (掌握得怎样, 答过的题) → 一轮 (一次一道题)
  * 章节抽屉只用来看; 开练在目录那一行的编号位置 (悬停变成小三角), 手机上在抽屉底部.
- * 题型由系统按章节的掌握程度安排, 一轮里随时能换; 首页角落可以固定一种.
+ * 题型在一轮开始前定好 (系统按章节的掌握程度安排, 或者首页设置里固定一种), 一轮里不能换.
  * 有就绪的文档才能学, 没有时是空状态.
  */
 
@@ -20,10 +20,11 @@ async function openLearn(page: Page, request: Parameters<typeof createKnowledgeB
   return kbId;
 }
 
-/** 题型那一行平时收起: 点 "Change" 展开三张选项卡片, 选一个 */
-async function pickType(page: Page, name: RegExp) {
-  await page.getByRole("button", { name: /Change$/ }).click();
-  await page.getByRole("radiogroup", { name: "Question type" }).getByRole("radio", { name }).click();
+/** 开练一节还没看过的章节 (React handbook 的 05 Custom hooks): 自动题型是 Quick check */
+async function practiceNewSection(page: Page) {
+  await page.getByRole("button", { name: /^React handbook/ }).click();
+  await page.getByRole("button", { name: /^05/ }).hover();
+  await page.getByRole("button", { name: "Practice Custom hooks" }).click();
 }
 
 test("home has one main action: Continue resumes the unfinished round, then Next up takes over", async ({
@@ -46,26 +47,27 @@ test("home has one main action: Continue resumes the unfinished round, then Next
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
 });
 
-test("question type is picked automatically and can be switched inside a round", async ({ page, request }) => {
+test("question type is decided before the round and stays fixed", async ({ page, request }) => {
   await openLearn(page, request);
 
-  // 混合练习: 第一题出自一节还在学的 (useEffect and cleanup) → 自动选 "Explain it"
+  // 混合练习: 第一题出自一节还在学的 (useEffect and cleanup) → 自动选 "Explain it", 并说明为什么
   await page.getByRole("button", { name: "or mix questions from all your documents" }).click();
-  const typeRow = page.getByRole("button", { name: /Change$/ });
+  const typeRow = page.getByTestId("question-type");
   await expect(typeRow).toContainText("Explain it");
   await expect(typeRow).toContainText("auto");
   await expect(typeRow).toContainText("Picked because you're still learning this");
   await expect(page.getByText("React handbook · useEffect and cleanup")).toBeVisible();
+  // 一轮里不能换题型 (题目在开始时一次出好)
+  await expect(page.getByRole("button", { name: /Change/ })).toHaveCount(0);
 
-  // 换成 Quick check: 这一轮剩下的题都用它
-  await pickType(page, /^Quick check/);
+  // 一节还没看过的章节: 自动是 Quick check; 选对了有讲解和原文出处
+  await page.getByRole("button", { name: "End this round" }).click();
+  await practiceNewSection(page);
+  await expect(page.getByTestId("question-type")).toContainText("Quick check");
   await page.getByRole("radio", { name: /Before the effect re-runs/ }).click();
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByText("Nice, that's it.")).toBeVisible();
   await expect(page.locator("mark", { hasText: "call your cleanup function" })).toBeVisible();
-  await page.getByRole("button", { name: "Next question" }).click();
-  await expect(page.getByRole("button", { name: /Change$/ })).toContainText("Quick checkYour pick for the rest of this round");
-  await expect(page.getByRole("button", { name: "Check answer" })).toBeVisible();
 });
 
 test("explain it: one follow-up on the missing point", async ({ page, request }) => {
@@ -198,8 +200,7 @@ test("switching tabs keeps a Learn round where it was, without asking the server
 test("Ask about this carries the point over to Ask's question box", async ({ page, request }) => {
   await openLearn(page, request);
 
-  await page.getByRole("button", { name: "or mix questions from all your documents" }).click();
-  await pickType(page, /^Quick check/);
+  await practiceNewSection(page);
   await page.getByRole("radio", { name: /Before the effect re-runs/ }).click();
   await page.getByRole("button", { name: "Check answer" }).click();
   await page.getByRole("link", { name: "Ask about this" }).click();

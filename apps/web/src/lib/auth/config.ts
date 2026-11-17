@@ -1,5 +1,5 @@
 /**
- * 登录 (Auth.js v5): GitHub + Google 两种 OAuth 登录.
+ * 登录 (Auth.js v5): GitHub, Google (OAuth) 和手机号验证码三种登录.
  *
  * 整体思路: 认证只发生在 Next.js 这一层.
  *   浏览器 ──登录──► Next.js (Auth.js 管 OAuth 跳转, 签发会话 cookie)
@@ -8,38 +8,89 @@
  * 现在换成真实登录用户的 id.
  *
  * 几个关键决定:
- * 1. 会话用 JWT (加密后存在 httpOnly cookie 里), 不建用户表.
- *    用户 id = "provider:该平台的账号 id", 例如 "github:12345".
- *    它在该平台上永远不变 (不像邮箱, 用户名可以改), 所以可以安全地当作数据的 owner_id.
- * 2. 同一个人用 GitHub 和 Google 分别登录, 算两个账号, 不按邮箱合并.
+ * 1. 会话用 JWT (加密后存在 httpOnly cookie 里). 用户 id 在登录那一刻问后端要
+ *    (lib/auth/backend.ts → FastAPI /auth/*): 后端的 users / accounts 集合记着
+ *    "哪个 GitHub 账号 / 哪个手机号是哪个用户", 找不到就新建.
+ *    GitHub / Google 老用户的 id 还是 "github:12345" 这种 (以前在这里直接拼的), 数据不用迁移;
+ *    手机号用户的 id 是随机的 "u_..." (不能把手机号拼进到处出现的 id).
+ * 2. 同一个人用 GitHub, Google, 手机号分别登录, 算不同的账号, 不按邮箱合并.
  *    按邮箱合并有被冒用的风险 (如果某个平台允许未验证的邮箱), Auth.js 默认也不合并.
- * 3. 没有数据库适配器: 需要 "用户资料页" "账号绑定" 时, 再接 MongoDB 适配器建 users / accounts 集合.
+ *    以后做 "账号绑定" 是在后端的 accounts 集合里多挂一条, 这里不用改.
+ * 3. 不用 Auth.js 的数据库适配器: 用户存在后端, 由 FastAPI 管; Next.js 只负责登录流程和会话.
+ * 4. 手机号登录用 Credentials (自定义登录方式): Auth.js 没有现成的短信登录.
+ *    验证码的发送和核对都在后端 (阿里云短信认证), 这里只把用户填的号码和验证码转过去.
  */
 
-import NextAuth, { type DefaultSession } from "next-auth";
+import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
+import { ApiError, ErrorCode } from "@/lib/api/errors";
 import { routes } from "@/lib/routes";
+import { resolveOAuthUser, verifyPhoneCode } from "./backend";
 
 declare module "next-auth" {
   interface Session {
-    user: { id: string } & DefaultSession["user"];
+    // phoneLast4: 手机号用户没有名字, 界面显示 "用户 8000" (尾号). 其他用户是 null
+    user: { id: string; phoneLast4: string | null } & DefaultSession["user"];
+  }
+  interface User {
+    phoneLast4?: string | null;
   }
 }
+
+/** 手机号登录失败: code 是后端的错误码 (验证码不对 / 试太多次 / 服务不可用), 登录表单按它显示文案. */
+export class PhoneSignInError extends CredentialsSignin {
+  constructor(errorCode: number) {
+    super();
+    this.code = String(errorCode);
+  }
+}
+
+const phone = Credentials({
+  id: "phone",
+  credentials: { phone: {}, code: {} },
+  async authorize(input) {
+    try {
+      const user = await verifyPhoneCode(String(input.phone ?? ""), String(input.code ?? ""));
+      return { id: user.id, name: user.name, image: user.image, phoneLast4: user.phone_last4 };
+    } catch (e) {
+      // 号码格式不对 (422) 也算 "验证码不对": 表单在发验证码那一步就已经检查过号码了
+      if (e instanceof ApiError) {
+        throw new PhoneSignInError(e.code === ErrorCode.VALIDATION_FAILED ? ErrorCode.PHONE_CODE_INVALID : e.code);
+      }
+      throw new PhoneSignInError(ErrorCode.PHONE_SIGN_IN_UNAVAILABLE);
+    }
+  },
+});
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // Client ID / Secret 按约定从环境变量读: AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET.
   // 会话加密密钥读 AUTH_SECRET. 代码里不出现任何密钥.
-  providers: [GitHub, Google],
+  providers: [GitHub, Google, phone],
   pages: { signIn: routes.login() },
   callbacks: {
-    // 只在登录那一刻有 account: 把稳定的用户 id 写进 token, 之后每次请求都从 token 里读
-    jwt({ token, account }) {
-      if (account) token.uid = `${account.provider}:${account.providerAccountId}`;
+    // 只在登录那一刻有 account: 把用户 id 写进 token, 之后每次请求都从 token 里读 (不再问后端)
+    async jwt({ token, account, user }) {
+      if (account?.provider === "phone") {
+        token.uid = user.id; // authorize 里已经问过后端了
+        token.phoneLast4 = user.phoneLast4 ?? null;
+      } else if (account) {
+        // GitHub / Google: 问后端这个第三方账号是哪个用户 (顺便存名字和头像; 不传邮箱).
+        // 后端连不上就登录失败 (登录页显示 "登录失败, 请重试"), 不发一个没有对应用户的会话
+        const resolved = await resolveOAuthUser({
+          provider: account.provider as "github" | "google",
+          provider_account_id: account.providerAccountId,
+          name: user.name ?? null,
+          image: user.image ?? null,
+        });
+        token.uid = resolved.id;
+      }
       return token;
     },
     session({ session, token }) {
       session.user.id = token.uid as string;
+      session.user.phoneLast4 = (token.phoneLast4 as string | null | undefined) ?? null;
       return session;
     },
     // middleware 调用它决定请求能不能放行 (见 middleware.ts)

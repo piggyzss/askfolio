@@ -58,7 +58,7 @@ export const learn = {
     title: "Question types",
     description: "How questions are picked when you practice.",
     recommended: " · recommended",
-    switchHint: "You can always switch inside a round.",
+    switchHint: "Applies from your next round.",
     options: {
       auto: {
         label: "Automatic",
@@ -114,7 +114,6 @@ export const learn = {
       explain: "Picked because you're still learning this",
       cards: "Picked because you know this one",
     },
-    yourPick: "Your pick for the rest of this round",
     yourDefault: "Your default, set on the Learn home",
     progress: (n: number, total: number) => `Question ${n} of ${total}`,
     question: (n: number) => `Question ${n}`,
@@ -125,9 +124,6 @@ export const learn = {
   },
   typePicker: {
     auto: "auto",
-    done: "Done",
-    change: "Change",
-    label: "Question type",
   },
   choice: {
     choices: "Choices",

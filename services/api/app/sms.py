@@ -1,0 +1,165 @@
+"""手机号登录的短信验证码: 发一条, 再核对用户填的对不对.
+
+和 LLM 网关一样写成接口 (Protocol), 业务代码只认它:
+    FakeSms     本地开发和测试: 不发短信, 验证码固定 000000, 打印在日志里
+    AliyunSms   线上: 阿里云 "号码认证服务 - 短信认证"
+
+为什么用阿里云的短信认证, 而不是普通的短信服务: 普通短信要申请签名和模板, 个人账号过不了审;
+短信认证给个人开发者预置了签名和模板, 实名后直接调接口.
+它还替我们生成, 保存, 核对验证码 (SendSmsVerifyCode / CheckSmsVerifyCode),
+所以我们的数据库里不存验证码.
+
+号码一律是 11 位的中国大陆手机号 (短信认证只支持 +86), 由 app/models.py 的 PhoneNumber 先规整好.
+"""
+
+import json
+import logging
+from functools import lru_cache
+from typing import Any, NoReturn, Protocol
+
+from alibabacloud_dypnsapi20170525 import models as aliyun_models
+from alibabacloud_dypnsapi20170525.client import Client as AliyunClient
+from alibabacloud_tea_openapi import models as open_api_models
+
+from app.config import Settings, get_settings
+from app.errors import (
+    PhoneCodeTooFrequentError,
+    PhoneNumberRejectedError,
+    PhoneSignInUnavailableError,
+)
+
+logger = logging.getLogger(__name__)
+
+# 验证码多久有效, 同一个号码多久能再发一次 (秒). 前端的倒计时用 RESEND_SECONDS
+CODE_VALID_SECONDS = 300
+RESEND_SECONDS = 60
+
+
+class SmsVerifier(Protocol):
+    async def send_code(self, phone: str) -> None:
+        """给这个号码发一条验证码. 太频繁 / 号码不能用 / 服务出错时抛对应的 DomainError."""
+        ...
+
+    async def check_code(self, phone: str, code: str) -> bool:
+        """用户填的验证码对不对 (过期的, 被新的一条顶掉的, 都算不对)."""
+        ...
+
+
+def mask(phone: str) -> str:
+    """日志和界面里只露尾号: 138****8000 → ****8000. 完整号码不进日志."""
+    return f"****{phone[-4:]}"
+
+
+class FakeSms:
+    """开发用: 不发短信, 验证码永远是 000000. 只在开发环境启用 (见 get_sms)."""
+
+    CODE = "000000"
+
+    async def send_code(self, phone: str) -> None:
+        logger.warning("dev SMS to %s: code is %s", mask(phone), self.CODE)
+
+    async def check_code(self, phone: str, code: str) -> bool:
+        return code == self.CODE
+
+
+# 阿里云返回的错误码 → 我们的错误. 没列出来的都按 "服务暂时不可用" 处理
+_TOO_FREQUENT = {
+    "biz.FREQUENCY",
+    "FREQUENCY_FAIL",
+    "isv.BUSINESS_LIMIT_CONTROL",
+    "BUSINESS_LIMIT_CONTROL",
+    "LimitExceeded.SmsCode",
+    "isp.QPS_LIMIT",
+}
+_BAD_NUMBER = {
+    "isv.MOBILE_NUMBER_ILLEGAL",
+    "MOBILE_NUMBER_ILLEGAL",
+    "InvalidPhoneNumber.Check",
+    "isv.PARAMETERS_MISMATCH",
+}
+
+
+class AliyunSms:
+    def __init__(self, settings: Settings) -> None:
+        secret = settings.aliyun_access_key_secret
+        assert secret is not None  # 配置校验 (_aliyun_sms_complete) 已经保证配全了
+        self._client: Any = AliyunClient(
+            open_api_models.Config(
+                access_key_id=settings.aliyun_access_key_id,
+                access_key_secret=secret.get_secret_value(),
+                endpoint="dypnsapi.aliyuncs.com",
+            )
+        )
+        self._sign_name = settings.aliyun_sms_sign_name
+        self._template_code = settings.aliyun_sms_template_code
+
+    async def send_code(self, phone: str) -> None:
+        request = aliyun_models.SendSmsVerifyCodeRequest(
+            phone_number=phone,
+            sign_name=self._sign_name,
+            template_code=self._template_code,
+            # ##code## = 让阿里云生成验证码 (它生成的, CheckSmsVerifyCode 才能核对).
+            # min 是模板里 "有效期 ${min} 分钟" 的变量
+            template_param=json.dumps({"code": "##code##", "min": str(CODE_VALID_SECONDS // 60)}),
+            code_length=6,
+            code_type=1,  # 纯数字
+            valid_time=CODE_VALID_SECONDS,
+            interval=RESEND_SECONDS,
+            duplicate_policy=1,  # 新发的一条让旧的失效
+        )
+        body = await self._call(self._client.send_sms_verify_code_async(request))
+        if body.code != "OK":
+            self._raise(body.code, body.message)
+
+    async def check_code(self, phone: str, code: str) -> bool:
+        request = aliyun_models.CheckSmsVerifyCodeRequest(
+            phone_number=phone, verify_code=code, case_auth_policy=1
+        )
+        body = await self._call(self._client.check_sms_verify_code_async(request))
+        if body.code != "OK":
+            # "验证失败" 有时以错误码的形式回来, 不是 VerifyResult; 都当作验证码不对
+            if body.code == "isv.ValidateFail":
+                return False
+            self._raise(body.code, body.message)
+        # code=OK 只说明调用成功; 对不对只看 VerifyResult (PASS / UNKNOWN)
+        return bool(body.model and body.model.verify_result == "PASS")
+
+    async def _call(self, pending: Any) -> Any:
+        """发请求, 返回响应体. SDK 遇到 4xx 会抛异常 (异常上带着阿里云的错误码)"""
+        try:
+            response = await pending
+        except Exception as e:
+            code = str(getattr(e, "code", "") or "")
+            if code == "isv.ValidateFail":
+                return aliyun_models.CheckSmsVerifyCodeResponseBody(code=code)
+            self._raise(code, str(getattr(e, "message", e)))
+        return response.body
+
+    @staticmethod
+    def _raise(code: str, message: str | None) -> NoReturn:
+        if code in _TOO_FREQUENT:
+            raise PhoneCodeTooFrequentError(
+                "too many codes sent to this number", details={"retry_after": RESEND_SECONDS}
+            )
+        if code in _BAD_NUMBER:
+            raise PhoneNumberRejectedError("this number can't receive codes")
+        # 签名 / 权限 / 欠费 / 网络: 我们这边的问题. 记下来排查, 用户看到的是 "暂时用不了"
+        logger.error("aliyun sms failed: %s %s", code, message)
+        raise PhoneSignInUnavailableError("phone sign-in is unavailable", retryable=True)
+
+
+@lru_cache
+def _aliyun() -> AliyunSms:
+    return AliyunSms(get_settings())
+
+
+def get_sms() -> SmsVerifier | None:
+    """当前环境用哪个短信服务 (FastAPI 依赖). None = 手机号登录没开.
+
+    fake 只在开发环境生效: 线上忘了配阿里云时, 手机号登录直接关掉,
+    而不是带着 "000000 能登录任何号码" 上线. 测试里用 dependency_overrides 换成假实现.
+    """
+    s = get_settings()
+    if s.sms_provider == "aliyun":
+        return _aliyun()
+    return FakeSms() if s.environment == "development" else None

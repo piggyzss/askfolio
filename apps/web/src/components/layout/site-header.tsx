@@ -17,6 +17,8 @@ const TEXT_LINK = "rounded-full text-sm text-graphite transition hover:text-ink 
 export async function SiteHeader() {
   const user = await getCurrentUser();
   const t = (await getT()).common.header;
+  // 手机号登录的用户没有名字和邮箱: 显示 "用户 8000" (尾号)
+  const displayName = user ? (user.name ?? user.email ?? (user.phoneLast4 ? t.phoneUser(user.phoneLast4) : "")) : "";
 
   return (
     // sticky: 页面往下滚时顶栏一直在; z-40 盖住页面里的浮层 (提示气泡, 吸顶的搜索框都在 z-30 以下), 弹窗在浏览器顶层, 不受影响
@@ -40,8 +42,8 @@ export async function SiteHeader() {
           {user ? (
             <>
               {/* 头像图片加载失败 (访问不到 GitHub / Google 的 CDN) 时换成首字母, 见 avatar.tsx */}
-              <Avatar src={user.image} name={user.name ?? user.email ?? ""} />
-              <span className="hidden max-w-40 truncate text-sm text-ink sm:inline">{user.name ?? user.email}</span>
+              <Avatar src={user.image} name={displayName} />
+              <span className="hidden max-w-40 truncate text-sm text-ink sm:inline">{displayName}</span>
               <form action={signOutAction}>
                 <button type="submit" className={TEXT_LINK}>
                   {t.signOut}

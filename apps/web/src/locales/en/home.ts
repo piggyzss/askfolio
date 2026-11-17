@@ -26,7 +26,7 @@ export const home = {
     description: "Shared by other people. You can read them, but not edit.",
   },
   /**
-   * 主视觉右边会动的问答卡片 (features/home/answer-preview-card.tsx), 每轮换一组.
+   * 主视觉右边会动的问答卡片 (features/home/components/answer-preview-card.tsx), 每轮换一组.
    * answer 里: *星号* 包住的字是墨色强调, [1] [2] 是引用角标 (对应 sources 的第几个)
    */
   preview: {

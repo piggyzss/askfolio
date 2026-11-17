@@ -19,7 +19,7 @@ import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
 import { getT } from "@/lib/i18n-server";
-import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./form-schema";
+import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./utils/form-schema";
 import { routes } from "@/lib/routes";
 
 /**

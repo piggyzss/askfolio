@@ -364,7 +364,7 @@
   }
 }
 
-/* Word 原件视图 (features/documents/viewers/docx-viewer.tsx): docx-preview 自带的样式是灰底 + 白纸 + 黑色投影,
+/* Word 原件视图 (features/documents/components/viewers/docx-viewer.tsx): docx-preview 自带的样式是灰底 + 白纸 + 黑色投影,
    这里换成我们的 token. 选择器多一层 .docx-original, 不管样式表的先后都压过它自带的那一套 */
 .docx-original .docx-wrapper {
   background: var(--color-canvas);
