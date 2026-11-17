@@ -9,27 +9,13 @@
 
 import { useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { DialogActions } from "@/components/ui/dialog";
 import { GlobeIcon, LockIcon } from "@/components/ui/icons";
 import { Field, FormError, Input, Textarea } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-cards";
 import type { KnowledgeBaseFormState, KnowledgeBaseFormValues } from "./form-schema";
-
-const VISIBILITY_OPTIONS = [
-  {
-    value: "private",
-    label: "Private",
-    description: "Only you can see this knowledge base and its documents.",
-    icon: <LockIcon />,
-  },
-  {
-    value: "public",
-    label: "Public",
-    description: "Anyone signed in can find it and read its documents. Only you can edit.",
-    icon: <GlobeIcon />,
-  },
-];
 
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
@@ -56,6 +42,11 @@ export function KnowledgeBaseForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction] = useActionState(action, {});
+  const t = useT().kb.form;
+  const visibilityOptions = [
+    { value: "private", ...t.private, icon: <LockIcon /> },
+    { value: "public", ...t.public, icon: <GlobeIcon /> },
+  ];
 
   useEffect(() => {
     if (state.ok) onSuccess?.();
@@ -63,35 +54,35 @@ export function KnowledgeBaseForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
-      <Field label="Name" htmlFor="kb-name" error={state.fieldErrors?.name}>
+      <Field label={t.name} htmlFor="kb-name" error={state.fieldErrors?.name}>
         <Input
           id="kb-name"
           name="name"
           defaultValue={defaults.name}
-          placeholder="e.g. Product handbook"
+          placeholder={t.namePlaceholder}
           maxLength={80}
           autoComplete="off"
           data-autofocus
           aria-invalid={Boolean(state.fieldErrors?.name)}
         />
       </Field>
-      <Field label="Description" htmlFor="kb-description" optional error={state.fieldErrors?.description}>
+      <Field label={t.description} htmlFor="kb-description" optional error={state.fieldErrors?.description}>
         <Textarea
           id="kb-description"
           name="description"
           defaultValue={defaults.description}
-          placeholder="What's in here?"
+          placeholder={t.descriptionPlaceholder}
           maxLength={500}
           rows={3}
           aria-invalid={Boolean(state.fieldErrors?.description)}
         />
       </Field>
-      <RadioCards name="visibility" legend="Visibility" options={VISIBILITY_OPTIONS} defaultValue={defaults.visibility} />
+      <RadioCards name="visibility" legend={t.visibility} options={visibilityOptions} defaultValue={defaults.visibility} />
 
       <FormError>{state.error}</FormError>
       <DialogActions>
         <Button type="button" variant="secondary" onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </Button>
         <SubmitButton label={submitLabel} pendingLabel={pendingLabel} />
       </DialogActions>

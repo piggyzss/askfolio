@@ -11,7 +11,7 @@ test.describe("signed out", () => {
 
   test("shows the intro and a sign-in link", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Turn your documents");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Too much to read?");
     await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
     // 设置是按用户存的: 没登录不显示入口

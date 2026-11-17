@@ -12,20 +12,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
-import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
+import { fileTypeLabel, formatBytes, formatDate } from "@/lib/format";
+import { getLocale, getT } from "@/lib/i18n-server";
 import { type Range, viewerFor } from "./viewers";
 
 /** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
-export function DocumentMeta({ doc }: { doc: Document }) {
+export async function DocumentMeta({ doc }: { doc: Document }) {
+  const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
   return (
     <>
       <StatusPill status={doc.status} />
       <span className="font-mono">
-        {fileTypeLabel(doc.content_type)} · {formatBytes(doc.size_bytes)}
-        {doc.stats && ` · ${plural(doc.stats.chars, "char")}`} · added{" "}
-        {formatDate(doc.created_at)}
+        {fileTypeLabel(doc.content_type, locale)} · {formatBytes(doc.size_bytes)}
+        {doc.stats && ` · ${t.chars(doc.stats.chars)}`} · {t.added(formatDate(doc.created_at, locale))}
       </span>
-      {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">Indexing failed: {doc.error}</p>}
+      {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">{t.detail.indexingFailed(doc.error)}</p>}
     </>
   );
 }
@@ -47,9 +48,10 @@ export async function DocumentDetail({
     content = await getDocumentContent(doc.id);
   } catch (e) {
     if (!isApiError(e, ErrorCode.DOCUMENT_UNREADABLE)) throw e;
-    contentError = errorMessage(e);
+    contentError = errorMessage(e, await getT());
   }
 
+  const t = (await getT()).documents.detail;
   if (!content) return <p className="px-5 py-10 text-center text-sm text-graphite">{contentError}</p>;
 
   const Viewer = viewerFor(doc.content_type, content.text_format);
@@ -63,8 +65,7 @@ export async function DocumentDetail({
       footer={
         content.truncated && (
           <p className="border-t border-line px-5 py-3 text-sm text-graphite md:px-6">
-            Showing the first {content.text.length.toLocaleString("en-US")} of{" "}
-            {content.total_chars.toLocaleString("en-US")} characters.
+            {t.truncated(content.text.length, content.total_chars)}
           </p>
         )
       }
@@ -72,9 +73,10 @@ export async function DocumentDetail({
   );
 }
 
-export function DocumentDetailSkeleton() {
+/** label: 读屏软件读的 "Loading" (Suspense 的 fallback 不能是异步组件, 文案由页面传进来) */
+export function DocumentDetailSkeleton({ label = "Loading" }: { label?: string }) {
   return (
-    <div role="status" aria-label="Loading" className="space-y-3 px-5 py-6 md:px-6">
+    <div role="status" aria-label={label} className="space-y-3 px-5 py-6 md:px-6">
       <Skeleton className="h-7 w-40" />
       {["w-full", "w-11/12", "w-4/5", "w-full", "w-2/3"].map((w, i) => (
         <Skeleton key={i} className={`h-3.5 ${w}`} />

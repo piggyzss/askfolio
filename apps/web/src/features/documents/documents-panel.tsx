@@ -6,6 +6,7 @@
  */
 
 import type { Document } from "@/lib/api/client";
+import { getT } from "@/lib/i18n-server";
 import type { DocumentSummary } from "@/types/documents";
 import { DocumentList } from "./document-list";
 import { PanelDrop } from "./panel-drop";
@@ -17,12 +18,13 @@ const UPLOAD_FORM_ID = "kb-upload";
 type Props = { kbId: string; documents: Document[]; summary: DocumentSummary; activeId?: string };
 
 /** 有文档在处理: 标题旁边一个跳动的小点 + Indexing */
-export function IndexingBadge({ summary }: { summary: DocumentSummary }) {
+export async function IndexingBadge({ summary }: { summary: DocumentSummary }) {
   if (!summary.inFlight) return null;
+  const t = await getT();
   return (
     <span className="flex items-center gap-1.5 text-xs font-normal text-brand">
       <span className="size-1.5 animate-pulse rounded-full bg-current" />
-      Indexing
+      {t.documents.indexing}
     </span>
   );
 }

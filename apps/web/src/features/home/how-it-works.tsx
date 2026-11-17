@@ -8,34 +8,17 @@
 
 import { AskArt, IndexArt, LearnArt, UploadArt } from "@/components/illustrations/scenes";
 import { SectionHeader } from "@/components/ui/section-header";
+import { getT } from "@/lib/i18n-server";
 
-const STEPS = [
-  {
-    Art: UploadArt,
-    title: "Upload your files",
-    text: "Drop in Markdown, PDF or Word documents: handbooks, notes, specs.",
-  },
-  {
-    Art: IndexArt,
-    title: "We index them",
-    text: "Each file is split into passages in the background, ready to be searched.",
-  },
-  {
-    Art: AskArt,
-    title: "Ask, get cited answers",
-    text: "Answers come from your documents, with numbered sources you can open.",
-  },
-  {
-    Art: LearnArt,
-    title: "Learn what's inside",
-    text: "Short rounds of questions on each topic, checked against your files. No scores.",
-  },
-];
+// 每一步的插画; 标题和说明在 src/locales (home.howItWorks.steps), 顺序一一对应
+const ARTS = [UploadArt, IndexArt, AskArt, LearnArt];
 
-export function HowItWorks({ className = "" }: { className?: string }) {
+export async function HowItWorks({ className = "" }: { className?: string }) {
+  const t = (await getT()).home.howItWorks;
+  const steps = t.steps.map((s, i) => ({ ...s, Art: ARTS[i] }));
   return (
     <section className={className}>
-      <SectionHeader title="How it works" description="From a pile of files to answers, and to knowing what is in them." />
+      <SectionHeader title={t.title} description={t.description} />
       <ol className="relative mt-10 grid gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
         {/* 一层往四周渐隐的页面底色: 没有卡片之后, 文字不直接压在首页的背景纹理上 */}
         <span
@@ -47,7 +30,7 @@ export function HowItWorks({ className = "" }: { className?: string }) {
           aria-hidden="true"
           className="pointer-events-none absolute top-[11.25rem] right-[12.5%] left-[12.5%] hidden border-t-2 border-dashed border-brand/25 lg:block"
         />
-        {STEPS.map(({ Art, title, text }, i) => (
+        {steps.map(({ Art, title, text }, i) => (
           // group: 悬停整步时插画上浮, 编号变成实心, 标题变品牌色
           <li key={title} className="group relative flex flex-col items-center text-center">
             <div className="grid h-36 place-items-center transition-transform duration-300 ease-out group-hover:-translate-y-1.5">

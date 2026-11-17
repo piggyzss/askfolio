@@ -5,30 +5,33 @@
 
 import { Card } from "@/components/ui/card";
 import type { UsageSummary } from "@/lib/api/client";
-import { pluralWord } from "@/lib/format";
+import { getT } from "@/lib/i18n-server";
 
 // 12345 → 12.3K: token 数动辄上万, 精确到个位没有意义
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-export function Usage({ usage }: { usage: UsageSummary }) {
+export async function Usage({ usage }: { usage: UsageSummary }) {
+  const t = (await getT()).settings.usage;
   return (
     <Card className="grid gap-6 sm:grid-cols-2">
-      <Column title="Free answers" data={usage.free} />
-      <Column title="Your key" data={usage.own_key} />
+      <Column title={t.free} data={usage.free} t={t} />
+      <Column title={t.ownKey} data={usage.own_key} t={t} />
     </Card>
   );
 }
 
-function Column({ title, data }: { title: string; data: UsageSummary["free"] }) {
+type UsageText = Awaited<ReturnType<typeof getT>>["settings"]["usage"];
+
+function Column({ title, data, t }: { title: string; data: UsageSummary["free"]; t: UsageText }) {
   return (
     <div>
       <p className="text-sm text-graphite">{title}</p>
       <p className="mt-2 text-sm text-graphite">
         <span className="text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink">{data.answers}</span>{" "}
-        {pluralWord(data.answers, "answer")}
+        {t.answers(data.answers)}
       </p>
       <p className="mt-2 font-mono text-xs text-graphite">
-        {compact.format(data.input_tokens)} in · {compact.format(data.output_tokens)} out tokens
+        {t.tokens(compact.format(data.input_tokens), compact.format(data.output_tokens))}
       </p>
     </div>
   );

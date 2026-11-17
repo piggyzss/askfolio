@@ -169,6 +169,13 @@ export const SunIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
   </svg>
 );
+// 语言切换: 一个 "文" 和一个 "A" (常见的翻译 / 语言图标)
+export const LanguageIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M4 5h8M8 3v2M10.5 5c-.8 3.2-3 5.8-6 7.2M5.5 8.5c1 1.6 2.6 2.9 4.5 3.7" />
+    <path d="m12 21 4.5-10L21 21M13.5 17.5h6" />
+  </svg>
+);
 export const MoonIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />

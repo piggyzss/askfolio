@@ -8,6 +8,7 @@
  * - 回答长度上限 (token): 免费回答另有平台的上限, 设得再大也只到那么多.
  */
 
+import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { textLinkClasses } from "@/components/ui/button";
@@ -16,8 +17,8 @@ import { saveGenerationAction } from "./actions";
 import { useAutoSave } from "./auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
 
+// null = 用模型默认值, 文字在 settings.parameters.defaultLength
 const LENGTHS: { value: number | null; label: string }[] = [
-  { value: null, label: "Default" },
   { value: 1000, label: "1K" },
   { value: 2000, label: "2K" },
   { value: 4000, label: "4K" },
@@ -31,6 +32,7 @@ const SLIDER_START = 0.7;
 export function ModelParameters({ settings }: { settings: LlmSettings }) {
   // 滑块连续变化: 停下 400ms 才保存一次
   const { value, change, status } = useAutoSave(settings.generation, saveGenerationAction, 400);
+  const t = useT().settings.parameters;
   // 后端的默认值是 null, 生成的类型里是可选字段: 统一成 null = "用模型默认值"
   const temperature = value.temperature ?? null;
   const maxTokens = value.max_output_tokens ?? null;
@@ -40,15 +42,15 @@ export function ModelParameters({ settings }: { settings: LlmSettings }) {
   return (
     <Card className="space-y-6">
       <SettingRow
-        title="Temperature"
-        description="Lower gives focused, repeatable answers. Higher gives more varied ones."
+        title={t.temperature}
+        description={t.temperatureDescription}
       >
         <div className="w-full sm:w-64">
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-mono text-ink">{temperature === null ? "Model default" : temperature.toFixed(1)}</span>
+            <span className="font-mono text-ink">{temperature === null ? t.modelDefault : temperature.toFixed(1)}</span>
             {temperature !== null && (
               <button type="button" onClick={() => change({ ...value, temperature: null })} className={`text-xs ${textLinkClasses}`}>
-                Reset
+                {t.reset}
               </button>
             )}
           </div>
@@ -59,36 +61,35 @@ export function ModelParameters({ settings }: { settings: LlmSettings }) {
             step={0.1}
             value={temperature ?? SLIDER_START}
             onChange={(e) => change({ ...value, temperature: Number(e.target.value) })}
-            aria-label="Temperature"
-            aria-valuetext={temperature === null ? "Model default" : temperature.toFixed(1)}
+            aria-label={t.temperature}
+            aria-valuetext={temperature === null ? t.modelDefault : temperature.toFixed(1)}
             // 还是模型默认值时滑块淡一点: 看得出 "还没设过"
             className={`mt-2 w-full accent-brand ${temperature === null ? "opacity-50" : ""}`}
           />
           <div className="mt-1 flex justify-between font-mono text-xs text-graphite">
-            <span>0 focused</span>
-            <span>1 varied</span>
+            <span>{t.focused}</span>
+            <span>{t.varied}</span>
           </div>
         </div>
       </SettingRow>
       {ignoredBy.length > 0 && (
         <p className="-mt-3 text-xs text-graphite">
-          <span className="font-mono">{ignoredBy.join(", ")}</span> {ignoredBy.length === 1 ? "doesn't" : "don't"} use
-          temperature and pick their own.
+          <span className="font-mono">{ignoredBy.join(", ")}</span> {t.ignoresTemperature(ignoredBy.length)}
         </p>
       )}
 
       <SettingRow
-        title="Max answer length"
+        title={t.maxLength}
         description={
           <>
-            In tokens. Longer answers stop at this length.
-            {cap && <> Free answers stop at {cap.toLocaleString("en-US")} at most.</>}
+            {t.maxLengthDescription}
+            {cap && t.freeCap(cap)}
           </>
         }
       >
         <Segmented<number | null>
-          label="Max answer length"
-          options={LENGTHS}
+          label={t.maxLength}
+          options={[{ value: null, label: t.defaultLength }, ...LENGTHS]}
           value={maxTokens}
           onChange={(max_output_tokens) => change({ ...value, max_output_tokens })}
         />

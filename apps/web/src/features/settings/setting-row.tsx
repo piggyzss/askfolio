@@ -4,6 +4,7 @@
  */
 
 import type { SaveStatus } from "./auto-save";
+import { useT } from "@/components/layout/locale-provider";
 
 export function SettingRow({
   title,
@@ -27,16 +28,18 @@ export function SettingRow({
 
 // 播报区域一直挂着, 只换里面的字: 屏幕阅读器只播报 "已经在页面上的" live 区域里的变化,
 // 和文字一起新出现的区域, 第一句常常读不出来.
-// 放在设置卡片 (space-y-6) 的最后: 没有字时用 -mt-6 收回上一行留出的间距, 看起来和不渲染一样
+// 放在设置卡片 (space-y-6) 的最后: 没有字时用 -mt-6 收回上一行留出的间距, 看起来和不渲染一样.
+// 用了 useT(), 只在客户端组件里渲染 (改了就存的控件都是客户端组件)
 export function SaveNote({ status }: { status: SaveStatus }) {
+  const t = useT().settings;
   return (
     <p aria-live="polite" className={`text-xs empty:-mt-6 ${typeof status === "object" ? "text-danger" : "text-graphite"}`}>
       {status === "idle"
         ? null
         : status === "saving"
-          ? "Saving…"
+          ? t.saving
           : status === "saved"
-            ? "Saved. Applies to your next question."
+            ? t.saved
             : status.error}
     </p>
   );

@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 
 // 整块实色填充 (品牌紫 / 红) + on-fill 字: 白底的提示在页面角落很容易被忽略
 const TONES = {
@@ -29,6 +30,7 @@ export function Toast({
   tone?: keyof typeof TONES;
   duration?: number;
 }) {
+  const t = useT().ui;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function Toast({
     >
       <p className="min-w-0 flex-1 leading-relaxed">{message}</p>
       <IconButton
-        label="Dismiss"
+        label={t.dismiss}
         onClick={() => setVisible(false)}
         size="sm"
         tip={false}

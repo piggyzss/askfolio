@@ -7,6 +7,7 @@
 
 import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
+import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { SourceChip } from "@/components/ui/source-chip";
 import type { SectionState } from "./model";
@@ -30,6 +31,7 @@ export function Summary({
   /** 结束: 回到进来的地方 (首页或文档视图) */
   onDone: () => void;
 }) {
+  const t = useT().learn;
   const allRight = results.every((r) => r.right);
   // 软状态往前走一步: 全对了才升一级; 没全对也至少是 "还在学" (学过了)
   // 只练一节时才有 "软状态变化"; 练整份文档或混合时不显示
@@ -45,8 +47,8 @@ export function Summary({
       <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <LearnArt mood="wow" className="w-36 shrink-0" />
         <div>
-          <p className="font-mono text-xs text-brand">Round done · {scope.name}</p>
-          <h2 className="mt-1 text-2xl tracking-[-0.02em] text-ink">What you picked up</h2>
+          <p className="font-mono text-xs text-brand">{t.summary.roundDone(scope.name)}</p>
+          <h2 className="mt-1 text-2xl tracking-[-0.02em] text-ink">{t.summary.title}</h2>
           {before && after && after !== before && (
             <p className="mt-2 flex items-center justify-center gap-2 text-sm text-graphite sm:justify-start">
               <StatePill state={before} />→<StatePill state={after} />
@@ -61,7 +63,7 @@ export function Summary({
             <ResultMark right={right} />
             <div className="min-w-0">
               <p className="text-base text-ink">
-                {right ? "" : <span className="text-graphite">Worth another look: </span>}
+                {right ? "" : <span className="text-graphite">{t.summary.worthAnotherLook}</span>}
                 {question.takeaway}
               </p>
               {!right && (
@@ -79,7 +81,7 @@ export function Summary({
       {/* 下一步: 接着学 (主按钮) / 下一节或混合 / 去问一问 (带着没弄清的那一点); 最右边 Done 回到进来的地方 */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={onAgain}>
-          Keep going
+          {t.summary.keepGoing}
         </Button>
         {next && (
           <Button variant="secondary" size="sm" onClick={next.start}>
@@ -87,12 +89,12 @@ export function Summary({
           </Button>
         )}
         {missed.length > 0 && (
-          <KbTabLink href={askAbout(`Can you explain more about this: ${missed[0].question.takeaway}`)} className={buttonClasses("secondary", "sm")}>
-            Ask about what you missed
+          <KbTabLink href={askAbout(t.ask.explainMore(missed[0].question.takeaway))} className={buttonClasses("secondary", "sm")}>
+            {t.summary.askMissed}
           </KbTabLink>
         )}
         <Button variant="ghost" size="sm" onClick={onDone} className="sm:ml-auto">
-          Done
+          {t.summary.done}
         </Button>
       </div>
     </div>

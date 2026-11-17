@@ -11,6 +11,7 @@
  */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { buttonClasses } from "@/components/ui/button";
 import { routes } from "@/lib/routes";
 import { pageAt } from "./pages";
@@ -24,6 +25,7 @@ export function PdfViewer({ docId, text, pages, highlight, footer }: ViewerProps
   const citedPage = range && pages?.length ? pageAt(pages, range.from) : undefined;
   // 预览时翻到哪一页: 从 "在原文件第 N 页查看" 切过去时是引用所在的页
   const [page, setPage] = useState<number | undefined>(undefined);
+  const t = useT().documents.viewer;
   const fileUrl = routes.api.documentFile(docId);
   const src = page ? `${fileUrl}#page=${page}` : fileUrl;
 
@@ -39,7 +41,7 @@ export function PdfViewer({ docId, text, pages, highlight, footer }: ViewerProps
       indexedBanner={(showPreview) =>
         citedPage && (
           <p className="flex items-center gap-2 border-b border-line px-5 py-2.5 text-sm text-graphite md:px-6">
-            The highlighted passage is on page {citedPage}.
+            {t.pdfCitedPage(citedPage)}
             <button
               type="button"
               className={buttonClasses("ghost", "sm")}
@@ -48,7 +50,7 @@ export function PdfViewer({ docId, text, pages, highlight, footer }: ViewerProps
                 showPreview();
               }}
             >
-              View it in the PDF
+              {t.pdfViewPage}
             </button>
           </p>
         )

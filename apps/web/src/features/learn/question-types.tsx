@@ -11,39 +11,37 @@ import { Dialog } from "@/components/ui/dialog";
 import { optionCardClasses } from "@/components/ui/radio-cards";
 import { IconButton } from "@/components/ui/icon-button";
 import { SettingsIcon, SparkleIcon } from "@/components/ui/icons";
+import { useT } from "@/components/layout/locale-provider";
 import type { TypePreference } from "./model";
 import { MODES } from "./parts";
 
-const OPTIONS: { value: TypePreference; label: string; text: string; tile: string; Icon: (p: { className?: string }) => React.ReactNode }[] = [
-  {
-    value: "auto",
-    label: "Automatic",
-    text: "Picks by how well you know each section. New → Quick check, learning → Explain it, known → Flashcards.",
-    tile: "bg-brand/10 text-brand",
-    Icon: SparkleIcon,
-  },
-  { value: "quick", label: `Always ${MODES.quick.label}`, text: "Multiple choice. Fast, nothing to type.", tile: "bg-art-lilac/30 text-ink", Icon: MODES.quick.Icon },
-  { value: "explain", label: `Always ${MODES.explain.label}`, text: "In your own words, with one follow-up.", tile: "bg-art-butter/40 text-ink", Icon: MODES.explain.Icon },
-  { value: "cards", label: `Always ${MODES.cards.label}`, text: "Flip a card and say how well you knew it.", tile: "bg-art-sky/35 text-ink", Icon: MODES.cards.Icon },
+// 名字和说明在 locales 的 learn.questionTypes.options
+const OPTIONS: { value: TypePreference; tile: string; Icon: (p: { className?: string }) => React.ReactNode }[] = [
+  { value: "auto", tile: "bg-brand/10 text-brand", Icon: SparkleIcon },
+  { value: "quick", tile: "bg-art-lilac/30 text-ink", Icon: MODES.quick.Icon },
+  { value: "explain", tile: "bg-art-butter/40 text-ink", Icon: MODES.explain.Icon },
+  { value: "cards", tile: "bg-art-sky/35 text-ink", Icon: MODES.cards.Icon },
 ];
 
 export function QuestionTypes({ value, onChange }: { value: TypePreference; onChange: (p: TypePreference) => void }) {
   const [open, setOpen] = useState(false);
+  const t = useT().learn.questionTypes;
   return (
     <>
-      <IconButton label="Question types" onClick={() => setOpen(true)} className="-mr-1.5">
+      <IconButton label={t.title} onClick={() => setOpen(true)} className="-mr-1.5">
         <SettingsIcon />
       </IconButton>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Question types"
-        description="How questions are picked when you practice."
+        title={t.title}
+        description={t.description}
         icon={<SettingsIcon />}
       >
-        <div role="radiogroup" aria-label="Question types" className="space-y-2">
-          {OPTIONS.map(({ value: v, label, text, tile, Icon }) => {
+        <div role="radiogroup" aria-label={t.title} className="space-y-2">
+          {OPTIONS.map(({ value: v, tile, Icon }) => {
             const on = v === value;
+            const { label, text } = t.options[v];
             return (
               <button
                 key={v}
@@ -62,7 +60,7 @@ export function QuestionTypes({ value, onChange }: { value: TypePreference; onCh
                 <span>
                   <span className={`text-sm font-medium ${on ? "text-brand" : "text-ink"}`}>
                     {label}
-                    {v === "auto" && <span className="font-normal text-graphite"> · recommended</span>}
+                    {v === "auto" && <span className="font-normal text-graphite">{t.recommended}</span>}
                   </span>
                   <span className="mt-0.5 block text-xs leading-relaxed text-graphite">{text}</span>
                 </span>
@@ -70,7 +68,7 @@ export function QuestionTypes({ value, onChange }: { value: TypePreference; onCh
             );
           })}
         </div>
-        <p className="mt-4 text-center text-xs text-graphite">You can always switch inside a round.</p>
+        <p className="mt-4 text-center text-xs text-graphite">{t.switchHint}</p>
       </Dialog>
     </>
   );

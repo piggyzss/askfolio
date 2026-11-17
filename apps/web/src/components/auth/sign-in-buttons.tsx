@@ -1,19 +1,24 @@
+"use client";
+
 /**
  * GitHub / Google 两个登录按钮. 登录页和 "创建知识库时弹出的登录弹窗" 共用.
- * 没有 hooks, 没有 "use client": 服务端组件和客户端组件里都能直接渲染.
+ * 客户端组件只是为了用 useT() 取按钮文案; 服务端组件里照样能直接渲染.
+ * 按钮仍是 form + Server Action: JS 加载前 (服务端渲染出的 HTML) 就能提交.
  */
 
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { signInAction } from "@/lib/auth/actions";
 
 export function SignInButtons({ redirectTo }: { redirectTo: string }) {
+  const t = useT().auth;
   return (
     <div className="flex flex-col gap-3">
       <form action={signInAction.bind(null, "github", redirectTo)}>
-        <ProviderButton label="Continue with GitHub" icon={<GitHubMark />} />
+        <ProviderButton label={t.continueWithGithub} icon={<GitHubMark />} />
       </form>
       <form action={signInAction.bind(null, "google", redirectTo)}>
-        <ProviderButton label="Continue with Google" icon={<GoogleMark />} />
+        <ProviderButton label={t.continueWithGoogle} icon={<GoogleMark />} />
       </form>
     </div>
   );

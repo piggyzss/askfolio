@@ -5,6 +5,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
 import { SettingsIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
+import { getT } from "@/lib/i18n-server";
+import { LocaleToggle } from "./locale-toggle";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./wordmark";
 import { routes } from "@/lib/routes";
@@ -14,6 +16,7 @@ const TEXT_LINK = "rounded-full text-sm text-graphite transition hover:text-ink 
 // 顶栏要显示当前用户: 它是 Server Component, 直接在服务端取会话
 export async function SiteHeader() {
   const user = await getCurrentUser();
+  const t = (await getT()).common.header;
 
   return (
     // sticky: 页面往下滚时顶栏一直在; z-40 盖住页面里的浮层 (提示气泡, 吸顶的搜索框都在 z-30 以下), 弹窗在浏览器顶层, 不受影响
@@ -22,12 +25,13 @@ export async function SiteHeader() {
         <Wordmark />
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
+            <LocaleToggle />
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}
             {user && (
               // 提示和其他图标按钮一样用黑底的 Tooltip (不用 title 的灰色小框)
-              <Tooltip content="Settings" placement="bottom-end">
-                <Link href={routes.settings} aria-label="Settings" className={iconButtonClasses()}>
+              <Tooltip content={t.settings} placement="bottom-end">
+                <Link href={routes.settings} aria-label={t.settings} className={iconButtonClasses()}>
                   <SettingsIcon />
                 </Link>
               </Tooltip>
@@ -40,14 +44,14 @@ export async function SiteHeader() {
               <span className="hidden max-w-40 truncate text-sm text-ink sm:inline">{user.name ?? user.email}</span>
               <form action={signOutAction}>
                 <button type="submit" className={TEXT_LINK}>
-                  Sign out
+                  {t.signOut}
                 </button>
               </form>
             </>
           ) : (
             // 未登录的入口: 首页不强制登录, 想登录时从这里进
             <Link href={routes.login()} className={TEXT_LINK}>
-              Sign in
+              {t.signIn}
             </Link>
           )}
         </div>

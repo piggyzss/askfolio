@@ -21,6 +21,9 @@ import { Alert } from "@/components/ui/alert";
 import { CountBadge } from "@/components/ui/badge";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { Rich } from "@/components/ui/rich";
+import { WordmarkLetters } from "@/components/layout/wordmark";
+import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBase, listKnowledgeBases, listPublicKnowledgeBases } from "@/lib/api/client";
 import { getUserId } from "@/lib/auth/session";
 import { AnswerPreview } from "@/features/home/answer-preview";
@@ -36,6 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const signedIn = (await getUserId()) !== null;
   // 未登录时点 "新建" → 登录 → 带着 ?create=1 回到这里, 自动打开新建弹窗
   const { create } = await searchParams;
+  const t = await getT();
 
   let mine;
   let others: KnowledgeBase[] = [];
@@ -63,22 +67,19 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           aria-hidden="true"
           className="pointer-events-none absolute -top-10 -right-6 -z-10 aspect-square w-72 aura opacity-60 md:top-0 md:-right-10 md:w-[30rem] md:opacity-100"
         />
-        <div className="md:col-span-7">
-          <Eyebrow>AI knowledge base</Eyebrow>
-          {/* 手机上字号跟着屏幕宽度走 (7.4vw): "Turn your documents" 一行放得下, 标题两行; 又比屏幕窄一截, 右边留出呼吸的空间.
+        <div data-hero className="md:col-span-7">
+          <Eyebrow>{t.home.eyebrow}</Eyebrow>
+          {/* 手机上字号跟着屏幕宽度走 (7.4vw): 英文 "Too much to read?" 一行放得下, 标题两行; 又比屏幕窄一截, 右边留出呼吸的空间.
               手机上的节奏: 标题和段落挨得近 (一组), 段落和按钮之间多留一点 (下一步动作) */}
-          <h1 className="mt-3.5 text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.08] font-normal tracking-[-0.035em] text-ink md:mt-5 md:text-[clamp(2.5rem,4.8vw,3.75rem)] md:leading-[1.04]">
-            Turn your documents
-            <br />
-            into <span className="text-brand">answers.</span>
+          <h1 data-hero-title className="mt-3.5 text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.08] font-normal tracking-[-0.035em] text-ink md:mt-5 md:text-[clamp(2.5rem,4.8vw,3.75rem)] md:leading-[1.04]">
+            <Rich text={t.home.title} em="text-brand" slots={{ askfolio: <WordmarkLetters /> }} />
           </h1>
           {/* 手机上: 比标题窄, 字小一号, 行距松一点 - 和标题拉开层次; text-balance 让几行一样长, 最后一行不会只剩一两个词 */}
-          <p className="mt-4 max-w-[19.5rem] text-[15px] leading-[1.7] font-light text-balance text-graphite md:mt-6 md:max-w-md md:text-lg md:leading-relaxed md:text-pretty">
-            Create a knowledge base and <span className="text-ink">upload your files</span>.
+          <p data-lead className="mt-4 max-w-[19.5rem] text-[15px] leading-[1.7] font-light text-balance text-graphite md:mt-6 md:max-w-md md:text-lg md:leading-relaxed md:text-pretty">
+            <Rich text={t.home.lead[0]} />
             {/* 后半句另起一行: 前一句是 "放进来", 这一句是 "用起来" (问 → 学) */}
             <span className="mt-2 block md:mt-3">
-              <span className="text-ink">Ask questions</span> and get answers with sources, then{" "}
-              <span className="text-ink">learn what&apos;s inside</span> in short rounds of questions.
+              <Rich text={t.home.lead[1]} />
             </span>
           </p>
           <div className="mt-7 md:mt-8">
@@ -99,8 +100,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
           {error ? (
-            <Alert title="Couldn't load your knowledge bases">
-              <p>Something went wrong on our side. Refresh the page to try again.</p>
+            <Alert title={t.home.loadError.title}>
+              <p>{t.home.loadError.body}</p>
               {IS_DEV && (
                 <>
                   <p className="mt-3 font-mono text-xs break-all">{error.detail}</p>
@@ -120,9 +121,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {others.length > 0 && (
         <section className="mt-16">
           <SectionHeader
-            title="Public knowledge bases"
+            title={t.home.publicSection.title}
             badges={<CountBadge>{others.length}</CountBadge>}
-            description="Shared by other people. You can read them, but not edit."
+            description={t.home.publicSection.description}
           />
           <div className="mt-6">
             <KnowledgeBaseGrid items={others} />

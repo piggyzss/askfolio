@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { learn } from "@/locales/en/learn";
 import {
   autoMode,
   documentState,
@@ -29,9 +30,9 @@ describe("软状态", () => {
   });
 
   it("进度写成一句话", () => {
-    expect(progressText(doc("a", ["new", "new"]).sections)).toBe("Not started · 2 sections");
-    expect(progressText(doc("a", ["star", "familiar", "learning", "new"]).sections)).toBe("2 of 4 sections known · 1 learning");
-    expect(progressText(doc("a", ["star", "familiar"]).sections)).toBe("All 2 sections known");
+    expect(progressText(doc("a", ["new", "new"]).sections, learn.progress)).toBe("Not started · 2 sections");
+    expect(progressText(doc("a", ["star", "familiar", "learning", "new"]).sections, learn.progress)).toBe("2 of 4 sections known · 1 learning");
+    expect(progressText(doc("a", ["star", "familiar"]).sections, learn.progress)).toBe("All 2 sections known");
   });
 });
 

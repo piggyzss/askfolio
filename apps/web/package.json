@@ -13,7 +13,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@chinese-fonts/jhlst": "3.0.0",
     "docx-preview": "0.4.1",
+    "misans": "5.0.0",
     "next": "^15.5.0",
     "next-auth": "5.0.0-beta.32",
     "openapi-fetch": "^0.17.0",

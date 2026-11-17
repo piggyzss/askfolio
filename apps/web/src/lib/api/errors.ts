@@ -8,8 +8,8 @@
  *   message   写给开发者的英文, 进日志, 不展示给用户
  *   details   拼文案用的参数 (文件大小上限, 允许的类型...)
  *
- * 给用户看的文案在这里按错误码维护, 而不是由后端返回: 同一个错误在不同页面可以说不同的话,
- * 以后做多语言也只改这一处. MESSAGES 的类型是 Record<ErrorCode, ...> -
+ * 给用户看的文案在前端按错误码维护, 而不是由后端返回: 同一个错误在不同页面可以说不同的话.
+ * 文案在 src/locales/<语言>/errors.ts 的 codes 里 (中英两份), 错误码和文案的对应在本文件的 MESSAGES. MESSAGES 的类型是 Record<ErrorCode, ...> -
  * 后端新增一个错误码, 跑完 pnpm gen:api, 这里缺了对应文案就会编译失败.
  *
  * 这个文件浏览器和服务端都会用到, 所以不能 import 只能在服务端跑的东西 (比如 lib/api.ts).
@@ -18,6 +18,8 @@
 import type { components } from "./api-types";
 import { ErrorCode } from "./error-codes";
 import { formatBytes } from "@/lib/format";
+import type { Dictionary } from "@/locales";
+import { en } from "@/locales/en";
 
 export { ErrorCode };
 // 一个错误: 失败响应去掉 data (总是 null) 的部分. SSE 的 error 事件也是这个形状
@@ -72,45 +74,51 @@ export function toErrorBody(json: unknown, status: number): ErrorBody {
   };
 }
 
-/** 给用户看的一句话. */
-export function errorMessage(error: Pick<ErrorBody, "code" | "details">): string {
+/**
+ * 给用户看的一句话, 按界面语言.
+ *
+ * 第二个参数是这次请求的文案 (整份 Dictionary 就行, 只用到其中的 errors):
+ *   客户端组件:   const t = useT();        errorMessage(e, t)
+ *   服务端 (组件, Server Action, Route Handler):  const t = await getT();  errorMessage(e, t)
+ * 这个文件服务端和浏览器都会用, 不能自己调 useT() / getT(), 所以由调用方传进来.
+ * 不传就是英文 (兼容还没改的调用方; 新代码都应该传).
+ */
+export function errorMessage(error: Pick<ErrorBody, "code" | "details">, t: Pick<Dictionary, "errors"> = en): string {
+  const m = t.errors.codes;
   // 后端比前端先部署, 带来了一个前端还不认识的错误码时, MESSAGES 里会查不到
-  return MESSAGES[error.code]?.(error.details ?? {}) ?? MESSAGES[ErrorCode.INTERNAL_ERROR]({});
+  return (MESSAGES[error.code] ?? MESSAGES[ErrorCode.INTERNAL_ERROR])(error.details ?? {}, m);
 }
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
-const MESSAGES: Record<ErrorCode, (details: Details) => string> = {
-  [ErrorCode.INTERNAL_ERROR]: () => "Something went wrong on our side. Try again.",
-  [ErrorCode.VALIDATION_FAILED]: () => "Some of the input isn't valid. Check it and try again.",
-  [ErrorCode.UNAUTHORIZED]: () => "Your session has ended. Sign in again.",
-  [ErrorCode.ROUTE_NOT_FOUND]: () => "This action isn't available.",
-  [ErrorCode.METHOD_NOT_ALLOWED]: () => "This action isn't available.",
+// 错误码 → 文案 (文案本身在 src/locales/<语言>/errors.ts 的 codes 里)
+const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["codes"]) => string> = {
+  [ErrorCode.INTERNAL_ERROR]: (_, m) => m.internal,
+  [ErrorCode.VALIDATION_FAILED]: (_, m) => m.validationFailed,
+  [ErrorCode.UNAUTHORIZED]: (_, m) => m.unauthorized,
+  [ErrorCode.ROUTE_NOT_FOUND]: (_, m) => m.notAvailable,
+  [ErrorCode.METHOD_NOT_ALLOWED]: (_, m) => m.notAvailable,
 
-  [ErrorCode.KB_NOT_FOUND]: () => "This knowledge base no longer exists.",
+  [ErrorCode.KB_NOT_FOUND]: (_, m) => m.kbNotFound,
   // 提问框按页面上的文档状态自己解释原因 (ask-panel 的 BLOCKERS), 这两条只是兜底
-  [ErrorCode.KB_HAS_NO_DOCUMENTS]: () => "Upload a document first, then ask about it.",
-  [ErrorCode.KB_NOT_READY]: () => "None of your documents are ready yet.",
+  [ErrorCode.KB_HAS_NO_DOCUMENTS]: (_, m) => m.kbHasNoDocuments,
+  [ErrorCode.KB_NOT_READY]: (_, m) => m.kbNotReady,
 
-  [ErrorCode.DOCUMENT_NOT_FOUND]: () => "This document no longer exists.",
-  [ErrorCode.UNSUPPORTED_FILE_TYPE]: (d) =>
-    Array.isArray(d.allowed) ? `Only ${d.allowed.join(", ")} files are supported.` : "This file type isn't supported.",
-  [ErrorCode.FILE_TOO_LARGE]: (d) =>
-    typeof d.max_bytes === "number" ? `Files can be up to ${formatBytes(d.max_bytes)}.` : "This file is too large.",
-  [ErrorCode.DOCUMENT_NOT_RETRYABLE]: () => "Only documents that failed can be retried.",
-  [ErrorCode.DOCUMENT_UNREADABLE]: () => "This file isn't UTF-8 text, so it can't be shown here.",
+  [ErrorCode.DOCUMENT_NOT_FOUND]: (_, m) => m.documentNotFound,
+  [ErrorCode.UNSUPPORTED_FILE_TYPE]: (d, m) =>
+    Array.isArray(d.allowed) ? m.unsupportedFileTypeOf(d.allowed.map(String)) : m.unsupportedFileType,
+  [ErrorCode.FILE_TOO_LARGE]: (d, m) =>
+    typeof d.max_bytes === "number" ? m.fileTooLargeMax(formatBytes(d.max_bytes)) : m.fileTooLarge,
+  [ErrorCode.DOCUMENT_NOT_RETRYABLE]: (_, m) => m.documentNotRetryable,
+  [ErrorCode.DOCUMENT_UNREADABLE]: (_, m) => m.documentUnreadable,
 
   // 等多久都不会好: 是部署问题, 不要让用户 "稍后再试". 本地开发时顺便提示怎么修
-  [ErrorCode.LLM_NOT_CONFIGURED]: () =>
-    "Q&A isn't set up on this server yet." +
-    (IS_DEV ? " Set ASKFOLIO_LLM_API_KEY in services/api/.env, then restart the backend." : ""),
-  [ErrorCode.LLM_UNAVAILABLE]: () => "The model is busy right now. Try again in a moment.",
-  [ErrorCode.LLM_REQUEST_REJECTED]: () => "The model rejected the request. This is a problem on our side.",
-  [ErrorCode.FREE_TURNS_EXHAUSTED]: () =>
-    "You've used today's free answers. Add your own API key in Settings, or come back tomorrow.",
-  [ErrorCode.USER_LLM_REJECTED]: () =>
-    "Your model provider rejected the request. Check your API key, balance and model name in Settings.",
+  [ErrorCode.LLM_NOT_CONFIGURED]: (_, m) => m.llmNotConfigured + (IS_DEV ? m.llmNotConfiguredDevHint : ""),
+  [ErrorCode.LLM_UNAVAILABLE]: (_, m) => m.llmUnavailable,
+  [ErrorCode.LLM_REQUEST_REJECTED]: (_, m) => m.llmRequestRejected,
+  [ErrorCode.FREE_TURNS_EXHAUSTED]: (_, m) => m.freeTurnsExhausted,
+  [ErrorCode.USER_LLM_REJECTED]: (_, m) => m.userLlmRejected,
 
-  [ErrorCode.CREDENTIALS_NOT_CONFIGURED]: () => "Saving API keys isn't set up on this server yet.",
-  [ErrorCode.API_KEY_REQUIRED]: () => "Enter an API key for this provider.",
+  [ErrorCode.CREDENTIALS_NOT_CONFIGURED]: (_, m) => m.credentialsNotConfigured,
+  [ErrorCode.API_KEY_REQUIRED]: (_, m) => m.apiKeyRequired,
 };

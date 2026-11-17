@@ -15,6 +15,7 @@
  */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/input";
@@ -39,11 +40,12 @@ export function DocView({
   /** 打开一节的章节抽屉 */
   onOpenSection: (sectionId: string) => void;
 }) {
+  const t = useT().learn;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const rows = doc.sections.map((s, i) => ({ s, n: sectionNumber(i) })).filter(({ s }) => !q || s.title.toLowerCase().includes(q));
   const next = nextSection(doc, unfinished);
-  const wholeDoc: Scope = { level: "document", name: doc.title, detail: "Whole document", contentType: doc.contentType };
+  const wholeDoc: Scope = { level: "document", name: doc.title, detail: t.scope.wholeDocument, contentType: doc.contentType };
 
   return (
     <div className="p-4 md:p-6">
@@ -53,7 +55,7 @@ export function DocView({
         className="group -ml-0.5 flex items-center gap-1 rounded-full text-sm text-graphite transition hover:text-ink focus-ring"
       >
         <ChevronLeftIcon className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
-        All documents
+        {t.docView.back}
       </button>
 
       <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -61,12 +63,12 @@ export function DocView({
           <ScopeTile contentType={doc.contentType} size="lg" />
           <div className="min-w-0">
             <h2 className="truncate text-xl tracking-[-0.01em] text-ink">{doc.title}</h2>
-            <p className="text-sm text-graphite">{progressText(doc.sections)}</p>
+            <p className="text-sm text-graphite">{progressText(doc.sections, t.progress)}</p>
           </div>
         </div>
         {/* 练整份文档: 次要入口, 文字链接 (页面的主按钮在下面的 Next up) */}
         <button type="button" onClick={() => onStart(wholeDoc)} className={`self-start text-sm sm:self-auto ${mutedLinkClasses}`}>
-          Practice whole document
+          {t.docView.practiceWhole}
         </button>
       </header>
 
@@ -77,36 +79,36 @@ export function DocView({
         {next ? (
           <>
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-xs text-brand">{next.resume ? "Unfinished" : "Next up"}</p>
+              <p className="font-mono text-xs text-brand">{next.resume ? t.docView.unfinished : t.docView.nextUp}</p>
               {/* 编号和下面目录里同一个 (01, 02...), 一眼对得上是哪一节 */}
               <p className="mt-1 truncate text-lg text-ink">
                 <span className="mr-2 font-mono text-base text-graphite">{sectionNumber(doc.sections.indexOf(next.section))}</span>
                 {next.section.title}
               </p>
               <p className="text-sm text-graphite">
-                {next.resume ? `You stopped here ${unfinished?.when}` : "The next section you don't know well yet, in order"}
+                {next.resume ? t.docView.stoppedHere(unfinished?.when ?? "") : t.docView.nextUpDetail}
               </p>
             </div>
             <Button size="sm" className="self-start sm:self-auto" onClick={() => onPractice(next.section.id)}>
-              {next.resume && unfinished ? continueLabel(unfinished.answered) : "Start"}
+              {next.resume && unfinished ? continueLabel(t, unfinished.answered) : t.docView.start}
             </Button>
           </>
         ) : (
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-xs text-brand">All caught up</p>
-            <p className="mt-1 text-lg text-ink">You know this document well</p>
-            <p className="text-sm text-graphite">Practice the whole document now and then to keep it fresh.</p>
+            <p className="font-mono text-xs text-brand">{t.docView.caughtUp}</p>
+            <p className="mt-1 text-lg text-ink">{t.docView.caughtUpTitle}</p>
+            <p className="text-sm text-graphite">{t.docView.caughtUpDetail}</p>
           </div>
         )}
       </section>
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-medium text-ink">Sections</h3>
-        <SearchField value={query} onChange={setQuery} placeholder="Find a section" label="Find a section" className="w-full sm:w-64" />
+        <h3 className="text-sm font-medium text-ink">{t.docView.sections}</h3>
+        <SearchField value={query} onChange={setQuery} placeholder={t.docView.find} label={t.docView.find} className="w-full sm:w-64" />
       </div>
       {q && (
         <p className="mt-3 px-3 text-sm text-graphite">
-          {rows.length} of {doc.sections.length} sections match &ldquo;{query.trim()}&rdquo;
+          {t.docView.matches(rows.length, doc.sections.length)} &ldquo;{query.trim()}&rdquo;
         </p>
       )}
 
@@ -145,10 +147,10 @@ export function DocView({
                   <button
                     type="button"
                     onClick={() => onPractice(s.id)}
-                    aria-label={`${resumeHere ? "Continue" : "Practice"} ${s.title}`}
+                    aria-label={`${resumeHere ? t.docView.continue : t.docView.practice} ${s.title}`}
                     className={buttonClasses("primary", "xs", "ml-1")}
                   >
-                    {resumeHere ? continueLabel(resumeHere.answered) : "Practice"}
+                    {resumeHere ? continueLabel(t, resumeHere.answered) : t.docView.practice}
                   </button>
                 </span>
               </span>

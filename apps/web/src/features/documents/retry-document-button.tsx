@@ -4,15 +4,17 @@
 // 等服务端回来的这一会儿, 图标转起来 (useFormStatus 读的是外面这个 form 的提交状态)
 
 import { useFormStatus } from "react-dom";
+import { useT } from "@/components/layout/locale-provider";
 import { IconButton } from "@/components/ui/icon-button";
 import { RetryIcon } from "@/components/ui/icons";
 import { retryDocumentAction } from "./actions";
 
 export function RetryDocumentButton({ kbId, docId, filename }: { kbId: string; docId: string; filename: string }) {
+  const t = useT();
   return (
     // relative z-10: 压在 "整行可点" 的链接上面
     <form action={retryDocumentAction.bind(null, kbId, docId)} className="relative z-10 -my-1 shrink-0">
-      <Spinning label={`Retry ${filename}`} />
+      <Spinning label={t.documents.retryLabel(filename)} />
     </form>
   );
 }

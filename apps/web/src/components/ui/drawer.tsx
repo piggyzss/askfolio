@@ -15,6 +15,7 @@
 
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 import { BACKDROP_MOTION, useNativeDialog } from "./use-native-dialog";
 
 const PANEL =
@@ -46,6 +47,7 @@ export function Drawer({
   children?: React.ReactNode;
 }) {
   const { dialogProps, panelRef, titleId, session } = useNativeDialog(open, onClose);
+  const t = useT().ui;
 
   return (
     <dialog {...dialogProps} className={`${PANEL} ${MOTION} ${BACKDROP_MOTION}`}>
@@ -59,7 +61,7 @@ export function Drawer({
               {meta && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-graphite">{meta}</div>}
             </div>
             {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
-            <IconButton label="Close" onClick={onClose} className="-mr-1.5">
+            <IconButton label={t.close} onClick={onClose} className="-mr-1.5">
               <CloseIcon />
             </IconButton>
           </header>

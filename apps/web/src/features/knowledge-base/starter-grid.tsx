@@ -12,6 +12,7 @@
  * 是客户端组件: 要把 "渲染卡片" 的函数交给 NewKnowledgeBase (函数不能从服务端组件传给客户端组件).
  */
 
+import { useT } from "@/components/layout/locale-provider";
 import { Badge, Tag } from "@/components/ui/badge";
 import { CardGrid } from "@/components/ui/card";
 import { SparkleIcon } from "@/components/ui/icons";
@@ -19,31 +20,23 @@ import { KnowledgeBaseCard } from "./card";
 import type { KnowledgeBaseFormValues } from "./form-schema";
 import { NewKnowledgeBase } from "./new-knowledge-base";
 
-const IDEAS: (KnowledgeBaseFormValues & { files: string[] })[] = [
-  {
-    name: "Product handbook",
-    description: "Specs, policies and FAQs your team keeps asking about.",
-    visibility: "private",
-    files: ["specs.md", "faq.md", "pricing.md"],
-  },
-  {
-    name: "Research notes",
-    description: "Papers, notes and summaries you want to search by asking questions.",
-    visibility: "private",
-    files: ["paper-notes.md", "summary.txt"],
-  },
-  {
-    name: "Course materials",
-    description: "Lecture notes, readings and assignments for a class you're taking.",
-    visibility: "private",
-    files: ["week-01.md", "syllabus.txt"],
-  },
+// 每个想法卡片底部的示例文件名; 名称和描述在文案里 (t.kb.starter.ideas, 顺序和这里一一对应)
+const IDEA_FILES = [
+  ["specs.md", "faq.md", "pricing.md"],
+  ["paper-notes.md", "summary.txt"],
+  ["week-01.md", "syllabus.txt"],
 ];
 
 export function StarterGrid() {
+  const t = useT().kb.starter;
+  const ideas = t.ideas.map((idea, i): KnowledgeBaseFormValues & { files: string[] } => ({
+    ...idea,
+    visibility: "private",
+    files: IDEA_FILES[i] ?? [],
+  }));
   return (
     <CardGrid>
-      {IDEAS.map(({ files, ...idea }) => (
+      {ideas.map(({ files, ...idea }) => (
         <li key={idea.name}>
           <NewKnowledgeBase
             signedIn
@@ -52,7 +45,7 @@ export function StarterGrid() {
               <KnowledgeBaseCard
                 onClick={open}
                 title={idea.name}
-                badges={<Badge icon={<SparkleIcon className="size-3 text-brand" />}>Idea</Badge>}
+                badges={<Badge icon={<SparkleIcon className="size-3 text-brand" />}>{t.badge}</Badge>}
                 description={idea.description}
                 docs={files.length}
                 footer={

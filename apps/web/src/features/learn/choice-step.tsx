@@ -3,6 +3,7 @@
 /** 快速检查 (选择题): 选一个 → Check answer → 对 / 不对 + 讲解 + 原文 → 下一题. 判卷不调模型 (答案随题生成) */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
 import type { ChoiceQuestion } from "./model";
@@ -23,6 +24,7 @@ export function ChoiceStep({
   askAbout: (text: string) => string;
   onNext: (right: boolean) => void;
 }) {
+  const t = useT().learn;
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const right = picked === question.answer;
@@ -32,7 +34,7 @@ export function ChoiceStep({
       <Prompt number={number} from={from}>
         {question.prompt}
       </Prompt>
-      <div role="radiogroup" aria-label="Choices" className="mt-4 space-y-2">
+      <div role="radiogroup" aria-label={t.choice.choices} className="mt-4 space-y-2">
         {question.choices.map((c, i) => {
           const isAnswer = i === question.answer;
           const isPicked = i === picked;
@@ -69,7 +71,7 @@ export function ChoiceStep({
       {checked ? (
         <Explanation
           icon={right ? "right" : "again"}
-          lead={right ? "Nice, that's it." : "Not quite. Here's the idea:"}
+          lead={right ? t.choice.right : t.choice.wrong}
           question={question}
           last={last}
           askAbout={askAbout}
@@ -78,10 +80,10 @@ export function ChoiceStep({
       ) : (
         <Footer>
           <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
-            Skip
+            {t.round.skip}
           </Button>
           <Button size="sm" disabled={picked === null} onClick={() => setChecked(true)}>
-            Check answer
+            {t.choice.check}
           </Button>
         </Footer>
       )}

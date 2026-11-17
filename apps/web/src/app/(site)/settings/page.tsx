@@ -21,19 +21,18 @@ import { OwnKey } from "@/features/settings/own-key";
 import { Usage } from "@/features/settings/usage";
 import { getLlmSettings, getUsage } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
+import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 
-// 三个标签, 当前哪个记在地址里 (?tab=). 不带 tab (包括 "Open Settings" 这类链接) = 第一个: key 在那里
-const TABS = [
-  { id: "model", label: "Model & usage" },
-  { id: "answers", label: "Answers" },
-  { id: "parameters", label: "Parameters" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
+// 三个标签, 当前哪个记在地址里 (?tab=). 不带 tab (包括 "Open Settings" 这类链接) = 第一个: key 在那里.
+// 标签文字在 settings.tabs 里
+const TABS = ["model", "answers", "parameters"] as const;
+type Tab = (typeof TABS)[number];
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: requested } = await searchParams;
-  const tab: Tab = TABS.find((t) => t.id === requested)?.id ?? "model";
+  const tab: Tab = TABS.find((id) => id === requested) ?? "model";
+  const t = (await getT()).settings;
   // 用量只有第一个标签用到, 其他标签不白请求; 两个请求互不依赖, 并发
   const [settings, usage] = await Promise.all([
     loadPage(getLlmSettings(), routes.settings),
@@ -42,16 +41,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <BackLink href={routes.home}>Back</BackLink>
+      <BackLink href={routes.home}>{t.back}</BackLink>
       <section className="mt-5 animate-rise">
-        <PageHeader title="Settings" description="Choose which model answers your questions, and how it answers." />
+        <PageHeader title={t.title} description={t.description} />
       </section>
 
       <div className="mt-7">
         <LinkTabs
-          label="Settings sections"
+          label={t.tabsLabel}
           current={tab}
-          tabs={TABS.map((t) => ({ ...t, href: t.id === "model" ? routes.settings : `${routes.settings}?tab=${t.id}` }))}
+          tabs={TABS.map((id) => ({
+            id,
+            label: t.tabs[id],
+            href: id === "model" ? routes.settings : `${routes.settings}?tab=${id}`,
+          }))}
         />
       </div>
 
@@ -59,7 +62,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {tab === "model" && (
           <>
             <section className="mt-7">
-              <SectionHeader title="Free answers" description="Answers from Askfolio's model, a few each day. No setup needed." />
+              <SectionHeader title={t.sections.free.title} description={t.sections.free.description} />
               <div className="mt-5">
                 <FreeTurns turns={settings.free_turns} />
               </div>
@@ -67,8 +70,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
             <section className="mt-8">
               <SectionHeader
-                title="Your own model"
-                description="Bring an API key from one of these providers. When free answers run out, Askfolio switches to it."
+                title={t.sections.ownModel.title}
+                description={t.sections.ownModel.description}
               />
               <div className="mt-5">
                 <OwnKey settings={settings} />
@@ -78,8 +81,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {usage && (
               <section className="mt-8">
                 <SectionHeader
-                  title="This month"
-                  description={`Answers and tokens since ${monthStart(usage.since)}. Stopped answers aren't counted.`}
+                  title={t.sections.month.title}
+                  description={t.sections.month.description(usage.since)}
                 />
                 <div className="mt-5">
                   <Usage usage={usage} />
@@ -91,7 +94,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {tab === "answers" && (
           <section className="mt-7">
-            <SectionHeader title="Answers" description="How answers are written. Saved as you change them." />
+            <SectionHeader title={t.sections.answers.title} description={t.sections.answers.description} />
             <div className="mt-5">
               <AnswerPreferences initial={settings.answer} />
             </div>
@@ -101,8 +104,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {tab === "parameters" && (
           <section className="mt-7">
             <SectionHeader
-              title="Model parameters"
-              description="Apply to both free answers and your own model. Saved as you change them."
+              title={t.sections.parameters.title}
+              description={t.sections.parameters.description}
             />
             <div className="mt-5">
               <ModelParameters settings={settings} />
@@ -112,9 +115,4 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </TabPanel>
     </>
   );
-}
-
-// "Nov 1": 这个月从哪天算起 (UTC)
-function monthStart(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(iso));
 }

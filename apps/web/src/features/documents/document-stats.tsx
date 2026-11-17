@@ -5,28 +5,38 @@
 
 import { MetaFigure } from "@/components/ui/meta-figure";
 import type { Document } from "@/lib/api/client";
-import { pluralWord } from "@/lib/format";
+import { getT } from "@/lib/i18n-server";
 import { documentCounts } from "./summary";
 
-export function DocumentStats({ documents, indexing }: { documents: Document[]; indexing: boolean }) {
+export async function DocumentStats({ documents, indexing }: { documents: Document[]; indexing: boolean }) {
   const { total, ready, chunks } = documentCounts(documents);
+  const t = (await getT()).documents.stats;
   return (
     <>
       {indexing && <span aria-hidden className="size-1.5 self-center animate-pulse rounded-full bg-brand" />}
       {ready < total ? (
+        // 文案里的 {ready} {total} 换成放大的数字 (中英文语序不同, 数字的位置由文案定)
         <span>
-          <MetaFigure>{ready}</MetaFigure> of <MetaFigure>{total}</MetaFigure> ready
+          {t.readyOf.split(/(\{ready\}|\{total\})/).map((part, i) =>
+            part === "{ready}" ? (
+              <MetaFigure key={i}>{ready}</MetaFigure>
+            ) : part === "{total}" ? (
+              <MetaFigure key={i}>{total}</MetaFigure>
+            ) : (
+              part
+            ),
+          )}
         </span>
       ) : (
         <span>
-          <MetaFigure>{total}</MetaFigure> {pluralWord(total, "document")}
+          <MetaFigure>{total}</MetaFigure> {t.documentsWord(total)}
         </span>
       )}
       {chunks > 0 && (
         <>
           <span aria-hidden>·</span>
           <span>
-            <MetaFigure>{chunks}</MetaFigure> {pluralWord(chunks, "chunk")}
+            <MetaFigure>{chunks}</MetaFigure> {t.chunksWord(chunks)}
           </span>
         </>
       )}

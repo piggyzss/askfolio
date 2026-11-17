@@ -3,6 +3,7 @@
 /** 三种题型共用的零件: 题目块, 讲解 + 原文 + 底部按钮, 底部按钮那一行 */
 
 import { KbTabLink } from "@/components/layout/kb-nav";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import type { Question } from "./model";
@@ -10,10 +11,11 @@ import { CitedText, ResultMark, SourceQuote } from "./parts";
 
 /** 题目: 淡紫底的一块, 上面一行小字 "Question 2", 混合 / 整份文档时后面跟着出处 (文档 · 章节) */
 export function Prompt({ number, from, children }: { number: number; from?: string; children: React.ReactNode }) {
+  const t = useT().learn.round;
   return (
     <div className="rounded-2xl bg-brand-wash px-5 py-4">
       <p className="flex min-w-0 items-baseline gap-2 text-xs">
-        <span className="shrink-0 font-mono text-brand">Question {number}</span>
+        <span className="shrink-0 font-mono text-brand">{t.question(number)}</span>
         {from && <span className="truncate text-graphite">{from}</span>}
       </p>
       <p className="mt-1.5 text-lg leading-snug text-ink">{children}</p>
@@ -37,6 +39,7 @@ export function Explanation({
   askAbout: (text: string) => string;
   onNext: () => void;
 }) {
+  const t = useT().learn;
   return (
     <div className="mt-4 animate-tab-in">
       <div className="flex gap-3">
@@ -52,12 +55,12 @@ export function Explanation({
       </div>
       <Footer>
         {/* Learn → Ask: 带着这一题的要点跳过去, 填进提问框 */}
-        <KbTabLink href={askAbout(`Can you explain more about this: ${question.takeaway}`)} className="inline-flex items-center gap-1 rounded-full px-2 text-sm text-graphite transition hover:text-ink focus-ring">
-          Ask about this
+        <KbTabLink href={askAbout(t.ask.explainMore(question.takeaway))} className="inline-flex items-center gap-1 rounded-full px-2 text-sm text-graphite transition hover:text-ink focus-ring">
+          {t.round.askAbout}
           <ArrowRightIcon className="size-3.5" />
         </KbTabLink>
         <Button size="sm" onClick={onNext} data-autofocus>
-          {last ? "See what you picked up" : "Next question"}
+          {last ? t.round.seeSummary : t.round.nextQuestion}
         </Button>
       </Footer>
     </div>

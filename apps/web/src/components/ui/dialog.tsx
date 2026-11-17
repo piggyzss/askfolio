@@ -11,6 +11,7 @@
 
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 import { BACKDROP_MOTION, useNativeDialog } from "./use-native-dialog";
 import { SparkleMark } from "@/components/illustrations/scenes";
 
@@ -51,6 +52,7 @@ export function Dialog({
   children?: React.ReactNode;
 }) {
   const { dialogProps, panelRef, titleId, session } = useNativeDialog(open, onClose);
+  const t = useT().ui;
   const hero = Boolean(art || icon);
 
   return (
@@ -60,7 +62,7 @@ export function Dialog({
           {closable && (
             // 定位放在外层: 按钮外面包着提示 (Tooltip), absolute 写在按钮上会相对提示的外层定位
             <div className="absolute top-4 right-4 z-10">
-              <IconButton label="Close" onClick={onClose}>
+              <IconButton label={t.close} onClick={onClose}>
                 <CloseIcon />
               </IconButton>
             </div>

@@ -1,9 +1,13 @@
+"use client";
+
 /**
  * 加载占位 (骨架屏): 页面在服务端取数时先显示内容的大致轮廓, 而不是一片空白或者 "点了没反应".
  *   Skeleton      一块灰色占位, 尺寸由调用方用 className 给
  *   PageSkeleton  知识库页的轮廓: 返回链接 → 标题 → 概况 → 三个标签 → 一整块卡片
- * 各路由的 loading.tsx 只是引用这里的组件.
+ * 各路由的 loading.tsx 只是引用这里的组件. 客户端组件只是为了用 useT() 取 "Loading" 的文案.
  */
+
+import { useT } from "@/components/layout/locale-provider";
 
 // 形状: pill 胶囊 (一行字, 默认) / tile 小圆角方块 (文件图块). 用参数选, 不让调用方在 className 里写圆角:
 // 两个圆角类同时写, 生效的是 CSS 里排在后面的那个, 不一定是调用方的 (之前的大椭圆就是这么来的)
@@ -17,8 +21,9 @@ export function PageSkeleton() {
   // 和知识库页的版式一一对应 (间距也一样), 取到数据后内容落在原位:
   // 返回链接 → 标题 → 概况一行 → 三个标签 (下面一条底线) → 一块白色卡片, 卡片里是搜索框和几行列表的轮廓.
   // 大块的内容区不画成一整块灰色 (圆角大了像个大椭圆), 而是白卡片里放几条细的占位, 和真实内容的样子接近
+  const t = useT().ui;
   return (
-    <div role="status" aria-label="Loading">
+    <div role="status" aria-label={t.loading}>
       <Skeleton className="-mt-1 h-4 w-14 md:-mt-4" />
       <div className="mt-5">
         <Skeleton className="h-8 w-56" />

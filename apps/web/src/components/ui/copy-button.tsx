@@ -6,8 +6,10 @@
 import { useState } from "react";
 import { Button } from "./button";
 import { CheckIcon, CopyIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 
 export function CopyButton({ text, subtle = false }: { text: string; subtle?: boolean }) {
+  const t = useT().ui;
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -25,7 +27,7 @@ export function CopyButton({ text, subtle = false }: { text: string; subtle?: bo
         className="inline-flex items-center gap-1 rounded-full text-xs text-graphite transition hover:text-ink focus-ring"
       >
         {copied ? <CheckIcon className="size-3.5 text-ok" /> : <CopyIcon className="size-3.5" />}
-        {copied ? "Copied" : "Copy"}
+        {copied ? t.copied : t.copy}
       </button>
     );
   }
@@ -33,7 +35,7 @@ export function CopyButton({ text, subtle = false }: { text: string; subtle?: bo
   return (
     <Button variant="ghost" size="sm" onClick={copy} aria-live="polite">
       {copied ? <CheckIcon className="size-4 text-ok" /> : <CopyIcon />}
-      <span className="sr-only sm:not-sr-only">{copied ? "Copied" : "Copy"}</span>
+      <span className="sr-only sm:not-sr-only">{copied ? t.copied : t.copy}</span>
     </Button>
   );
 }

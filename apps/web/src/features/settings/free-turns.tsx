@@ -5,15 +5,16 @@
 
 import { Card } from "@/components/ui/card";
 import type { LlmSettings } from "@/lib/api/client";
-import { plural } from "@/lib/format";
+import { Rich } from "@/components/ui/rich";
+import { getT } from "@/lib/i18n-server";
 
-export function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] }) {
+export async function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] }) {
+  const t = (await getT()).settings.freeTurns;
   if (!turns.available) {
     return (
       <Card>
         <p className="text-sm text-graphite">
-          Free answers aren&apos;t available on this server. <span className="text-ink">Add your own API key</span>{" "}
-          below to ask questions.
+          <Rich text={t.unavailable} em="text-ink" />
         </p>
       </Card>
     );
@@ -24,22 +25,23 @@ export function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] }) {
   const usedPercent = turns.limit > 0 ? Math.min(100, (turns.used / turns.limit) * 100) : 100;
   // 页面每次请求都在服务端重新渲染, 所以这里取的就是 "现在"
   const hours = Math.max(1, Math.ceil((Date.parse(turns.resets_at) - Date.now()) / 3_600_000));
+  const remaining = t.remaining(turns.limit);
   return (
     <Card>
       <div className="flex items-baseline justify-between gap-4">
         <p className="text-sm text-graphite">
-          <span className="text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink">{left}</span> of{" "}
-          {turns.limit} left today
+          {remaining.before}
+          <span className="text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink">{left}</span>
+          {remaining.after}
         </p>
-        <p className="font-mono text-xs text-graphite">
-          Resets in {plural(hours, "hour")}
-        </p>
+        <p className="font-mono text-xs text-graphite">{t.resetsIn(hours)}</p>
       </div>
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas" role="presentation">
         <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${usedPercent}%` }} />
       </div>
       <p className="mt-3 text-xs text-graphite">
-        Answered by <span className="font-mono">{turns.model}</span>
+        {t.answeredBy}
+        <span className="font-mono">{turns.model}</span>
       </p>
     </Card>
   );

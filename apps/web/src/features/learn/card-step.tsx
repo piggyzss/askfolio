@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import { FolioFaceArt, SparkleMark } from "@/components/illustrations/scenes";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { RetryIcon } from "@/components/ui/icons";
 import type { FlashCard } from "./model";
 import { SourceQuote } from "./parts";
 
+// 名字在 locales 的 learn.cards.ratings (按表情取)
 const RATINGS = [
-  { mood: "sad", label: "Still learning", knew: false },
-  { mood: "happy", label: "Almost", knew: false },
-  { mood: "wow", label: "Knew it", knew: true },
+  { mood: "sad", knew: false },
+  { mood: "happy", knew: false },
+  { mood: "wow", knew: true },
 ] as const;
 
 /**
@@ -32,6 +34,7 @@ export function CardStep({
   card: FlashCard;
   onNext: (right: boolean) => void;
 }) {
+  const t = useT().learn.cards;
   const [flipped, setFlipped] = useState(false);
 
   return (
@@ -43,7 +46,7 @@ export function CardStep({
         <button
           type="button"
           onClick={() => setFlipped(!flipped)}
-          aria-label={flipped ? "Show the question" : "Show the answer"}
+          aria-label={flipped ? t.showQuestion : t.showAnswer}
           className="group relative block h-72 w-full rounded-3xl perspective-[1200px] focus-ring"
         >
           <span
@@ -62,16 +65,16 @@ export function CardStep({
               <span className="relative my-auto pr-6 text-2xl leading-snug tracking-[-0.01em]">{card.front}</span>
               <span className="relative inline-flex items-center gap-1.5 self-start rounded-full bg-on-fill/15 px-3 py-1.5 text-sm">
                 <RetryIcon className="size-3.5" />
-                Tap to see the answer
+                {t.tapToSee}
               </span>
             </span>
             {/* 背面: 白底, 和页面的卡片同一种 */}
             <span className="absolute inset-0 flex flex-col rounded-3xl border border-line bg-surface p-6 text-left shadow-composer backface-hidden rotate-y-180">
-              <span className="font-mono text-xs text-brand">Answer</span>
+              <span className="font-mono text-xs text-brand">{t.answer}</span>
               <span className="my-auto text-xl leading-snug text-ink">{card.back}</span>
               <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-canvas px-3 py-1.5 text-sm text-graphite">
                 <RetryIcon className="size-3.5" />
-                See the question
+                {t.seeQuestion}
               </span>
             </span>
           </span>
@@ -80,12 +83,12 @@ export function CardStep({
 
       {flipped ? (
         <div className="mx-auto mt-4 max-w-md animate-tab-in">
-          <p className="mb-2 text-sm text-graphite">From your documents</p>
+          <p className="mb-2 text-sm text-graphite">{t.fromDocs}</p>
           {card.sources.map((s, i) => (
             <SourceQuote key={s.name + i} index={i + 1} source={s} />
           ))}
           <p className="mt-5 text-center text-sm text-graphite">
-            How well did you know it? <span className="text-ink">Pick one to go to the next card.</span>
+            {t.howWell} <span className="text-ink">{t.pickOne}</span>
           </p>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {RATINGS.map((r) => (
@@ -96,7 +99,7 @@ export function CardStep({
                 className="group flex flex-col items-center gap-1.5 rounded-2xl border border-line py-3 text-sm text-graphite transition hover:border-brand/50 hover:bg-brand-wash hover:text-ink focus-ring"
               >
                 <FolioFaceArt mood={r.mood} className="w-10 transition-transform duration-200 group-hover:-translate-y-0.5" />
-                {r.label}
+                {t.ratings[r.mood]}
               </button>
             ))}
           </div>
@@ -104,9 +107,9 @@ export function CardStep({
       ) : (
         // 正面: 一句提示 + Skip (和快速检查, 用自己的话讲一样: 不想答这一张就跳过, 算作 "值得再看看")
         <div className="mt-4 flex flex-col items-center gap-1">
-          <p className="text-center text-sm text-graphite">Think of the answer first, then tap the card to check it.</p>
+          <p className="text-center text-sm text-graphite">{t.thinkFirst}</p>
           <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
-            Skip this card
+            {t.skip}
           </Button>
         </div>
       )}

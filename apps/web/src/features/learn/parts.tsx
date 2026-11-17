@@ -6,21 +6,23 @@
 import { Fragment } from "react";
 import { FileTileArt } from "@/components/illustrations/scenes";
 import { BoltIcon, CardsIcon, CheckIcon, EditIcon, FileIcon, RetryIcon, SparkleIcon } from "@/components/ui/icons";
+import { useT } from "@/components/layout/locale-provider";
 import { fileType } from "@/lib/file-types";
+import type { Dictionary } from "@/locales";
 import { type Mode, ROUND_LENGTH, type Section, type SectionState, type Source } from "./model";
 
-/** 三种题型: 名字, 图标, 一句说明 (一轮里的题型选择, 答过的题, 首页的题型设置都用这一份) */
-export const MODES: Record<Mode, { label: string; hint: string; Icon: (p: { className?: string }) => React.ReactNode }> = {
-  quick: { label: "Quick check", hint: "Pick the right answer", Icon: BoltIcon },
-  explain: { label: "Explain it", hint: "Say it in your own words", Icon: EditIcon },
-  cards: { label: "Flashcards", hint: "Flip and recall", Icon: CardsIcon },
+/** 三种题型的图标 (一轮里的题型选择, 答过的题, 首页的题型设置都用这一份). 名字和一句说明在 locales 的 learn.modes */
+export const MODES: Record<Mode, { Icon: (p: { className?: string }) => React.ReactNode }> = {
+  quick: { Icon: BoltIcon },
+  explain: { Icon: EditIcon },
+  cards: { Icon: CardsIcon },
 };
 
 /** 章节编号: 01, 02... 目录, Next up, 抽屉里都用它, 才对得上是哪一节 */
 export const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 
 /** 回到没做完的那一轮的按钮文字: Continue · 2/10 */
-export const continueLabel = (answered: number) => `Continue · ${answered + 1}/${ROUND_LENGTH}`;
+export const continueLabel = (t: Dictionary["learn"], answered: number) => t.continueAt(answered + 1, ROUND_LENGTH);
 
 /** 对 / 再看看: 小图块, 绿色对勾或黄色的 "再来" (不用红色叉, 不给压力) */
 export function ResultMark({ right }: { right: boolean }) {
@@ -58,7 +60,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
 export type Scope = {
   /** 范围的大小: 一节 / 一份文档 / 整个知识库混合 / Ask 带过来的一问. 混合时每道题标 "文档 · 章节", 整份文档时标章节 */
   level: "section" | "document" | "mixed" | "question";
-  /** 标题: 章节名 / 文档名 / "Mixed practice" / "From your question" */
+  /** 标题: 章节名 / 文档名 / "Mixed practice" / "From your question" (后两个按当前语言) */
   name: string;
   /** 小字: 所在文档, 或者一句说明 */
   detail?: string;
@@ -90,15 +92,17 @@ export function ScopeTile({ contentType, size = "md" }: { contentType?: string; 
 // 四档越往上越 "好": 灰 (没开始) → 天蓝 (还在学) → 绿 (很熟了) → 金色 + 小星星 (Gold star).
 // 都不用品牌紫: 紫色在全站是 "能点 / 被选中", 用来表示状态会被误读, 也会和悬停的紫色边框混在一起
 // 金星这一档用小星星代替圆点 (和插画里的四角星同一个形状)
-const STATES: Record<SectionState, { label: string; text: string; pill: string }> = {
-  new: { label: "New", text: "text-graphite", pill: "bg-ink/[0.03] border-line" },
-  learning: { label: "Learning", text: "text-state-learning", pill: "bg-state-learning/8 border-state-learning/20" },
-  familiar: { label: "Familiar", text: "text-ok", pill: "bg-ok/8 border-ok/20" },
-  star: { label: "Gold star", text: "text-state-star", pill: "bg-state-star-wash border-state-star-line" },
+// 名字在 locales 的 learn.states
+const STATES: Record<SectionState, { text: string; pill: string }> = {
+  new: { text: "text-graphite", pill: "bg-ink/[0.03] border-line" },
+  learning: { text: "text-state-learning", pill: "bg-state-learning/8 border-state-learning/20" },
+  familiar: { text: "text-ok", pill: "bg-ok/8 border-ok/20" },
+  star: { text: "text-state-star", pill: "bg-state-star-wash border-state-star-line" },
 };
 
 export function StatePill({ state }: { state: SectionState }) {
-  const { label, text, pill } = STATES[state];
+  const label = useT().learn.states[state];
+  const { text, pill } = STATES[state];
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${text} ${pill}`}>
       {state === "star" ? <SparkleIcon className="size-3 shrink-0" /> : <span className="size-1.5 rounded-full bg-current" />}

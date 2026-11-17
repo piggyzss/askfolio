@@ -8,6 +8,7 @@
  */
 
 import { Fragment, useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { SearchField } from "@/components/ui/input";
 
 /** action: 搜索框右边的操作 (Upload file 按钮), 和搜索框同一行 */
@@ -22,6 +23,7 @@ export function DocumentSearch({
   header?: React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
+  const t = useT().documents.search;
   const q = query.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
 
@@ -31,7 +33,7 @@ export function DocumentSearch({
           离卡片顶边的距离全在自己的 pt-4 / md:pt-6 里: 吸顶时这段白底也跟着, 滚上去的行不会从缝里露出来 */}
       <div className="sticky top-14 z-20 flex items-center gap-2 bg-surface pt-4 pb-2 md:top-16 md:pt-6">
         {/* 悬停和聚焦的效果和提问框 (composer) 一样: 聚焦时淡品牌色边框 + 轻轻浮起的阴影 */}
-        <SearchField value={query} onChange={setQuery} placeholder="Filter by name" label="Filter documents by name" className="flex-1" />
+        <SearchField value={query} onChange={setQuery} placeholder={t.placeholder} label={t.label} className="flex-1" />
         {action}
       </div>
       {shown.length > 0 ? (
@@ -44,7 +46,7 @@ export function DocumentSearch({
           </ul>
         </>
       ) : (
-        <p className="px-2 py-6 text-center text-sm text-graphite">No documents match &ldquo;{query.trim()}&rdquo;.</p>
+        <p className="px-2 py-6 text-center text-sm text-graphite">{t.noMatch(query.trim())}</p>
       )}
     </>
   );

@@ -30,6 +30,7 @@ import { getKnowledgeBase, getLlmSettings, listDocuments } from "@/lib/api/clien
 import { loadPage } from "@/lib/api/load-page";
 import { isOwner } from "@/lib/auth/session";
 import { formatCalendarDate } from "@/lib/format";
+import { getLocale, getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 import { AskPanel } from "@/features/ask/ask-panel";
 import { quotaSummary } from "@/features/ask/quota";
@@ -69,6 +70,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
     routes.knowledgeBase(id),
   );
   const owner = await isOwner(kb);
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const summary = summarizeDocuments(docs.items);
   const empty = summary.total === 0;
   // 要打开的文档直接从列表里找: 不用再请求一次; 找不到 (已删除, 别的知识库的 id) 就当没打开
@@ -81,13 +83,13 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
     // 新知识库没有分步引导: 每个标签的空状态自己说明下一步 (Documents 的拖放区, Ask / Learn 的 "Upload a file"),
     // Documents 标签旁的小点和状态胶囊的悬停说明告诉你 "在后台处理"
     <>
-      <BackLink href={routes.home}>Back</BackLink>
+      <BackLink href={routes.home}>{t.kb.page.back}</BackLink>
 
       {/* 工作区用紧凑的页面头部: 省下高度, 下面两块面板 (上传, 提问框) 第一屏就能完整看到 */}
       <section className="mt-5 animate-rise">
         <PageHeader
           compact={owner}
-          eyebrow={owner ? undefined : "Public knowledge base"}
+          eyebrow={owner ? undefined : t.kb.page.publicEyebrow}
           title={kb.name}
           actions={owner && <KnowledgeBaseActions kb={kb} />}
           description={kb.description}
@@ -98,7 +100,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
               <VisibilityBadge visibility={kb.visibility} />
               <span className="flex flex-wrap items-baseline gap-x-1.5">
                 {!empty && <DocumentStats documents={docs.items} indexing={summary.inFlight} />}
-                <span>created {formatCalendarDate(kb.created_at)}</span>
+                <span>{t.kb.page.created(formatCalendarDate(kb.created_at, locale))}</span>
               </span>
             </>
           }
@@ -106,8 +108,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
 
         {!owner && (
           <Alert tone="info" className="mt-8">
-            You&apos;re viewing someone else&apos;s public knowledge base. You can read its documents, but not ask
-            questions or make changes.
+            {t.kb.page.visitorAlert}
           </Alert>
         )}
       </section>
@@ -144,7 +145,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
                 // 抽屉先滑出来, 内容取到之前显示骨架; key: 换文档时重新显示骨架
                 body: (
                   // key 带上高亮区间: 点另一个引用 (同一文档的另一段) 时重新挂载, 滚到新的位置
-                  <Suspense key={`${openDoc.id}:${from}-${to}`} fallback={<DocumentDetailSkeleton />}>
+                  <Suspense key={`${openDoc.id}:${from}-${to}`} fallback={<DocumentDetailSkeleton label={t.documents.detail.loading} />}>
                     <DocumentDetail doc={openDoc} highlight={highlight} />
                   </Suspense>
                 ),

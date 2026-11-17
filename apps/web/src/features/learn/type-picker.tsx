@@ -8,6 +8,7 @@
 import { useId, useState } from "react";
 import { optionCardClasses } from "@/components/ui/radio-cards";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { useT } from "@/components/layout/locale-provider";
 import type { Mode } from "./model";
 import { MODES } from "./parts";
 const TYPES = Object.keys(MODES) as Mode[];
@@ -20,10 +21,12 @@ const TYPES = Object.keys(MODES) as Mode[];
 export function TypePicker({ mode, auto, onChange, note }: { mode: Mode; auto: Mode | null; onChange: (m: Mode) => void; note: string }) {
   const [open, setOpen] = useState(false);
   const optionsId = useId();
-  const { label, Icon } = MODES[mode];
+  const t = useT().learn;
+  const label = t.modes[mode].label;
+  const { Icon } = MODES[mode];
   const autoTag = (m: Mode, on: boolean) =>
     m === auto && (
-      <span className={`rounded-full px-1.5 font-mono text-[10px] leading-4 ${on ? "bg-brand/12 text-brand" : "bg-ink/5 text-graphite"}`}>auto</span>
+      <span className={`rounded-full px-1.5 font-mono text-[10px] leading-4 ${on ? "bg-brand/12 text-brand" : "bg-ink/5 text-graphite"}`}>{t.typePicker.auto}</span>
     );
   return (
     <div>
@@ -38,13 +41,13 @@ export function TypePicker({ mode, auto, onChange, note }: { mode: Mode; auto: M
         <span className="font-medium text-ink">{label}</span>
         {autoTag(mode, true)}
         <span className="min-w-0 flex-1 truncate text-graphite">{note}</span>
-        <span className="shrink-0 text-graphite">{open ? "Done" : "Change"}</span>
+        <span className="shrink-0 text-graphite">{open ? t.typePicker.done : t.typePicker.change}</span>
         <ChevronRightIcon className={`size-3.5 shrink-0 text-graphite transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
       {/* 展开 / 收起: grid 的 0fr → 1fr 过渡高度; 收起时 inert, 键盘 Tab 不会走进看不见的选项 */}
       <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div id={optionsId} inert={!open} className="overflow-hidden">
-          <div role="radiogroup" aria-label="Question type" className="grid gap-2 pt-2 sm:grid-cols-3">
+          <div role="radiogroup" aria-label={t.typePicker.label} className="grid gap-2 pt-2 sm:grid-cols-3">
             {TYPES.map((m) => (
               <button
                 key={m}
@@ -60,10 +63,10 @@ export function TypePicker({ mode, auto, onChange, note }: { mode: Mode; auto: M
                 <TypeIcon mode={m} className={`mt-0.5 size-3.5 shrink-0 ${m === mode ? "text-brand" : "text-graphite"}`} />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-                    {MODES[m].label}
+                    {t.modes[m].label}
                     {autoTag(m, m === mode)}
                   </span>
-                  <span className="block text-xs text-graphite">{MODES[m].hint}</span>
+                  <span className="block text-xs text-graphite">{t.modes[m].hint}</span>
                 </span>
               </button>
             ))}

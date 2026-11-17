@@ -241,6 +241,7 @@ apps/web/src/features/
 │   ├── document-search.tsx   ✅      窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   ├── retry-document-button.tsx ✅  失败文档的重试图标（提交中转圈）
 │   └── document-detail.tsx   ✅      抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
+apps/web/src/locales/                         ✅      界面文案：en/（基准）和 zh/，按功能分文件；lib/i18n.ts 选语言，lib/i18n-server.ts 的 getT() 给服务端用
 apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
@@ -288,6 +289,7 @@ src/
 │   ├── ui/               基础组件，和业务无关
 │   ├── markdown/         Markdown 渲染（回答 + 文档预览共用）：markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
 │   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）；kb-nav.tsx：知识库页换标签不回服务器（KbTabLink 跨标签链接，useTabActive 告诉面板自己是否正被看着）
+│   │                 locale-provider.tsx / locale-toggle.tsx：界面语言（中 / 英），cookie 记住选择，useT() 取文案
 │   └── auth/             登录弹窗、登录按钮
 └── lib/               没有 JSX 的通用逻辑
     ├── api/              API 客户端、错误、页面取数；api-types / openapi / error-codes 是生成的

@@ -67,7 +67,11 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 
 - 字重只用 **400 / 500**，外加两个例外：字标 `askfolio.` 用 600，首页主视觉的 Lead 说明用 300（`font-light`）。
 - 不用斜体、不用衬线体。强调靠「灰 → 墨」的颜色变化。
-- 中文回落到苹方 / 微软雅黑（不加载中文字体文件）。
+- **中文正文用 MiSans**（`misans` 包，`app/layout.tsx` 引入 300 / 350 / 400 / 500 四个字重，按字符范围切块、按需下载，随网站打包，不走 CDN）。字体顺序 Figtree → MiSans → 系统字体：英文字母用 Figtree，中文字落到 MiSans。
+- **中文首页大标题「机打油墨」**：中文用京华老宋体（`@chinese-fonts/jhlst`，老式铅字印刷宋体），英文（askfolio.）用打字机字体 Special Elite（next/font）；只用在 `h1[data-hero-title]`，字号比英文版小一档（`clamp(1.45rem, 3.4vw + 0.6rem, 2.6rem)`，否则显得吵）。介绍段不用它：京华老宋体字形偏老式（真 → 眞、内 → 內），正文里很扎眼。京华老宋体的版权声明是 All rights reserved，作者说可免费商用，但没有正式许可证。试过思源黑体、MiSans、霞鹜文楷、得意黑、思源宋体、站酷小薇（缺字）、汇文明朝体（日文式标点）。
+- **中文排版**（`globals.css` 末尾，`:lang(zh-CN)`）：标题字距归零（不用负字距）；页面大标题 h1 用 500；正文整体 350、小字（text-sm / text-xs）300，写在 `@layer base` 里，元素上明确写了字重的（按钮、标签）不受影响；`font-light` 用 350；首页介绍段（`data-lead`）行距 1.85。
+- **中文首页标题文案**：要像说话，不要喊口号（试过「把文档变成答案」「让文档开口说话」等，用户嫌像口号），现在是「读文档太慢？那就问 askfolio. 吧」（英文 Too much to read? Just ask askfolio.），askfolio. 用彩色字标（`WordmarkLetters`，文案里写 `{askfolio}`，`Rich` 的 slots 换成它）。
+- **界面文案不写在组件里**：放在 `src/locales/{en,zh}/<功能>.ts`（en 是基准，zh 类型检查键一致）；服务端 `await getT()`，客户端 `useT()`；句中强调用 `*星号*` + `Rich`。中文按中文习惯重写，中文和英文 / 数字之间留空格。
 
 ---
 

@@ -13,25 +13,27 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { useT } from "@/components/layout/locale-provider";
 import { Tag } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UploadArt } from "@/components/illustrations/scenes";
 import { UploadIcon } from "@/components/ui/icons";
 import { Toast } from "@/components/ui/toast";
-import { UPLOAD_EXTENSIONS, UPLOAD_HINT, UPLOAD_RULES } from "./upload-rules";
+import { UPLOAD_EXTENSIONS, UPLOAD_RULES, uploadHint } from "./upload-rules";
 import { type UploadState, uploadDocumentAction } from "./actions";
 
 // 拖拽状态挂在 input 上: 它铺满整个区域, 在最上层, 进出事件不会被子元素打断
 function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolean) => void; describedBy?: string }) {
   const { pending } = useFormStatus();
+  const t = useT().documents.upload;
   return (
     <input
       type="file"
       name="file"
       accept={UPLOAD_RULES.accept}
       disabled={pending}
-      aria-label={`Upload a file: ${UPLOAD_HINT}`}
+      aria-label={t.inputLabel(uploadHint(t))}
       aria-describedby={describedBy}
       // 空 title: 不然鼠标停在上面时浏览器会弹出原生提示 "未选择任何文件" (input 铺满整个区域, 到处都会弹)
       title=""
@@ -51,6 +53,7 @@ function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolea
 // panelDrop: 这个按钮配了 PanelDrop, 说明里顺带告诉用户可以拖到整块面板上
 function ButtonTrigger({ panelDrop }: { panelDrop: boolean }) {
   const { pending } = useFormStatus();
+  const t = useT().documents.upload;
   return (
     // 悬停 (或键盘聚焦) 按钮时, 下方弹出格式说明; 按钮在搜索框右边, 靠近面板的右边缘, 气泡往左展开
     <Tooltip
@@ -59,8 +62,8 @@ function ButtonTrigger({ panelDrop }: { panelDrop: boolean }) {
       className="shrink-0"
       content={
         <>
-          {pending ? "Uploading…" : `Upload a file. ${UPLOAD_HINT}.`}
-          {!pending && panelDrop && " You can also drop files anywhere on this panel."}
+          {pending ? t.uploading : t.tooltip(uploadHint(t))}
+          {!pending && panelDrop && t.tooltipPanelDrop}
         </>
       }
     >
@@ -81,6 +84,7 @@ function DropzoneTrigger() {
   const { pending } = useFormStatus();
   const [over, setOver] = useState(false);
   const active = over || pending;
+  const t = useT().documents.upload;
 
   return (
     <label
@@ -93,14 +97,14 @@ function DropzoneTrigger() {
       <UploadArt active={active} className="mb-3 w-32" />
 
       <span className="text-sm font-medium text-ink">
-        {pending ? "Uploading…" : over ? "Release to upload" : "Drop a file here to add it"}
+        {pending ? t.uploading : over ? t.release : t.dropHere}
       </span>
-      <span className="mt-0.5 text-xs text-graphite">or choose one from your computer</span>
+      <span className="mt-0.5 text-xs text-graphite">{t.chooseFromComputer}</span>
       <span className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
         {UPLOAD_EXTENSIONS.map((ext) => (
           <Tag key={ext}>{ext}</Tag>
         ))}
-        <span className="ml-0.5 font-mono text-xs text-graphite">up to {UPLOAD_RULES.maxSize}</span>
+        <span className="ml-0.5 font-mono text-xs text-graphite">{t.upTo(UPLOAD_RULES.maxSize)}</span>
       </span>
 
       {/* 整个区域都能点 (file input 铺满), 这里只是看起来像按钮 */}
@@ -115,10 +119,11 @@ function DropzoneTrigger() {
 
 /** 按钮里的图标 + 文字: 上传中图标呼吸, 文字换成 Uploading… */
 function UploadLabel({ pending }: { pending: boolean }) {
+  const t = useT().documents.upload;
   return (
     <>
       <UploadIcon className={`size-4 ${pending ? "animate-pulse" : ""}`} />
-      {pending ? "Uploading…" : "Upload file"}
+      {pending ? t.uploading : t.button}
     </>
   );
 }

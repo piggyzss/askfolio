@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { UploadIcon } from "@/components/ui/icons";
 import { UPLOAD_RULES } from "./upload-rules";
 
@@ -12,6 +13,7 @@ import { UPLOAD_RULES } from "./upload-rules";
 export function PanelDrop({ formId }: { formId: string }) {
   const [dragging, setDragging] = useState(false);
   const [over, setOver] = useState(false);
+  const t = useT().documents.upload;
 
   // 拖着文件进出窗口: 进出子元素也会触发 dragenter / dragleave, 用计数判断是不是真的离开了窗口
   useEffect(() => {
@@ -74,7 +76,7 @@ export function PanelDrop({ formId }: { formId: string }) {
     >
       <span className="pointer-events-none flex flex-col items-center gap-2 text-sm font-medium text-brand">
         <UploadIcon className="size-5" />
-        {over ? "Release to upload" : "Drop files here"}
+        {over ? t.release : t.dropFiles}
       </span>
       {/* 没有 name: 不进表单数据, 只负责接住文件 */}
       <input

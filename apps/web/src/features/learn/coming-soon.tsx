@@ -6,18 +6,19 @@
 import { LearnArt } from "@/components/illustrations/scenes";
 import { Badge } from "@/components/ui/badge";
 import { SparkleIcon } from "@/components/ui/icons";
+import { getT } from "@/lib/i18n-server";
 
-export function LearnComingSoon() {
+export async function LearnComingSoon() {
+  const t = (await getT()).learn.comingSoon;
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
       <LearnArt className="w-40" />
       <div className="mt-4">
-        <Badge icon={<SparkleIcon className="size-3 text-brand" />}>Coming soon</Badge>
+        <Badge icon={<SparkleIcon className="size-3 text-brand" />}>{t.badge}</Badge>
       </div>
-      <h2 className="mt-3 text-lg text-ink">Learn from your documents</h2>
+      <h2 className="mt-3 text-lg text-ink">{t.title}</h2>
       <p className="mt-1.5 max-w-sm text-sm text-balance text-graphite">
-        Practice each section of your documents with quick checks, explain-it-back questions and flashcards, every
-        answer checked against the original text.
+        {t.text}
       </p>
     </div>
   );

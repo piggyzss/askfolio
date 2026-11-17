@@ -12,8 +12,10 @@
 
 import { FolioFaceArt, LearnArt } from "@/components/illustrations/scenes";
 import type { ArtColor, Mood } from "@/components/illustrations/parts";
+import { useT } from "@/components/layout/locale-provider";
 import { Button, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronRightIcon, SparkleIcon } from "@/components/ui/icons";
+import type { Dictionary } from "@/locales";
 import { documentState, type LearnDocument, nextUp, ROUND_LENGTH, type SectionState, type TypePreference, type Unfinished, progressText } from "./model";
 import { type Scope, StatePill, StateProgress } from "./parts";
 import { QuestionTypes } from "./question-types";
@@ -24,7 +26,8 @@ export function sectionScope(doc: LearnDocument, sectionId: string): Scope {
   return { level: "section", name: section.title, detail: doc.title, contentType: doc.contentType, state: section.state };
 }
 
-export const MIXED: Scope = { level: "mixed", name: "Mixed practice", detail: "Across your documents" };
+/** 混合练习的范围 (名字按当前语言) */
+export const mixedScope = (t: Dictionary["learn"]): Scope => ({ level: "mixed", name: t.scope.mixed, detail: t.scope.mixedDetail });
 
 export function LearnHome({
   documents,
@@ -47,7 +50,9 @@ export function LearnHome({
   /** 打开一份文档 */
   onOpen: (docId: string) => void;
 }) {
-  const hero = heroOf(documents, unfinished);
+  const t = useT().learn;
+  const hero = heroOf(documents, unfinished, t);
+  const mixed = mixedScope(t);
 
   return (
     <div className="p-4 md:p-6">
@@ -65,7 +70,7 @@ export function LearnHome({
         <Button
           size="sm"
           className="self-center"
-          onClick={() => (hero.practice ? onPractice(hero.practice.doc, hero.practice.sectionId) : onStart(MIXED))}
+          onClick={() => (hero.practice ? onPractice(hero.practice.doc, hero.practice.sectionId) : onStart(mixed))}
         >
           {hero.action}
         </Button>
@@ -73,13 +78,13 @@ export function LearnHome({
 
       {/* 混合练习: 次要入口, 一行灰字链接 (都熟了时它已经是上面的主按钮) */}
       {hero.practice && (
-        <button type="button" onClick={() => onStart(MIXED)} className={`mt-3 ml-1 text-sm ${mutedLinkClasses}`}>
-          or mix questions from all your documents
+        <button type="button" onClick={() => onStart(mixed)} className={`mt-3 ml-1 text-sm ${mutedLinkClasses}`}>
+          {t.home.mix}
         </button>
       )}
 
       <div className="mt-7 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium text-ink">Your documents</h3>
+        <h3 className="text-sm font-medium text-ink">{t.home.documents}</h3>
         <QuestionTypes value={preference} onChange={onPreferenceChange} />
       </div>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -97,33 +102,33 @@ export function LearnHome({
  * 首页主角那一块写什么: 没做完的一轮 → Continue; 否则整个知识库的 Next up → Start; 都熟了 → 混合练习.
  * practice: 点按钮练哪一节 (没有 = 混合练习)
  */
-function heroOf(documents: LearnDocument[], unfinished: Unfinished) {
+function heroOf(documents: LearnDocument[], unfinished: Unfinished, t: Dictionary["learn"]) {
   const resumeDoc = unfinished && documents.find((d) => d.id === unfinished.docId);
   const resumeSection = resumeDoc && resumeDoc.sections.find((s) => s.id === unfinished.sectionId);
   if (unfinished && resumeDoc && resumeSection) {
     return {
-      eyebrow: `Unfinished · ${unfinished.when}`,
+      eyebrow: t.home.unfinished(unfinished.when),
       title: resumeSection.title,
-      detail: `${resumeDoc.title} · question ${unfinished.answered + 1} of ${ROUND_LENGTH}`,
-      action: "Continue",
+      detail: t.home.unfinishedDetail(resumeDoc.title, unfinished.answered + 1, ROUND_LENGTH),
+      action: t.home.continue,
       practice: { doc: resumeDoc, sectionId: resumeSection.id },
     };
   }
   const next = nextUp(documents, unfinished);
   if (next) {
     return {
-      eyebrow: "Next up",
+      eyebrow: t.home.nextUp,
       title: next.section.title,
-      detail: `${next.doc.title} · the next section you don't know well yet`,
-      action: "Start",
+      detail: t.home.nextUpDetail(next.doc.title),
+      action: t.home.start,
       practice: { doc: next.doc, sectionId: next.section.id },
     };
   }
   return {
-    eyebrow: "All caught up",
-    title: "You know all your documents well",
-    detail: "A mixed round now and then keeps it fresh.",
-    action: "Practice",
+    eyebrow: t.home.caughtUp,
+    title: t.home.caughtUpTitle,
+    detail: t.home.caughtUpDetail,
+    action: t.home.practice,
     practice: undefined,
   };
 }
@@ -147,6 +152,7 @@ const MOODS: Record<SectionState, Mood> = { new: "calm", learning: "happy", fami
  * 悬停卡片 (group/folio): 表情不换, 只动细节 - 嘴巴大一点, 眼睛亮一点, 腮红深一点 (parts.tsx 的 Folio)
  */
 function DocumentCard({ doc, color, onOpen }: { doc: LearnDocument; color: CardColor; onOpen: () => void }) {
+  const t = useT().learn;
   const state = documentState(doc);
   return (
     <button
@@ -165,7 +171,7 @@ function DocumentCard({ doc, color, onOpen }: { doc: LearnDocument; color: CardC
           <StatePill state={state} />
         </span>
         <span className="mt-5 flex items-center justify-between text-sm text-graphite">
-          {progressText(doc.sections)}
+          {progressText(doc.sections, t.progress)}
           <ChevronRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
         </span>
         <StateProgress sections={doc.sections} className="mt-1.5 flex" />

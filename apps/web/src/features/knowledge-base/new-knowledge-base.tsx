@@ -13,6 +13,7 @@
 import { useCallback, useState } from "react";
 import { KnowledgeBaseForm } from "./form";
 import { SignInDialog } from "@/components/auth/sign-in-dialog";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NewFolderArt } from "@/components/illustrations/scenes";
@@ -34,6 +35,7 @@ export function NewKnowledgeBase({
   trigger?: (open: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(signedIn && autoOpen);
+  const t = useT().kb.create;
   const close = useCallback(() => {
     setOpen(false);
     // 去掉地址栏里的 ?create=1: 否则刷新页面弹窗又会自己打开
@@ -47,7 +49,7 @@ export function NewKnowledgeBase({
       ) : (
         <Button onClick={() => setOpen(true)}>
           <PlusIcon />
-          New knowledge base
+          {t.button}
         </Button>
       )}
 
@@ -55,15 +57,15 @@ export function NewKnowledgeBase({
         <Dialog
           open={open}
           onClose={close}
-          title="New knowledge base"
-          description="Upload documents to it next. You can change these settings any time."
+          title={t.title}
+          description={t.description}
           art={<NewFolderArt className="w-36" />}
         >
           <KnowledgeBaseForm
             action={createKnowledgeBaseAction}
             defaults={defaults}
-            submitLabel="Create"
-            pendingLabel="Creating…"
+            submitLabel={t.submit}
+            pendingLabel={t.pending}
             onCancel={close}
           />
         </Dialog>
@@ -71,8 +73,8 @@ export function NewKnowledgeBase({
         <SignInDialog
           open={open}
           onClose={close}
-          title="Sign in to create"
-          description="Knowledge bases belong to your account. We'll bring you right back."
+          title={t.signInTitle}
+          description={t.signInDescription}
           redirectTo={routes.homeWithCreate}
         />
       )}

@@ -3,6 +3,7 @@
  * 数据形状和规则在 model.ts; 这里只有数据, 以及要查数据的几个函数. 产品形态见 docs/ideas/learning-loop.md.
  */
 
+import type { Dictionary } from "@/locales";
 import type { ChoiceQuestion, ExplainQuestion, FlashCard, LearnDocument, Mode, PastQuestion, Question, Section, SectionState, Source, Unfinished } from "./model";
 
 /** 一节的状态 (按章节名在假数据里找; 混合练习按每道题的出处定题型) */
@@ -77,17 +78,17 @@ export function pastQuestions(section: Section): PastQuestion[] {
   ];
 }
 
-/** 这一节为什么是这个状态 (章节抽屉里状态胶囊旁的一句依据) */
-export function stateReason(section: Section): string {
+/** 这一节为什么是这个状态 (章节抽屉里状态胶囊旁的一句依据). 句子来自 locales (learn.drawer.reason), 数字和日期是假数据 */
+export function stateReason(section: Section, copy: Dictionary["learn"]["drawer"]["reason"]): string {
   switch (section.state) {
     case "new":
-      return "Not practiced yet";
+      return copy.new;
     case "learning":
-      return "2 of 3 right last time · Nov 14";
+      return copy.learning(2, 3, "Nov 14");
     case "familiar":
-      return "All right last time · Nov 14";
+      return copy.familiar("Nov 14");
     case "star":
-      return "All right twice in a row · Nov 9 and Nov 14";
+      return copy.star("Nov 9", "Nov 14");
   }
 }
 

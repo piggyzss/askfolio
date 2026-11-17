@@ -10,6 +10,7 @@
  */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { IconButton } from "@/components/ui/icon-button";
 import { CloseIcon } from "@/components/ui/icons";
 import { questionsFor, stateOfSection } from "./mock";
@@ -21,13 +22,6 @@ import { ExplainStep } from "./explain-step";
 import { TypePicker } from "./type-picker";
 
 export type Result = { question: Question; right: boolean };
-
-// 系统为什么选这种题型: 一句话, 放在题型那一行里 (让用户明白 "这是系统替我选的, 我能改"; 要一眼读完, 不能被截断)
-const REASONS: Record<Mode, string> = {
-  quick: "Picked because this section is new",
-  explain: "Picked because you're still learning this",
-  cards: "Picked because you know this one",
-};
 
 export function Round({
   scope,
@@ -47,6 +41,8 @@ export function Round({
   onExit: () => void;
   onFinish: (results: Result[]) => void;
 }) {
+  // t.reasons: 系统为什么选这种题型, 一句话放在题型那一行里 (让用户明白 "这是系统替我选的, 我能改"; 要一眼读完, 不能被截断)
+  const t = useT().learn.round;
   const [index, setIndex] = useState(resumeAt);
   // 用户在这一轮里换了题型: 这一轮剩下的题都用它, 不再每题自动变; 下一轮重新按设置来
   const [override, setOverride] = useState<Mode | null>(null);
@@ -88,7 +84,7 @@ export function Round({
           {scope.detail && <p className="truncate text-sm text-graphite">{scope.detail}</p>}
         </div>
         <Progress done={index} total={ROUND_LENGTH} />
-        <IconButton label="End this round" onClick={onExit} className="-mr-1.5">
+        <IconButton label={t.end} onClick={onExit} className="-mr-1.5">
           <CloseIcon />
         </IconButton>
       </header>
@@ -100,10 +96,10 @@ export function Round({
           onChange={setOverride}
           note={
             override
-              ? "Your pick for the rest of this round"
+              ? t.yourPick
               : preference === "auto"
-                ? REASONS[mode]
-                : "Your default, set on the Learn home"
+                ? t.reasons[mode]
+                : t.yourDefault
           }
         />
 
@@ -130,9 +126,10 @@ function questionAt(mode: Mode, i: number): Question {
 
 /** 进度: 几段短条 (做完的墨色, 当前这题品牌色) + 2 / 5. 只说到第几题, 不说对了几题 */
 function Progress({ done, total }: { done: number; total: number }) {
+  const t = useT().learn.round;
   return (
     // 一行: 短条 + 2 / 5, 和右边的关闭按钮垂直居中对齐
-    <div className="flex items-center gap-2.5" aria-label={`Question ${done + 1} of ${total}`}>
+    <div className="flex items-center gap-2.5" aria-label={t.progress(done + 1, total)}>
       <span className="hidden gap-1 sm:flex">
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={`h-1 w-4 rounded-full ${i < done ? "bg-ink" : i === done ? "bg-brand" : "bg-line"}`} />

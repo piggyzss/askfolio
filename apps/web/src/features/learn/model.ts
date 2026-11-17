@@ -136,12 +136,19 @@ export function nextUp(docs: LearnDocument[], unfinished: Unfinished): { doc: Le
   return undefined;
 }
 
+/** 进度那句话的文案 (从 locales 的 learn.progress 传进来, 这里不依赖语言) */
+export type ProgressCopy = {
+  all: (n: number) => string;
+  notStarted: (n: number) => string;
+  some: (known: number, n: number, learning: number) => string;
+};
+
 /** 进度写成一句话: Not started · 9 sections / 5 of 12 sections known · 3 learning / All 6 sections known */
-export function progressText(sections: Section[]): string {
+export function progressText(sections: Section[], copy: ProgressCopy): string {
   const known = sections.filter((s) => isKnown(s.state)).length;
   const learning = sections.filter((s) => s.state === "learning").length;
   const n = sections.length;
-  if (known === n) return `All ${n} sections known`;
-  if (known === 0 && learning === 0) return `Not started · ${n} sections`;
-  return `${known} of ${n} sections known${learning ? ` · ${learning} learning` : ""}`;
+  if (known === n) return copy.all(n);
+  if (known === 0 && learning === 0) return copy.notStarted(n);
+  return copy.some(known, n, learning);
 }

@@ -20,7 +20,10 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { Document } from "@/lib/api/client";
 import { fileType } from "@/lib/file-types";
-import { fileTypeLabel, formatBytes, formatDate, plural } from "@/lib/format";
+import { fileTypeLabel, formatBytes, formatDate } from "@/lib/format";
+import { getLocale, getT } from "@/lib/i18n-server";
+import type { Locale } from "@/lib/i18n";
+import type { Dictionary } from "@/locales";
 import { DeleteDocumentButton } from "./delete-document-button";
 import { RetryDocumentButton } from "./retry-document-button";
 import { DocumentSearch } from "./document-search";
@@ -49,34 +52,41 @@ const COL = {
 };
 
 /** 主人列表的表头: 小号灰字, 和每一行同样的列宽 */
-function ColumnHeader() {
+function ColumnHeader({ t }: { t: Dictionary["documents"]["columns"] }) {
   return (
     <div aria-hidden="true" className="flex items-center gap-4 border-b border-line px-3 pt-1 pb-2 text-xs text-graphite">
-      <span className="min-w-0 flex-1">Name</span>
-      <span className={`hidden sm:block ${COL.status}`}>Status</span>
-      <span className={COL.type}>Type</span>
-      <span className={COL.size}>Size</span>
-      <span className={COL.added}>Added</span>
+      <span className="min-w-0 flex-1">{t.name}</span>
+      <span className={`hidden sm:block ${COL.status}`}>{t.status}</span>
+      <span className={COL.type}>{t.type}</span>
+      <span className={COL.size}>{t.size}</span>
+      <span className={COL.added}>{t.added}</span>
       <span className={COL.actions} />
     </div>
   );
 }
 
-export function DocumentList({ documents, searchAction, ...props }: ListProps) {
+export async function DocumentList({ documents, searchAction, ...props }: ListProps) {
+  // 文案和语言在这里取一次, 交给每一行 (行是同步组件, 不各自再取)
+  const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
+  const i18n = { t, locale };
   // 主人的列表: 上面加一个按文件名过滤的搜索框和表头 (空列表时页面根本不渲染列表, 换成拖放区)
   if (props.compact) {
     return (
       <DocumentSearch
         action={searchAction}
-        header={<ColumnHeader />}
-        rows={documents.map((doc) => ({ id: doc.id, name: doc.filename, row: <DocumentRow doc={doc} {...props} /> }))}
+        header={<ColumnHeader t={t.columns} />}
+        rows={documents.map((doc) => ({
+          id: doc.id,
+          name: doc.filename,
+          row: <DocumentRow doc={doc} {...props} {...i18n} />,
+        }))}
       />
     );
   }
   return (
     <ul className="space-y-1.5">
       {documents.map((doc) => (
-        <DocumentRow key={doc.id} doc={doc} {...props} />
+        <DocumentRow key={doc.id} doc={doc} {...props} {...i18n} />
       ))}
     </ul>
   );
@@ -87,7 +97,9 @@ function DocumentRow({
   doc,
   compact = false,
   activeId,
-}: Omit<ListProps, "documents"> & { doc: Document }) {
+  t,
+  locale,
+}: Omit<ListProps, "documents"> & { doc: Document; t: Dictionary["documents"]; locale: Locale }) {
   const viewHref = routes.document(kbId, doc.id);
   const type = fileType(doc.content_type);
   const active = doc.id === activeId;
@@ -123,7 +135,7 @@ function DocumentRow({
             <Tooltip
               describe
               wide
-              content="Indexing runs in the background. Each file goes from Queued to Ready, usually in a few seconds."
+              content={t.statusHint}
               className="relative z-10"
             >
               <span tabIndex={0} className="rounded-full focus-ring">
@@ -137,9 +149,9 @@ function DocumentRow({
           )}
           {doc.status === "failed" && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
         </div>
-        <span className={`text-xs text-graphite ${COL.type}`}>{type.label}</span>
+        <span className={`text-xs text-graphite ${COL.type}`}>{fileTypeLabel(doc.content_type, locale)}</span>
         <span className={`font-mono text-xs text-graphite ${COL.size}`}>{formatBytes(doc.size_bytes)}</span>
-        <span className={`text-xs text-graphite ${COL.added}`}>{formatDate(doc.created_at)}</span>
+        <span className={`text-xs text-graphite ${COL.added}`}>{formatDate(doc.created_at, locale)}</span>
         <span className={`relative z-10 ${COL.actions}`}>
           <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
         </span>
@@ -170,9 +182,9 @@ function DocumentRow({
           <p className="mt-0.5 text-xs text-danger">{doc.error}</p>
         ) : (
           <p className="mt-0.5 truncate text-xs text-graphite">
-            {fileTypeLabel(doc.content_type)} · {formatBytes(doc.size_bytes)}
-            {doc.stats && <span className="hidden sm:inline"> · {plural(doc.stats.chars, "char")}</span>} ·{" "}
-            {formatDate(doc.created_at)}
+            {fileTypeLabel(doc.content_type, locale)} · {formatBytes(doc.size_bytes)}
+            {doc.stats && <span className="hidden sm:inline"> · {t.chars(doc.stats.chars)}</span>} ·{" "}
+            {formatDate(doc.created_at, locale)}
           </p>
         )}
       </div>
@@ -180,9 +192,9 @@ function DocumentRow({
       <StatusPill status={doc.status} />
       {/* hidden 放在外层: buttonClasses 自带 inline-flex, 和 hidden 写在同一个元素上会互相打架 */}
       <span className="relative z-10 hidden sm:block">
-        <Link href={viewHref} replace scroll={false} aria-label={`View ${doc.filename}`} className={buttonClasses("ghost", "sm")}>
+        <Link href={viewHref} replace scroll={false} aria-label={t.viewLabel(doc.filename)} className={buttonClasses("ghost", "sm")}>
           <EyeIcon />
-          View
+          {t.view}
         </Link>
       </span>
     </li>

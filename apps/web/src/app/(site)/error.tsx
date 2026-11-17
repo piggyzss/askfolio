@@ -16,12 +16,14 @@ import { OopsArt } from "@/components/illustrations/scenes";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { useT } from "@/components/layout/locale-provider";
 import { routes } from "@/lib/routes";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const router = useRouter();
+  const t = useT().errors;
   const [pending, startTransition] = useTransition();
 
   useEffect(() => console.error(error), [error]);
@@ -39,22 +41,22 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       <OopsArt className="mx-auto mb-6 w-56" />
       <PageHeader
         centered
-        eyebrow="Error"
-        title="Something went wrong"
-        description="We couldn't load this page. It's usually temporary. Try again, or go back to your knowledge bases."
+        eyebrow={t.page.eyebrow}
+        title={t.page.title}
+        description={t.page.description}
       />
-      {error.digest && <p className="mt-3 font-mono text-xs text-graphite">Error ID: {error.digest}</p>}
+      {error.digest && <p className="mt-3 font-mono text-xs text-graphite">{t.page.errorId(error.digest)}</p>}
       {IS_DEV && (
-        <Alert title="Details (development only)" className="mt-6 text-left">
+        <Alert title={t.page.details} className="mt-6 text-left">
           <p className="font-mono text-xs break-all">{error.message}</p>
         </Alert>
       )}
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Button onClick={retry} disabled={pending}>
-          {pending ? "Retrying…" : "Try again"}
+          {pending ? t.page.retrying : t.page.retry}
         </Button>
         <Link href={routes.home} className={buttonClasses("secondary")}>
-          Back to home
+          {t.backHome}
         </Link>
       </div>
     </section>

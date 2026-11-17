@@ -347,9 +347,10 @@
   background-color: color-mix(in srgb, var(--color-graphite) 55%, transparent);
 }
 
-/* next/font 生成的字体变量接到 font-sans / font-mono; 中文回落到系统字体 */
+/* next/font 生成的字体变量接到 font-sans / font-mono.
+   英文字母用 Figtree (它没有中文字形), 中文字落到下一个: MiSans (layout.tsx 引入, 按需下载); 再不行才是系统字体 */
 @theme inline {
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-sans: var(--font-figtree), "MiSans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: var(--font-source-code), ui-monospace, monospace;
 }
 
@@ -454,4 +455,56 @@
 .dark .docx-original section.docx img,
 .dark .docx-original section.docx svg image {
   filter: invert(1) hue-rotate(180deg);
+}
+
+/* 中文排版 (界面是中文时, <html lang="zh-CN">). 全站的字号, 字重, 字距是按英文调的, 中文要改几处:
+   - 标题不用负字距: 英文字母挤紧一点好看, 方块字挤在一起就显得闷
+   - 页面大标题 (h1) 用 500: 中文笔画多, 400 在大字号下显得单薄; 英文仍是 400
+   - 正文整体细一档 (350, 小字 300, 见下面的 @layer base); 原来的细体 (font-light, 300) 用 350: 再细中文就发灰
+   - 首页的介绍段 (data-lead) 字更细 (300), 两句挨近一点, 见文件末尾
+   选择器带 :lang(), 比 Tailwind 的单个类名更具体, 能压过元素上原来的类 */
+:lang(zh-CN) :is(h1, h2, h3) {
+  letter-spacing: 0;
+}
+:lang(zh-CN) h1 {
+  font-weight: 500;
+}
+:lang(zh-CN) .font-light {
+  font-weight: 350;
+}
+/* 首页大标题 (data-hero-title): "机打油墨" - 英文 (askfolio.) 用打字机字体 Special Elite, 中文用京华老宋体 (老式铅字印刷).
+   字号比英文版小一档: 宋体的笔画和墨迹本身就 "响", 再大就显得吵. 只用在标题: 京华老宋体的字形偏老式
+   (真 → 眞, 内 → 內), 大标题里没有这些字, 正文里会很扎眼, 所以介绍段仍是 MiSans */
+:lang(zh-CN) [data-hero-title] {
+  font-family: var(--font-typewriter), "KingHwa_OldSong", serif;
+  font-weight: 400;
+  font-size: clamp(1.6rem, 3.6vw + 0.7rem, 2.9rem);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+:lang(zh-CN) [data-hero] [data-lead] {
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.7;
+}
+/* 介绍段两句之间的间距收一点: 中文句子短, 隔太开显得散 */
+:lang(zh-CN) [data-hero] [data-lead] > span {
+  margin-top: 0.25rem;
+}
+/* 桌面上介绍段放宽一点: 「随时提问…；随时练习…」两个并列的短句放在同一行 */
+@media (min-width: 48rem) {
+  :lang(zh-CN) [data-hero] [data-lead] {
+    max-width: 34rem;
+  }
+}
+
+/* 中文正文细一档: 默认 350, 小字 (text-sm / text-xs) 300 - 精致一些.
+   放在 @layer base 里: 优先级低于 Tailwind 的工具类, 元素上写了 font-medium / font-normal 的 (按钮, 标签, 标题) 照旧 */
+@layer base {
+  :lang(zh-CN) body {
+    font-weight: 350;
+  }
+  :lang(zh-CN) :is(.text-sm, .text-xs) {
+    font-weight: 300;
+  }
 }

@@ -16,7 +16,8 @@
 import { useRef, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { HistoryIcon } from "@/components/ui/icons";
-import { formatDay, formatFullDate, formatTime, plural } from "@/lib/format";
+import { formatDay, formatFullDate, formatTime } from "@/lib/format";
+import { useLocale, useT } from "@/components/layout/locale-provider";
 import { Button, textLinkClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { AskHistoryItem } from "@/lib/api/client";
@@ -33,6 +34,7 @@ export function HistoryDrawer({ kbId, kbName }: { kbId: string; kbName: string }
   const [failed, setFailed] = useState(false);
   // 每次打开记一个编号: 快速关了又开时, 先发出的那次请求晚回来, 不能盖掉新的结果
   const requestRef = useRef(0);
+  const t = useT().ask.history;
 
   async function show() {
     const request = ++requestRef.current;
@@ -60,22 +62,22 @@ export function HistoryDrawer({ kbId, kbName }: { kbId: string; kbName: string }
     <>
       <Button variant="ghost" size="compact" onClick={show}>
         <HistoryIcon />
-        History
+        {t.button}
       </Button>
       <Drawer
         open={open}
         onClose={() => setOpen(false)}
-        title="History"
+        title={t.title}
         // 和其他抽屉一样: 一行大标题 + 一行元信息. 元信息说清楚 "哪个知识库, 有多少, 最近一次是什么时候";
         // 数量和时间来自已经取到的第一页, 不多请求; 还没取到时先只显示知识库
         meta={<HistoryMeta kbName={kbName} total={loaded?.total} latest={loaded?.items[0]?.created_at} />}
       >
         {failed ? (
-          <Note>Couldn&apos;t load your history. Close this and try again.</Note>
+          <Note>{t.loadFailed}</Note>
         ) : !loaded ? (
-          <Note>Loading…</Note>
+          <Note>{t.loading}</Note>
         ) : loaded.items.length === 0 ? (
-          <Note>Questions you ask will show up here.</Note>
+          <Note>{t.empty}</Note>
         ) : (
           <HistoryList
             kbId={kbId}
@@ -91,20 +93,22 @@ export function HistoryDrawer({ kbId, kbName }: { kbId: string; kbName: string }
 
 // 列表是从新到旧, 第一条就是最近一次提问
 function HistoryMeta({ kbName, total, latest }: { kbName: string; total?: number; latest?: string }) {
+  const t = useT().ask.history;
+  const locale = useLocale();
   return (
     <>
       <span className="min-w-0 truncate">{kbName}</span>
       {total !== undefined && (
         <>
           <span aria-hidden>·</span>
-          <span>{plural(total, "question")}</span>
+          <span>{t.count(total)}</span>
         </>
       )}
       {latest && (
         <>
           <span aria-hidden>·</span>
           <span>
-            Last asked <span className="font-mono">{formatFullDate(latest)}</span>
+            {t.lastAsked} <span className="font-mono">{formatFullDate(latest, locale)}</span>
           </span>
         </>
       )}
@@ -129,6 +133,8 @@ function HistoryList({
 }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const t = useT().ask.history;
+  const locale = useLocale();
 
   // 更早的接在下面, 眼前的内容不会被推走, 不用另外处理滚动位置
   async function earlier() {
@@ -147,9 +153,9 @@ function HistoryList({
     <div className="px-5 py-6 md:px-6">
       <ol className="space-y-8">
         {items.map((item, i) => {
-          const day = formatDay(item.created_at);
+          const day = formatDay(item.created_at, locale);
           // 和上一条 (更新的那条) 不是同一天 (第一条也算): 先画一条日期分隔线
-          const newDay = i === 0 || day !== formatDay(items[i - 1].created_at);
+          const newDay = i === 0 || day !== formatDay(items[i - 1].created_at, locale);
           return (
             <li key={item.id}>
               {newDay && <DayDivider day={day} />}
@@ -160,8 +166,8 @@ function HistoryList({
                   <div className="space-y-2.5">
                     <CitedSources text={item.answer} sources={item.sources} kbId={kbId} />
                     <p className="flex flex-wrap items-center gap-x-2 text-xs text-graphite">
-                      <span className="font-mono">{formatTime(item.created_at)}</span>
-                      {item.status === "stopped" && <span>· Stopped before the answer finished.</span>}
+                      <span className="font-mono">{formatTime(item.created_at, locale)}</span>
+                      {item.status === "stopped" && <span>· {t.stopped}</span>}
                       <span className="ml-1">
                         <CopyButton text={item.answer} subtle />
                       </span>
@@ -177,9 +183,9 @@ function HistoryList({
       </ol>
       {hasEarlier && (
         <p className="mt-8 text-center text-xs text-graphite">
-          {failed && <span className="mr-2">Couldn&apos;t load them.</span>}
+          {failed && <span className="mr-2">{t.earlierFailed}</span>}
           <button type="button" onClick={earlier} disabled={loading} className={textLinkClasses}>
-            {loading ? "Loading…" : failed ? "Try again" : "Show earlier questions"}
+            {loading ? t.loading : failed ? t.tryAgain : t.showEarlier}
           </button>
         </p>
       )}

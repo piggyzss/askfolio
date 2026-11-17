@@ -7,46 +7,47 @@
 
 import { useState } from "react";
 import { KnowledgeBaseForm } from "./form";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, ConfirmSubject } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { EditIcon, TrashIcon } from "@/components/ui/icons";
 import type { KnowledgeBase } from "@/lib/api/client";
-import { plural } from "@/lib/format";
 import { deleteKnowledgeBaseAction, updateKnowledgeBaseAction } from "./actions";
 
 export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
   const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
   const close = () => setDialog(null);
+  const t = useT().kb.owner;
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Button variant="ghost" size="sm" onClick={() => setDialog("settings")} aria-label="Settings" className="px-2 sm:px-3">
+      <Button variant="ghost" size="sm" onClick={() => setDialog("settings")} aria-label={t.settings} className="px-2 sm:px-3">
         <EditIcon />
-        <span className="hidden sm:inline">Settings</span>
+        <span className="hidden sm:inline">{t.settings}</span>
       </Button>
       <Button
         variant="ghost-danger"
         size="sm"
         onClick={() => setDialog("delete")}
-        aria-label="Delete knowledge base"
+        aria-label={t.deleteLabel}
         className="px-2 sm:px-3"
       >
         <TrashIcon />
-        <span className="hidden sm:inline">Delete</span>
+        <span className="hidden sm:inline">{t.delete}</span>
       </Button>
 
       <Dialog
         open={dialog === "settings"}
         onClose={close}
-        title="Knowledge base settings"
+        title={t.settingsTitle}
         icon={<EditIcon />}
       >
         <KnowledgeBaseForm
           action={updateKnowledgeBaseAction.bind(null, kb.id)}
           defaults={{ name: kb.name, description: kb.description, visibility: kb.visibility }}
-          submitLabel="Save changes"
-          pendingLabel="Saving…"
+          submitLabel={t.save}
+          pendingLabel={t.saving}
           onCancel={close}
           onSuccess={close}
         />
@@ -56,11 +57,11 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
         open={dialog === "delete"}
         onClose={close}
         tone="danger"
-        title="Delete knowledge base"
+        title={t.deleteTitle}
         description={
           <>
             <ConfirmSubject>{kb.name}</ConfirmSubject>
-            {kb.document_count > 0 && <> and its {plural(kb.document_count, "document")}</>} will be deleted.
+            {kb.document_count > 0 ? t.deleteWithDocuments(kb.document_count) : t.deleteEmpty}
           </>
         }
         action={deleteKnowledgeBaseAction.bind(null, kb.id)}

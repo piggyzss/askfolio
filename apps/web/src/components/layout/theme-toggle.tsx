@@ -12,8 +12,10 @@
 import { IconButton } from "@/components/ui/icon-button";
 import { MoonIcon, SunIcon } from "@/components/ui/icons";
 import { THEME_KEY } from "@/lib/theme";
+import { useT } from "./locale-provider";
 
 export function ThemeToggle() {
+  const t = useT();
   function toggle() {
     const dark = document.documentElement.classList.toggle("dark");
     try {
@@ -22,7 +24,7 @@ export function ThemeToggle() {
   }
 
   return (
-    <IconButton label="Toggle dark mode" onClick={toggle}>
+    <IconButton label={t.common.header.toggleTheme} onClick={toggle}>
       <MoonIcon className="size-4 dark:hidden" />
       <SunIcon className="hidden size-4 dark:block" />
     </IconButton>

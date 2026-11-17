@@ -13,6 +13,7 @@ import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteLlmCredential, saveLlmCredential, updateLlmPreference } from "@/lib/api/client";
 import type { AnswerPreferences, GenerationSettings, LlmSettings } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 
 type CredentialFormState = { error?: string };
@@ -35,7 +36,8 @@ export async function saveCredentialAction(
   const provider = String(formData.get("provider") ?? "") as ProviderId;
   const model = String(formData.get("model") ?? "").trim();
   const apiKey = String(formData.get("api_key") ?? "").trim();
-  if (!model) return { error: "Enter a model name." };
+  const t = await getT();
+  if (!model) return { error: t.settings.ownKey.modelRequired };
 
   try {
     // key 留空 = 沿用已存的那把 (只换模型时不用重新粘贴)
@@ -43,8 +45,8 @@ export async function saveCredentialAction(
   } catch (e) {
     // 在设置页上就不说 "去设置页检查" 了, 直接说要检查什么
     if (isApiError(e, ErrorCode.USER_LLM_REJECTED))
-      return { error: "The provider rejected this key or model. Check the key, your balance, and the model name." };
-    if (isApiError(e, ...FORM_ERRORS)) return { error: errorMessage(e) };
+      return { error: t.settings.ownKey.keyRejected };
+    if (isApiError(e, ...FORM_ERRORS)) return { error: errorMessage(e, t) };
     throw e;
   }
   revalidatePath(routes.settings);
@@ -56,7 +58,7 @@ export async function removeCredentialAction(): Promise<ConfirmResult> {
   try {
     await deleteLlmCredential();
   } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e) };
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
     throw e;
   }
   revalidatePath(routes.settings);
@@ -66,7 +68,7 @@ export async function setPreferOwnKeyAction(_prev: CredentialFormState, formData
   try {
     await updateLlmPreference({ prefer_own_key: formData.get("prefer") === "own" });
   } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e) };
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
     throw e;
   }
   revalidatePath(routes.settings);
@@ -86,7 +88,7 @@ async function savePatch(patch: Parameters<typeof updateLlmPreference>[0]): Prom
   try {
     await updateLlmPreference(patch);
   } catch (e) {
-    if (isApiError(e)) return errorMessage(e);
+    if (isApiError(e)) return errorMessage(e, await getT());
     throw e;
   }
   revalidatePath(routes.settings);

@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { routes } from "@/lib/routes";
 import { ViewerShell } from "./shell";
 import type { ViewerProps } from "./types";
@@ -81,6 +82,7 @@ function OriginalDocx({ fileUrl, bare = false }: { fileUrl: string; bare?: boole
   const bodyRef = useRef<HTMLDivElement>(null);
   const styleRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const t = useT().documents.viewer;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,11 +122,11 @@ function OriginalDocx({ fileUrl, bare = false }: { fileUrl: string; bare?: boole
   return (
     <>
       {state === "loading" && (
-        <p className={`px-5 py-10 text-center text-sm ${bare ? "text-viewer-text" : "text-graphite"}`}>Loading the document…</p>
+        <p className={`px-5 py-10 text-center text-sm ${bare ? "text-viewer-text" : "text-graphite"}`}>{t.docxLoading}</p>
       )}
       {state === "failed" && (
         <p className={`px-5 py-10 text-center text-sm ${bare ? "text-viewer-text" : "text-graphite"}`}>
-          This document couldn’t be displayed. Switch to Indexed to see its text.
+          {t.docxFailed}
         </p>
       )}
       <div ref={styleRef} />

@@ -18,6 +18,7 @@ import { redirect } from "next/navigation";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./form-schema";
 import { routes } from "@/lib/routes";
 
@@ -29,14 +30,15 @@ export async function createKnowledgeBaseAction(
   _prev: KnowledgeBaseFormState,
   formData: FormData,
 ): Promise<KnowledgeBaseFormState> {
-  const parsed = parseKnowledgeBaseForm(formData);
+  const t = await getT();
+  const parsed = parseKnowledgeBaseForm(formData, t.kb.validation);
   if ("errors" in parsed) return parsed.errors;
 
   let id: string;
   try {
     id = (await createKnowledgeBase(parsed.values)).id;
   } catch (e) {
-    if (isApiError(e, ErrorCode.VALIDATION_FAILED)) return { error: "Please check the fields and try again." };
+    if (isApiError(e, ErrorCode.VALIDATION_FAILED)) return { error: t.kb.validation.checkFields };
     throw e;
   }
   // 首页列表的数据变了, 下次访问要重新取 (D9 讲缓存时会回来看这一行)
@@ -51,12 +53,12 @@ export async function updateKnowledgeBaseAction(
   _prev: KnowledgeBaseFormState,
   formData: FormData,
 ): Promise<KnowledgeBaseFormState> {
-  const parsed = parseKnowledgeBaseForm(formData);
+  const parsed = parseKnowledgeBaseForm(formData, (await getT()).kb.validation);
   if ("errors" in parsed) return parsed.errors;
   try {
     await updateKnowledgeBase(kbId, parsed.values);
   } catch (e) {
-    if (isApiError(e, ErrorCode.KB_NOT_FOUND, ErrorCode.VALIDATION_FAILED)) return { error: errorMessage(e) };
+    if (isApiError(e, ErrorCode.KB_NOT_FOUND, ErrorCode.VALIDATION_FAILED)) return { error: errorMessage(e, await getT()) };
     throw e;
   }
   revalidatePath(routes.knowledgeBase(kbId));
@@ -69,7 +71,7 @@ export async function deleteKnowledgeBaseAction(kbId: string): Promise<ConfirmRe
   try {
     await deleteKnowledgeBase(kbId);
   } catch (e) {
-    if (isApiError(e, ErrorCode.KB_NOT_FOUND)) return { error: errorMessage(e) };
+    if (isApiError(e, ErrorCode.KB_NOT_FOUND)) return { error: errorMessage(e, await getT()) };
     throw e;
   }
   revalidatePath(routes.home);

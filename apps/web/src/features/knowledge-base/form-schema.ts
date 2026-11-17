@@ -6,6 +6,7 @@
  */
 
 import type { Visibility } from "@/lib/api/client";
+import type { Dictionary } from "@/locales";
 
 export type KnowledgeBaseFormState = {
   ok?: boolean;
@@ -15,17 +16,19 @@ export type KnowledgeBaseFormState = {
 
 export type KnowledgeBaseFormValues = { name: string; description: string; visibility: Visibility };
 
+/** messages: 校验提示的文案 (t.kb.validation), 由 Server Action 按这次请求的语言传进来 */
 export function parseKnowledgeBaseForm(
   formData: FormData,
+  messages: Dictionary["kb"]["validation"],
 ): { values: KnowledgeBaseFormValues } | { errors: KnowledgeBaseFormState } {
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const visibility: Visibility = formData.get("visibility") === "public" ? "public" : "private";
 
   const fieldErrors: KnowledgeBaseFormState["fieldErrors"] = {};
-  if (!name) fieldErrors.name = "Give it a name.";
-  else if (name.length > 80) fieldErrors.name = "Keep the name under 80 characters.";
-  if (description.length > 500) fieldErrors.description = "Keep the description under 500 characters.";
+  if (!name) fieldErrors.name = messages.nameRequired;
+  else if (name.length > 80) fieldErrors.name = messages.nameTooLong;
+  if (description.length > 500) fieldErrors.description = messages.descriptionTooLong;
 
   return Object.keys(fieldErrors).length ? { errors: { fieldErrors } } : { values: { name, description, visibility } };
 }

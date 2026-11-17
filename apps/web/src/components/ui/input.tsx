@@ -1,5 +1,6 @@
 // 输入框 / 多行输入框 / 搜索框
 import { SearchIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 
 // 输入控件的外框 (Input, Textarea, Select 共用)
 export const fieldShellClasses =
@@ -57,7 +58,8 @@ export function SearchField({
   );
 }
 
-// 表单项: 标签 + 输入控件 + 提示 / 错误. 错误优先于提示显示
+// 表单项: 标签 + 输入控件 + 提示 / 错误. 错误优先于提示显示.
+// 用了 useT() ("Optional" 的文案), 只能在客户端组件里渲染 (表单本来就都是客户端组件)
 export function Field({
   label,
   htmlFor,
@@ -73,11 +75,12 @@ export function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const t = useT().ui;
   return (
     <div>
       <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium text-ink">
         {label}
-        {optional && <span className="text-xs font-normal text-graphite">Optional</span>}
+        {optional && <span className="text-xs font-normal text-graphite">{t.optional}</span>}
       </label>
       {children}
       {error ? (

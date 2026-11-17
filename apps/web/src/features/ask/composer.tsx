@@ -11,6 +11,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ArrowUpIcon } from "@/components/ui/icons";
 import { InfoTip } from "@/components/ui/info-tip";
 import { composerFrameClasses } from "@/components/ui/input";
+import { useLocale, useT } from "@/components/layout/locale-provider";
+import { type Quota, quotaText } from "./quota";
 
 export function Composer({
   value,
@@ -34,7 +36,7 @@ export function Composer({
   disabled: boolean;
   placeholder: string;
   /** 左下角 ⓘ 里的额度说明 (见 quota.ts) */
-  quota?: string;
+  quota?: Quota;
   /** 输入框: 外面点了建议问题后要聚焦它 */
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -43,6 +45,8 @@ export function Composer({
   // Ask 不是当前标签时整块是隐藏的 (切标签不丢状态, 见 kb-workspace.tsx): 隐藏时量不出高度 (是 0), 会把输入框压成一条缝.
   // 所以隐藏时不量, 重新显示时 (active 变回 true) 再量一次
   const active = useTabActive();
+  const t = useT().ask;
+  const locale = useLocale();
   useLayoutEffect(() => {
     if (active) resizeToContent(inputRef.current);
   }, [value, inputRef, active]);
@@ -79,7 +83,7 @@ export function Composer({
         disabled={disabled}
         placeholder={placeholder}
         maxLength={2000}
-        aria-label="Question"
+        aria-label={t.composer.label}
         // disabled:cursor-not-allowed: 禁用的输入框浏览器默认是箭头, 不会继承外框的光标
         // min-h-[4.25rem]: 至少两行高, 空着的时候也像一个能写东西的框, 不是一条线
         className="block max-h-52 min-h-[4.25rem] w-full resize-none bg-transparent px-5 pt-4 text-base leading-relaxed text-ink outline-none placeholder:text-graphite/60 disabled:cursor-not-allowed"
@@ -88,19 +92,19 @@ export function Composer({
         {/* 左下角: 快捷键提示 (手机上没有键盘, 隐藏) + ⓘ: 这次提问用谁的模型, 免费额度还剩多少 */}
         <span className="flex min-w-0 items-center gap-1">
           <span className="hidden truncate font-mono text-xs text-graphite/80 sm:inline">
-            Enter to send · Shift + Enter for new line
+            {t.composer.hint}
           </span>
-          {quota && <InfoTip label="Free answers and model">{quota}</InfoTip>}
+          {quota && <InfoTip label={t.composer.quotaLabel}>{quotaText(quota, t.quota, locale)}</InfoTip>}
         </span>
         {streaming ? (
-          <IconButton label="Stop generating" tone="brand-soft" size="lg" onClick={onStop}>
+          <IconButton label={t.composer.stop} tone="brand-soft" size="lg" onClick={onStop}>
             {/* 生成中: 淡紫底 + 品牌色小方块 */}
             <span className="size-2.5 rounded-[3px] bg-current" />
           </IconButton>
         ) : (
           <IconButton
             type="submit"
-            label="Send question"
+            label={t.composer.send}
             tone="brand"
             disabled={!value.trim() || disabled}
             size="lg"

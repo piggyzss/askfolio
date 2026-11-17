@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { citedNumbers } from "@/components/markdown/syntax";
 import { SourceChip } from "@/components/ui/source-chip";
+import { useT } from "@/components/layout/locale-provider";
 import type { AnswerSource } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 
@@ -19,6 +20,7 @@ const href = (kbId: string, s: AnswerSource) =>
 
 /** 正文里的一个角标. 编号对不上任何来源 (模型编错了) 时原样显示 [n], 不做成链接 */
 export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerSource[]; kbId: string }) {
+  const t = useT().ask.citations;
   const source = sources.find((s) => s.n === n);
   if (!source) return <>[{n}]</>;
   // 上标位置 (右上角): 用 relative 往上提, 而不是 vertical-align: super - 后者会把这一行撑高, 行距不齐
@@ -26,7 +28,7 @@ export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerS
     "relative -top-[0.5em] ml-0.5 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-[3px] font-mono text-[9px] leading-none";
   if (source.deleted) {
     return (
-      <span title="This document was deleted" className={`${shape} bg-ink/[0.06] text-graphite/60`}>
+      <span title={t.deleted} className={`${shape} bg-ink/[0.06] text-graphite/60`}>
         {n}
       </span>
     );
@@ -37,7 +39,7 @@ export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerS
       replace
       scroll={false}
       title={source.filename}
-      aria-label={`Source ${n}: ${source.filename}`}
+      aria-label={t.sourceLabel(n, source.filename)}
       className={`${shape} bg-brand/10 text-brand no-underline transition hover:bg-brand/20 focus-ring`}
     >
       {n}
@@ -47,6 +49,7 @@ export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerS
 
 /** 回答下面的来源文档: 只列被引用的, 按引用顺序; 一个都没引用时列检索到的文档 (每份文档一次) */
 export function CitedSources({ text, sources, kbId }: { text: string; sources: AnswerSource[]; kbId: string }) {
+  const t = useT().ask.citations;
   const cited = citedNumbers(text)
     .map((n) => sources.find((s) => s.n === n))
     .filter((s): s is AnswerSource => s !== undefined);
@@ -56,7 +59,7 @@ export function CitedSources({ text, sources, kbId }: { text: string; sources: A
     if (related.length === 0) return null;
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-graphite">Related documents</span>
+        <span className="text-xs text-graphite">{t.related}</span>
         {related.map((s) => (
           <SourceChip key={s.doc_id} name={s.filename} deleted={s.deleted} href={href(kbId, s)} />
         ))}

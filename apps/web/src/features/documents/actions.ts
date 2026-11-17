@@ -15,6 +15,8 @@ import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteDocument, retryDocument, uploadDocument } from "@/lib/api/client";
 import { type ApiError, ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
+import { getT } from "@/lib/i18n-server";
+import type { Dictionary } from "@/locales";
 import { UPLOAD_RULES } from "./upload-rules";
 import { routes } from "@/lib/routes";
 
@@ -35,9 +37,11 @@ export async function uploadDocumentAction(
   _prev: UploadState,
   formData: FormData,
 ): Promise<UploadState> {
+  const dict = await getT();
+  const t = dict.documents.upload;
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { error: "Choose a file to upload.", at: Date.now() };
+    return { error: t.chooseFile, at: Date.now() };
   }
 
   try {
@@ -45,24 +49,24 @@ export async function uploadDocumentAction(
     revalidatePath(routes.knowledgeBase(kbId));
     return created
       ? { at: Date.now() }
-      : { notice: `${document.filename} was already uploaded. No duplicate was created.`, at: Date.now() };
+      : { notice: t.duplicate(document.filename), at: Date.now() };
   } catch (e) {
     if (isApiError(e, ErrorCode.KB_NOT_FOUND, ErrorCode.FILE_TOO_LARGE, ErrorCode.UNSUPPORTED_FILE_TYPE)) {
-      return { error: uploadErrorMessage(e, file.name), at: Date.now() };
+      return { error: uploadErrorMessage(e, file.name, t, dict), at: Date.now() };
     }
     throw e;
   }
 }
 
 // 上传时提示里带上文件名: 一次可能拖进来好几个文件, 要让用户知道是哪一个不行
-function uploadErrorMessage(e: ApiError, filename: string): string {
+function uploadErrorMessage(e: ApiError, filename: string, t: Dictionary["documents"]["upload"], dict: Dictionary): string {
   if (e.code === ErrorCode.FILE_TOO_LARGE && typeof e.details.max_bytes === "number") {
-    return `${filename} is larger than ${formatBytes(e.details.max_bytes)}.`;
+    return t.tooLarge(filename, formatBytes(e.details.max_bytes));
   }
   if (e.code === ErrorCode.UNSUPPORTED_FILE_TYPE) {
-    return `${filename} isn't supported. Upload ${UPLOAD_RULES.formats} (${UPLOAD_RULES.accept}).`;
+    return t.unsupported(filename, t.formats, UPLOAD_RULES.accept);
   }
-  return errorMessage(e);
+  return errorMessage(e, dict);
 }
 
 export async function retryDocumentAction(kbId: string, docId: string): Promise<void> {

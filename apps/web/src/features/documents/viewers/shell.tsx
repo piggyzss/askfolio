@@ -12,6 +12,7 @@
  */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { buttonClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ExternalLinkIcon } from "@/components/ui/icons";
@@ -41,20 +42,17 @@ export function ViewerShell({
 }) {
   const range = validRange(text, highlight);
   const [view, setView] = useState<View>(range ? "indexed" : "preview");
+  const t = useT().documents.viewer;
 
   return (
     <>
       <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-3 border-b border-line bg-canvas py-1.5 pr-1.5 pl-3 md:pl-4">
         <Segmented
-          label="View"
+          label={t.label}
           size="xs"
           options={[
-            { value: "preview", label: "Preview" },
-            {
-              value: "indexed",
-              label: "Indexed",
-              hint: "The text Askfolio searches and cites. Citations are highlighted here.",
-            },
+            { value: "preview", label: t.preview },
+            { value: "indexed", label: t.indexed, hint: t.indexedHint },
           ]}
           value={view}
           onChange={setView}
@@ -64,7 +62,7 @@ export function ViewerShell({
           {view === "preview" && (
             <a href={openHref} target="_blank" rel="noopener" className={buttonClasses("ghost", "sm")}>
               <ExternalLinkIcon />
-              <span className="sr-only sm:not-sr-only">Open in new tab</span>
+              <span className="sr-only sm:not-sr-only">{t.openInNewTab}</span>
             </a>
           )}
           <CopyButton text={text} />

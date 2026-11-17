@@ -1,0 +1,69 @@
+import type { Dictionary } from "..";
+
+export const documents: Dictionary["documents"] = {
+  statusHint: "索引在后台建立。每个文件从「排队中」到「已就绪」，一般只要几秒。",
+  indexing: "正在建索引",
+  columns: { name: "名称", status: "状态", type: "类型", size: "大小", added: "添加时间" },
+  view: "查看",
+  viewLabel: (filename: string) => `查看 ${filename}`,
+  chars: (n: number) => `${n.toLocaleString("en-US")} 字`,
+  added: (date: string) => `添加于 ${date}`,
+  stats: {
+    readyOf: "{total} 个文档，{ready} 个已就绪",
+    documentsWord: () => "个文档",
+    chunksWord: () => "个片段",
+  },
+  search: {
+    placeholder: "按名称筛选",
+    label: "按名称筛选文档",
+    noMatch: (query: string) => `没有名称包含「${query}」的文档。`,
+  },
+  delete: {
+    label: (filename: string) => `删除 ${filename}`,
+    title: "删除文档",
+    body: " 会从这个知识库里移除。",
+  },
+  retryLabel: (filename: string) => `重试 ${filename}`,
+  readOnly: {
+    title: "文档",
+    summary: (ready: number, total: number) => `${total} 个文档，${ready} 个已就绪。`,
+    emptyTitle: "还没有文档",
+    emptyBody: "主人还没有往这个知识库上传任何文件。",
+  },
+  upload: {
+    button: "上传文件",
+    uploading: "正在上传…",
+    formats: "Markdown、纯文本、PDF 或 Word（.docx）",
+    hint: (formats: string, size: string) => `支持 ${formats}，不超过 ${size}`,
+    inputLabel: (hint: string) => `上传文件：${hint}`,
+    tooltip: (hint: string) => `上传文件。${hint}。`,
+    tooltipPanelDrop: "也可以把文件拖到这块面板的任意位置。",
+    dropHere: "把文件拖到这里",
+    chooseFromComputer: "或者从电脑里选一个",
+    upTo: (size: string) => `不超过 ${size}`,
+    release: "松开即可上传",
+    dropFiles: "把文件拖到这里",
+    chooseFile: "请选择要上传的文件。",
+    duplicate: (filename: string) => `${filename} 已经上传过了，没有重复添加。`,
+    tooLarge: (filename: string, size: string) => `${filename} 超过了 ${size}。`,
+    unsupported: (filename: string, formats: string, accept: string) =>
+      `不支持 ${filename} 的格式。请上传 ${formats}（${accept}）。`,
+  },
+  detail: {
+    indexingFailed: (error: string) => `建索引失败：${error}`,
+    truncated: (shown: number, total: number) =>
+      `共 ${total.toLocaleString("en-US")} 个字符，这里只显示前 ${shown.toLocaleString("en-US")} 个。`,
+    loading: "正在加载",
+  },
+  viewer: {
+    label: "视图",
+    preview: "预览",
+    indexed: "索引文本",
+    indexedHint: "Askfolio 检索和引用的就是这份文字，引用的段落会在这里高亮。",
+    openInNewTab: "在新标签页打开",
+    docxLoading: "正在加载文档…",
+    docxFailed: "这份文档没法显示。切换到「索引文本」可以看它的文字。",
+    pdfCitedPage: (page: number) => `高亮的段落在第 ${page} 页。`,
+    pdfViewPage: "在 PDF 里查看",
+  },
+};

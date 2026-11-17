@@ -22,10 +22,13 @@ import { AskArt } from "@/components/illustrations/scenes";
 import { Chip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { TypingDots } from "@/components/ui/typing-dots";
+import { Rich } from "@/components/ui/rich";
+import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
 import { LEARN_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
+import type { Quota } from "./quota";
 import { CitedSources } from "./citations";
 import { Composer } from "./composer";
 import { HistoryDrawer } from "./history-drawer";
@@ -44,9 +47,10 @@ export function AskPanel({
   kbName: string;
   documents: DocumentSummary;
   /** 提问框左下角 ⓘ 里的额度说明 (见 quota.ts) */
-  quota?: string;
+  quota?: Quota;
 }) {
-  const copy = askCopy(documents);
+  const t = useT().ask;
+  const copy = askCopy(documents, t.blockers);
   const { answer, sources, phase, message, fixInSettings, ask, stop } = useAskStream(kbId);
   const streaming = phase === "streaming";
   const [question, setQuestion] = useState("");
@@ -111,7 +115,7 @@ export function AskPanel({
         <>
           {" "}
           <Link href={routes.settings} className={textLinkClasses}>
-            Open Settings
+            {t.panel.openSettings}
           </Link>
         </>
       )}
@@ -119,7 +123,7 @@ export function AskPanel({
   );
   // 给屏幕阅读器的状态: 只播报 "状态变了" (写完了, 出错了, 被停止了), 不逐字播报正在出字的回答
   const status =
-    phase === "error" ? message : phase === "done" && !typing ? (message ?? "Answer ready.") : null;
+    phase === "error" ? message : phase === "done" && !typing ? (message ?? t.panel.answerReady) : null;
 
   return (
     // 不画自己的卡片外框: 卡片由知识库页画
@@ -130,7 +134,7 @@ export function AskPanel({
           {hasResult && (
             <Button variant="ghost" size="compact" onClick={startOver}>
               <PlusIcon />
-              New question
+              {t.panel.newQuestion}
             </Button>
           )}
           <HistoryDrawer kbId={kbId} kbName={kbName} />
@@ -153,7 +157,7 @@ export function AskPanel({
         {/* 还没问: 建议问题紧跟在提问框下面, 点一下填进去; 最后一个 "More ideas" 换一组 */}
         {!hasResult && !copy.blocked && (
           <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
-            {suggestionGroup(group).map((text) => (
+            {suggestionGroup(t.suggestions, group).map((text) => (
               <Chip key={text} mono={false} onClick={() => pick(text)}>
                 {text}
               </Chip>
@@ -164,7 +168,7 @@ export function AskPanel({
               className="inline-flex items-center gap-1 rounded-full px-1.5 text-xs text-graphite transition hover:text-ink focus-ring"
             >
               <RetryIcon className="size-3.5" />
-              More ideas
+              {t.panel.moreIdeas}
             </button>
           </div>
         )}
@@ -194,7 +198,7 @@ export function AskPanel({
                         className="inline-flex items-center gap-1 rounded-full text-xs text-graphite transition hover:text-brand focus-ring"
                       >
                         <SparkleIcon className="size-3.5" />
-                        Quiz me on this
+                        {t.panel.quizMe}
                       </KbTabLink>
                     )}
                     {note}
@@ -207,7 +211,7 @@ export function AskPanel({
               <AnswerText text={shown} streaming={typing} sources={sources} kbId={kbId} />
             ) : thinking ? (
               <p className="flex items-end text-sm text-graphite">
-                Thinking
+                {t.panel.thinking}
                 {/* 三个小点依次跳起, 大小和文字里的句点差不多, 贴着文字基线 */}
                 <span className="mb-[5px] ml-0.5 flex gap-[3px]">
                   <TypingDots className="size-[3px] bg-graphite" />
@@ -221,7 +225,7 @@ export function AskPanel({
           <Intro
             kbName={kbName}
             blocked={copy.blocked}
-            note={copy.note}
+            note={<Rich text={copy.note} em="text-ink" />}
             // 还没有文档: 和 Learn 的空状态一样给一个去 Documents 的入口 (代替原来的新手引导气泡)
             uploadHref={documents.total === 0 ? routes.knowledgeBaseTab(kbId, "documents") : undefined}
           />
@@ -231,16 +235,11 @@ export function AskPanel({
   );
 }
 
-// 建议问题: 现在是通用的几组 (假数据). 以后换成从真实文档里出的题 (LangGraph 的主题提取那一步顺带生成,
-// 每份文档存几道, 新上传的文档优先; 见 docs/ideas/learning-loop.md 七点五), "More ideas" 在它们之间换组
-const SUGGESTIONS = [
-  ["Summarize these documents", "What topics are covered?", "Where should I start reading?"],
-  ["What are the key terms I should know?", "What decisions do these documents describe?", "What is still unclear or open?"],
-  ["Give me a one-paragraph overview", "What changed most recently?", "What would a newcomer ask first?"],
-];
-
-function suggestionGroup(n: number): string[] {
-  return SUGGESTIONS[n % SUGGESTIONS.length];
+// 建议问题: 现在是通用的几组 (假数据, 文案在 src/locales 的 ask.suggestions). 以后换成从真实文档里出的题
+// (LangGraph 的主题提取那一步顺带生成, 每份文档存几道, 新上传的文档优先; 见 docs/ideas/learning-loop.md 七点五),
+// "More ideas" 在它们之间换组
+function suggestionGroup(groups: string[][], n: number): string[] {
+  return groups[n % groups.length];
 }
 
 // 还没提问时下面的空白处: 插画 + 一句话 + 说明 (不能问的时候说明原因); 没有文档时再给一个去上传的按钮
@@ -255,16 +254,17 @@ function Intro({
   note: React.ReactNode;
   uploadHref?: string;
 }) {
+  const t = useT().ask.panel;
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-8 text-center">
       <AskArt className="w-32" />
       <p className="mt-4 text-base font-medium text-ink">
-        {blocked ? "Nothing to answer from yet" : <>Answers about {kbName} show up here</>}
+        {blocked ? t.introBlocked : t.introReady(kbName)}
       </p>
       <p className="mt-1 text-sm leading-relaxed text-graphite">{note}</p>
       {uploadHref && (
         <KbTabLink href={uploadHref} className={buttonClasses("primary", "sm", "mt-5")}>
-          Upload a file
+          {t.uploadFile}
         </KbTabLink>
       )}
     </div>

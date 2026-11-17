@@ -1,0 +1,83 @@
+/** 文档: 列表, 状态, 上传, 删除 / 重试, 文档抽屉 (查看器的外壳) */
+
+const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+export const documents = {
+  /** 悬停在 "排队中 / 处理中" 的胶囊上 */
+  statusHint: "Indexing runs in the background. Each file goes from Queued to Ready, usually in a few seconds.",
+  /** 标题旁边跳动的小点后面的字 */
+  indexing: "Indexing",
+  /** 主人列表的表头 */
+  columns: { name: "Name", status: "Status", type: "Type", size: "Size", added: "Added" },
+  view: "View",
+  viewLabel: (filename: string) => `View ${filename}`,
+  chars: (n: number) => plural(n, "char"),
+  /** 抽屉头部那一行: "· added Nov 6, 14:53" */
+  added: (date: string) => `added ${date}`,
+  /** 页面头部的统计: 数字放大显示, 所以只给数字后面的词; readyOf 里 {ready} {total} 换成数字 */
+  stats: {
+    readyOf: "{ready} of {total} ready",
+    documentsWord: (n: number) => (n === 1 ? "document" : "documents"),
+    chunksWord: (n: number) => (n === 1 ? "chunk" : "chunks"),
+  },
+  search: {
+    placeholder: "Filter by name",
+    label: "Filter documents by name",
+    noMatch: (query: string) => `No documents match “${query}”.`,
+  },
+  delete: {
+    label: (filename: string) => `Delete ${filename}`,
+    title: "Delete document",
+    /** 前面是文件名 (单独的小框), 这里是后半句 */
+    body: " will be removed from this knowledge base.",
+  },
+  retryLabel: (filename: string) => `Retry ${filename}`,
+  /** 访客看到的只读列表 */
+  readOnly: {
+    title: "Documents",
+    summary: (ready: number, total: number) => `${ready} of ${plural(total, "document")} ready.`,
+    emptyTitle: "No documents yet",
+    emptyBody: "The owner hasn't uploaded anything to this knowledge base.",
+  },
+  upload: {
+    button: "Upload file",
+    uploading: "Uploading…",
+    /** 给人看的格式名 (accept 在 upload-rules.ts) */
+    formats: "Markdown, text, PDF or Word (.docx)",
+    /** "Markdown, text, PDF or Word (.docx), up to 4 MB" */
+    hint: (formats: string, size: string) => `${formats}, up to ${size}`,
+    inputLabel: (hint: string) => `Upload a file: ${hint}`,
+    tooltip: (hint: string) => `Upload a file. ${hint}.`,
+    tooltipPanelDrop: " You can also drop files anywhere on this panel.",
+    dropHere: "Drop a file here to add it",
+    chooseFromComputer: "or choose one from your computer",
+    upTo: (size: string) => `up to ${size}`,
+    release: "Release to upload",
+    dropFiles: "Drop files here",
+    /** Server Action 返回的提示 (弹出提示) */
+    chooseFile: "Choose a file to upload.",
+    duplicate: (filename: string) => `${filename} was already uploaded. No duplicate was created.`,
+    tooLarge: (filename: string, size: string) => `${filename} is larger than ${size}.`,
+    unsupported: (filename: string, formats: string, accept: string) =>
+      `${filename} isn't supported. Upload ${formats} (${accept}).`,
+  },
+  /** 文档抽屉 */
+  detail: {
+    indexingFailed: (error: string) => `Indexing failed: ${error}`,
+    truncated: (shown: number, total: number) =>
+      `Showing the first ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} characters.`,
+    loading: "Loading",
+  },
+  /** 查看器的外壳: 两个视图, 顶栏 */
+  viewer: {
+    label: "View",
+    preview: "Preview",
+    indexed: "Indexed",
+    indexedHint: "The text Askfolio searches and cites. Citations are highlighted here.",
+    openInNewTab: "Open in new tab",
+    docxLoading: "Loading the document…",
+    docxFailed: "This document couldn’t be displayed. Switch to Indexed to see its text.",
+    pdfCitedPage: (page: number) => `The highlighted passage is on page ${page}.`,
+    pdfViewPage: "View it in the PDF",
+  },
+};

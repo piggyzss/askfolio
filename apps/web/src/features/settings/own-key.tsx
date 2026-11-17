@@ -17,6 +17,7 @@
  */
 
 import { startTransition, useActionState, useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { Button, textLinkClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -27,22 +28,13 @@ import { Select } from "@/components/ui/select";
 import type { LlmSettings } from "@/lib/api/client";
 import { removeCredentialAction, saveCredentialAction, setPreferOwnKeyAction } from "./actions";
 
-const PREFERENCE_OPTIONS = [
-  {
-    value: "free",
-    label: "Free answers first",
-    description: "Use today's free answers, then switch to your key automatically.",
-  },
-  {
-    value: "own",
-    label: "Always my key",
-    description: "Every answer uses your key and model. Free answers stay unused.",
-  },
-];
+// 先用谁: 选项的顺序; 文字在 settings.ownKey.preferences 里
+const PREFERENCES = ["free", "own"] as const;
 
 export function OwnKey({ settings }: { settings: LlmSettings }) {
   const { credential, providers } = settings;
   const [removing, setRemoving] = useState(false);
+  const t = useT().settings.ownKey;
   // 服务商以后可能从列表里下架: 找不到名字就显示 id, 卡片照常显示 (不然连 Remove key 都点不到)
   const providerName = providers.find((p) => p.id === credential?.provider)?.name ?? credential?.provider;
 
@@ -54,11 +46,11 @@ export function OwnKey({ settings }: { settings: LlmSettings }) {
             <div className="min-w-0">
               <p className="text-base font-medium text-ink">{providerName}</p>
               <p className="mt-0.5 truncate font-mono text-xs text-graphite">
-                {credential.model} · key ••••{credential.key_last4}
+                {credential.model} · {t.keyEnding(credential.key_last4)}
               </p>
             </div>
             <Button variant="ghost-danger" size="sm" onClick={() => setRemoving(true)}>
-              Remove key
+              {t.removeKey}
             </Button>
           </div>
           <PreferenceForm preferOwnKey={settings.prefer_own_key} />
@@ -73,8 +65,8 @@ export function OwnKey({ settings }: { settings: LlmSettings }) {
         open={removing}
         onClose={() => setRemoving(false)}
         tone="danger"
-        title="Remove API key"
-        description="Askfolio will stop using your key. You can add it again any time."
+        title={t.removeTitle}
+        description={t.removeDescription}
         action={removeCredentialAction}
       />
     </div>
@@ -84,6 +76,7 @@ export function OwnKey({ settings }: { settings: LlmSettings }) {
 function CredentialForm({ settings }: { settings: LlmSettings }) {
   const { credential, providers } = settings;
   const [state, formAction, pending] = useActionState(saveCredentialAction, {});
+  const t = useT().settings.ownKey;
   const [providerId, setProviderId] = useState(credential?.provider ?? providers[0].id);
   const provider = providers.find((p) => p.id === providerId) ?? providers[0];
   // 同一个服务商时 key 可以留空 (沿用已存的那把); 换了服务商必须填新的
@@ -98,13 +91,13 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
       }}
       className="flex flex-col gap-5"
     >
-      <p className="text-base font-medium text-ink">{credential ? "Change model or key" : "Add your API key"}</p>
+      <p className="text-base font-medium text-ink">{credential ? t.changeTitle : t.addTitle}</p>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Provider" htmlFor="llm-provider">
+        <Field label={t.provider} htmlFor="llm-provider">
           <Select
             id="llm-provider"
             name="provider"
-            label="Provider"
+            label={t.provider}
             value={providerId}
             onChange={setProviderId}
             options={providers.map((p) => ({ value: p.id, label: p.name }))}
@@ -114,13 +107,13 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
         <ModelField key={providerId} suggestions={provider.models} initial={keepsKey ? credential.model : provider.models[0]} />
       </div>
       <Field
-        label="API key"
+        label={t.apiKey}
         htmlFor="llm-key"
         hint={
           <>
-            Stored encrypted. Only the last 4 characters are ever shown.{" "}
+            {t.keyHint}{" "}
             <a href={provider.key_url} target="_blank" rel="noreferrer" className={textLinkClasses}>
-              Get an API key
+              {t.getKey}
             </a>
           </>
         }
@@ -134,7 +127,7 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
           data-1p-ignore
           data-lpignore="true"
           className="[-webkit-text-security:disc]"
-          placeholder={keepsKey ? `Leave blank to keep ••••${credential.key_last4}` : "Paste your API key"}
+          placeholder={keepsKey ? t.keepPlaceholder(credential.key_last4) : t.pastePlaceholder}
           required={!keepsKey}
         />
       </Field>
@@ -142,7 +135,7 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
       <FormError>{state.error}</FormError>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
-          {pending ? "Verifying…" : "Save & verify"}
+          {pending ? t.verifying : t.save}
         </Button>
       </div>
     </form>
@@ -153,8 +146,9 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
 // 不用原生 <datalist>: 它的下拉样式改不了, 和服务商的下拉框长得不一样
 function ModelField({ suggestions, initial }: { suggestions: readonly string[]; initial: string }) {
   const [model, setModel] = useState(initial);
+  const t = useT().settings.ownKey;
   return (
-    <Field label="Model" htmlFor="llm-model">
+    <Field label={t.model} htmlFor="llm-model">
       <Input
         id="llm-model"
         name="model"
@@ -178,12 +172,13 @@ function ModelField({ suggestions, initial }: { suggestions: readonly string[]; 
 // 选中就提交: 不需要单独的保存按钮
 function PreferenceForm({ preferOwnKey }: { preferOwnKey: boolean }) {
   const [state, formAction] = useActionState(setPreferOwnKeyAction, {});
+  const t = useT().settings.ownKey;
   return (
     <form action={formAction} onChange={(e) => e.currentTarget.requestSubmit()}>
       <RadioCards
         name="prefer"
-        legend="Which to use first"
-        options={PREFERENCE_OPTIONS}
+        legend={t.preferenceLegend}
+        options={PREFERENCES.map((value) => ({ value, ...t.preferences[value] }))}
         defaultValue={preferOwnKey ? "own" : "free"}
       />
       <FormError className="mt-3">{state.error}</FormError>

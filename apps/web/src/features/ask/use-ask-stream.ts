@@ -18,6 +18,7 @@ import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@/lib/api/
 import { readSse } from "@/lib/sse";
 import { routes } from "@/lib/routes";
 import type { AnswerSource } from "@/lib/api/client";
+import { useT } from "@/components/layout/locale-provider";
 import { createStreamPace } from "./stream-pace";
 
 type AskPhase = "idle" | "streaming" | "done" | "error";
@@ -29,11 +30,6 @@ const STALE_PAGE_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.KB_HAS_NO_DO
 // 用户自己能在设置页解决的错误: 免费额度用完了, 自己的 key 被拒了. 错误信息旁边给一个去设置页的链接
 const SETTINGS_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.FREE_TURNS_EXHAUSTED, ErrorCode.USER_LLM_REJECTED]);
 
-// done 事件里的 stop_reason: 除了正常结束, 另外两种要告诉用户
-const STOP_NOTES: Record<string, string> = {
-  max_tokens: "The answer hit the length limit and was cut off.",
-  refusal: "The model declined to answer this question.",
-};
 
 type EventPayload = { text?: string; stop_reason?: string; items?: AnswerSource[] };
 
@@ -48,6 +44,10 @@ function parseEvent(data: string): EventPayload | null {
 
 export function useAskStream(kbId: string) {
   const router = useRouter();
+  const dict = useT();
+  const t = dict.ask.stream;
+  // done 事件里的 stop_reason: 除了正常结束, 另外两种要告诉用户
+  const stopNotes: Record<string, string> = { max_tokens: t.cutOff, refusal: t.refused };
   const [answer, setAnswer] = useState("");
   // 这次回答能引用的来源: 流的第一个事件 (sources). 回答里的 [n] 对应其中的 n
   const [sources, setSources] = useState<AnswerSource[]>([]);
@@ -78,7 +78,7 @@ export function useAskStream(kbId: string) {
       finish("idle", null);
       router.refresh();
     } else {
-      finish("error", errorMessage(error), SETTINGS_CODES.has(error.code));
+      finish("error", errorMessage(error, dict), SETTINGS_CODES.has(error.code));
     }
   }
 
@@ -112,25 +112,25 @@ export function useAskStream(kbId: string) {
         const payload = parseEvent(data);
         if (!payload) {
           controller.abort(); // 后面的也不可信了: 断开, 上游跟着停下
-          return finish("error", "The server sent a response we couldn't read. Try asking again.");
+          return finish("error", t.unreadable);
         }
         if (event === "sources") setSources(payload.items ?? []);
         else if (event === "delta") {
           pace?.delta(payload.text ?? "");
           setAnswer((prev) => prev + (payload.text ?? ""));
         }
-        else if (event === "done") return settle(STOP_NOTES[payload.stop_reason ?? ""] ?? null);
+        else if (event === "done") return settle(stopNotes[payload.stop_reason ?? ""] ?? null);
         else if (event === "error") return fail(toErrorBody(payload, res.status));
       }
       // 流结束了却没收到 done/error: 连接中途断了
-      finish("error", "The connection dropped before the answer finished.");
+      finish("error", t.dropped);
     } catch {
       // 被中止: 用户点了 Stop, 显示 "Stopped." (被新的提问顶掉的那次不用管, 新的已经接手了)
       if (controller.signal.aborted) {
-        if (controllerRef.current === controller) settle("Stopped.");
+        if (controllerRef.current === controller) settle(t.stopped);
       }
       // fetch 本身失败: 断网, 服务器没启动. 浏览器给的 "Failed to fetch" 对用户没有意义
-      else finish("error", "Couldn't reach the server. Check your connection and try again.");
+      else finish("error", t.unreachable);
     } finally {
       pace?.report();
       if (controllerRef.current === controller) controllerRef.current = null;

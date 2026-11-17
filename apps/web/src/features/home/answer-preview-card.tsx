@@ -5,7 +5,7 @@
  * 卡片四周的装饰插画在 answer-preview.tsx (服务端渲染), 不进这个客户端包.
  *
  * 播放的内容: 一问一答 + 引用来源, 循环播放 "流式回答" 的动画 -
- * 和真实的问答 (SSE 一段一段推过来) 是同一种观感. 内容是示例, 每轮换一组 (SCENES: 产品, AI, 前端, 后端, 设计, 产品管理),
+ * 和真实的问答 (SSE 一段一段推过来) 是同一种观感. 内容是示例, 每轮换一组 (文案里的 preview.scenes: 产品, AI, 前端, 后端, 设计, 产品管理),
  * 让人一眼看出 "什么领域的文档都能问".
  *
  *   完整显示一会儿 → 淡出 → 问题气泡出现 → "正在思考" 三个点 → 回答一段段流出来 (光标跟着走,
@@ -16,126 +16,48 @@
  * 系统开了 "减少动态效果" 就不播, 一直是完整状态.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookIcon, SparkleIcon } from "@/components/ui/icons";
 import { SourceChip } from "@/components/ui/source-chip";
 import { TypingDots } from "@/components/ui/typing-dots";
+import { useLocale, useT } from "@/components/layout/locale-provider";
 
 type Segment = { text: string; ink?: boolean } | { cite: number };
 type Scene = { kb: string; docs: number; question: string; answer: Segment[]; sources: [string, string] };
 
-// 每轮换一组, 覆盖不同的行业 / 岗位
-const SCENES: Scene[] = [
-  {
-    kb: "Product handbook",
-    docs: 12,
-    question: "What's the refund policy for annual plans?",
-    answer: [
-      { text: "Annual plans can be refunded in full within " },
-      { text: "30 days", ink: true },
-      { text: " of purchase" },
-      { cite: 1 },
-      { text: ". After that, unused months become " },
-      { text: "account credit", ink: true },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["billing-faq.md", "terms-2026.md"],
-  },
-  {
-    kb: "ML research notes",
-    docs: 18,
-    question: "Which embedding model did we pick for search?",
-    answer: [
-      { text: "We switched to the " },
-      { text: "small embedding model", ink: true },
-      { cite: 1 },
-      { text: ": recall within 2% of the large one at " },
-      { text: "a fifth of the cost", ink: true },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["embed-eval.md", "costs.md"],
-  },
-  {
-    kb: "Frontend guide",
-    docs: 24,
-    question: "How should a new page fetch its data?",
-    answer: [
-      { text: "Fetch in a " },
-      { text: "Server Component", ink: true },
-      { text: " with async/await" },
-      { cite: 1 },
-      { text: ". Fetch on the client only for " },
-      { text: "live updates", ink: true },
-      { text: ", like polling" },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["data-fetching.md", "polling.md"],
-  },
-  {
-    kb: "API runbook",
-    docs: 9,
-    question: "What do we do when the job queue backs up?",
-    answer: [
-      { text: "Check " },
-      { text: "worker health", ink: true },
-      { text: " on the dashboard first" },
-      { cite: 1 },
-      { text: ". If leases keep expiring, " },
-      { text: "scale to 4 workers", ink: true },
-      { text: " before retrying" },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["queue-runbook.md", "scaling.md"],
-  },
-  {
-    kb: "Design system",
-    docs: 31,
-    question: "When should I use the primary button?",
-    answer: [
-      { text: "Only for the " },
-      { text: "main action", ink: true },
-      { text: " of a section, one per block" },
-      { cite: 1 },
-      { text: ". Everything else uses the " },
-      { text: "secondary or ghost", ink: true },
-      { text: " style" },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["buttons.md", "layout-rules.md"],
-  },
-  {
-    kb: "PM playbook",
-    docs: 15,
-    question: "How do we prioritize the roadmap?",
-    answer: [
-      { text: "Each idea is scored by " },
-      { text: "reach × impact ÷ effort", ink: true },
-      { cite: 1 },
-      { text: ", and the top ten are reviewed with engineering " },
-      { text: "every quarter", ink: true },
-      { cite: 2 },
-      { text: "." },
-    ],
-    sources: ["priorities.md", "planning.md"],
-  },
-];
+// 场景内容在文案里 (src/locales/*/home.ts 的 preview.scenes), 每轮换一组, 覆盖不同的行业 / 岗位.
+// 回答是一段带标记的文字: *星号* 包住的是墨色强调, [1] 是引用角标; 这里拆成一段一段, 流式动画按段走
+function toSegments(answer: string): Segment[] {
+  return answer
+    .split(/(\*[^*]+\*|\[\d+\])/)
+    .filter(Boolean)
+    .map((part) =>
+      part.startsWith("*")
+        ? { text: part.slice(1, -1), ink: true }
+        : /^\[\d+\]$/.test(part)
+          ? { cite: Number(part.slice(1, -1)) }
+          : { text: part },
+    );
+}
 
 // 流式进度按 "单位" 计: 每个字符算 1, 每个引用角标算 1
 const totalOf = (answer: Segment[]) => answer.reduce((n, s) => n + ("cite" in s ? 1 : s.text.length), 0);
 
 type Frame = { scene: number; question: boolean; thinking: boolean; shown: number; sources: number; visible: boolean };
-const FULL: Frame = { scene: 0, question: true, thinking: false, shown: totalOf(SCENES[0].answer), sources: 2, visible: true };
+const full = (scenes: Scene[]): Frame => ({
+  scene: 0,
+  question: true,
+  thinking: false,
+  shown: totalOf(scenes[0].answer),
+  sources: 2,
+  visible: true,
+});
 // 重置时保持 visible: false: 先在看不见的时候把内容清空 (并换成下一组场景), 再淡入, 不会看到内容 "闪一下再消失"
 const empty = (scene: number): Frame => ({ scene, question: false, thinking: false, shown: 0, sources: 0, visible: false });
 
 // ref: 卡片元素. 卡片滚出屏幕或标签页切到后台时, 播完这一轮就停下, 回来再接着播 - 看不见就不白白重渲染
-function useStreamingLoop(ref: React.RefObject<HTMLElement | null>) {
-  const [frame, setFrame] = useState<Frame>(FULL);
+function useStreamingLoop(ref: React.RefObject<HTMLElement | null>, scenes: Scene[]) {
+  const [frame, setFrame] = useState<Frame>(() => full(scenes));
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !ref.current) return;
@@ -160,8 +82,8 @@ function useStreamingLoop(ref: React.RefObject<HTMLElement | null>) {
 
     (async () => {
       for (let round = 1; !cancelled; round++) {
-        const scene = round % SCENES.length;
-        const total = totalOf(SCENES[scene].answer);
+        const scene = round % scenes.length;
+        const total = totalOf(scenes[scene].answer);
         await wait(3200); // 完整状态停留
         await whenVisible();
         if (cancelled) return;
@@ -196,15 +118,27 @@ function useStreamingLoop(ref: React.RefObject<HTMLElement | null>) {
       io.disconnect();
       document.removeEventListener("visibilitychange", check);
     };
-  }, [ref]);
+  }, [ref, scenes]);
 
   return frame;
 }
 
+// key: 换语言时整张卡片重新挂载, 循环从头再来 (第一组, 完整状态), 不会接着播另一种语言的半截
 export function AnswerPreviewCard() {
+  return <Card key={useLocale()} />;
+}
+
+function Card() {
   const ref = useRef<HTMLDivElement>(null);
-  const f = useStreamingLoop(ref);
-  const scene = SCENES[f.scene];
+  const t = useT();
+  const preview = t.home.preview;
+  // 文案换了 (换语言) 才重新拆: 同一种语言的 scenes 一直是同一个数组, 循环不会被重启
+  const scenes = useMemo(
+    () => preview.scenes.map((s): Scene => ({ ...s, answer: toSegments(s.answer) })),
+    [preview.scenes],
+  );
+  const f = useStreamingLoop(ref, scenes);
+  const scene = scenes[f.scene];
   const total = totalOf(scene.answer);
   const streaming = f.shown > 0 && f.shown < total;
   const fade = `transition-opacity duration-500 ${f.visible ? "opacity-100" : "opacity-0"}`;
@@ -218,7 +152,7 @@ export function AnswerPreviewCard() {
           <BookIcon className="size-4 text-graphite" />
           {scene.kb}
         </span>
-        <span className={`font-mono text-xs text-graphite ${fade}`}>{scene.docs} docs</span>
+        <span className={`font-mono text-xs text-graphite ${fade}`}>{preview.docs(scene.docs)}</span>
       </div>
 
       <div className={`flex flex-1 flex-col ${fade}`}>

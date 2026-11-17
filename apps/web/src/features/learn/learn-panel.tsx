@@ -16,11 +16,13 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
+import { useT } from "@/components/layout/locale-provider";
 import { buttonClasses } from "@/components/ui/button";
 import { routes } from "@/lib/routes";
+import type { Dictionary } from "@/locales";
 import type { DocumentSummary } from "@/types/documents";
 import { DocView } from "./doc-view";
-import { LearnHome, MIXED, sectionScope } from "./home";
+import { LearnHome, mixedScope, sectionScope } from "./home";
 import { DOCUMENTS, UNFINISHED } from "./mock";
 import { type LearnDocument, type TypePreference, unfinishedAt } from "./model";
 import type { Scope } from "./parts";
@@ -44,6 +46,7 @@ export function LearnPanel({
 }) {
   // 从 Ask 的 "Quiz me on this" 带过来的问题 (地址里的 ?quiz=): 就这一问开一轮. 在浏览器里读 (换标签不回服务器)
   const quiz = useSearchParams().get("quiz") ?? undefined;
+  const t = useT().learn;
   // 题型: 默认自动 (按章节的掌握程度安排); 首页角落可以改成总是某一种. 以后存在用户设置里
   const [preference, setPreference] = useState<TypePreference>("auto");
   const [view, setView] = useState<View>({ at: "home" });
@@ -64,7 +67,7 @@ export function LearnPanel({
     setSeenQuiz(quiz);
     setView({
       at: "round",
-      scope: { level: "question", name: "From your question", detail: quiz },
+      scope: { level: "question", name: t.scope.fromQuestion, detail: quiz },
       run: Date.now(),
       from: { at: "home" },
     });
@@ -143,7 +146,7 @@ export function LearnPanel({
       <Summary
         scope={view.scope}
         results={view.results}
-        next={nextAfter(view.scope, (scope) => start(scope, view.from))}
+        next={nextAfter(view.scope, (scope) => start(scope, view.from), t)}
         askAbout={askAbout}
         onAgain={() => start(view.scope, view.from)}
         onDone={() => setView(view.from)}
@@ -163,15 +166,15 @@ function ViewIn({ children }: { children: React.ReactNode }) {
 /**
  * 收获页的 "下一步": 练的是某一节时, 推荐同一份文档里后面第一个还没熟的节; 其他情况推荐混合练习
  */
-function nextAfter(scope: Scope, start: (scope: Scope) => void): { label: string; start: () => void } | undefined {
+function nextAfter(scope: Scope, start: (scope: Scope) => void, t: Dictionary["learn"]): { label: string; start: () => void } | undefined {
   const doc = DOCUMENTS.find((d) => d.title === scope.detail);
   if (doc) {
     const at = doc.sections.findIndex((s) => s.title === scope.name);
     const next = doc.sections.slice(at + 1).find((s) => s.state !== "familiar");
-    if (next) return { label: `Next: ${next.title}`, start: () => start(sectionScope(doc, next.id)) };
+    if (next) return { label: t.summary.next(next.title), start: () => start(sectionScope(doc, next.id)) };
   }
-  if (scope === MIXED) return undefined;
-  return { label: "Mixed practice", start: () => start(MIXED) };
+  if (scope.level === "mixed") return undefined;
+  return { label: t.scope.mixed, start: () => start(mixedScope(t)) };
 }
 
 /**
@@ -179,18 +182,17 @@ function nextAfter(scope: Scope, start: (scope: Scope) => void): { label: string
  * 和其他标签的空状态一样: 居中, 插画 + 标题 + 一句说明 + 一个按钮
  */
 function NothingToLearn({ kbId, waiting }: { kbId: string; waiting: boolean }) {
+  const t = useT().learn.empty;
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
       <LearnArt className="w-40" />
-      <h2 className="mt-4 text-lg text-ink">{waiting ? "Almost ready to learn" : "Learning starts with your documents"}</h2>
+      <h2 className="mt-4 text-lg text-ink">{waiting ? t.waitingTitle : t.title}</h2>
       <p className="mt-1.5 max-w-sm text-sm text-balance text-graphite">
-        {waiting
-          ? "Your documents are still being processed. Topics to learn will show up here once one is ready."
-          : "Upload a file, and we'll sort it into topics you can practice, with every answer checked against it."}
+        {waiting ? t.waitingText : t.text}
       </p>
       {!waiting && (
         <KbTabLink href={routes.knowledgeBaseTab(kbId, "documents")} className={buttonClasses("primary", "sm", "mt-5")}>
-          Upload a file
+          {t.upload}
         </KbTabLink>
       )}
     </div>

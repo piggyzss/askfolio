@@ -10,12 +10,11 @@
 
 import { useEffect } from "react";
 import { useKbNav } from "@/components/layout/kb-nav";
+import { useT } from "@/components/layout/locale-provider";
 import { LinkTabs } from "@/components/ui/link-tabs";
 import { KB_TABS, type KbTab, rememberKbTab } from "@/lib/kb-tab";
 import { LEARN_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
-
-const LABELS: Record<KbTab, string> = { documents: "Documents", ask: "Ask", learn: "Learn" };
 
 export function KbTabs({
   kbId,
@@ -29,6 +28,7 @@ export function KbTabs({
 }) {
   const path = routes.knowledgeBase(kbId);
   const nav = useKbNav();
+  const t = useT().kb.tabs;
 
   useEffect(() => {
     rememberKbTab(path, current);
@@ -36,7 +36,7 @@ export function KbTabs({
 
   return (
     <LinkTabs
-      label="Knowledge base sections"
+      label={t.label}
       current={current}
       navigate={nav ?? undefined}
       tabs={KB_TABS.map((id) => ({
@@ -45,18 +45,18 @@ export function KbTabs({
         label:
           id === "documents" && indexing ? (
             <span className="flex items-center gap-1.5">
-              {LABELS[id]}
+              {t[id]}
               <span className="size-1.5 animate-pulse rounded-full bg-brand" />
-              <span className="sr-only">(indexing)</span>
+              <span className="sr-only">{t.indexing}</span>
             </span>
           ) : id === "learn" && !LEARN_ENABLED ? (
             // 还没上线: 标签在, 旁边小字 soon (点进去是 "即将推出")
             <span className="flex items-center gap-1.5">
-              {LABELS[id]}
-              <span className="rounded-full bg-brand/10 px-1.5 font-mono text-[10px] leading-4 text-brand">soon</span>
+              {t[id]}
+              <span className="rounded-full bg-brand/10 px-1.5 font-mono text-[10px] leading-4 text-brand">{t.soon}</span>
             </span>
           ) : (
-            LABELS[id]
+            t[id]
           ),
       }))}
     />

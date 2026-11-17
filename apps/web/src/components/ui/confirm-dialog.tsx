@@ -17,13 +17,14 @@ import { Alert } from "./alert";
 import { Button } from "./button";
 import { Dialog, DialogActions } from "./dialog";
 import { TrashIcon } from "./icons";
+import { useT } from "@/components/layout/locale-provider";
 
 export type ConfirmResult = { error?: string } | void;
 
-// 每种语气的全部差异都在这张表里
+// 每种语气的全部差异都在这张表里 (label / pending 是 ui 文案的键)
 const TONES = {
-  confirm: { variant: "primary", label: "Confirm", pending: "Working…", icon: undefined, stretch: false },
-  danger: { variant: "danger", label: "Delete", pending: "Deleting…", icon: <TrashIcon />, stretch: true },
+  confirm: { variant: "primary", label: "confirm", pending: "working", icon: undefined, stretch: false },
+  danger: { variant: "danger", label: "delete", pending: "deleting", icon: <TrashIcon />, stretch: true },
 } as const;
 
 export function ConfirmDialog({
@@ -44,6 +45,7 @@ export function ConfirmDialog({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const button = TONES[tone];
+  const t = useT().ui;
 
   function close() {
     if (pending) return; // 进行中不允许关: 避免用户以为取消了, 其实请求已经发出去
@@ -75,10 +77,10 @@ export function ConfirmDialog({
       <DialogActions stretch={button.stretch}>
         {/* 默认聚焦 "取消": 误按回车不会执行操作 */}
         <Button variant="secondary" onClick={close} disabled={pending} data-autofocus>
-          Cancel
+          {t.cancel}
         </Button>
         <Button variant={button.variant} onClick={confirm} disabled={pending}>
-          {pending ? button.pending : button.label}
+          {pending ? t[button.pending] : t[button.label]}
         </Button>
       </DialogActions>
     </Dialog>

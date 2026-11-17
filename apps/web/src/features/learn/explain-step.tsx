@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import type { ExplainQuestion } from "./model";
@@ -23,6 +24,7 @@ export function ExplainStep({
   askAbout: (text: string) => string;
   onNext: (right: boolean) => void;
 }) {
+  const t = useT().learn.explain;
   const [stage, setStage] = useState<"answer" | "followUp" | "done">("answer");
   const [answer, setAnswer] = useState("");
   const [followUp, setFollowUp] = useState("");
@@ -39,16 +41,16 @@ export function ExplainStep({
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
             rows={4}
-            placeholder="Write it the way you'd explain it to a friend…"
-            aria-label="Your answer"
+            placeholder={t.placeholder}
+            aria-label={t.answerLabel}
             className="mt-4"
           />
           <Footer>
             <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
-              I&apos;m not sure
+              {t.notSure}
             </Button>
             <Button size="sm" disabled={!answer.trim()} onClick={() => setStage("followUp")}>
-              Submit
+              {t.submit}
             </Button>
           </Footer>
         </>
@@ -58,7 +60,7 @@ export function ExplainStep({
           <div className="flex gap-3">
             <ResultMark right />
             <div>
-              <p className="text-sm text-graphite">You covered</p>
+              <p className="text-sm text-graphite">{t.covered}</p>
               <p className="mt-0.5 text-base leading-relaxed text-ink">
                 <CitedText text={question.covered} />
               </p>
@@ -67,7 +69,7 @@ export function ExplainStep({
           <div className="flex gap-3">
             <ResultMark right={false} />
             <div>
-              <p className="text-sm text-graphite">One thing missing</p>
+              <p className="text-sm text-graphite">{t.missing}</p>
               <p className="mt-0.5 text-base leading-relaxed text-ink">
                 <CitedText text={question.missing} />
               </p>
@@ -76,29 +78,29 @@ export function ExplainStep({
 
           {stage === "followUp" ? (
             <div className="rounded-2xl border border-brand/20 bg-brand-wash p-4">
-              <p className="font-mono text-xs text-brand">Follow-up</p>
+              <p className="font-mono text-xs text-brand">{t.followUp}</p>
               <p className="mt-1 text-base text-ink">{question.followUp}</p>
               <Textarea
                 value={followUp}
                 onChange={(e) => setFollowUp(e.target.value)}
                 rows={2}
-                placeholder="A sentence or two is enough"
-                aria-label="Your answer to the follow-up"
+                placeholder={t.followUpPlaceholder}
+                aria-label={t.followUpLabel}
                 className="mt-3"
               />
               <div className="mt-3 flex justify-end gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setStage("done")}>
-                  Skip follow-up
+                  {t.skipFollowUp}
                 </Button>
                 <Button size="sm" disabled={!followUp.trim()} onClick={() => setStage("done")}>
-                  Answer
+                  {t.answer}
                 </Button>
               </div>
             </div>
           ) : (
             <Explanation
               icon={followUp.trim() ? "right" : "again"}
-              lead={followUp.trim() ? "That's the missing piece." : "Here's the missing piece:"}
+              lead={followUp.trim() ? t.gotIt : t.missingPiece}
               question={question}
               last={last}
               askAbout={askAbout}

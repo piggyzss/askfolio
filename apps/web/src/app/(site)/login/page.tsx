@@ -13,15 +13,13 @@ import { SignInButtons } from "@/components/auth/sign-in-buttons";
 import { SignInArt } from "@/components/illustrations/scenes";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
+import { Rich } from "@/components/ui/rich";
 import { safeRedirect } from "@/lib/auth/redirect";
 import { getUserId } from "@/lib/auth/session";
+import { getT } from "@/lib/i18n-server";
 
-// Auth.js 失败时会带 ?error=<代码> 跳回这里. 只把常见的几种翻译成人话, 其余统一兜底
-const ERRORS: Record<string, string> = {
-  OAuthAccountNotLinked: "This email is already used by another sign-in method. Use the one you signed up with.",
-  AccessDenied: "Access was denied. Please try again.",
-  Configuration: "Sign-in isn't configured on the server yet.",
-};
+// Auth.js 失败时会带 ?error=<代码> 跳回这里. 只把常见的几种翻译成人话 (文案在 auth.errors), 其余统一兜底
+const KNOWN_ERRORS = ["OAuthAccountNotLinked", "AccessDenied", "Configuration"] as const;
 
 type Props = { searchParams: Promise<{ callbackUrl?: string; error?: string }> };
 
@@ -32,19 +30,16 @@ export default async function LoginPage({ searchParams }: Props) {
 
   // 已经登录就别停在登录页
   if (await getUserId()) redirect(redirectTo);
+  const t = (await getT()).auth;
+  const known = KNOWN_ERRORS.find((code) => code === error);
 
   return (
     <section className="mx-auto max-w-sm animate-rise pt-2 md:pt-8">
       <SignInArt className="mx-auto mb-6 w-52" />
       <PageHeader
-        eyebrow="Welcome"
-        title="Sign in to Askfolio"
-        description={
-          <>
-            Your knowledge bases are <span className="text-ink">private to your account</span>. Pick a provider to
-            continue.
-          </>
-        }
+        eyebrow={t.login.eyebrow}
+        title={t.login.title}
+        description={<Rich text={t.login.description} em="text-ink" />}
       />
 
       <div className="mt-8">
@@ -52,12 +47,10 @@ export default async function LoginPage({ searchParams }: Props) {
       </div>
 
       {error && (
-        <Alert className="mt-5">{ERRORS[error] ?? "Sign-in failed. Please try again."}</Alert>
+        <Alert className="mt-5">{known ? t.errors[known] : t.errors.failed}</Alert>
       )}
 
-      <p className="mt-8 text-sm text-graphite">
-        We only read your name, email and avatar. GitHub and Google accounts are kept separate, even with the same email.
-      </p>
+      <p className="mt-8 text-sm text-graphite">{t.login.privacy}</p>
     </section>
   );
 }

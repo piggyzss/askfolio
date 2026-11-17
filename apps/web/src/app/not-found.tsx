@@ -10,21 +10,23 @@ import { LostArt } from "@/components/illustrations/scenes";
 import { SiteChrome } from "@/components/layout/site-chrome";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = (await getT()).errors;
   return (
     <SiteChrome>
     <section className="mx-auto max-w-xl animate-rise pt-2 text-center md:pt-8">
       <LostArt className="mx-auto mb-6 w-56" />
       <PageHeader
         centered
-        eyebrow="404"
-        title="Page not found"
-        description="This page doesn't exist, or you don't have access to it."
+        eyebrow={t.notFound.eyebrow}
+        title={t.notFound.title}
+        description={t.notFound.description}
       />
       <Link href={routes.home} className={`mt-8 ${buttonClasses("primary")}`}>
-        Back to home
+        {t.backHome}
       </Link>
     </section>
     </SiteChrome>

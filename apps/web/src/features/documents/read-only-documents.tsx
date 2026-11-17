@@ -8,12 +8,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyBoxArt } from "@/components/illustrations/scenes";
 import type { Document } from "@/lib/api/client";
-import { plural } from "@/lib/format";
+import { getT } from "@/lib/i18n-server";
 import type { DocumentSummary } from "@/types/documents";
 import { DocumentList } from "./document-list";
 import { IndexingBadge } from "./documents-panel";
 
-export function ReadOnlyDocuments({
+export async function ReadOnlyDocuments({
   kbId,
   documents,
   summary,
@@ -23,22 +23,23 @@ export function ReadOnlyDocuments({
   summary: DocumentSummary;
 }) {
   const empty = summary.total === 0;
+  const t = (await getT()).documents.readOnly;
   return (
     <section className="mt-14">
       <SectionHeader
-        title="Documents"
+        title={t.title}
         badges={
           <>
             <CountBadge>{summary.total}</CountBadge>
             <IndexingBadge summary={summary} />
           </>
         }
-        description={!empty && `${summary.ready} of ${plural(summary.total, "document")} ready.`}
+        description={!empty && t.summary(summary.ready, summary.total)}
       />
       <div className="mt-5">
         {empty ? (
-          <EmptyState art={<EmptyBoxArt className="w-40" />} title="No documents yet">
-            The owner hasn&apos;t uploaded anything to this knowledge base.
+          <EmptyState art={<EmptyBoxArt className="w-40" />} title={t.emptyTitle}>
+            {t.emptyBody}
           </EmptyState>
         ) : (
           <DocumentList kbId={kbId} documents={documents} />

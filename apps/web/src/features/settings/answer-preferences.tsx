@@ -5,6 +5,7 @@
  * 后端把它们追加在系统提示词的最后 (services/api/app/services/ask.py 的 build_system_prompt).
  */
 
+import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import type { AnswerPreferences as Prefs } from "@/lib/api/client";
@@ -12,38 +13,31 @@ import { saveAnswerAction } from "./actions";
 import { useAutoSave } from "./auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
 
-const LANGUAGES: { value: Prefs["language"]; label: string }[] = [
-  { value: "auto", label: "Auto" },
-  { value: "en", label: "English" },
-  { value: "zh", label: "中文" },
-];
-
-const LENGTHS: { value: Prefs["length"]; label: string; hint: string }[] = [
-  { value: "concise", label: "Concise", hint: "A few sentences or a short list." },
-  { value: "balanced", label: "Balanced", hint: "Covers what you asked, without padding." },
-  { value: "detailed", label: "Detailed", hint: "Explains the reasoning and adds examples." },
-];
+// 选项的顺序; 文字在 settings.answerPrefs 里
+const LANGUAGES: Prefs["language"][] = ["auto", "en", "zh"];
+const LENGTHS: Prefs["length"][] = ["concise", "balanced", "detailed"];
 
 export function AnswerPreferences({ initial }: { initial: Prefs }) {
   const { value, change, status } = useAutoSave(initial, saveAnswerAction);
+  const t = useT().settings.answerPrefs;
 
   return (
     <Card className="space-y-6">
       <SettingRow
-        title="Language"
-        description={value.language === "auto" ? "Answers use the language you ask in." : "Answers always use this language."}
+        title={t.language}
+        description={value.language === "auto" ? t.languageAuto : t.languageFixed}
       >
         <Segmented
-          label="Answer language"
-          options={LANGUAGES}
+          label={t.languageLabel}
+          options={LANGUAGES.map((v) => ({ value: v, label: t.languages[v] }))}
           value={value.language}
           onChange={(language) => change({ ...value, language })}
         />
       </SettingRow>
-      <SettingRow title="Length" description={LENGTHS.find((l) => l.value === value.length)?.hint}>
+      <SettingRow title={t.length} description={t.lengths[value.length].hint}>
         <Segmented
-          label="Answer length"
-          options={LENGTHS}
+          label={t.lengthLabel}
+          options={LENGTHS.map((v) => ({ value: v, ...t.lengths[v] }))}
           value={value.length}
           onChange={(length) => change({ ...value, length })}
         />

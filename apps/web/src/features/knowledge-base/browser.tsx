@@ -8,6 +8,7 @@
  */
 
 import { useState } from "react";
+import { useT } from "@/components/layout/locale-provider";
 import { SearchField } from "@/components/ui/input";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Segmented } from "@/components/ui/segmented";
@@ -17,13 +18,10 @@ import { StarterGrid } from "./starter-grid";
 
 type Filter = "all" | Visibility;
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "private", label: "Private" },
-  { value: "public", label: "Public" },
-];
+const FILTERS: Filter[] = ["all", "private", "public"];
 
 export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
+  const t = useT().kb.browser;
   const [filter, setFilter] = useState<Filter>("all");
   // 点过筛选之后才让卡片依次进场: 刚打开页面时不播 (首页的进场动画只有主视觉那一处)
   const [switched, setSwitched] = useState(false);
@@ -41,12 +39,10 @@ export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
       {/* 宽屏: 标题在左, 筛选 + 搜索在右, 垂直居中; 窄屏: 筛选 + 搜索另起一行 */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <SectionHeader
-          title="Your knowledge bases"
+          title={t.title}
           description={
             empty && (
-              <span className="text-brand">
-                You don&apos;t have any yet. Not sure where to start? Pick an idea and we&apos;ll fill in the details.
-              </span>
+              <span className="text-brand">{t.emptyHint}</span>
             )
           }
         />
@@ -55,8 +51,8 @@ export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
             {/* self-start: 窄屏竖排时不被拉满一整行 */}
             <div className="self-start sm:self-auto">
               <Segmented
-                label="Filter by visibility"
-                options={FILTERS}
+                label={t.filterLabel}
+                options={FILTERS.map((value) => ({ value, label: t.filters[value] }))}
                 value={filter}
                 onChange={(f) => {
                   setFilter(f);
@@ -76,8 +72,8 @@ export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
               <SearchField
                 value={query}
                 onChange={setQuery}
-                placeholder="Search by name or description"
-                label="Search your knowledge bases"
+                placeholder={t.searchPlaceholder}
+                label={t.searchLabel}
                 className="w-full"
               />
             </div>
@@ -93,7 +89,7 @@ export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
           <KnowledgeBaseGrid key={filter} items={shown} stagger={switched} />
         ) : (
           <p className="py-10 text-center text-sm text-graphite">
-            {q ? <>No knowledge bases match &ldquo;{query.trim()}&rdquo;.</> : `You don't have any ${filter} knowledge bases.`}
+            {q ? t.noMatch(query.trim()) : filter !== "all" && t.noneOfKind[filter]}
           </p>
         )}
       </div>
