@@ -29,11 +29,6 @@ export const learn = {
   ask: {
     explainMore: (takeaway: string) => `Can you explain more about this: ${takeaway}`,
   },
-  comingSoon: {
-    badge: "Coming soon",
-    title: "Learn from your documents",
-    text: "Practice each section of your documents with quick checks, explain-it-back questions and flashcards, every answer checked against the original text.",
-  },
   // 开一轮时, 后端在出题 (调模型, 要几秒)
   preparing: {
     title: "Writing your questions",

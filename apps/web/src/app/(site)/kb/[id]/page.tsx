@@ -43,9 +43,7 @@ import { ReadOnlyDocuments } from "@/features/documents/components/read-only-doc
 import { DocumentStats } from "@/features/documents/components/document-stats";
 import { statusKey, summarizeDocuments } from "@/features/documents/utils/summary";
 import { KbWorkspace } from "@/features/knowledge-base/components/kb-workspace";
-import { LearnComingSoon } from "@/features/learn/components/coming-soon";
 import { LearnPanel } from "@/features/learn/components/learn-panel";
-import { LEARN_ENABLED } from "@/lib/features";
 import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";
 import { KnowledgeBaseActions } from "@/features/knowledge-base/components/owner-actions";
 
@@ -137,8 +135,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
                 quota={llm ? quotaSummary(llm) : undefined}
                 suggestions={suggestions.map((s) => s.question)}
               />,
-            // Learn 线上还没默认打开: 先显示 "即将推出", 本地开发照常 (lib/features.ts)
-            learn: LEARN_ENABLED ? <LearnPanel kbId={id} documents={summary} /> : <LearnComingSoon />,
+            learn: <LearnPanel kbId={id} documents={summary} />,
           }}
         />
       ) : (

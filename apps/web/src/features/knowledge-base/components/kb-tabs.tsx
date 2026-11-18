@@ -13,7 +13,6 @@ import { useKbNav } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { LinkTabs } from "@/components/ui/link-tabs";
 import { KB_TABS, type KbTab, rememberKbTab } from "@/lib/kb-tab";
-import { LEARN_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
 
 export function KbTabs({
@@ -48,12 +47,6 @@ export function KbTabs({
               {t[id]}
               <span className="size-1.5 animate-pulse rounded-full bg-brand" />
               <span className="sr-only">{t.indexing}</span>
-            </span>
-          ) : id === "learn" && !LEARN_ENABLED ? (
-            // 还没上线: 标签在, 旁边小字 soon (点进去是 "即将推出")
-            <span className="flex items-center gap-1.5">
-              {t[id]}
-              <span className="rounded-full bg-brand/10 px-1.5 font-mono text-[10px] leading-4 text-brand">{t.soon}</span>
             </span>
           ) : (
             t[id]

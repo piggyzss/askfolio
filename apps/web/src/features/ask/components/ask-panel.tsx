@@ -25,7 +25,6 @@ import { TypingDots } from "@/components/ui/typing-dots";
 import { Rich } from "@/components/ui/rich";
 import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
-import { LEARN_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
 import type { Quota } from "../utils/quota";
@@ -195,7 +194,7 @@ export function AskPanel({
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <CopyButton text={answer} subtle />
                     {/* Ask → Learn: 就这一问出几道题. 回答被停止 / 出错时没有 (没什么可考的) */}
-                    {LEARN_ENABLED && phase === "done" && !message && (
+                    {phase === "done" && !message && (
                       <KbTabLink
                         href={routes.knowledgeBaseTab(kbId, "learn", { quiz: asked })}
                         className="inline-flex items-center gap-1 rounded-full text-xs text-graphite transition hover:text-brand focus-ring"

@@ -74,7 +74,6 @@ export const kb = {
     ask: "Ask",
     learn: "Learn",
     indexing: "(indexing)",
-    soon: "soon",
   },
   /** 知识库页的头部 */
   page: {

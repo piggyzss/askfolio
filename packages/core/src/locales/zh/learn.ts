@@ -24,11 +24,6 @@ export const learn: Dictionary["learn"] = {
   ask: {
     explainMore: (takeaway) => `能再讲讲这一点吗：${takeaway}`,
   },
-  comingSoon: {
-    badge: "即将上线",
-    title: "从你的文档里学习",
-    text: "按章节练习文档里的内容：快速检查、用自己的话讲、闪卡。每个回答都对照原文检查。",
-  },
   preparing: {
     title: "正在出题",
     text: (scope) => `正在读「${scope}」，根据它出 10 道题，需要几秒钟。`,

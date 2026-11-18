@@ -65,7 +65,6 @@ export const kb: Dictionary["kb"] = {
     ask: "提问",
     learn: "学习",
     indexing: "（正在建索引）",
-    soon: "即将推出",
   },
   page: {
     back: "返回",
