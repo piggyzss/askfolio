@@ -11,12 +11,12 @@
   所以: repository 负责和数据库打交道, service 负责 编排.
 """
 
-import asyncio
 import hashlib
 from pathlib import PurePath
 
 from pymongo.errors import DuplicateKeyError
 
+from app.config import get_settings
 from app.db import Database
 from app.errors import (
     DocumentNotFoundError,
@@ -31,6 +31,9 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
+from app.repositories import learn_answers, learn_rounds
+from app.repositories import sections as section_repo
+from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
 from app.repositories.jobs import INDEX_JOB
 from app.services.knowledge_bases import KbCheck, require_owned, require_readable
@@ -184,7 +187,9 @@ async def get_document_content(db: Database, user_id: str, doc_id: str) -> Docum
         data = await doc_repo.load_blob(db, doc_id)
         if data is None:
             raise _not_found(doc_id)
-        parsed = await asyncio.to_thread(parser.parse, data, document.content_type)
+        parsed = await parser.parse_in_thread(
+            data, document.content_type, timeout=get_settings().parse_timeout_seconds
+        )
     text = parsed.text
     return DocumentContent(
         id=document.id,
@@ -251,4 +256,8 @@ async def delete_document(db: Database, owner_id: str, doc_id: str) -> None:
     await job_repo.soft_delete_by_docs(db, [doc_id])
     await chunk_repo.delete_by_docs(db, [doc_id])
     await text_repo.delete_by_docs(db, [doc_id])
+    await section_repo.delete_by_docs(db, [doc_id])
+    await suggestion_repo.delete_by_docs(db, [doc_id])
+    await learn_rounds.delete_for_docs(db, [doc_id])
+    await learn_answers.delete_for_docs(db, [doc_id])
     await kb_repo.increment_document_count(db, document.kb_id, -1)

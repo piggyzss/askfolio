@@ -35,14 +35,14 @@ const EMPTY_PAIRS: Palette[] = [
 ];
 type Palette = { folder: ArtColor; folio: ArtColor };
 
-function paletteOf(name: string, docs: number): Palette {
+export function paletteOf(name: string, docs: number): Palette {
   if (docs > 0) return FILLED;
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return EMPTY_PAIRS[Math.abs(h) % EMPTY_PAIRS.length];
 }
 
-const TILE: Record<ArtColor, string> = {
+export const TILE: Record<ArtColor, string> = {
   lilac: "bg-art-lilac/30",
   butter: "bg-art-butter/40",
   peach: "bg-art-peach/35",

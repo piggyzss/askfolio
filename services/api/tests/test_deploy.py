@@ -44,7 +44,27 @@ def test_production_refuses_to_start_without_internal_key(monkeypatch):
         Settings()
 
     monkeypatch.setenv("ASKFOLIO_INTERNAL_API_KEY", "s3cret")
+    monkeypatch.setenv("ASKFOLIO_EMBEDDING_API_KEY", "embed-key")
     assert Settings().environment == "production"
+
+
+def test_production_refuses_to_start_without_embedding_key(monkeypatch):
+    """不是开发环境又没有 embedding 的 key: 启动就失败. 否则文档显示 ready, 却永远检索不到."""
+    import pytest
+    from app.config import Settings
+    from pydantic import ValidationError
+
+    monkeypatch.delenv("ASKFOLIO_ENVIRONMENT")
+    monkeypatch.setenv("ASKFOLIO_INTERNAL_API_KEY", "s3cret")
+    # 平台 LLM 换成另一家, 就不会借用它的 key; 也不单独配 embedding 的 key
+    monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("ASKFOLIO_EMBEDDING_PROVIDER", "gemini")
+    monkeypatch.delenv("ASKFOLIO_EMBEDDING_API_KEY", raising=False)
+    with pytest.raises(ValidationError, match="embedding key"):
+        Settings(_env_file=None)
+
+    monkeypatch.setenv("ASKFOLIO_EMBEDDING_API_KEY", "embed-key")
+    assert Settings(_env_file=None).embedding_key is not None
 
 
 def test_unsupported_embedding_provider_fails_at_startup(monkeypatch):

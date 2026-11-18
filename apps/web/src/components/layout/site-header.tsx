@@ -8,6 +8,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { getT } from "@/lib/i18n-server";
 import { LocaleToggle } from "./locale-toggle";
 import { ThemeToggle } from "./theme-toggle";
+import { userDisplayName } from "./user-name";
 import { Wordmark } from "./wordmark";
 import { routes } from "@/lib/routes";
 
@@ -18,7 +19,7 @@ export async function SiteHeader() {
   const user = await getCurrentUser();
   const t = (await getT()).common.header;
   // 手机号登录的用户没有名字和邮箱: 显示 "用户 8000" (尾号)
-  const displayName = user ? (user.name ?? user.email ?? (user.phoneLast4 ? t.phoneUser(user.phoneLast4) : "")) : "";
+  const displayName = user ? userDisplayName(user, t) : "";
 
   return (
     // sticky: 页面往下滚时顶栏一直在; z-40 盖住页面里的浮层 (提示气泡, 吸顶的搜索框都在 z-30 以下), 弹窗在浏览器顶层, 不受影响

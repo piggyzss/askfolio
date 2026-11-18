@@ -9,10 +9,11 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { LanguageIcon } from "@/components/ui/icons";
-import { LOCALE_COOKIE } from "@/lib/i18n";
+import { LOCALE_COOKIE } from "@askfolio/core/i18n";
 import { useLocale, useT } from "./locale-provider";
 
-export function LocaleToggle() {
+/** tone: 放在紫色顶栏上 (桌面 App) 时传 "inverse" */
+export function LocaleToggle({ tone }: { tone?: React.ComponentProps<typeof IconButton>["tone"] }) {
   const locale = useLocale();
   const t = useT();
   const router = useRouter();
@@ -26,6 +27,7 @@ export function LocaleToggle() {
         document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
         startTransition(() => router.refresh());
       }}
+      tone={tone}
       className={pending ? "opacity-60" : ""}
     >
       <LanguageIcon />

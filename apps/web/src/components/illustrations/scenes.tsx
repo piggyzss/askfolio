@@ -2,6 +2,7 @@
  * 场景插画: 每个都是一张完整的 SVG, 由 parts.tsx 的零件拼成. 纯装饰, 一律 aria-hidden.
  * 尺寸由调用方的 className 决定 (宽度), 高度按 viewBox 比例自动算.
  *
+ *   PreparingArt                    Learn 开一轮时等出题的动画插画
  *   UploadArt / IndexArt / AskArt / LearnArt   首页 "How it works" 四步 (UploadArt 也用在上传拖放区)
  *                                   LearnArt 也用在知识库的 Learn 标签: 题卡 + Folio + 对勾气泡
  *   SignInArt                       登录页
@@ -179,6 +180,144 @@ export function LearnArt({ className, mood = "happy" }: { className?: string; mo
       <Dot x={182} y={124} r={3.5} color="coral" />
       <Dot x={44} y={72} r={2.5} color="mint" />
     </Art>
+  );
+}
+
+/** 一个 <g> 上挂 CSS 动画 (transform 以自身中心为原点); delay 是秒 */
+function Anim({ className, delay = 0, children }: { className: string; delay?: number; children: React.ReactNode }) {
+  return (
+    <g className={`origin-center [transform-box:fill-box] ${className}`} style={delay ? { animationDelay: `${delay}s` } : undefined}>
+      {children}
+    </g>
+  );
+}
+
+/**
+ * 出题时的动画插画 (Learn 一轮开始前等模型的几秒), 三个场景, 调用方按题型挑:
+ *   writing  写题: Folio 在旁边看, 铅笔在题卡上一行行写字, 写完盖一个对勾
+ *   dealing  发牌: 三张题卡依次飞进来落成一叠, Folio 睁大眼睛
+ *   thinking 想题: Folio 歪着头想, 思考泡泡里轮流冒出 ? → A → 对勾
+ * prefers-reduced-motion 时动画全停, 看到的是一张静止的图.
+ */
+export function PreparingArt({ className, scene }: { className?: string; scene: "writing" | "dealing" | "thinking" }) {
+  return (
+    <Art viewBox="0 0 200 150" className={className}>
+      <Halo cx={100} cy={76} r={60} color="fill-art-butter/20" />
+      {scene === "writing" && <WritingScene />}
+      {scene === "dealing" && <DealingScene />}
+      {scene === "thinking" && <ThinkingScene />}
+    </Art>
+  );
+}
+
+function WritingScene() {
+  return (
+    <>
+      <g transform="translate(88 18) rotate(6 40 50)">
+        <rect width="80" height="100" rx="8" className="fill-art-paper stroke-art-rule" strokeWidth="1.5" />
+        <rect x="12" y="12" width="26" height="7" rx="3.5" className="fill-art-peach" />
+        {[56, 56, 36].map((w, i) => (
+          <Anim key={i} className="origin-left animate-write-line" delay={i * 0.5}>
+            <rect x="12" y={34 + i * 10} width={w} height="4" rx="2" className="fill-art-lilac" />
+          </Anim>
+        ))}
+        <Anim className="animate-stamp">
+          <circle cx="58" cy="78" r="13" className="fill-art-mint" />
+          <path d="M52 78l4.5 4.5 8-8" className="fill-none stroke-art-ink" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </Anim>
+        {/* 铅笔: 笔尖在 (0, 0), 外层把它放到第一行开头; 动画的原点就是笔尖 */}
+        <g transform="translate(12 36)">
+          <g className="animate-pencil">
+            <g transform="rotate(-50)">
+              <path d="M0 0L9 -4.5V4.5Z" className="fill-art-paper stroke-art-rule" strokeWidth="1" />
+              <path d="M0 0L3.5 -1.75V1.75Z" className="fill-art-ink" />
+              <rect x="9" y="-4.5" width="30" height="9" className="fill-art-butter" />
+              <rect x="39" y="-4.5" width="7" height="9" rx="2" className="fill-art-coral" />
+            </g>
+          </g>
+        </g>
+      </g>
+      <Anim className="animate-bob">
+        <Folio x={14} y={46} scale={0.9} mood="happy" blink />
+      </Anim>
+      <Anim className="animate-twinkle">
+        <Sparkle x={36} y={36} r={8} color="butter" />
+      </Anim>
+      <Anim className="animate-twinkle" delay={0.9}>
+        <Sparkle x={182} y={30} r={6} color="lilac" />
+      </Anim>
+      <Dot x={184} y={128} r={3.5} color="coral" />
+    </>
+  );
+}
+
+function DealingScene() {
+  const cards = [
+    { x: 86, y: 34, rotate: -10, stripe: "fill-art-peach", mark: "A" },
+    { x: 102, y: 28, rotate: 4, stripe: "fill-art-sky", mark: "B" },
+    { x: 118, y: 34, rotate: 16, stripe: "fill-art-mint", mark: "?" },
+  ];
+  return (
+    <>
+      {cards.map((card, i) => (
+        <Anim key={card.mark} className="animate-deal" delay={i * 0.35}>
+          <QuizCard {...card} />
+        </Anim>
+      ))}
+      <Anim className="animate-bob">
+        <Folio x={14} y={48} scale={0.9} mood="wow" blink />
+      </Anim>
+      <Anim className="animate-twinkle">
+        <Sparkle x={34} y={36} r={8} color="butter" />
+      </Anim>
+      <Anim className="animate-twinkle" delay={0.6}>
+        <Sparkle x={186} y={24} r={6} color="lilac" />
+      </Anim>
+      <Anim className="animate-twinkle" delay={1.2}>
+        <Sparkle x={24} y={118} r={5} color="sky" />
+      </Anim>
+      <Dot x={186} y={132} r={3.5} color="coral" />
+    </>
+  );
+}
+
+function ThinkingScene() {
+  return (
+    <>
+      <Anim className="origin-bottom animate-tilt">
+        <Folio x={34} y={46} scale={1} mood="calm" blink />
+      </Anim>
+      {/* 思考泡泡: 两个小圆点连到一朵云 */}
+      <Anim className="animate-twinkle">
+        <circle cx="114" cy="62" r="3.5" className="fill-art-paper stroke-art-rule" strokeWidth="1.5" />
+      </Anim>
+      <Anim className="animate-twinkle" delay={0.3}>
+        <circle cx="126" cy="50" r="6" className="fill-art-paper stroke-art-rule" strokeWidth="1.5" />
+      </Anim>
+      <rect x="124" y="8" width="64" height="40" rx="20" className="fill-art-paper stroke-art-rule" strokeWidth="1.5" />
+      <Anim className="animate-cycle">
+        <text x="156" y="37" textAnchor="middle" fontSize="24" fontWeight="500" className="fill-art-sky font-sans">
+          ?
+        </text>
+      </Anim>
+      <Anim className="animate-cycle" delay={1}>
+        <text x="156" y="37" textAnchor="middle" fontSize="24" fontWeight="500" className="fill-art-peach font-sans">
+          A
+        </text>
+      </Anim>
+      {/* 对勾和 ? / A 一样是一个 "字": 同样大小的粗笔画, 不套圆底 */}
+      <Anim className="animate-cycle" delay={2}>
+        <path d="M146 28.5l7 7 13-14" className="fill-none stroke-art-mint" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      </Anim>
+      <Anim className="animate-twinkle">
+        <Sparkle x={30} y={40} r={8} color="butter" />
+      </Anim>
+      <Anim className="animate-twinkle" delay={0.9}>
+        <Sparkle x={150} y={112} r={6} color="lilac" />
+      </Anim>
+      <Dot x={182} y={128} r={3.5} color="coral" />
+      <Dot x={26} y={110} r={2.5} color="mint" />
+    </>
   );
 }
 

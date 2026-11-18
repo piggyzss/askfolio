@@ -1,10 +1,14 @@
 "use client";
 
 /**
- * 弹出提示: 几秒后自动消失, 不占版面, 不挤动布局.
- * 用于 "需要让用户知道, 但不值得在页面上留一块位置" 的结果: 上传失败, 文件重复...
+ * 弹出通知: 右上角的小窗, 几秒后自动消失, 不占版面, 不挤动布局.
+ * 用于 "需要让用户知道, 但不值得在页面上留一块位置" 的结果: 上传失败, 文件重复, 今天的免费轮次用完了...
  *
- * 不做全局的 Toast 管理器: 现在只有上传一处用到, 组件自己持有状态就够了.
+ * 四种 tone: error 红 · success 绿 · info 蓝 · warning 黄 (颜色是 notice-* 四个 token).
+ * 样子: 整块铺一层这个颜色的浅底 + 同色描边, 左边一个实心色圆, 里面的符号四种各不相同 (✕ ! i ✓),
+ * 不看颜色也分得清 (试过反色的墨黑卡片和左侧色条: 前者和柔和的页面冲突、四种只差一个小圆点, 后者不够显眼).
+ *
+ * 不做全局的 Toast 管理器: 每处用到的地方自己持有状态就够了.
  * id 变化时 (同一条提示再出现一次) 重新显示, 重新计时.
  */
 
@@ -13,11 +17,52 @@ import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 import { useT } from "@/components/layout/locale-provider";
 
-// 整块实色填充 (品牌紫 / 红) + on-fill 字: 白底的提示在页面角落很容易被忽略
-const TONES = {
-  info: "bg-brand",
-  danger: "bg-danger",
+export type ToastTone = "error" | "success" | "info" | "warning";
+
+// 实心圆里的符号 (只画符号本身: 圆已经是底了, 再用带圆圈的图标会叠成两层); 四种各不相同
+const GLYPH: Record<ToastTone, string> = {
+  error: "M8 8l8 8M16 8l-8 8",
+  warning: "M12 6.5v7M12 17.5v.01",
+  info: "M12 10.5v7M12 6.5v.01",
+  success: "M6 12.5l4 4 8-9",
 };
+
+// 每种 tone 的样子 (Tailwind 要看到完整的类名, 不能拼):
+//   glyph  实心圆里符号的颜色: 黄底上白字看不清, 警告用深色
+//   alert  出错和警告用 role="alert" (读屏马上读), 其他用 status (不打断用户)
+const COLOR: Record<ToastTone, { solid: string; wash: string; border: string; glyph: string; alert: boolean }> = {
+  error: {
+    solid: "bg-notice-error",
+    wash: "bg-[color-mix(in_srgb,var(--color-notice-error)_10%,var(--color-surface))]",
+    border: "border-notice-error/35",
+    glyph: "text-on-fill",
+    alert: true,
+  },
+  success: {
+    solid: "bg-notice-success",
+    wash: "bg-[color-mix(in_srgb,var(--color-notice-success)_10%,var(--color-surface))]",
+    border: "border-notice-success/35",
+    glyph: "text-on-fill",
+    alert: false,
+  },
+  info: {
+    solid: "bg-notice-info",
+    wash: "bg-[color-mix(in_srgb,var(--color-notice-info)_10%,var(--color-surface))]",
+    border: "border-notice-info/35",
+    glyph: "text-on-fill",
+    alert: false,
+  },
+  warning: {
+    solid: "bg-notice-warning",
+    wash: "bg-[color-mix(in_srgb,var(--color-notice-warning)_12%,var(--color-surface))]",
+    border: "border-notice-warning/45",
+    glyph: "text-art-ink",
+    alert: true,
+  },
+};
+
+const PLACE =
+  "fixed inset-x-4 top-16 z-50 ml-auto flex max-w-sm animate-toast-in items-start gap-3 rounded-2xl py-3 pr-2 pl-3 text-sm md:inset-x-auto md:top-20 md:right-6 md:w-96";
 
 export function Toast({
   id,
@@ -26,8 +71,8 @@ export function Toast({
   duration = 5000,
 }: {
   id?: number;
-  message?: string;
-  tone?: keyof typeof TONES;
+  message?: string | null;
+  tone?: ToastTone;
   duration?: number;
 }) {
   const t = useT().ui;
@@ -41,20 +86,21 @@ export function Toast({
   }, [id, message, duration]);
 
   if (!message || !visible) return null;
+  const c = COLOR[tone];
   return (
-    // role="status" + aria-live: 屏幕阅读器会读出来, 但不打断用户
-    <div
-      role="status"
-      aria-live="polite"
-      className={`fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm animate-rise items-start gap-3 rounded-2xl py-3 pr-2 pl-4 text-sm text-on-fill shadow-composer-focus md:inset-x-auto md:right-6 md:bottom-6 ${TONES[tone]}`}
-    >
-      <p className="min-w-0 flex-1 leading-relaxed">{message}</p>
+    <div role={c.alert ? "alert" : "status"} className={`${PLACE} border ${c.wash} ${c.border} text-ink shadow-composer`}>
+      <span className={`grid size-6 shrink-0 place-items-center rounded-full ${c.glyph} ${c.solid}`}>
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={GLYPH[tone]} />
+        </svg>
+      </span>
+      <p className="min-w-0 flex-1 self-center leading-relaxed">{message}</p>
       <IconButton
         label={t.dismiss}
         onClick={() => setVisible(false)}
         size="sm"
         tip={false}
-        className="-my-1 text-on-fill/75 hover:bg-on-fill/15 hover:text-on-fill"
+        className="-my-0.5"
       >
         <CloseIcon className="size-3.5" />
       </IconButton>

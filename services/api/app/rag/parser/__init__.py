@@ -12,9 +12,10 @@
 重新解析出来的文本和索引时的对不上, 引用的高亮就会悄悄错位.
 
 纯函数: 不碰数据库, 不调模型. 解析 PDF / DOCX 是吃 CPU 的同步代码,
-调用方在线程里调 (asyncio.to_thread), 别卡住事件循环 (worker 和 API 跑在同一个事件循环上).
+调用方用 parse_in_thread (放进线程, 带超时), 别卡住事件循环 (worker 和 API 跑在同一个事件循环上).
 """
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -23,7 +24,16 @@ from app.rag.parser.docx import parse_docx
 from app.rag.parser.pdf import parse_pdf
 from app.rag.parser.types import Extracted, Parsed, TextFormat
 
-__all__ = ["FORMATS", "Extracted", "FileFormat", "Parsed", "TextFormat", "by_extension", "parse"]
+__all__ = [
+    "FORMATS",
+    "Extracted",
+    "FileFormat",
+    "Parsed",
+    "TextFormat",
+    "by_extension",
+    "parse",
+    "parse_in_thread",
+]
 
 def parse_utf8(data: bytes) -> Extracted:
     try:
@@ -79,3 +89,21 @@ def parse(data: bytes, content_type: str) -> Parsed:
     # 那时索引的文档没有存规范文本, 查看页是现场解析的, 结果一变, 旧文档的引用高亮就错位了
     extracted = fmt.parse(data)
     return Parsed(extracted.text, fmt.text_format, extracted.pages)
+
+
+async def parse_in_thread(data: bytes, content_type: str, *, timeout: float) -> Parsed:
+    """在线程里解析, 最多等 timeout 秒.
+
+    为什么要超时: 一个畸形文件可能让解析库陷入死循环. 没有超时的话, 索引任务会一直卡着,
+    而 worker 的心跳照样续租 (心跳只证明进程活着, 证明不了工作在推进), 文档就永远停在 processing.
+    超时按 "读不出来" 处理 (UnreadableContentError): 同一个文件重试多少次都会卡住, 不值得重试.
+
+    注意: Python 的线程没法从外面强行停掉. 超时只是 "不再等它", 卡住的线程还会在后台占着 CPU,
+    直到进程重启. 要彻底解决, 得把解析放进可以被杀掉的独立进程.
+    """
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(parse, data, content_type), timeout)
+    except TimeoutError:
+        raise UnreadableContentError(
+            f"File took longer than {timeout:.0f} seconds to read; it may be malformed"
+        ) from None

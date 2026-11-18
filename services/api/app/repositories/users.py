@@ -78,6 +78,32 @@ async def ensure_phone_user(
     return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
 
 
+async def ensure_apple_user(
+    db: Database, user_id: str, *, name: str | None, now: datetime
+) -> Profile:
+    """Apple 登录: 第一次登录时建文档. Apple 只在第一次授权时给名字 (之后 App 拿不到),
+    所以名字只在 "还没有名字" 时写入, 之后登录传 None 也不会把它清掉. 没有头像."""
+    await db[COLLECTION].update_one(
+        {"_id": user_id},
+        {"$setOnInsert": {"name": None, "image": None, "created_at": now, "updated_at": now}},
+        upsert=True,
+    )
+    if name:
+        await db[COLLECTION].update_one(
+            {"_id": user_id, "name": None}, {"$set": {"name": name, "updated_at": now}}
+        )
+    doc = await db[COLLECTION].find_one({"_id": user_id})
+    assert doc is not None
+    return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
+
+
+async def get_profile(db: Database, user_id: str) -> Profile | None:
+    doc = await db[COLLECTION].find_one({"_id": user_id}, {"name": 1, "image": 1, "phone_last4": 1})
+    if doc is None:
+        return None
+    return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
+
+
 async def migrate_user_settings(db: Database) -> int:
     """一次性迁移: 把旧的 user_settings 集合并进 users, 然后删掉旧集合. 返回搬了几个用户.
 

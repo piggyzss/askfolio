@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     # 不设就不上报, 本地和测试里 Sentry 是关的
     sentry_dsn: str | None = None
 
+    # 学习: 用平台的模型时, 每人每天免费几轮 (和提问的免费额度分开; 开一轮时扣, 中途放弃也算).
+    # 一轮要调好几次模型 (出 10 道题, 批改, 追问), 成本是一次提问的好几倍. 用自己 key 的不限
+    learn_free_rounds_per_day: int = 3
+    # 全平台每天最多多少轮 (成本兜底). 不设 = 不限
+    platform_daily_learn_round_cap: int | None = None
+    # 这些用户的学习用演示版出题批改 (app/learn/demo.py: 不调模型, 结果固定, 不扣额度).
+    # 只在开发环境生效, 给 e2e 测试用户 (apps/web/e2e/helpers.ts 的 E2E_USER) 用
+    learn_demo_users: list[str] = ["github:e2e-user"]
+
     # 手机号登录的短信: 阿里云 "号码认证服务 - 短信认证" (个人开发者不用申请签名和模板).
     #   fake    不发短信, 验证码固定是 000000 (打印在后端日志里). 只在开发环境生效:
     #           其他环境配 fake = 手机号登录关闭 (接口返回 503), 万能验证码不会被带上线
@@ -53,6 +62,19 @@ class Settings(BaseSettings):
     # 控制台 "赠送签名配置" 和 "赠送模板配置" 里的签名名称, 模板编号 (系统赠送的两者必须配套用)
     aliyun_sms_sign_name: str | None = None
     aliyun_sms_template_code: str | None = None
+
+    # - 手机 App 的令牌登录 (Day 15, 见 app/tokens.py) -
+    # 手机 App 没有 Next.js 服务端, 直接调后端: 登录后后端发两个令牌, App 每次请求带上访问令牌.
+    # 签访问令牌的密钥. 开发环境不设: 用固定的开发密钥; 其他环境不设 = 令牌登录关闭 (登录接口 503,
+    # 带令牌的请求 401). 换掉它 = 所有访问令牌立刻失效 (刷新令牌存在库里, 不受影响, App 续一次就好)
+    token_secret: SecretStr | None = None
+    # 访问令牌多久过期. 它不查库就能验 (快), 代价是发出去就收不回: 有效期要短
+    access_token_minutes: int = 15
+    # 刷新令牌多久过期 (每续一次重新算): 一个月不打开 App 才要重新登录
+    refresh_token_days: int = 30
+    # "通过 Apple 登录" 认哪些 App: iOS 的 bundle id (Apple 签的身份令牌里 aud 就是它).
+    # 空 = Apple 登录关闭 (503)
+    apple_client_ids: list[str] = []
 
     # 平台的 LLM (Day 4), 用来回答免费额度内的问题. 服务商从 app/llm/providers.py 的目录里选
     # (anthropic / openai / gemini / deepseek / qwen / openrouter).
@@ -68,6 +90,9 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 16000
     # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
     llm_timeout_seconds: float = 60.0
+    # 解析一个文件 (PDF / DOCX) 最多等多久.
+    # 正常的大文件几秒到几十秒; 超过它多半是畸形文件卡住了解析库
+    parse_timeout_seconds: float = 120.0
 
     # - 用户自带模型 (BYOK) 和平台免费额度 -
     # 加密用户 API key 的主密钥 (Fernet 格式). 生成:
@@ -192,6 +217,20 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _embedding_key_outside_development(self) -> "Settings":
+        """开发环境以外必须有 embedding 的 key. 没有 key 时文档照常显示 ready, 只是不算向量,
+        检索永远找不到它们, 用户也看不出哪里不对. 与其上线后才发现, 不如启动时就失败."""
+        if self.environment != "development" and self.embedding_key is None:
+            raise ValueError(
+                "an embedding key is required outside development: "
+                "set ASKFOLIO_EMBEDDING_API_KEY, or use the same provider for "
+                "ASKFOLIO_LLM_PROVIDER and ASKFOLIO_EMBEDDING_PROVIDER "
+                "and set ASKFOLIO_LLM_API_KEY "
+                "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _aliyun_sms_complete(self) -> "Settings":
         """选了阿里云就要配全: 少一项的话, 启动时报错, 而不是等第一个人收不到验证码."""
         if self.sms_provider == "aliyun":
@@ -240,6 +279,10 @@ class Settings(BaseSettings):
         if self.llm_api_key is not None:
             return self.llm_api_key
         return self.anthropic_api_key if self.llm_provider == "anthropic" else None
+
+    def is_demo_user(self, user_id: str) -> bool:
+        """学习 / 建议问题用演示版 (不调模型, 结果固定) 的用户: 只在开发环境, 只给 e2e 测试用户."""
+        return self.environment == "development" and user_id in self.learn_demo_users
 
 
 @lru_cache

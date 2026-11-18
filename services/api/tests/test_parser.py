@@ -192,6 +192,27 @@ async def test_scanned_pdf_fails_with_a_clear_reason(client, db):
     assert job["attempts"] == 1
 
 
+async def test_parse_that_hangs_fails_instead_of_staying_processing(client, db, monkeypatch):
+    """畸形文件让解析库卡住: 超时后按读不出来处理, 文档变成 failed, 不会永远停在 processing."""
+    import time
+
+    from app import rag
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "parse_timeout_seconds", 0.05)
+    monkeypatch.setattr(rag.parser, "parse", lambda data, content_type: time.sleep(0.5))
+
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id, "a.pdf", make_pdf("Hello pdf"))).json()["data"]["id"]
+    assert await run_worker(db)
+
+    doc = await db.documents.find_one({"_id": ObjectId(doc_id)})
+    job = await db.jobs.find_one({"doc_id": doc_id})
+    # 同一个文件重试也会卡住: 永久错误, 不浪费重试次数
+    assert doc["status"] == "failed" and "longer than" in doc["error"]
+    assert job["attempts"] == 1
+
+
 async def test_deleting_a_document_removes_its_text(client, db):
     kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id, "a.pdf", make_pdf("Hello pdf"))).json()["data"]["id"]

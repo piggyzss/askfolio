@@ -330,7 +330,7 @@ Day 7 的 33 道原题已经接近满分（Recall@5 100%，答案进上下文 96
 **前端的组织：策略模式**。同一件事（把一份文档显示出来）有几种做法，每种做法是一个独立的查看器组件，抽屉通过登记表 `viewerFor(格式)` 选一个，把同样的参数交给它：
 
 ```
-features/documents/viewers/
+features/documents/components/viewers/
   index.ts            登记表：md → Markdown，docx → Word，txt → 纯文本，pdf → PDF；不认识的按 text_format 兜底
   markdown-viewer.tsx Preview / Source
   docx-viewer.tsx     Original（docx-preview）/ Source
@@ -348,7 +348,7 @@ DOCX 从「用 Markdown 查看器」换成「Word 查看器」，就是写了 `d
 
 改动范围：
 
-- **新增**：`rag/parser/`（登记表 + `pdf.py` + `docx.py` + `types.py`）、`repositories/texts.py`、原文件接口、`tests/test_parser.py`、前端 `lib/file-types.ts`、`features/documents/viewers/`、原文件的 Route Handler、PDF 和 Word 的 e2e 测试
+- **新增**：`rag/parser/`（登记表 + `pdf.py` + `docx.py` + `types.py`）、`repositories/texts.py`、原文件接口、`tests/test_parser.py`、前端 `lib/file-types.ts`、`features/documents/components/viewers/`、原文件的 Route Handler、PDF 和 Word 的 e2e 测试
 - **小改**：索引任务（线程里解析、先存文本）、文档服务（上传校验、查看页读存下的文本）、删除文档 / 知识库时一起删文本、`DocumentContent` 加 `text_format`、前端几处展示
 - **没动**：切分、嵌入、检索、重排、组装、引用、高亮、评测
 

@@ -13,6 +13,10 @@
 ## 目录
 
 - `apps/web`：Next.js 15 App Router（前端 + 少量 Route Handler），开发服务器在 **:3001**
+- `apps/desktop`：Electron 桌面端，窗口里加载网页（界面和网页共用）
+- `apps/mobile`：Expo 手机 App（iOS + 安卓），直接调后端（访问令牌）；怎么在手机上跑见 `apps/mobile/README.md`
+- `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：设计变量（颜色和 `globals.css` 一致，有测试比对）
+- 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
 - `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/` / `learning/`（通用知识笔记）/ `engineering/`
 
@@ -20,16 +24,21 @@
 
 | 做什么 | 在哪 | 命令 |
 |---|---|---|
-| 一条命令起本地环境（MongoDB + API + Web） | 仓库根 | `./scripts/dev.sh` |
+| 一条命令起本地环境（MongoDB + API + Web） | 仓库根 | `./scripts/dev.sh`（手机 App 开发时加 `--lan`，后端开放给局域网） |
+| 装前端依赖（网页、桌面、共享包一起） | 仓库根 | `pnpm install` |
 | 前端类型检查 / lint / 单元测试 | `apps/web` | `pnpm typecheck` / `pnpm lint` / `pnpm test` |
+| 所有前端包一起类型检查 / 单元测试 | 仓库根 | `pnpm typecheck` / `pnpm test` |
 | 前端端到端测试（要 dev 服务器和 MongoDB 开着） | `apps/web` | `pnpm test:e2e`（单个：`pnpm exec playwright test e2e/learn.spec.ts`） |
 | 后端测试 / lint / 类型 | `services/api` | `uv run pytest` / `uv run ruff check <文件>` / `uv run mypy app` |
-| 后端接口变了，重新生成前端类型 | `apps/web` | `pnpm gen:api` |
+| 后端接口变了，重新生成前端类型（写进 `packages/core/src/api/`） | `apps/web` | `pnpm gen:api` |
 | RAG 评测（`--answers` 会调模型，花钱） | `services/api` | `uv run python -m eval.run` |
+| 手机端：打包服务（扫码）/ 网页预览 / 类型检查 / 单元测试 | `apps/mobile` | `pnpm start` / `pnpm web` / `pnpm typecheck` / `pnpm test` |
+| 网页插画改了，同步到手机端 | `apps/mobile` | `pnpm gen:art`（改手机端界面前先读样式规范的「12.5 手机端」） |
+| 桌面端：开窗口 / 类型检查 / e2e / 打包 | `apps/desktop` | `pnpm dev` / `pnpm typecheck` / `pnpm test:e2e` / `pnpm dist`（加载哪个网址见 `package.json` 的 `askfolio.url`） |
 
 ## 改完要跑什么
 
-- **前端**：`pnpm typecheck` + `pnpm lint` + 相关的 e2e（全部 e2e 约 1.5 分钟）；纯函数规则改了跑 `pnpm test`
+- **前端**：`pnpm typecheck` + `pnpm lint` + 相关的 e2e（全部 e2e 约 2.5 分钟）；纯函数规则改了跑 `pnpm test`；改了 `packages/` 在仓库根跑 `pnpm typecheck` + `pnpm test`（几个包一起查）
 - **后端**：`uv run pytest` + 对改到的文件 `uv run ruff check`
 - **检索 / 切分 / 提示词**：跑评测，和 `services/api/eval/baseline.json` 比
 - 说「做完了」之前要有证据（测试结果 / 截图），失败了照实说
@@ -46,7 +55,7 @@
 
 - **计划优先**：先把 `architecture.md` 里排好的天做完。中途冒出的新想法只讨论可行性，定下来后记到 `docs/ideas/`，不直接开工
 - **主观的视觉改动先出方案**：颜色、图标、位置这类，先截 2–3 个方案的图让作者挑，选定后再改，并清理掉没选中的方案留下的代码
-- **界面文案进字典**：所有用户看得到的文字放在 `apps/web/src/locales/{en,zh}/`，不在组件里写死；英文改了，中文也要跟着改（类型会检查键是否一致）
+- **界面文案进字典**：所有用户看得到的文字放在 `packages/core/src/locales/{en,zh}/`（网页和手机 App 共用），不在组件里写死；英文改了，中文也要跟着改（类型会检查键是否一致）
 - **组件库优先**：界面用 `apps/web/src/components/ui/` 里的组件和 `globals.css` 的 token，缺了就加到组件库，不在页面里各写一份
 
 ## 文档约定

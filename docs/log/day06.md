@@ -2,7 +2,7 @@
 
 > 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。原理细节在专题 [`docs/learning/rag.md`](../learning/rag.md)，这篇只记「今天做了什么、为什么这样选、踩了什么坑」。
 > 日期：2026-11-12 ｜ 阶段 A → B ｜ 加厚第 4、5、6 层
-> 开发内容：子块嵌入（Gemini）、向量检索（本地 / Atlas 两种实现）、`retriever.py` 接上 Composer、`sources` SSE 事件、引用角标和来源胶囊、原文高亮、两道拒答、旧文档补向量；前端顺带：回答的 Markdown 渲染和代码高亮、文档 Preview / Source 切换
+> 开发内容：子块嵌入（Gemini）、向量检索（本地 / Atlas 两种实现）、`retriever.py` 接上 Composer、`sources` SSE 事件、引用角标和来源胶囊、原文高亮、两道拒答；前端顺带：回答的 Markdown 渲染和代码高亮、文档 Preview / Source 切换
 > 学习重点：RAG 答不好时，沿着流水线一步一步查 —— **找到了没有？找到的进上下文了没有？进了上下文模型用了没有？**
 
 ---
@@ -19,7 +19,7 @@
 3. 问答从「直接问模型」变成「带着检索到的段落问模型」：系统提示词重写，回答里用 `[n]` 标出处。
 4. SSE 流多了一个事件 `sources`，在回答之前发；历史记录连同来源一起存。
 5. 前端：`[n]` 变成可点的角标，回答下面列出被引用的文档；点了在抽屉里打开原文，被引用的那段高亮。
-6. 给检索上线前处理好的旧文档补向量（一次性脚本 `scripts/backfill_embeddings.py`）。
+6. 保证每份 ready 的文档都有向量：线上缺 embedding key 时拒绝启动（见第四部分）。
 
 所以今天做完，**回答第一次真正来自你的文档**，并且每句话能点回原文。
 
@@ -36,24 +36,23 @@
 | `llm/embeddings.py` | `OpenAICompatEmbedder`：调 embedding 接口、归一化、被限流时等一等（`patient=True`）；`get_embedder()` 按配置建实例 |
 | `repositories/chunks.py` | `set_embeddings` 写向量；`search_local` / `search_atlas` 两种检索；`get_parents` 按 `(doc_id, seq)` 取父块；`ensure_indexes` 在 Atlas 上建向量索引 |
 | `services/retriever.py` | `retrieve(db, owner_id, kb_id, question) -> Context`：算问题向量 → 检索 → 过阈值 → 取父块 → Composer → 查文件名 |
-| `services/indexing.py` | 切完块后算向量，写完复查文档还在，返回统计；`backfill_embeddings` 给旧文档排补算任务 |
-| `services/worker.py` | `BACKGROUND_KINDS`：补算这类后台任务不改文档状态；心跳续租；带围栏收尾后才写 ready（见第六部分） |
+| `services/indexing.py` | 切完块后算向量，写完复查文档还在，返回统计 |
+| `services/worker.py` | 心跳续租；带围栏收尾后才写 ready（见第六部分） |
 | `services/ask.py` | 新的 `SYSTEM_PROMPT` 和 `build_user_message`；`start_answer` 先检索再扣额度；流里先吐 `Sources` |
 | `routers/ask.py` | 把 `Sources` 翻译成 `event: sources` |
 | `repositories/ask_history.py` | 历史里存来源的快照（文件名、区间） |
 | `models.py` | `AnswerSource`；`AskHistoryItem.sources` |
-| `config.py` | embedding 的服务商、模型、维数、key；`vector_search`；`retrieval_top_k=8`、`retrieval_min_score=0.60`、`context_max_tokens=8000` |
-| `scripts/backfill_embeddings.py` | 一次性迁移：给旧文档补向量（只排队，worker 去算） |
+| `config.py` | embedding 的服务商、模型、维数、key（开发环境以外没有 key 就拒绝启动）；`vector_search`；`retrieval_top_k=8`、`retrieval_min_score=0.60`、`context_max_tokens=8000` |
 
 ### 2.2 前端
 
 | 文件 | 职责 |
 |---|---|
-| `features/ask/citations.tsx` | `CitationMark`（正文里的角标）、`CitedSources`（回答下面的来源胶囊） |
+| `features/ask/components/citations.tsx` | `CitationMark`（正文里的角标）、`CitedSources`（回答下面的来源胶囊） |
 | `components/markdown/markdown.tsx` | react-markdown + remark-gfm；一个小插件把普通文字里的 `[n]` 换成角标（代码块里的 `arr[1]` 不动）；代码块用 Prism 高亮，按需加载 |
-| `features/ask/use-ask-stream.ts` | 接收 `sources` 事件 |
-| `features/ask/ask-panel.tsx`、`exchange.tsx`、`history-drawer.tsx` | 回答和历史里显示角标和来源 |
-| `features/documents/document-content.tsx` | Preview / Source 切换；`?from=&to=` 的区间用 `<mark>` 高亮并滚到开头 |
+| `features/ask/hooks/use-ask-stream.ts` | 接收 `sources` 事件 |
+| `features/ask/components/ask-panel.tsx`、`exchange.tsx`、`history-drawer.tsx` | 回答和历史里显示角标和来源 |
+| `features/documents/components/viewers/text-view.tsx` | `?from=&to=` 的区间用 `<mark>` 高亮并滚到开头（区间按码点算，截取前先换算，见 `offsets.ts`）；视图切换在 `viewers/shell.tsx` |
 | `lib/routes.ts` | `routes.document(kbId, docId, { from, to })` |
 | `app/kb/[id]/page.tsx` | 读地址里的 `doc`、`from`、`to`，打开文档抽屉 |
 
@@ -124,19 +123,20 @@ Day 5 定下的 `text == 原文[char_start:char_end]` 今天兑现了：切分�
 
 ---
 
-## 第四部分 · 后台补向量：维护任务不能破坏用户数据
+## 第四部分 · 每份 ready 的文档都要有向量
 
-检索上线前的文档只有块、没有向量。`backfill_embeddings` 找出「ready 但子块没有向量」的文档，各排一个 `embed_document` 任务。
-（最初放在每次启动时自动跑，审查后改成手动运行的一次性脚本，原因见第六部分 6.5。）
+**风险**：索引时如果拿不到 embedding 的 key，`get_embedder()` 返回 `None`，文档照常切块、照常标成 ready，只是不算向量。
+用户看不出任何异常，但这些文档永远检索不到。这是最难查的一类问题：不报错，只是悄悄失效。
 
-第一版出了事故：补算任务失败（被限流 + Gemini 的 `index=None`）时，worker 按普通索引任务的逻辑把文档标成了 **Failed** —— 你 6 份本来能用的文档全变红了。
+**现在的做法**：开发环境以外，拿不到 embedding 的 key 就**拒绝启动**（`config.py` 的 `_embedding_key_outside_development`）。
+线上一部署就会发现缺了什么，而不是事后才发现一批文档检索不到。
+key 存在、但调用失败（限流、超时、接口报错）时，索引任务抛异常，走正常的重试；重试用完后文档标成 failed，用户看得到，也能点 Retry。
 
-修法（`worker.BACKGROUND_KINDS`）：
+开发环境不受限制：没配 key 照样能启动，文档切块但不算向量，检索什么也找不到。
 
-- 后台类任务**不改文档状态**：补的过程中保持 ready，失败了也不标 failed。
-- 再跑一次补算脚本时，把失败的补算任务重新入队（`requeue_failed`）。
-
-结论：「处理新文档」失败，用户需要知道；「后台补东西」失败，是我们自己的事，不能让用户的数据看起来坏了。
+**做法的演变**：最初的方案是事后补救 —— 手动跑脚本，找出「ready 但没有向量」的文档，排一种专门的「补向量」任务。
+它带来了额外的复杂度（这种任务失败时不能把文档标成 failed，否则本来能用的文档会全变红，Day 6 真的出过这个事故），
+而 key 一直在的前提下它根本派不上用场。2026-11-17 删掉了这套补救机制，改成上面的「启动时挡住」：从源头保证不会产生没有向量的文档。
 
 ---
 
@@ -159,7 +159,7 @@ Day 5 定下的 `text == 原文[char_start:char_end]` 今天兑现了：切分�
 ### 5.2 部署后
 
 1. 启动时 `ensure_indexes` 自动建 Atlas 向量索引 `child_embedding`。它是**搜索索引**，异步建立，几十秒后才能用；已经存在时忽略报错。
-2. 有检索上线前的旧文档时，手动跑一次补向量：`uv run python scripts/backfill_embeddings.py`（Railway 的 Shell 里，或 `railway run`）。它只负责排队，计算由运行中的 worker 做；免费层每分钟 100 段，文档多的话要等几分钟。
+2. 确认 Railway 上有 embedding 的 key（单独配 `ASKFOLIO_EMBEDDING_API_KEY`，或平台 LLM 和 embedding 是同一家、配了 `ASKFOLIO_LLM_API_KEY`），否则服务拒绝启动。
 3. 冒烟测试：问一个文档里有的问题 → 回答里有 `[1]` 角标 → 下面有来源 → 点开原文、对应段落高亮；再问一个无关问题（「蒙古的首都」）→ 回答说文档里没有。
 
 ---
@@ -189,6 +189,24 @@ worker 崩了     没人续了 → 最多 60 秒后过期 → 别人接手
 续租失败（返回「这个任务已经不是你的了」）说明别人已经接手，这边**主动停下**（取消处理函数），不再白算，也不再写任何结果。
 
 实现上，处理函数放进一个单独的 `asyncio.Task`，主协程每次最多等 1/3 个租约，没等到就续一次租（`worker._run_with_heartbeat`、`jobs.renew_lease`）。
+`create_task` 和 `asyncio.wait(timeout=...)` 的机制见 [`docs/learning/asyncio.md`](../learning/asyncio.md)。
+
+**耗时的任务会一直续租、一直占着吗？** 会，这正是想要的效果。「占着」只是说「别的 worker 不要来抢」：只要这个 worker 还在正常干活，任务就该归它做完，否则同一个文档会被处理两遍。心跳要区分的只有一件事：
+
+- worker 还活着、还在干活 → 一直续租，任务继续归它；
+- worker 已经死了（进程崩溃、机器重启）→ 续租停止，最多 60 秒后过期，别人接手。
+
+一个大文档在处理时，后面的任务要排队，这是因为现在只有 1 个 worker、一次做一个任务（见 [`day03.md`](./day03.md) 2.6），不是心跳造成的。要缓解得增加 worker 数量。
+
+**心跳管不到的情况**：心跳只能证明「进程活着」，证明不了「工作在推进」。处理函数如果卡死了（进程没崩，但某一步永远等不到返回），心跳会照样续租，任务被永远占着，文档一直停在 processing。
+
+- 调用 embedding 接口有 60 秒超时（`llm_timeout_seconds`），数据库驱动也有超时，这两处卡不死；
+- 解析 PDF / DOCX 放在线程里跑（`asyncio.to_thread`），**没有超时**：一个让解析库陷入死循环的畸形文件就会一直卡着。
+
+补法（已加）：**只给解析这一步加超时**（`parse_timeout_seconds`，默认 120 秒；`rag/parser` 的 `parse_in_thread`），而不是给整个任务设总时长。
+原因：embedding 被限流时会耐心等待（每次最多 65 秒、最多 6 次），大文档因此可能合理地跑上几十分钟，任务总时长一刀切会误杀这种正常的长任务；而真正没有超时保护的只有解析。
+超时按「读不出来」处理（`UnreadableContentError` → 永久错误）：同一个文件重试多少次都会卡住，直接把文档标成 failed，不浪费重试次数。查看文档的接口现场解析时用的是同一个函数。
+注意：Python 的线程没法从外面强行停掉，超时只是「不再等它」，卡住的线程还会在后台占着 CPU，直到进程重启。要彻底解决，得把解析放进可以被杀掉的独立进程（现在不做）。
 
 **同一个机制在别处的名字**：
 
@@ -241,9 +259,9 @@ Day 2 已经有围栏：`attempts` 每领一次 +1，收尾时带上它做条件
 
 ### 6.5 一次性迁移不放在启动路径上
 
-补向量最初放在每次启动时自动跑。它要扫一遍所有子块（`embedding` 不存在的查询用不上索引），每次部署、每个实例都要扫，而这件事只需要做一次。
+当时的例子是补向量：它最初放在每次启动时自动跑，要扫一遍所有子块（`embedding` 不存在的查询用不上索引），每次部署、每个实例都要扫，而这件事只需要做一次。（补向量后来整个删掉了，见第四部分。）
 
-通用做法：**数据迁移是独立的、手动运行的脚本**（`scripts/backfill_embeddings.py`），而且可以重复运行（幂等）。
+通用做法：**数据迁移是独立的、手动运行的脚本**，而且可以重复运行（幂等）。现在项目里的例子是 `scripts/backfill_sections.py`（给切节上线前索引的文档补切节，Day 12）。
 启动路径上只放「每次启动都必须做、而且很快」的事，比如连数据库、建索引。
 
 ### 6.6 upsert 的并发：撞了唯一索引再试一次
@@ -257,8 +275,7 @@ Day 2 已经有围栏：`attempts` 每领一次 +1，收尾时带上它做条件
 
 ### 6.7 小一些的修正
 
-- `requeue_failed` 加上任务类型：一个文档现在可能同时有索引和补向量两张单，不指定类型可能重排错的那张。
-- 任务类型集中定义在 `repositories/jobs.py`（`JobKind`、`INDEX_JOB`、`EMBED_JOB`），原来散在三个文件里，有一处还是裸字符串。
+- 任务类型集中定义在 `repositories/jobs.py`（`JobKind`、`INDEX_JOB`），原来散在三个文件里，有一处还是裸字符串。`claim` 只领 `JobKind` 里登记着的类型：下线一种类型时，库里残留的旧任务不会被领走。
 - 用户设置每次提问读一次（原来读两次），repository 直接返回带类型的 `UserSettings`，上层不再碰原始字典。
 - 文档的权限判断统一走 `services/knowledge_bases.py` 的 `require_readable` / `require_owned`，不在别处自己比较 `owner_id`：规则以后变了（比如加协作者），只改一处。
 
@@ -464,7 +481,7 @@ prompt 只能降低概率，代码保证必须成立的事。同类的兜底还�
 | 按 `index` 排序向量时 `TypeError` | Gemini 的 OpenAI 兼容接口不填 `index`（是 `None`） | 打印原始返回 | 有 index 就排，没有就按返回顺序 |
 | 点积不等于余弦相似度 | Gemini 返回的向量长度约 0.58，不是 1 | 算了一下向量的模长 | 存之前先归一化，本地和 Atlas 才是同一个尺度 |
 | 大文档索引时 HTTP 429 | 免费层每分钟 100 次，**一批里每段文字各算一次** | 看错误信息里的配额说明 | 后台索引被限流时按 `Retry-After` / 「retry in Xs」等一等；提问时不等，直接报忙 |
-| 6 份能用的文档被标成 Failed | 补算任务失败走了普通索引任务的失败逻辑 | 看 jobs 集合里的任务类型和错误 | 后台任务不改文档状态，见第四部分；当时用 Retry 恢复 |
+| 6 份能用的文档被标成 Failed | 补算任务失败走了普通索引任务的失败逻辑 | 看 jobs 集合里的任务类型和错误 | 当时用 Retry 恢复；后来整套补向量机制删掉了，改成缺 key 拒绝启动，见第四部分 |
 | 「useEffect 的清理函数什么时候执行」答「文档中没有直接说明」 | 检索找对了，但 3000 token 的预算装下第一个父块（1838）后，答案所在的父块（1983）装不下 | 打印检索命中和组装结果，逐步对照 | 预算改成 8000。答不好不一定是模型的问题 |
 | 无关问题「Kubernetes 的 Pod 调度」没被拒答 | 阈值 0.55 是猜的，这个问题得分 0.558 | 用真实笔记跑一组相关 / 无关问题看分数分布 | 阈值改成 0.60；换 embedding 模型必须重新校准 |
 | 浅色模式下代码块没有颜色 | Tailwind v4 会删掉没被用到的 `@theme` 变量，代码高亮的颜色变量被删了 | 在浏览器里看计算后的样式，变量不存在 | 代码高亮的颜色变量放到 `:root` |
@@ -486,7 +503,7 @@ prompt 只能降低概率，代码保证必须成立的事。同类的兜底还�
 6. 拒答为什么要两道关？
 7. 为什么检索放在扣免费额度之前？
 8. `sources` 事件为什么要在回答之前发？
-9. 补算任务失败为什么不能把文档标成 Failed？
+9. 线上缺 embedding 的 key 时，为什么要拒绝启动，而不是照常运行？
 10. 模型漏标 `[n]` 时，提示词和前端各做了什么？为什么两样都要？
 11. 任务租约为什么要短？长任务靠什么不被别人抢走？续租失败时该做什么？
 12. 为什么文档的 ready 要在带围栏的「任务成功」之后才写？

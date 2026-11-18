@@ -4,13 +4,15 @@
     POST /auth/oauth         GitHub / Google 授权成功 → 用户 id
     POST /auth/phone/code    给手机号发验证码
     POST /auth/phone/verify  核对验证码 → 用户 id
+    POST /auth/app-codes     手机 App 的 GitHub / Google 登录: 网页 (已登录) 替 App 要一次性登录码
+                             (要 X-User-Id: 是 "已经登录的这个人" 要码. 流程见 services/sessions.py)
 """
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.deps import Db
+from app.deps import CurrentUserId, Db
 from app.errors import PhoneSignInUnavailableError
 from app.models import (
     OAuthSignIn,
@@ -19,10 +21,13 @@ from app.models import (
     PhoneSignIn,
     Resp,
     SignedInUser,
+    SignInCode,
+    SignInCodeRequest,
     error_response_doc,
     ok,
 )
 from app.services import auth as service
+from app.services import sessions
 from app.sms import SmsVerifier, get_sms
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -73,3 +78,11 @@ async def send_phone_code(payload: PhoneCodeRequest, db: Db, sms: Sms) -> Resp[P
 )
 async def sign_in_phone(payload: PhoneSignIn, db: Db, sms: Sms) -> Resp[SignedInUser]:
     return ok(await service.sign_in_phone(db, sms, payload.phone, payload.code))
+
+
+@router.post("/app-codes", status_code=201)
+async def create_app_sign_in_code(
+    payload: SignInCodeRequest, db: Db, user_id: CurrentUserId
+) -> Resp[SignInCode]:
+    code = await sessions.create_sign_in_code(db, user_id, payload.code_challenge)
+    return ok(SignInCode(code=code))

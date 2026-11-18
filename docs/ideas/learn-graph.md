@@ -1,7 +1,7 @@
 # 学习链路的 LangGraph 主流程
 
-> 状态：**Day 10 ✅ 线性图已跑通**（`services/api/app/learn/`，日志 [`day10.md`](../log/day10.md)），Day 12 起接 interrupt 和存档器（Day 11 插进了「用户表 + 手机号登录」）。产品形态见 [`learning-loop.md`](./learning-loop.md)（第七、八节），LangGraph 的基础概念见 [`docs/learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
-> 前端已经按这里的数据形状做好了假数据界面：`apps/web/src/features/learn/utils/model.ts`（类型）和 `mock.ts`（假数据）。
+> 状态：**Day 10 ✅ 线性图已跑通**（`services/api/app/learn/`，日志 [`day10.md`](../log/day10.md)），**Day 11 ✅ interrupt + MongoDB 存档器 + 追问 + 三种题型 + 真模型 + 三个接口**（日志 [`day11.md`](../log/day11.md) 第五、六部分；**现在的实现以 [`docs/learn-loop.md`](../learn-loop.md) 为准**，这份是动手前的设计稿），**Day 12 ✅ 切节 + 学习链路评测**（日志 [`day12.md`](../log/day12.md)），**Day 13 ✅ 接上界面**（日志 [`day13.md`](../log/day13.md)）。产品形态见 [`learning-loop.md`](./learning-loop.md)（第七、八节），LangGraph 的基础概念见 [`docs/learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
+> 前端已经按这里的数据形状做好了假数据界面：`features/learn/utils/model.ts`（类型，现在在 `packages/core/src/learn/model.ts`）和 `mock.ts`（假数据，已删）。
 
 ---
 
@@ -135,31 +135,31 @@ def after_record(state) -> str:
 
 ## 五、持久化和接口
 
-- **存档器**：MongoDB（`langgraph-checkpoint-mongodb`，和项目同一个库）。`thread_id` = 这一轮的 id。
+- **存档器**：MongoDB（`langgraph-checkpoint-mongodb` 的 `MongoDBSaver`，和项目同一个库，集合 `learn_checkpoints` / `learn_checkpoint_writes`）。它只接受同步的 `MongoClient`，所以另开一个小连接池（`app/learn/checkpoint.py`，原因和出处见 `day11.md` 第五部分）。`thread_id` = 这一轮的 id；`learn_rounds` 集合记着每一轮是谁的、交了几道（权限和防重复提交）。
 - **Continue**：首页的「没做完的一轮」就是一个停在 `wait_answer` 的 thread；点 Continue = 读这个 thread 的当前状态，把正在等的那道题给前端。
 - **接口**（FastAPI，前端经 Next 的 Route Handler 转发，和问答同一个模式）：
 
 | 接口 | 做什么 |
 |---|---|
-| `POST /kb/{kb_id}/learn/rounds` | 新开一轮：建 thread，跑到第一个 `interrupt`，返回第一道题 |
+| `POST /knowledge-bases/{kb_id}/learn/rounds` | 新开一轮：建 thread，跑到第一个 `interrupt`，返回第一道题 |
 | `POST /learn/rounds/{round_id}/answer` | 提交作答：`Command(resume=…)` 跑到下一个 `interrupt` 或结束，返回批改、讲解和下一题（或收获） |
 | `GET /learn/rounds/{round_id}` | 读当前状态：Continue、刷新页面时用 |
-| `GET /kb/{kb_id}/learn/rounds?status=unfinished` | 首页的「没做完的一轮」 |
+| `GET /knowledge-bases/{kb_id}/learn/rounds?status=unfinished` | 首页的「没做完的一轮」（还没做，查 `learn_rounds` 就行） |
 
 - **代码放哪**：`services/api/app/learn/`：`state.py`（类型）、`graph.py`（搭图、编译）、`nodes/`（每个节点一个文件，题型各自的出题 / 批改实现可替换）、`prompts.py`；路由在 `app/routers/learn.py`。
 - **测试**：节点用假的 LLM 网关测（返回固定的题和批改），图用内存存档器测完整一轮：开始 → 停在第一题 → 恢复 → 追问 → 下一题 → 收获。
 
 ---
 
-## 六、搭建顺序（对应 `architecture.md` 的 Day 10、12–15；Day 11 插进了「用户表 + 手机号登录」，下表的 11–14 实际是 12–15）
+## 六、搭建顺序（下表是最初的排法；实际 11、12 两行都在 Day 11 做完，13、14 对应 `architecture.md` 的 Day 12、13）
 
 每一步都要能跑、能讲清楚，先用假 LLM，最后才接真模型。
 
 | 天 | 做什么 | 学到的 LangGraph 概念 | 怎么算做完 |
 |---|---|---|---|
 | **10** | 线性图：`prepare_round → make_question → grade → record → summarize`，只有快速检查，题目由假模型一次出 10 道，作答先写死在输入里 | State、节点、普通边、`compile`、`invoke`、reducer | pytest：一次 `invoke` 走完一轮，`results` 有 N 条 |
-| **11** | 加 `wait_answer`（`interrupt`）+ MongoDB 存档器 + 开始 / 作答 / 读取三个接口 | `thread_id`、`interrupt`、`Command(resume=…)`、checkpointer | 开一轮 → 停在第一题；进程重启后用同一个 round_id 还能接着答 |
-| **12** | 加 `follow_up` 和两条条件边（追问、下一题）；题型节点可替换：快速检查 / 用自己的话讲 / 闪卡；接真模型出题和批改 | `add_conditional_edges`、循环 | 「用自己的话讲」漏了要点会追问一次 |
+| **11** ✅ | 加 `wait_answer`（`interrupt`）+ MongoDB 存档器 + 开始 / 作答 / 读取三个接口 | `thread_id`、`interrupt`、`Command(resume=…)`、checkpointer | 开一轮 → 停在第一题；进程重启后用同一个 round_id 还能接着答 |
+| **12** ✅（在 Day 11） | 加 `follow_up` 和两条条件边（追问、下一题）；题型节点可替换：快速检查 / 用自己的话讲 / 闪卡；接真模型出题和批改 | `add_conditional_edges`、循环 | 「用自己的话讲」漏了要点会追问一次 |
 | **13** | 切节（没有标题的文档由模型切节起名，顺带出建议问题）；学习链路的评测骨架（harness 计划 H12：出题有没有依据、批改金标集） | 离线流水线（worker 里跑，不是这张图） | 评测能跑出分数；没有标题的 PDF 也能分出章节 |
 | **14** | 接上界面：把 `mock.ts` 换成接口；Continue、收获页、软状态用真数据；线上打开 Learn 开关 | — | 端到端测试走完一轮真实的学习 |
 
@@ -181,7 +181,9 @@ def after_record(state) -> str:
 - **为什么不和提问共用额度**：一轮的成本是一次提问的好几倍，共用的话学一轮就把提问用光了。
 - **成本兜底在内部**：一轮的模型调用次数有上限（每题最多追问一次、一轮 10 题），每次调用照常记进 `llm_usage`，用来统计真实成本、以后调 N。
 
-### 3. 存档器：用异步版（`AsyncMongoDBSaver`，已定）
+### 3. 存档器：用异步版（`AsyncMongoDBSaver`）→ **后来改成官方的同步版 `MongoDBSaver`**
+
+> **更正（2026-11-17，Day 11）**：下面这张表是动手前的判断。实际装上才发现异步版在 `langgraph-checkpoint-mongodb` 0.3.0 已被删除，官方现在的用法是同步的 `MongoDBSaver` 加上它的 `a*` 方法（在线程池里跑，不卡事件循环）。下表里「同步版会卡住事件循环」对官方现在的实现不成立。出处和最终做法见 `day11.md` 第五部分、`docs/learn-loop.md` 第五节。
 
 | | 同步版（`MongoDBSaver`） | 异步版（`AsyncMongoDBSaver`） |
 |---|---|---|
@@ -192,9 +194,9 @@ def after_record(state) -> str:
 
 结论：**用异步版**。同步版唯一的好处是写起来少几个 `await`，但要和异步的 FastAPI、异步的模型网关拼在一起，反而更复杂、还有卡住整个服务的风险。
 
-Day 12 一开始先验证两件事：
+Day 11 开始前先验证了两件事：
 - **依赖**：`langgraph-checkpoint-mongodb`（0.5.x）依赖 `langchain-mongodb`，会装上完整的 LangChain、numpy 等。LangGraph 本身也依赖 `langchain-core`。所以「不引入 LangChain」实际是**代码里不用 LangChain 的接口**，装是一定会装一部分的。先接受，看 Docker 镜像变大多少；如果太大，再考虑基于 `langgraph-checkpoint` 的接口自己写一个用 Motor 的存档器（约一两百行，也是不错的学习材料）。
-- **驱动**：存档器用的是 PyMongo 自带的异步客户端。Day 11 已经把项目也从 Motor 换到了它（Motor 已被官方弃用；项目里只有 `app/db.py` 直接用驱动，改动很小），存档器和其他代码共用一个客户端、一个连接池。
+- **驱动**：项目从 Motor 换到了 PyMongo 自带的异步客户端（Motor 已被官方弃用）。**更正**：原先以为存档器也用这个异步客户端、可以共用连接池，实际上 0.3.0 起官方存档器只接受同步客户端（异步方法在线程池里跑），所以它另开一个小连接池。出处见 `day11.md` 第五部分。
 
 ### 4. 软状态：只存作答记录，读的时候再算
 

@@ -31,12 +31,18 @@ import { HowItWorks } from "@/features/home/components/how-it-works";
 import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { NewKnowledgeBase } from "@/features/knowledge-base/components/new-knowledge-base";
+import { StarterGrid } from "@/features/knowledge-base/components/starter-grid";
+import { desktopPlatform } from "@/lib/desktop-server";
+import { routes } from "@/lib/routes";
+import { redirect } from "next/navigation";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   // 首页对未登录用户开放: 没登录就不去后端取列表 (取了也只会是 401), 只展示介绍和 "新建" 入口
   const signedIn = (await getUserId()) !== null;
+  // 桌面 App: 没有介绍页. 没登录去登录; 有知识库就打开最近的一个 (侧栏里切换); 一个都没有才显示欢迎页
+  if (await desktopPlatform()) return <DesktopHome signedIn={signedIn} />;
   // 未登录时点 "新建" → 登录 → 带着 ?create=1 回到这里, 自动打开新建弹窗
   const { create } = await searchParams;
   const t = await getT();
@@ -131,5 +137,24 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
     </>
+  );
+}
+
+async function DesktopHome({ signedIn }: { signedIn: boolean }) {
+  if (!signedIn) redirect(routes.login());
+  const first = (await listKnowledgeBases()).items[0];
+  if (first) redirect(routes.knowledgeBase(first.id));
+  const t = (await getT()).common.desktop;
+  return (
+    <section className="animate-rise">
+      <h1 className="text-3xl tracking-[-0.025em] text-ink">{t.welcomeTitle}</h1>
+      <p className="mt-2 max-w-lg text-graphite">{t.welcomeText}</p>
+      <div className="mt-6">
+        <NewKnowledgeBase signedIn />
+      </div>
+      <div className="mt-10">
+        <StarterGrid />
+      </div>
+    </section>
   );
 }

@@ -12,7 +12,7 @@ import { headers } from "next/headers";
 import { sendPhoneCode } from "./backend";
 import { PhoneSignInError, signIn, signOut } from "./config";
 import { safeRedirect } from "./redirect";
-import { ApiError, ErrorCode } from "@/lib/api/errors";
+import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
 
 type SignInProvider = "github" | "google";
@@ -27,9 +27,12 @@ export async function signInAction(provider: SignInProvider, redirectTo: string)
 export type SendCodeResult = { ok: true; resendAfter: number } | { ok: false; code: ErrorCode; retryAfter?: number };
 
 export async function sendPhoneCodeAction(phone: string): Promise<SendCodeResult> {
-  // 按 IP 限制发送次数要知道是谁在发: 浏览器 → (Vercel) → Next.js → FastAPI, 真实 IP 在 x-forwarded-for 的第一个
+  // 按 IP 限制发送次数要知道是谁在发. 这段代码跑在 Vercel 上, Vercel 会覆盖客户端自己填的 x-forwarded-for
+  // (防伪造); x-vercel-forwarded-for 是同一个值, 但以后在 Vercel 前面再加一层代理也不会被改, 优先用它.
+  // 本地开发没有这两个头, 拿不到 IP 就不按 IP 限 (后端只按号码和全平台限)
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip");
+  const forwarded = h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || h.get("x-real-ip");
   try {
     const sent = await sendPhoneCode(phone, ip ?? null);
     return { ok: true, resendAfter: sent.resend_after };

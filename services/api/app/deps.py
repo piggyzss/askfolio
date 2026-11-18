@@ -9,44 +9,73 @@
 """
 
 import secrets
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header
 
 from app.config import get_settings
 from app.db import Database, get_db
-from app.errors import UnauthorizedError
+from app.errors import AccessTokenInvalidError, UnauthorizedError
 from app.llm import GatewayFactory, LLMGateway, get_gateway_factory, get_llm
+from app.services.sessions import signing_secret
+from app.tokens import read_access_token
 
 # 对应Express中step3: 自己拿数据库连接
 Db = Annotated[Database, Depends(get_db)]
 
-# 而 get_current_user_id 的参数又标注了 Header()
-# 所以 FastAPI 会去请求头里读取 x_user_id (下划线会自动对应到 X-User-Id)
-async def get_current_user_id(
+async def authenticate(
+    authorization: Annotated[str | None, Header()] = None,
+    x_internal_key: Annotated[str | None, Header()] = None,
     x_user_id: Annotated[str | None, Header()] = None,
-) -> str:
-    """当前用户 id: 读 X-User-Id 请求头, 作为 owner_id 交给所有业务接口.
-    --------------------------------------------------------------
-    旧版 (Day 1-3): 不做注册登录, Next.js 把写死的 demo-user 放进这个头.
-    需要真鉴权时, 把这个函数换成 "解析 JWT -> 查用户".
-    --------------------------------------------------------------
-    现在 (接入 GitHub / Google 登录后): 这个函数一行没改, 登录放在了 Next.js.
-      1. 用户在 Next.js 点 GitHub / Google 登录, Auth.js 走完 OAuth 授权码流程,
-         拿到该平台的账号 id
-      2. 拼成稳定的用户 id, 如 "github:12345", "google:1098...",
-         加密进 JWT, 存在 httpOnly cookie 里
-      3. 之后每次请求, Next.js 服务端从 cookie 取出 id,
-         填进 X-User-Id (apps/web/src/lib/api/client.ts)
-      4. FastAPI 照旧读这个头, 按 owner_id 隔离数据
+) -> str | None:
+    """这个请求是谁发的. 业务接口有两种调用方 (Day 15 起):
 
-    所以 FastAPI 不解析 JWT, 也没有用户表. 它只信任 Next.js (见 require_internal_key),
-    Next.js 填的是谁, 就当作是谁. 哪天要 FastAPI 自己验 JWT, 也只改这一个函数,
-    下游接口一行不动 - 这就是依赖注入的价值.
+      Next.js 服务端 (网页, 桌面端)  X-Internal-Key + X-User-Id
+          用户在 Next.js 登录 (Auth.js 的会话 cookie), Next.js 说是谁就是谁;
+          后端只确认请求确实来自 Next.js (服务间密钥, 见 require_internal_key).
+      手机 App                      Authorization: Bearer <访问令牌>
+          App 直接调后端, 中间没有 Next.js, 密钥也不能放进 App (安装包能被拆开).
+          令牌是后端自己签的 (app/tokens.py), 验签名就知道是谁.
+
+    带了 Authorization 就只按令牌认: 令牌不对直接 401, 不会退回去读 X-User-Id
+    (否则伪造一个坏令牌 + 一个 X-User-Id, 在没配密钥的环境里就能冒充别人).
+
+    返回用户 id; 走 Next.js 那条路但没带 X-User-Id 时返回 None
+    (由 get_current_user_id 决定要不要报错).
+    在同一个请求里, 路由组上的检查和接口参数里的 CurrentUserId 都依赖它, FastAPI 只算一次.
     """
-    if not x_user_id:
-        raise UnauthorizedError("missing X-User-Id header")
+    if authorization is not None:
+        scheme, _, token = authorization.partition(" ")
+        secret = signing_secret()
+        if scheme.lower() != "bearer" or not token or secret is None:
+            raise AccessTokenInvalidError("invalid Authorization header")
+        user_id = read_access_token(token.strip(), secret=secret, now=datetime.now(UTC))
+        if user_id is None:
+            raise AccessTokenInvalidError("access token is invalid or expired")
+        return user_id
+    await require_internal_key(x_internal_key)
     return x_user_id
+
+
+async def get_current_user_id(
+    caller: Annotated[str | None, Depends(authenticate)],
+) -> str:
+    """当前用户 id, 作为 owner_id 交给所有业务接口.
+    --------------------------------------------------------------
+    旧版 (Day 1-3): 不做注册登录, Next.js 把写死的 demo-user 放进 X-User-Id.
+    --------------------------------------------------------------
+    接入 GitHub / Google 登录后 (Day 3): 登录放在 Next.js (Auth.js), 后端只读 X-User-Id,
+    它只信任 Next.js (见 require_internal_key), Next.js 填的是谁, 就当作是谁.
+    --------------------------------------------------------------
+    手机 App (Day 15): 多了一种来源, 后端自己签的访问令牌 (见 authenticate).
+    下游的接口一行没改, 它们拿到的还是一个用户 id - 这就是依赖注入的价值:
+    "用户从哪来" 收在一个函数里, 换来源只改这里.
+    """
+    if not caller:
+        raise UnauthorizedError("missing X-User-Id header")
+    return caller
+
 
 # 类型是 str, 但它的值要通过调用 get_current_user_id 来获得 (这就是 Depends, 依赖注入)
 # 对应Express中step1: 自己读请求头, 自己鉴权

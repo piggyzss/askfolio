@@ -10,7 +10,7 @@
  */
 
 import { askStream } from "@/lib/api/client";
-import { ApiError, ErrorCode, isApiError } from "@/lib/api/errors";
+import { ApiError, ErrorCode, isApiError } from "@askfolio/core/api";
 
 // 每次请求都要真的执行, 不能被 Next.js 当成静态路由缓存
 export const dynamic = "force-dynamic";

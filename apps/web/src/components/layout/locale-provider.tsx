@@ -6,8 +6,8 @@
  */
 
 import { createContext, useContext } from "react";
-import type { Locale } from "@/lib/i18n";
-import { DICTIONARIES } from "@/locales";
+import type { Locale } from "@askfolio/core/i18n";
+import { DICTIONARIES } from "@askfolio/core/locales";
 
 const LocaleContext = createContext<Locale>("en");
 

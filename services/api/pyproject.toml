@@ -18,6 +18,8 @@ dependencies = [
     "python-docx>=1.2.0",
     "langgraph>=1.2",
     "alibabacloud-dypnsapi20170525>=2.0.0",
+    "langgraph-checkpoint-mongodb>=0.5.1",
+    "pyjwt[crypto]>=2.10",
 ]
 
 [dependency-groups]

@@ -4,9 +4,11 @@
 AsyncMongoClient 本身就是带连接池的, 全局共享一个实例即可.
 
 驱动是 PyMongo 自带的异步客户端 (pymongo.AsyncMongoClient). 以前用 Motor,
-MongoDB 官方已弃用 Motor、推荐换成它; 学习链路的存档器 (LangGraph checkpointer) 也用它,
-两边共用这一个客户端, 只开一个连接池 (Day 11 迁移).
+MongoDB 官方已弃用 Motor (2025-05-14 起), 推荐换成它 (Day 11 迁移).
 和 Motor 用法几乎一样, 一处不同: aggregate() 要先 await 才拿到游标.
+
+学习链路的存档器 (LangGraph checkpointer) 不用这个客户端: 官方的 MongoDBSaver 只接受同步的
+MongoClient, 异步方法在线程池里跑. 它另开一个小连接池, 见 app/learn/checkpoint.py.
 """
 
 from typing import Any

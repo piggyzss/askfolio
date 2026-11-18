@@ -17,7 +17,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from "@/lib/api/client";
-import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./utils/form-schema";
 import { routes } from "@/lib/routes";
@@ -41,8 +41,9 @@ export async function createKnowledgeBaseAction(
     if (isApiError(e, ErrorCode.VALIDATION_FAILED)) return { error: t.kb.validation.checkFields };
     throw e;
   }
-  // 首页列表的数据变了, 下次访问要重新取 (D9 讲缓存时会回来看这一行)
-  revalidatePath(routes.home);
+  // 首页列表的数据变了, 下次访问要重新取 (D9 讲缓存时会回来看这一行).
+  // "layout": 连同布局一起 (桌面 App 的侧栏也列着知识库, 在布局里)
+  revalidatePath(routes.home, "layout");
   // redirect 放在 try 外面: 它是靠抛一个特殊异常实现的, 放在 try 里会被上面的 catch 吃掉
   redirect(routes.knowledgeBase(id));
 }
@@ -62,7 +63,7 @@ export async function updateKnowledgeBaseAction(
     throw e;
   }
   revalidatePath(routes.knowledgeBase(kbId));
-  revalidatePath(routes.home);
+  revalidatePath(routes.home, "layout");
   return { ok: true };
 }
 
@@ -74,6 +75,6 @@ export async function deleteKnowledgeBaseAction(kbId: string): Promise<ConfirmRe
     if (isApiError(e, ErrorCode.KB_NOT_FOUND)) return { error: errorMessage(e, await getT()) };
     throw e;
   }
-  revalidatePath(routes.home);
+  revalidatePath(routes.home, "layout");
   redirect(routes.home);
 }

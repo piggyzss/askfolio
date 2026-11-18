@@ -17,6 +17,9 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
+from app.repositories import learn_answers, learn_preferences, learn_rounds
+from app.repositories import sections as section_repo
+from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
 
 # require_readable / require_owned 的类型: 别的 service 按 "要哪种权限" 把其中一个传进来
@@ -77,5 +80,10 @@ async def delete(db: Database, owner_id: str, kb_id: str) -> None:
     await job_repo.soft_delete_by_docs(db, doc_ids)
     await chunk_repo.delete_by_docs(db, doc_ids)
     await text_repo.delete_by_docs(db, doc_ids)
+    await section_repo.delete_by_docs(db, doc_ids)
+    await suggestion_repo.delete_by_docs(db, doc_ids)
+    await learn_rounds.delete_for_kb(db, kb_id)
+    await learn_answers.delete_for_kb(db, kb_id)
+    await learn_preferences.delete_for_kb(db, kb_id)
     await history_repo.soft_delete_by_kb(db, kb_id)
     await kb_repo.soft_delete(db, owner_id, kb_id)

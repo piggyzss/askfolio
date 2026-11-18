@@ -36,6 +36,28 @@ export const routes = {
     `/kb/${kbId}?doc=${docId}${range ? `&from=${range.from}&to=${range.to}` : ""}`,
   /** 单独一页看文档 (抽屉里 Preview 时的「Open in new tab」): 只有文档的预览, 周围深色 */
   documentView: (docId: string) => `/documents/${docId}`,
+  /**
+   * 桌面端登录的交接 (Route Handler, 见 app/desktop/ 和 docs/ideas/multi-platform.md):
+   * signIn   在系统浏览器里打开: 发起 GitHub / Google 登录, 登录完到 handoff
+   * handoff  系统浏览器里已登录: 签一次性凭证, 跳回桌面 App 在本机开的端口
+   * exchange 在桌面窗口里打开: 用凭证登录, 然后到 next
+   */
+  desktop: {
+    signIn: (provider: "github" | "google", port: string, state: string) =>
+      `/desktop/sign-in?${new URLSearchParams({ provider, port, state })}`,
+    handoff: (port: string, state: string) => `/desktop/handoff?${new URLSearchParams({ port, state })}`,
+    exchange: (code: string, next: string) => `/desktop/exchange?${new URLSearchParams({ code, next })}`,
+  },
+  /**
+   * 手机 App 的 GitHub / Google 登录 (Route Handler, 见 app/mobile/): App 用系统浏览器打开 signIn,
+   * 登录完到 handoff, 要一个一次性登录码跳回 App (redirect_uri), App 再拿它去后端换令牌
+   */
+  mobile: {
+    signIn: (provider: "github" | "google", codeChallenge: string, redirectUri: string) =>
+      `/mobile/sign-in?${new URLSearchParams({ provider, code_challenge: codeChallenge, redirect_uri: redirectUri })}`,
+    handoff: (codeChallenge: string, redirectUri: string) =>
+      `/mobile/handoff?${new URLSearchParams({ code_challenge: codeChallenge, redirect_uri: redirectUri })}`,
+  },
   /** 浏览器直接请求的 Route Handler */
   api: {
     ask: (kbId: string) => `/api/kb/${kbId}/ask`,

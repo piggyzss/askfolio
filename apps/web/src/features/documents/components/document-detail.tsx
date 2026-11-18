@@ -11,8 +11,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
-import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
-import { fileTypeLabel, formatBytes, formatDate } from "@/lib/format";
+import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { formatBytes, formatDate } from "@askfolio/core/format";
+import { fileTypeLabel } from "@/lib/file-types";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { type Range, viewerFor } from "./viewers";
 

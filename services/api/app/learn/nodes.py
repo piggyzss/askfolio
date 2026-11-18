@@ -2,16 +2,37 @@
 
     prepare_round  取原文, 定每道题的题型, 一次出好一批题        (调模型: 出题)
     make_question  从出好的题里取下一道                         (不调模型)
-    grade          批改这一道                                  (快速检查不调模型)
+    wait_answer    停下来等用户作答 (interrupt)                 (不调模型)
+    grade          批改这一道                                  (只有 "用自己的话讲" 调模型)
+    follow_up      漏了要点: 针对漏的那一点追问一次             (调模型)
     record         记一条作答记录, 题号 +1                      (不调模型)
-    summarize      这一轮的收获                                (Day 10 用模板, 不调模型)
+    summarize      这一轮的收获                                (模板, 不调模型)
 
-after_record 是条件边的判断函数: 还有下一题就回到 make_question, 否则去 summarize.
-需要外部依赖的节点 (prepare_round) 由 graph.py 把依赖传进来; 其余节点是纯函数, 可以单独测.
+两个条件边的判断函数:
+    after_grade   漏了要点, 还没追问过 → follow_up (再回 wait_answer 等第二次回答); 否则 → record
+    after_record  还有下一题 → make_question; 做完了 → summarize
+需要外部依赖的节点 (prepare_round, grade, follow_up) 由 graph.py 把依赖传进来; 其余是纯函数.
 """
 
-from app.learn.ports import PassageSource, QuestionWriter
-from app.learn.state import Mode, Passage, Preference, Result, RoundState, SectionState, Summary
+from collections.abc import Sequence
+
+from langgraph.types import interrupt
+
+from app.errors import LearnGenerationError, NothingToLearnError
+from app.learn.ports import Grader, PassageSource, QuestionWriter
+from app.learn.state import (
+    Mode,
+    Passage,
+    Preference,
+    Question,
+    Result,
+    RoundState,
+    SectionState,
+    Summary,
+)
+
+# 闪卡的自评: 翻过来以后用户自己说 "记得" 还是 "再看看" (前端 card-step.tsx)
+CARD_KNEW = "knew"
 
 # ----------------------------------------------------------------------------- 题型
 
@@ -19,9 +40,9 @@ from app.learn.state import Mode, Passage, Preference, Result, RoundState, Secti
 def auto_mode(state: SectionState) -> Mode:
     """系统按这一节的掌握程度选题型 (先认出来, 再说出来, 最后快速巩固).
 
-    和前端 model.ts 的 autoMode 一致
+    只在后端: 前端从题目的 kind 知道题型
     """
-    if state == "learning":
+    if state in ("learning", "review"):
         return "explain"
     if state in ("familiar", "star"):
         return "cards"
@@ -37,7 +58,7 @@ def plan_modes(
     设置里固定了某一种就全用它; 自动就按每段原文所在那一节的软状态选
     """
     if not passages:
-        raise ValueError("no passages to ask about")
+        raise NothingToLearnError("no passages to ask about")
     plan: list[tuple[Passage, Mode]] = []
     for i in range(n):
         passage = passages[i % len(passages)]
@@ -57,27 +78,103 @@ async def prepare_round(
     questions = await writer.write_batch(plan)
     if len(questions) != len(plan):
         # 模型少出 / 多出了题: 宁可报错, 也不让一轮的题数和进度条对不上
-        raise ValueError(f"expected {len(plan)} questions, got {len(questions)}")
+        raise LearnGenerationError(f"expected {len(plan)} questions, got {len(questions)}")
     return {"passages": passages, "questions": questions, "index": 0}
 
 
 def make_question(state: RoundState) -> dict[str, object]:
-    return {"current": state["questions"][state["index"]], "followed_up": False}
+    # 换一道新题: 上一道的批改, 追问全部清掉
+    return {
+        "current": state["questions"][state["index"]],
+        "answer": None,
+        "verdict": None,
+        "covered": None,
+        "missing": None,
+        "followed_up": False,
+        "follow_up": None,
+        "first_answer": None,
+    }
 
 
-def grade(state: RoundState) -> dict[str, object]:
+def wait_answer(state: RoundState) -> dict[str, object]:
+    """停下来等用户作答.
+
+    interrupt() 第一次执行时: 抛出一个特殊信号, 图在这里暂停, 当前状态存进存档器,
+    调用方 (ainvoke) 返回, 带着这里传出去的值 (告诉前端在等第几题).
+    用户交了答案后, 调用方用 Command(resume=答案) 接着跑同一个 thread:
+    LangGraph 读回存档, **从这个节点的开头重新执行**, 这一次 interrupt() 直接返回答案.
+
+    所以这个节点里 interrupt 前面不能有副作用 (扣额度, 调模型): 恢复时会再执行一遍.
+    批改单独放在下一个节点 (grade), 也是这个原因.
+    """
+    answer = interrupt({"index": state["index"], "follow_up": state.get("follow_up")})
+    return {"answer": str(answer)}
+
+
+def passages_of(question: Question, passages: Sequence[Passage]) -> list[Passage]:
+    """这道题出自的原文 (批改, 追问只看它)."""
+    return [p for p in passages if p["section_id"] == question["section_id"]]
+
+
+async def grade(state: RoundState, *, grader: Grader) -> dict[str, object]:
+    """三种题型三种批改:
+    快速检查  出题时就带着答案, 比对选项下标, 不调模型. 没答 (跳过) 算答错
+    闪卡      不判对错, 用户自评: "记得" 算对
+    用自己的话讲  模型对照要点和原文批改 (right / missing / wrong); 追问过的, 两次回答拼在一起看
+    """
     question = state["current"]
     assert question is not None
-    # Day 10: 作答从输入里取 (写死的). Day 11 改成 interrupt 停下来等用户作答
-    answers = state.get("scripted_answers", [])
-    answer = answers[state["index"]] if state["index"] < len(answers) else ""
+    answer = state.get("answer") or ""
 
     if question["kind"] == "choice":
-        # 快速检查: 出题时就带着答案, 比对下标就行, 不调模型. 没答 (跳过) 算 "再看看"
-        right = answer.strip().isdigit() and int(answer) == question["answer"]
-        return {"answer": answer, "verdict": "right" if right else "wrong"}
-    # 用自己的话讲 (模型对照原文批改) 和闪卡 (用户自评) 在 Day 12 加
-    raise NotImplementedError(f"grading for {question['kind']} questions comes on Day 12")
+        # isdecimal 而不是 isdigit: "²" 这类字符 isdigit 为真, int() 却会报错, 让批改卡住
+        picked = answer.strip()
+        right = picked.isdecimal() and int(picked) == question["answer"]
+        return {"verdict": "right" if right else "wrong"}
+    if question["kind"] == "card":
+        return {"verdict": "right" if answer == CARD_KNEW else "wrong"}
+
+    # 没写 (点了 "不确定" / 跳过追问): 直接算错, 不调模型. 追问被跳过时保留上一次的批改说明
+    if not answer.strip():
+        if state.get("followed_up"):
+            return {"answer": state.get("first_answer") or "", "verdict": "wrong"}
+        return {"verdict": "wrong", "covered": None, "missing": None}
+    if state.get("followed_up"):
+        answer = f"{state.get('first_answer') or ''}\n\n{answer}"
+    result = await grader.grade_explanation(
+        question, passages_of(question, state.get("passages", [])), answer
+    )
+    # 追问过还是漏了: 不再追问, 记成答错 (这一点进 "值得再看")
+    verdict = result.verdict
+    if verdict == "missing" and state.get("followed_up"):
+        verdict = "wrong"
+    return {
+        "answer": answer,
+        "verdict": verdict,
+        "covered": result.covered,
+        "missing": result.missing,
+    }
+
+
+def after_grade(state: RoundState) -> str:
+    """条件边: 漏了要点并且还没追问过 → follow_up; 其余 → record. 每道题最多追问一次"""
+    if state.get("verdict") == "missing" and not state.get("followed_up"):
+        return "follow_up"
+    return "record"
+
+
+async def follow_up(state: RoundState, *, grader: Grader) -> dict[str, object]:
+    """针对漏的那一点问一句. 之后回到 wait_answer, 等第二次回答 (同一道题, 题号不变)."""
+    question = state["current"]
+    assert question is not None
+    answer = state.get("answer") or ""
+    prompt = await grader.write_follow_up(
+        question,
+        passages_of(question, state.get("passages", [])),
+        answer,
+        state.get("missing") or "",
+    )
+    return {"follow_up": prompt, "followed_up": True, "first_answer": answer}
 
 
 def record(state: RoundState) -> dict[str, object]:
@@ -88,6 +185,9 @@ def record(state: RoundState) -> dict[str, object]:
         "section_id": question["section_id"],
         "right": state.get("verdict") == "right",
         "answer": state.get("answer") or "",
+        "followed_up": bool(state.get("followed_up")),
+        "covered": state.get("covered"),
+        "missing": state.get("missing"),
     }
     # results 有 reducer (operator.add): 这里只返回新的一条, LangGraph 把它追加到列表后面
     return {"results": [result], "index": state["index"] + 1}

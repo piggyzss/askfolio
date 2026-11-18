@@ -8,12 +8,35 @@ from app.repositories import (
     documents,
     jobs,
     knowledge_bases,
+    learn_answers,
+    learn_preferences,
+    learn_rounds,
     llm_usage,
     quota,
+    refresh_tokens,
+    sections,
+    sign_in_codes,
+    suggestions,
 )
 
 
 async def ensure_all_indexes(db: Database) -> None:
     """建好所有集合的索引. 启动时和测试里都调它 - 新加一个带索引的仓库, 只改这一处."""
-    for repo in (knowledge_bases, documents, jobs, chunks, quota, llm_usage, ask_history, accounts):
+    for repo in (
+        knowledge_bases,
+        documents,
+        jobs,
+        chunks,
+        quota,
+        llm_usage,
+        ask_history,
+        accounts,
+        learn_rounds,
+        learn_answers,
+        learn_preferences,
+        sections,
+        suggestions,
+        refresh_tokens,
+        sign_in_codes,
+    ):
         await repo.ensure_indexes(db)

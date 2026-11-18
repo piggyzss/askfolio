@@ -1,0 +1,26 @@
+{
+  "name": "@askfolio/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Askfolio 三端 (网页, 桌面, 手机) 共用的逻辑层: 不依赖 React / Next / React Native",
+  "type": "module",
+  "exports": {
+    "./api": "./src/api/index.ts",
+    "./api/openapi.json": "./src/api/openapi.json",
+    "./format": "./src/format.ts",
+    "./i18n": "./src/i18n.ts",
+    "./learn": "./src/learn/model.ts",
+    "./locales": "./src/locales/index.ts",
+    "./locales/en": "./src/locales/en/index.ts",
+    "./locales/zh": "./src/locales/zh/index.ts",
+    "./phone": "./src/phone.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.6",
+    "vitest": "3.2.4"
+  }
+}

@@ -38,3 +38,22 @@ test("a number that isn't a mainland mobile is caught before sending", async ({ 
   await page.getByRole("button", { name: "Get code" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Enter an 11-digit mainland China mobile number.");
 });
+
+test("the sign-in page marks the method used last time on this browser", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByText("Last used")).toHaveCount(0); // 第一次来: 不标
+  await page.evaluate(() => localStorage.setItem("askfolio.lastSignIn", "github"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Continue with GitHub/ })).toContainText("Last used");
+  await expect(page.getByRole("button", { name: /Continue with Google/ })).not.toContainText("Last used");
+});
+
+test("signing in with a phone number is remembered as the last method", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByPlaceholder("Mobile number").fill(E2E_PHONE.number);
+  await page.getByRole("button", { name: "Get code" }).click();
+  await page.getByPlaceholder("6-digit code").fill(E2E_PHONE.code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  expect(await page.evaluate(() => localStorage.getItem("askfolio.lastSignIn"))).toBe("phone");
+});

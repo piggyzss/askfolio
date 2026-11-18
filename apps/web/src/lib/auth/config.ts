@@ -19,15 +19,18 @@
  * 3. 不用 Auth.js 的数据库适配器: 用户存在后端, 由 FastAPI 管; Next.js 只负责登录流程和会话.
  * 4. 手机号登录用 Credentials (自定义登录方式): Auth.js 没有现成的短信登录.
  *    验证码的发送和核对都在后端 (阿里云短信认证), 这里只把用户填的号码和验证码转过去.
+ * 5. 桌面端 (Electron) 的 GitHub / Google 在系统浏览器里登录, 再用一次性凭证交回桌面窗口:
+ *    窗口里用 "desktop" 这个 Credentials 登录方式校验凭证、签发会话 (见 desktop.ts, app/desktop/).
  */
 
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
-import { ApiError, ErrorCode } from "@/lib/api/errors";
+import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
 import { resolveOAuthUser, verifyPhoneCode } from "./backend";
+import { readHandoffCode } from "./desktop";
 
 declare module "next-auth" {
   interface Session {
@@ -46,6 +49,16 @@ export class PhoneSignInError extends CredentialsSignin {
     this.code = String(errorCode);
   }
 }
+
+// 桌面端的交接: 凭证是网页服务端自己签的 (desktop.ts), 里面就是已经认好的用户, 不用再问后端
+const desktop = Credentials({
+  id: "desktop",
+  credentials: { code: {} },
+  async authorize(input) {
+    const user = await readHandoffCode(String(input.code ?? ""));
+    return user && { id: user.id, name: user.name, image: user.image, phoneLast4: user.phoneLast4 };
+  },
+});
 
 const phone = Credentials({
   id: "phone",
@@ -67,13 +80,13 @@ const phone = Credentials({
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // Client ID / Secret 按约定从环境变量读: AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET.
   // 会话加密密钥读 AUTH_SECRET. 代码里不出现任何密钥.
-  providers: [GitHub, Google, phone],
+  providers: [GitHub, Google, phone, desktop],
   pages: { signIn: routes.login() },
   callbacks: {
     // 只在登录那一刻有 account: 把用户 id 写进 token, 之后每次请求都从 token 里读 (不再问后端)
     async jwt({ token, account, user }) {
-      if (account?.provider === "phone") {
-        token.uid = user.id; // authorize 里已经问过后端了
+      if (account?.provider === "phone" || account?.provider === "desktop") {
+        token.uid = user.id; // authorize 里已经认好了 (问过后端 / 凭证里带着)
         token.phoneLast4 = user.phoneLast4 ?? null;
       } else if (account) {
         // GitHub / Google: 问后端这个第三方账号是哪个用户 (顺便存名字和头像; 不传邮箱).
@@ -98,6 +111,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const { pathname } = request.nextUrl;
       // 首页和登录页对所有人开放: 首页未登录时只展示介绍, 点 "创建" 才弹出登录
       if (pathname === routes.home || pathname === routes.login()) return true;
+      // 桌面端登录的交接: 这几个地址自己判断登录状态 (发起登录时还没登录; 交接时要的是系统浏览器里的会话)
+      if (pathname.startsWith("/desktop/")) return true;
+      // 手机 App 的登录交接: 同上, 自己判断登录状态
+      if (pathname.startsWith("/mobile/")) return true;
       if (session?.user) return true;
       // 接口请求不能重定向到登录页 (fetch 拿到一个 HTML 页面没法处理), 直接回 401
       if (pathname.startsWith("/api/")) {

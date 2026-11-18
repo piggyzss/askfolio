@@ -1,0 +1,36 @@
+{
+  "name": "askfolio-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Askfolio desktop app: an Electron shell around the web app",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p e2e/tsconfig.json --noEmit",
+    "test:e2e": "tsc -p tsconfig.json && playwright test",
+    "dist": "tsc -p tsconfig.json && electron-builder"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^22",
+    "electron": "45.2.2",
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron"]
+  },
+  "build": {
+    "appId": "app.askfolio.desktop",
+    "productName": "Askfolio",
+    "files": ["dist/**/*", "package.json"],
+    "directories": { "output": "release" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
+    "win": { "target": "nsis" },
+    "linux": { "target": "AppImage", "category": "Office" }
+  },
+  "askfolio": {
+    "url": "http://localhost:3001"
+  }
+}

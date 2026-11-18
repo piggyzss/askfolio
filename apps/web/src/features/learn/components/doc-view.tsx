@@ -3,24 +3,26 @@
 /**
  * 文档页: 回答 "这份文档我学到哪了?" (Learn 首页点一份文档进来). 知识库 → 文档 → 章节 → 一轮.
  *
- *   顶上       "‹ All documents"; 文档图块 + 标题 + 进度一句话 (5 of 12 sections known · 3 learning)
+ *   顶上       "‹ All documents"; 文档图块 + 标题 + 进度一句话 (5 of 12 sections known · 3 need review)
  *              + 文字链接 "Practice whole document"; 一条细进度条
- *   Next up   页面的重点: 现在最该练哪一节. 规则只有两条 (mock.ts 的 nextSection):
+ *   Next up   页面的重点: 现在最该练哪一节. 规则只有两条 (model.ts 的 nextSection):
  *              有没做完的一轮 → 它 (按钮 "Continue · 2/10"); 否则按文档顺序第一个还没熟的节.
  *              都熟了 → 换成一句 "You know this document well"
  *   目录       全部章节按文档原来的顺序编号 (01, 02...), 像书的目录: 人记一份文档靠它的顺序, 不按状态分组.
  *              右上一个搜索框, 按章节名过滤, 命中的字标亮; 每行: 编号, 章节名, 状态胶囊, ›.
- *              点一行打开章节抽屉 (只看: 掌握得怎样, 原文, 答过的题); 悬停这一行 (浅紫底): 编号换成品牌紫小三角, 行末展开 "Practice"
+ *              点一行打开章节抽屉 (只看: 掌握得怎样, 答过的题); 悬停这一行 (浅紫底): 编号换成品牌紫小三角, 行末展开 "Practice" (做完过一轮的节是 "Try again", 没做完的是 "Continue")
  *              (没做完的那一节 "Continue · 2/10") 把状态往左挤, 点它开练. 手机上没有悬停, 开练在抽屉底部
  */
 
 import { useState } from "react";
-import { useT } from "@/components/layout/locale-provider";
+import { useLocale, useT } from "@/components/layout/locale-provider";
+import { formatRelative } from "@askfolio/core/format";
 import { Button, buttonClasses, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/input";
-import { isKnown, type LearnDocument, nextSection, type Unfinished, unfinishedAt, progressText } from "../utils/model";
-import { continueLabel, Highlight, type Scope, ScopeTile, sectionNumber, StatePill, StateProgress } from "./parts";
+import { isKnown, type LearnDocument, nextSection, type Unfinished, unfinishedAt, progressText } from "@askfolio/core/learn";
+import { documentScope } from "./home";
+import { againLabel, continueLabel, Highlight, type Scope, ScopeTile, sectionNumber, StartLabel, StatePill, StateProgress } from "./parts";
 
 export function DocView({
   doc,
@@ -41,11 +43,12 @@ export function DocView({
   onOpenSection: (sectionId: string) => void;
 }) {
   const t = useT().learn;
+  const locale = useLocale();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const rows = doc.sections.map((s, i) => ({ s, n: sectionNumber(i) })).filter(({ s }) => !q || s.title.toLowerCase().includes(q));
   const next = nextSection(doc, unfinished);
-  const wholeDoc: Scope = { level: "document", name: doc.title, detail: t.scope.wholeDocument, contentType: doc.contentType };
+  const wholeDoc = documentScope(doc, t);
 
   return (
     <div className="p-4 md:p-6">
@@ -86,11 +89,13 @@ export function DocView({
                 {next.section.title}
               </p>
               <p className="text-sm text-graphite">
-                {next.resume ? t.docView.stoppedHere(unfinished?.when ?? "") : t.docView.nextUpDetail}
+                {next.resume ? t.docView.stoppedHere(unfinished ? formatRelative(unfinished.when, locale) : "") : t.docView.nextUpDetail}
               </p>
             </div>
-            <Button size="sm" className="self-start sm:self-auto" onClick={() => onPractice(next.section.id)}>
-              {next.resume && unfinished ? continueLabel(t, unfinished.answered) : t.docView.start}
+            <Button size="sm" className="group/start relative self-start sm:self-auto" onClick={() => onPractice(next.section.id)}>
+              <StartLabel>
+                {next.resume && unfinished ? continueLabel(t, unfinished.answered) : againLabel(t, next.section.state, t.docView.start)}
+              </StartLabel>
             </Button>
           </>
         ) : (
@@ -147,10 +152,10 @@ export function DocView({
                   <button
                     type="button"
                     onClick={() => onPractice(s.id)}
-                    aria-label={`${resumeHere ? t.docView.continue : t.docView.practice} ${s.title}`}
+                    aria-label={`${resumeHere ? t.docView.continue : againLabel(t, s.state, t.docView.practice)} ${s.title}`}
                     className={buttonClasses("primary", "xs", "ml-1")}
                   >
-                    {resumeHere ? continueLabel(t, resumeHere.answered) : t.docView.practice}
+                    {resumeHere ? continueLabel(t, resumeHere.answered) : againLabel(t, s.state, t.docView.practice)}
                   </button>
                 </span>
               </span>

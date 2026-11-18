@@ -57,7 +57,8 @@ export function KbTabLink({ href, onClick, ...props }: React.ComponentProps<type
         if (nav && !e.defaultPrevented && isPlainClick(e)) {
           e.preventDefault();
           nav(href);
-          window.scrollTo({ top: 0 });
+          // 桌面 App 里滚动的是工作区 (data-scroll-root), 网页里是整个窗口
+          (document.querySelector("[data-scroll-root]") ?? window).scrollTo({ top: 0 });
         }
       }}
       {...props}

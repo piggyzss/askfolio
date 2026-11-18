@@ -11,8 +11,8 @@
  */
 
 import createClient from "openapi-fetch";
-import type { components, paths } from "@/lib/api/api-types";
-import { ApiError, toErrorBody } from "@/lib/api/errors";
+import type { components, paths } from "@askfolio/core/api";
+import { ApiError, toErrorBody } from "@askfolio/core/api";
 
 export type SignedInUser = components["schemas"]["SignedInUser"];
 

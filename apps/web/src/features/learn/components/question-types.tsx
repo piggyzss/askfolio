@@ -12,7 +12,7 @@ import { optionCardClasses } from "@/components/ui/radio-cards";
 import { IconButton } from "@/components/ui/icon-button";
 import { SettingsIcon, SparkleIcon } from "@/components/ui/icons";
 import { useT } from "@/components/layout/locale-provider";
-import type { TypePreference } from "../utils/model";
+import type { TypePreference } from "@askfolio/core/learn";
 import { MODES } from "./parts";
 
 // 名字和说明在 locales 的 learn.questionTypes.options

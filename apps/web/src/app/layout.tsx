@@ -1,3 +1,4 @@
+import { desktopPlatform } from "@/lib/desktop-server";
 import type { Metadata } from "next";
 import { Figtree, Source_Code_Pro, Special_Elite } from "next/font/google";
 // 中文字体 MiSans (小米开源, 可免费商用): 按字符范围切成几百个小文件, 页面上出现中文时浏览器只下载用到的那几块.
@@ -10,7 +11,7 @@ import "misans/lib/Normal/MiSans-Medium.min.css";
 // 标题里的英文 (askfolio.) 配打字机字体 Special Elite (下面的 next/font). 合起来是 "机打油墨" 的感觉
 import "@chinese-fonts/jhlst/dist/京華老宋体v2_002/result.css";
 import { LocaleProvider } from "@/components/layout/locale-provider";
-import { HTML_LANG } from "@/lib/i18n";
+import { HTML_LANG } from "@askfolio/core/i18n";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -36,12 +37,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, desktop] = await Promise.all([getLocale(), desktopPlatform()]);
   return (
     // suppressHydrationWarning: THEME_SCRIPT 会在水合前给 <html> 加上 .dark, 和服务端渲染的 class 不一样, 这是预期的
     <html
       lang={HTML_LANG[locale]}
-      className={`${sans.variable} ${mono.variable} ${typewriter.variable}`}
+      // desktop-app: 桌面 App 的窗口里整体紧凑一档 (globals.css 把基准字号调小, rem 算的字号和间距一起缩)
+      className={`${sans.variable} ${mono.variable} ${typewriter.variable} ${desktop ? "desktop-app" : ""}`}
       suppressHydrationWarning
     >
       <head>

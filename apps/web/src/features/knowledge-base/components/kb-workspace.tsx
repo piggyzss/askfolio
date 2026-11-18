@@ -38,7 +38,8 @@ export function KbWorkspace({
         <KbTabs kbId={kbId} current={tab} indexing={indexing} />
       </div>
       {/* 宽屏最少撑到接近一屏高: 换标签时页面高度不跳来跳去 */}
-      <div className={`${panelClasses} mt-6 flex flex-col lg:min-h-[max(32rem,calc(100dvh_-_18rem))]`}>
+      {/* data-desktop-flat: 桌面 App 里工作区本身就是白底, 这张卡片去掉边框和阴影 (不然框里套框), 见 globals.css */}
+      <div data-desktop-flat className={`${panelClasses} mt-6 flex flex-col lg:min-h-[max(32rem,calc(100dvh_-_18rem))]`}>
         {KB_TABS.map((id) => (
           <div key={id} className={id === tab ? "flex flex-1 flex-col animate-tab-in" : "hidden"}>
             <TabActive active={id === tab}>{panels[id]}</TabActive>

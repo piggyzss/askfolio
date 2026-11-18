@@ -19,7 +19,8 @@ import { getUserId } from "@/lib/auth/session";
 import { getT } from "@/lib/i18n-server";
 
 // Auth.js 失败时会带 ?error=<代码> 跳回这里. 只把常见的几种翻译成人话 (文案在 auth.errors), 其余统一兜底
-const KNOWN_ERRORS = ["OAuthAccountNotLinked", "AccessDenied", "Configuration"] as const;
+// DesktopHandoff: 桌面端的交接凭证过期了 / 不对 (app/desktop/exchange)
+const KNOWN_ERRORS = ["OAuthAccountNotLinked", "AccessDenied", "Configuration", "DesktopHandoff"] as const;
 
 type Props = { searchParams: Promise<{ callbackUrl?: string; error?: string }> };
 

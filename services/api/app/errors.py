@@ -4,7 +4,7 @@
 不解析 message (message 是写给开发者和日志看的英文).
 
 编号规则: 7 位 = HTTP 状态码 (3 位) + 模块 (2 位) + 模块内序号 (2 位)
-  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录
+  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录  06 学习
   例: 4090102 = 409 冲突 · 01 知识库 · 第 2 个
 
   - 模块按后端的业务对象分, 不按页面分: 同一个 "知识库不存在" 会出现在详情页, 上传, 提问里,
@@ -58,6 +58,21 @@ class ErrorCode(IntEnum):
     PHONE_CODE_TOO_FREQUENT = 4290501
     PHONE_NUMBER_REJECTED = 4220501
     PHONE_SIGN_IN_UNAVAILABLE = 5030501
+    # 05 登录 (手机 App 的令牌, Day 15)
+    ACCESS_TOKEN_INVALID = 4010502
+    SESSION_EXPIRED = 4010503
+    SIGN_IN_CODE_INVALID = 4010504
+    APPLE_TOKEN_INVALID = 4010505
+    TOKEN_SIGN_IN_UNAVAILABLE = 5030502
+    APPLE_SIGN_IN_UNAVAILABLE = 5030503
+    # 06 学习
+    ROUND_NOT_FOUND = 4040601
+    SECTION_NOT_FOUND = 4040602
+    ROUND_ANSWER_CONFLICT = 4090601
+    NOTHING_TO_LEARN = 4090602
+    LEARN_ROUNDS_EXHAUSTED = 4290601
+    ROUND_CALL_LIMIT = 4290602
+    LEARN_GENERATION_FAILED = 5020601
 
     @property
     def http_status(self) -> int:
@@ -264,3 +279,98 @@ class PhoneSignInUnavailableError(DomainError):
     """手机号登录用不了: 线上没配短信服务, 或短信服务出错 / 欠费. 不是用户的错."""
 
     code = ErrorCode.PHONE_SIGN_IN_UNAVAILABLE
+
+
+# - 登录 (手机 App 的令牌, 见 app/tokens.py) -
+
+
+class AccessTokenInvalidError(DomainError):
+    """访问令牌过期了, 或者不是我们签的. App 看到它就用刷新令牌续一次, 再重发请求."""
+
+    code = ErrorCode.ACCESS_TOKEN_INVALID
+
+
+class SessionExpiredError(DomainError):
+    """刷新令牌不能用了: 过期, 已退出登录, 或者被用过两次 (疑似被偷, 整个登录一起作废).
+    App 看到它就回登录页."""
+
+    code = ErrorCode.SESSION_EXPIRED
+
+
+class SignInCodeInvalidError(DomainError):
+    """网页交回来的一次性登录码不对: 过期 (60 秒), 用过了, 或者 code_verifier 和发起时的对不上."""
+
+    code = ErrorCode.SIGN_IN_CODE_INVALID
+
+
+class AppleTokenInvalidError(DomainError):
+    """Apple 的身份令牌验不过: 签名不对, 过期, 不是发给我们 App 的, 或 nonce 对不上."""
+
+    code = ErrorCode.APPLE_TOKEN_INVALID
+
+
+class TokenSignInUnavailableError(DomainError):
+    """令牌登录没开: 线上没配 token_secret. 部署问题."""
+
+    code = ErrorCode.TOKEN_SIGN_IN_UNAVAILABLE
+
+
+class AppleSignInUnavailableError(DomainError):
+    """Apple 登录没开 (没配 apple_client_ids), 或者暂时取不到 Apple 的公钥."""
+
+    code = ErrorCode.APPLE_SIGN_IN_UNAVAILABLE
+
+
+# - 学习 -
+
+
+class RoundNotFoundError(NotFoundError):
+    """这一轮不存在, 不是你的, 或者放太久存档已经过期 (30 天)."""
+
+    code = ErrorCode.ROUND_NOT_FOUND
+
+
+class RoundAnswerConflictError(ConflictError):
+    """交的不是正在等的那道题: 重复提交 (连点两下), 两个标签页同时答, 或这一轮已经做完.
+
+    details 带 index (现在在等第几题, 做完了是 None): 前端据此刷新到当前这道题.
+    """
+
+    code = ErrorCode.ROUND_ANSWER_CONFLICT
+
+
+class NothingToLearnError(ConflictError):
+    """这个范围里没有可以出题的原文 (还没有文档, 或者文档还没处理完)."""
+
+    code = ErrorCode.NOTHING_TO_LEARN
+
+
+class LearnRoundsExhaustedError(DomainError):
+    """今天免费的学习轮数用完了, 用户也没有配置自己的 key. 和提问的免费额度分开算.
+
+    details 带 limit (每天几轮) 和 resets_at (下次重置的时间), 和 FreeTurnsExhaustedError 一样.
+    """
+
+    code = ErrorCode.LEARN_ROUNDS_EXHAUSTED
+
+
+class LearnGenerationError(DomainError):
+    """模型出题 / 批改的输出用不了 (不是 JSON, 缺字段, 题数不对, 被截断). 重试一般就好."""
+
+    code = ErrorCode.LEARN_GENERATION_FAILED
+    retryable = True
+
+
+class RoundCallLimitError(DomainError):
+    """这一轮调模型的次数到上限了 (正常做完一轮用不到这么多; 一般是批改反复失败, 一直在重交).
+
+    防止反复让模型出错来白调平台的模型. 开一轮新的就好.
+    """
+
+    code = ErrorCode.ROUND_CALL_LIMIT
+
+
+class SectionNotFoundError(NotFoundError):
+    """这一节不存在 (文档删了, 或者重新切节以后序号变了)."""
+
+    code = ErrorCode.SECTION_NOT_FOUND

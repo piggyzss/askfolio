@@ -5,8 +5,9 @@ import { FolioFaceArt, SparkleMark } from "@/components/illustrations/scenes";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { RetryIcon } from "@/components/ui/icons";
-import type { FlashCard } from "../utils/model";
+import type { LearnQuestion, LearnRound } from "@/lib/api/client";
 import { SourceQuote } from "./parts";
+import type { Send } from "./round";
 
 // 名字在 locales 的 learn.cards.ratings (按表情取)
 const RATINGS = [
@@ -25,17 +26,29 @@ export function CardStep({
   total,
   label,
   card,
-  onNext,
+  send,
+  advance,
 }: {
   number: number;
   total: number;
   /** 卡片左上角的小字: 练的是什么 */
   label: string;
-  card: FlashCard;
-  onNext: (right: boolean) => void;
+  /** 闪卡: prompt 是正面, back 是背面 (随题给: 自评, 没有对错可言) */
+  card: LearnQuestion;
+  send: Send;
+  advance: (next: LearnRound) => void;
 }) {
   const t = useT().learn.cards;
   const [flipped, setFlipped] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  // 自评交给后端记下 (算这一节的掌握程度), 然后直接下一张: 闪卡没有批改要看
+  async function rate(knew: boolean) {
+    setBusy(true);
+    const next = await send(knew ? "knew" : "again");
+    setBusy(false);
+    if (next) advance(next);
+  }
 
   return (
     <>
@@ -62,7 +75,7 @@ export function CardStep({
               <span className="font-mono text-xs opacity-75">
                 {label} · {number} / {total}
               </span>
-              <span className="relative my-auto pr-6 text-2xl leading-snug tracking-[-0.01em]">{card.front}</span>
+              <span className="relative my-auto pr-6 text-2xl leading-snug tracking-[-0.01em]">{card.prompt}</span>
               <span className="relative inline-flex items-center gap-1.5 self-start rounded-full bg-on-fill/15 px-3 py-1.5 text-sm">
                 <RetryIcon className="size-3.5" />
                 {t.tapToSee}
@@ -95,7 +108,8 @@ export function CardStep({
               <button
                 key={r.mood}
                 type="button"
-                onClick={() => onNext(r.knew)}
+                disabled={busy}
+                onClick={() => rate(r.knew)}
                 className="group flex flex-col items-center gap-1.5 rounded-2xl border border-line py-3 text-sm text-graphite transition hover:border-brand/50 hover:bg-brand-wash hover:text-ink focus-ring"
               >
                 <FolioFaceArt mood={r.mood} className="w-10 transition-transform duration-200 group-hover:-translate-y-0.5" />
@@ -108,7 +122,7 @@ export function CardStep({
         // 正面: 一句提示 + Skip (和快速检查, 用自己的话讲一样: 不想答这一张就跳过, 算作 "值得再看看")
         <div className="mt-4 flex flex-col items-center gap-1">
           <p className="text-center text-sm text-graphite">{t.thinkFirst}</p>
-          <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => rate(false)}>
             {t.skip}
           </Button>
         </div>

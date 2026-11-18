@@ -39,7 +39,7 @@ export function resetPhoneUser(phone: string): void {
   execFileSync("uv", ["run", "python", "-c", script, phone], { cwd: api });
 }
 
-const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
 function headers(): Record<string, string> {
   const internalKey = process.env.ASKFOLIO_INTERNAL_API_KEY;

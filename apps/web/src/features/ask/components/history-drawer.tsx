@@ -16,7 +16,7 @@
 import { useRef, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { HistoryIcon } from "@/components/ui/icons";
-import { formatDay, formatFullDate, formatTime } from "@/lib/format";
+import { formatDay, formatFullDate, formatTime } from "@askfolio/core/format";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { Button, textLinkClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";

@@ -5,7 +5,7 @@
  * NODE_ENV 和 NEXT_PUBLIC_ 开头的变量在构建时就被写死进代码, 服务端和浏览器读到的一样.
  */
 
-/** Learn 标签: 现在是假数据的界面 (LangGraph 还没接上). 关掉时标签还在, 内容是 "即将推出" */
+/** Learn 标签: 线上还没默认打开 (上线前要先跑补切节脚本). 关掉时标签还在, 内容是 "即将推出" */
 export const LEARN_ENABLED = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_FEATURE_LEARN === "on";
 
 /**

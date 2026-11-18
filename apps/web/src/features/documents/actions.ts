@@ -13,10 +13,10 @@
 import { revalidatePath } from "next/cache";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteDocument, retryDocument, uploadDocument } from "@/lib/api/client";
-import { type ApiError, ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
-import { formatBytes } from "@/lib/format";
+import { type ApiError, ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { formatBytes } from "@askfolio/core/format";
 import { getT } from "@/lib/i18n-server";
-import type { Dictionary } from "@/locales";
+import type { Dictionary } from "@askfolio/core/locales";
 import { UPLOAD_RULES } from "./utils/upload-rules";
 import { routes } from "@/lib/routes";
 

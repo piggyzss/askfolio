@@ -1,0 +1,28 @@
+{
+  "sections": {
+    "heading_ok": 1.0,
+    "model_ok": 1.0,
+    "model_used": 1.0
+  },
+  "questions": {
+    "parsed": 1.0,
+    "grounded": 0.9,
+    "seconds": 5.7
+  },
+  "grading": {
+    "accuracy": 1.0,
+    "confusion": {
+      "missing": {
+        "missing": 5
+      },
+      "right": {
+        "right": 5
+      },
+      "wrong": {
+        "wrong": 3
+      }
+    },
+    "follow_ups": 5,
+    "follow_up_leak_free": 0.8
+  }
+}

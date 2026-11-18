@@ -90,9 +90,9 @@
 ```
 services/api/app/errors.py（ErrorCode，唯一来源）
   → pnpm gen:api
-      ├─ scripts/export_error_codes.py → apps/web/src/lib/api/error-codes.ts（带名字的常量）
+      ├─ scripts/export_error_codes.py → packages/core/src/api/error-codes.ts（带名字的常量）
       └─ export_openapi.py → openapi.json → api-types.ts（ErrorBody 的类型）
-  → apps/web/src/lib/api/errors.ts（ApiError、toErrorBody、errorMessage、文案表）
+  → packages/core/src/api/errors.ts（ApiError、toErrorBody、errorMessage、文案表）
 ```
 
 - **为什么要单独导出一份。** OpenAPI 的整数枚举只有数字没有名字，前端写 `ErrorCode.LLM_NOT_CONFIGURED` 比写 `5030301` 好读，也不会抄错。

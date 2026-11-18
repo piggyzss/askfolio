@@ -184,15 +184,16 @@ async def test_lost_lease_stops_the_handler_and_leaves_the_document_alone(db):
     assert doc["status"] == "processing"  # A 不写 ready
 
 
-async def test_requeue_only_touches_the_given_kind(db):
-    """一个文档可以同时有索引和补向量两张单: 重试只重排指定的那张."""
+async def test_claim_skips_retired_kinds(db):
+    """库里留着已经下线的任务类型 (以前补向量用的 embed_document): 不领, 也不去动它的文档."""
     doc_id = await seed_job(db)
-    await job_repo.enqueue(db, job_repo.EMBED_JOB, doc_id, "u1")
-    await db["jobs"].update_many({}, {"$set": {"status": "failed"}})
+    await db["jobs"].update_one({"doc_id": doc_id}, {"$set": {"kind": "embed_document"}})
+    await doc_repo.set_status(db, doc_id, "ready")
 
-    assert await job_repo.requeue_failed(db, job_repo.EMBED_JOB, doc_id)
-    assert (await job_repo.get_by_doc(db, doc_id, job_repo.EMBED_JOB))["status"] == "queued"
-    assert (await job_repo.get_by_doc(db, doc_id))["status"] == "failed"
+    assert not await run_worker(db)
+    assert (await db["jobs"].find_one({"doc_id": doc_id}))["status"] == "queued"
+    doc = await db["documents"].find_one({"_id": ObjectId(doc_id)})
+    assert doc["status"] == "ready"
 
 
 # - 每日额度的边界 -

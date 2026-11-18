@@ -10,7 +10,7 @@
 import { auth } from "./config";
 
 // phoneLast4: 只有手机号用户有 (没有名字时界面显示 "用户 8000")
-type CurrentUser = { id: string; name: string | null; email: string | null; image: string | null; phoneLast4: string | null };
+export type CurrentUser = { id: string; name: string | null; email: string | null; image: string | null; phoneLast4: string | null };
 
 /** 当前登录用户; 没登录返回 null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {

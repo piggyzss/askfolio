@@ -14,7 +14,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@/lib/api/errors";
+import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
 import { readSse } from "@/lib/sse";
 import { routes } from "@/lib/routes";
 import type { AnswerSource } from "@/lib/api/client";

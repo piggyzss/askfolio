@@ -42,12 +42,15 @@ export function AskPanel({
   kbName,
   documents,
   quota,
+  suggestions = [],
 }: {
   kbId: string;
   kbName: string;
   documents: DocumentSummary;
   /** 提问框左下角 ⓘ 里的额度说明 (见 quota.ts) */
   quota?: Quota;
+  /** 从文档里出的建议问题 (后端检索验证过, 各文档轮流, 新的文档在前); 没有就用通用的几组 */
+  suggestions?: string[];
 }) {
   const t = useT().ask;
   const copy = askCopy(documents, t.blockers);
@@ -157,7 +160,7 @@ export function AskPanel({
         {/* 还没问: 建议问题紧跟在提问框下面, 点一下填进去; 最后一个 "More ideas" 换一组 */}
         {!hasResult && !copy.blocked && (
           <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
-            {suggestionGroup(t.suggestions, group).map((text) => (
+            {suggestionGroup(suggestions.length > 0 ? groupsOf(suggestions) : t.suggestions, group).map((text) => (
               <Chip key={text} mono={false} onClick={() => pick(text)}>
                 {text}
               </Chip>
@@ -235,11 +238,16 @@ export function AskPanel({
   );
 }
 
-// 建议问题: 现在是通用的几组 (假数据, 文案在 src/locales 的 ask.suggestions). 以后换成从真实文档里出的题
-// (LangGraph 的主题提取那一步顺带生成, 每份文档存几道, 新上传的文档优先; 见 docs/ideas/learning-loop.md 七点五),
-// "More ideas" 在它们之间换组
+// 建议问题: 从文档里出的 (文档索引时生成, 检索验证过, 见 services/api/app/services/suggestions.py), 三个一组;
+// 还没有 (旧文档没补算, 没配模型) 时用通用的几组 (文案在 packages/core/src/locales 的 ask.suggestions). "More ideas" 在组之间换
 function suggestionGroup(groups: string[][], n: number): string[] {
   return groups[n % groups.length];
+}
+
+function groupsOf(questions: string[], size = 3): string[][] {
+  const groups: string[][] = [];
+  for (let i = 0; i < questions.length; i += size) groups.push(questions.slice(i, i + size));
+  return groups;
 }
 
 // 还没提问时下面的空白处: 插画 + 一句话 + 说明 (不能问的时候说明原因); 没有文档时再给一个去上传的按钮

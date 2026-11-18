@@ -34,8 +34,18 @@ from pydantic import BaseModel, Field
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.errors import ErrorCode, LLMError
 from app.llm import Completion, TextDelta
-from app.models import AskHistoryItem, ErrorBody, Page, Resp, error_response_doc, ok
+from app.models import (
+    AskHistoryItem,
+    AskSuggestion,
+    ErrorBody,
+    Page,
+    Resp,
+    error_response_doc,
+    ok,
+)
 from app.services import ask as ask_service
+from app.services import suggestions
+from app.services.knowledge_bases import require_readable
 
 log = logging.getLogger(__name__)
 
@@ -158,3 +168,18 @@ async def list_history(
     """
     items, total = await ask_service.list_history(db, owner_id, kb_id, before=before, limit=limit)
     return ok(Page(items=items, total=total))
+
+
+@router.get(
+    "/knowledge-bases/{kb_id}/suggestions",
+    responses={404: error_response_doc("知识库不存在，或没有权限")},
+)
+async def list_suggestions(
+    kb_id: str, db: Db, user_id: CurrentUserId
+) -> Resp[list[AskSuggestion]]:
+    """建议问题: 从这个知识库的文档里出, 检索验证过; 各文档轮流, 新的文档在前.
+
+    能读这个知识库就能看.
+    """
+    await require_readable(db, user_id, kb_id)
+    return ok(await suggestions.list_for_kb(db, kb_id))

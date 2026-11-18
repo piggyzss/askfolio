@@ -57,6 +57,12 @@ export const InfoIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M12 11v5M12 7.5v.01" />
   </svg>
 );
+/** 退出登录: 方形门框的左半边 (像 "[") + 从中间出去的箭头; 外轮廓接近方形, 和顶栏其他图标同样的分量 (作者从几轮候选里选的) */
+export const SignOutIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M12 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5M10 12h11M17.5 8.5 21 12l-3.5 3.5" />
+  </svg>
+);
 export const FileIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={1.75}>
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
@@ -135,6 +141,11 @@ export const CheckIcon = ({ className = "size-4" }: IconProps) => (
 export const ChevronLeftIcon = ({ className = "size-3.5" }: IconProps) => (
   <svg className={className} {...base} strokeWidth={2}>
     <path d="M15 18l-6-6 6-6" />
+  </svg>
+);
+export const ChevronDownIcon = ({ className = "size-3.5" }: IconProps) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <path d="M6 9l6 6 6-6" />
   </svg>
 );
 export const ChevronRightIcon = ({ className = "size-3.5" }: IconProps) => (

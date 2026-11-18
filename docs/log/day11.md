@@ -1,8 +1,8 @@
-# Day 11 · 用户表理顺 + 手机号登录（插在 LangGraph 中间的一天）
+# Day 11 · 用户表 + 手机号登录 + 学习链路的后端跑通（interrupt、存档器、追问、真模型）
 
-> 日期：2026-11-17 ｜ 支撑设施 ｜ 原计划 Day 11 的「interrupt + 存档器」顺延到 Day 12
-> 开发内容：数据库驱动从 Motor 换成 PyMongo 自带的异步客户端；新建 `users` / `accounts` 两个集合，旧的 `user_settings` 并进 `users`；手机号验证码登录（阿里云短信认证）
-> 学习重点：异步驱动和事件循环；驱动和 ORM 的区别；「用户」和「登录方式」分开存；验证码登录的防刷
+> 日期：2026-11-17 ｜ 支撑设施 + 新功能 ｜ LangGraph 逐步实现的第 2、3 步（原计划 Day 11、12 的内容都在今天）
+> 开发内容：数据库驱动从 Motor 换成 PyMongo 自带的异步客户端；新建 `users` / `accounts` 两个集合，旧的 `user_settings` 并进 `users`；手机号验证码登录（阿里云短信认证）；学习的图加上 `wait_answer`（`interrupt`）、MongoDB 存档器、追问一次的小循环、三种题型的批改；接上真模型出题和批改；三个接口：开一轮、交答案、读状态
+> 学习重点：异步驱动和事件循环；驱动和 ORM 的区别；「用户」和「登录方式」分开存；验证码登录的防刷；`interrupt` / `Command(resume)` / `thread_id` / checkpointer；条件边做两个循环；让模型输出可校验的 JSON
 
 ---
 
@@ -11,12 +11,11 @@
 ```
 链路 A · 写入   建库 ✅ → 上传 ✅ → 解析 ✅ → 切分 ✅ → 嵌入 ✅ → 存储 ✅
 链路 B · 读取   提问 ✅ → 检索 ✅ → 重排 ✅ → 组装上下文 ✅ → LLM 生成 ✅ → 流式返回 ✅
-横切            学习链路：界面（假数据）✅ → LangGraph 线性图 ✅ → 等作答 + 存档 ❌ → 追问 + 题型 ❌ → 切节 ❌ → 接界面 ❌
+横切            学习链路：界面（假数据）✅ → LangGraph 线性图 ✅ → 【🟡等作答 + 存档 + 追问 + 题型 + 真模型】 → 切节 ❌ → 接界面 ❌
 横切            账号：GitHub / Google 登录 ✅ → 【🟡用户表 + 手机号登录】 → 账号绑定 ❌
 ```
 
-两条 RAG 链路和学习链路今天都没动。为什么插在这里：Day 12 的存档器要用 PyMongo 的异步客户端，顺着它把驱动换了；
-作者又想加手机号登录，而手机号登录要求我们自己存用户，就先把用户这张表理顺。
+两条 RAG 链路今天没动。顺序是：先把驱动从已弃用的 Motor 换掉；作者想加手机号登录，手机号登录要求我们自己存用户，就先把用户这张表理顺；最后回到学习链路，让图真的停下来等作答。
 
 ---
 
@@ -28,9 +27,11 @@
 |---|---|---|
 | 怎么实现异步 | 在后台线程里跑同步的 PyMongo | 原生异步，不借助线程 |
 | 官方态度 | 已弃用 | 推荐 |
-| 谁在用 | 只有 `app/db.py` | `app/db.py`；Day 12 的 LangGraph 存档器也用它 |
+| 谁在用 | 只有 `app/db.py` | 只有 `app/db.py` |
 
-**为什么现在换**：不换的话，存档器上线后同一个数据库会有两个驱动、两个连接池（每个默认最多 100 条连接，线上有连接总数上限）。换了以后存档器和其他代码共用一个客户端。
+**为什么现在换**：Motor 2025-05-14 起被官方弃用，2026-05-14 已经过了「只修 bug」的期限，现在只修严重问题，到 2027-05-14 彻底停止支持（[Motor 文档](https://www.mongodb.com/docs/drivers/motor/)）。官方的迁移指南说 PyMongo 异步客户端就是用来替代 Motor 的（[迁移指南](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/)）。
+
+> **更正**：最初换驱动时还写了一条理由：「LangGraph 的存档器也用 PyMongo 异步客户端，换了以后可以共用一个连接池」。这条**不成立**，见第五部分。
 
 **改动很小**：整个后端只有 `app/db.py` 直接引用驱动，别的文件只认它导出的类型别名 `Database`。唯一的用法差别：`aggregate()` 要先 `await` 才拿到游标（新驱动在调用时就把查询发出去），三处加了 `await`；`close()` 也要 `await`。
 
@@ -80,17 +81,75 @@ Auth.js 没有现成的短信登录，用 **Credentials**（自定义登录方�
 
 ---
 
-## 第五部分 · 上线前要做的
+## 第五部分 · 学习链路：停下来等作答（interrupt）+ 存档器
+
+### 图上多了一个节点
+
+```
+START → prepare_round → make_question → wait_answer → grade → record ─┬─ 下一题 → make_question
+                                     （interrupt 停下等作答）          └─ 做完了 → summarize → END
+```
+
+Day 10 的作答是写死在输入里的。现在一轮跨很多次 HTTP 请求（开一轮、每题交一次答案），中间进程可能重启：
+
+- **`interrupt()`**（在 `wait_answer` 里）：第一次执行时让图停下，把当前状态存进存档器，`ainvoke` 返回。
+- **`Command(resume=答案)`**：下一个请求用同一个 `thread_id`（= 这一轮的 id）接着跑。LangGraph 读回存档，**从 `wait_answer` 的开头重新执行**，这次 `interrupt()` 直接返回答案。所以 `interrupt` 前面不能有副作用（扣额度、调模型），批改也单独放在下一个节点 `grade`。
+- **存档器（checkpointer）**：每走完一个节点存一份完整状态。测试里验证了：恢复时只重跑 `wait_answer`，出题（`prepare_round`）只在开一轮时跑一次。
+
+### 存档器：官方的 `MongoDBSaver`，自己一个同步客户端
+
+查了官方原文才弄清楚：
+
+- `langgraph-checkpoint-mongodb` 以前有异步版 `AsyncMongoDBSaver`（用 PyMongo 异步客户端），**0.3.0 起被 MongoDB 的 Python 团队删掉了**（[PR #268](https://github.com/langchain-ai/langchain-mongodb/pull/268)，[INTPYTHON-725](https://jira.mongodb.org/browse/INTPYTHON-725)）。理由是它没带来真正的并发，和 LangChain 的向量检索一起用时问题很多；改成在同步的 `MongoDBSaver` 上提供异步方法，内部用线程池跑（[INTPYTHON-690](https://jira.mongodb.org/browse/INTPYTHON-690)）。
+- LangGraph 官方文档至今还写着 `from langgraph.checkpoint.mongodb.aio import AsyncMongoDBSaver`，但这行在现在的版本里跑不通（[issue #6506](https://github.com/langchain-ai/langgraph/issues/6506)，维护者说删除是有意的）。
+- MongoDB 的迁移指南对「只能用同步驱动」的情况，建议的也是放进线程池（`run_in_executor`）。
+
+所以：存档器另开一个同步的 `MongoClient`（连接池上限 10），只给它用；`await saver.aput(...)` 这类调用在线程池里跑，不卡事件循环。两个集合：`learn_checkpoints`（每一步的完整状态）、`learn_checkpoint_writes`（节点中途的写入，比如 interrupt 的信息），30 天没动自动过期。
+
+### 接口和 `learn_rounds`
+
+| 接口 | 做什么 |
+|---|---|
+| `POST /knowledge-bases/{kb_id}/learn/rounds` | 开一轮：跑到第一个 `interrupt`，返回第 1 题（不带答案和讲解） |
+| `POST /learn/rounds/{round_id}/answer` | 交答案（带题号）：恢复 → 批改 → 停在下一题，返回批改 + 下一题，做完时返回收获 |
+| `GET /learn/rounds/{round_id}` | 读当前状态，不推进图（刷新页面、Continue） |
+
+存档器只认 `thread_id`，不知道这一轮是谁的，所以另有一张「索引卡」`learn_rounds`：谁的、哪个知识库、用谁的 key、正在等哪一步。
+
+- **权限**：每个请求先查它，不是你的就是 404。
+- **防重复提交**：交答案时带条件地把「正在等的那一步」改成 busy（认领）。连点两下只有一次生效，另一次返回 409 和现在在等的那一步。
+  - 一开始按「交了几道」认领，加追问时发现不对：追问是**同一道题**的第二次回答，题号不变，会被当成重复提交。改成按「步」认领：第 3 题是 `3`，第 3 题的追问是 `3f`。
+
+---
+
+## 第六部分 · 追问、三种题型、接上真模型
+
+（原计划 Day 12 的内容。设计和实现的完整讲解见 [`docs/learn-loop.md`](../learn-loop.md)。）
+
+- **图上多了一个小循环**：`grade` 之后的条件边 `after_grade`：「用自己的话讲」漏了要点、而且还没追问过 → `follow_up` 出一句追问 → 回到 `wait_answer` 等第二次回答（题号不变）；其余 → `record`。每道题最多追问一次，追问后还漏就记成答错。
+- **三种题型三种批改**：快速检查比对选项下标，不调模型；闪卡用户自评（`knew` / `again`）；用自己的话讲由模型对照要点和原文判断 right / missing / wrong。
+- **真实现接进来**：取原文 `ChunkPassages`（切节还没做，先一个父块当一节，从头到尾均匀挑 10 段）；出题、批改、追问 `LLMTutor`。模型只输出 JSON，我们逐项校验，格式不对就报错重试，不猜。出处不让模型编：模型给原文里的一句，我们在原文里找到它再取上下文。
+- **两处用真模型试出来的修正**：批改说「漏了什么」时把答案说出来了（紧接着又追问同一点），改提示词只说是哪方面；模型爱把正确选项放第一个，服务端按题目固定地打乱选项。
+- **额度**：学习单独一份每日免费额度（默认每天 3 轮），开一轮时扣，出题失败退回；一轮里后面的批改、追问用开这一轮时选定的那一方的 key，不再扣。每次调模型都记进 `llm_usage`。
+- **出错能接着来**：批改时模型出错，图停在 `grade`；用户再交一次，把新答案写进状态、从 `grade` 重新跑（`aupdate_state` + `ainvoke(None)`）。
+
+---
+
+## 第七部分 · 上线前要做的
 
 1. 阿里云实名认证，开通「号码认证服务 → 短信认证」；建一个只有短信认证权限的 RAM 子账号，拿 AccessKey。
 2. 控制台「赠送签名配置」「赠送模板配置」里查签名名称和模板编号。
 3. Railway：`ASKFOLIO_SMS_PROVIDER=aliyun` 和四个 `ASKFOLIO_ALIYUN_*`（见 `app/config.py`）。
 4. Vercel：`NEXT_PUBLIC_FEATURE_PHONE=on`。
 5. 部署后看一眼启动日志：`user_settings` 会自动并进 `users`。
+6. **手机号登录线上打开之前加人机验证**（比如 Cloudflare Turnstile）：发验证码有「全平台每天 1000 条」的上限，不加验证的话，有人用很多 IP 轮流发就能把当天的额度刷满，所有人都收不到验证码，还要付这 1000 条短信的钱。
+7. 学习：平台的模型就是问答用的那个，不用另配；每天免费几轮由 `ASKFOLIO_LEARN_FREE_ROUNDS_PER_DAY` 决定（默认 3）。
 
 ---
 
-## 第六部分 · 教训
+## 第八部分 · 教训
 
+- **说「某个库是怎么实现的」之前，先看它的源码或官方原文**：我凭对旧版本的印象说「存档器用 PyMongo 异步客户端，换驱动后能共用连接池」，写进了文档才发现 0.3.0 起就不是这样了。换驱动的决定没错（Motor 本身已弃用），但理由错了一条。
 - **一次只格式化自己的文件**：顺手对整个目录跑了 `ruff check --fix`，好在只改到自己写的文件。`--fix` 不是格式化，但也会改别人的代码，下次只给文件名。
+- **假模型测得出流程，测不出提示词**：测试全绿之后，用真模型跑一轮才发现「漏了什么」会泄露答案、正确选项总在第一个。提示词改动要用真模型看一眼（花几分钱），以后做成学习链路的评测。
 - **Next.js 页面上自带一个 `role="alert"`**（路由切换时给读屏软件播报用的），e2e 里找报错要限定在 `main` 里。

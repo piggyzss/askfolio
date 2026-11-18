@@ -3,7 +3,7 @@
     原始字节 ──parse──▶ 规范文本 (存进 document_texts)
             ──split──▶ 父块[] / 子块[] ──存储──▶ parent_chunks / child_chunks
                                                     ──embed──▶ 子块的向量 (child_chunks.embedding)
-                                                                    + 文档 ready (附统计)
+            ──sections──▶ 5-12 节 (document_sections, 学习按节出题)     + 文档 ready (附统计)
 
 每一步具体怎么做在 app/rag/ (纯函数), app/llm/embeddings.py 和 repositories/chunks.py 里,
 这里只负责按顺序串起来.
@@ -23,21 +23,25 @@ handler 必须**幂等**: 同样的输入跑两遍, 结果和跑一遍一样.
 (带围栏的 mark_succeeded) 之后再写 ready. 否则一个租约已经过期的 worker 也能把文档改成 ready.
 """
 
-import asyncio
+from datetime import UTC, datetime
 
 from app.config import get_settings
 from app.db import Database
 from app.errors import PermanentJobError, UnreadableContentError
-from app.llm import embeddings
-from app.models import IndexStats
+from app.learn.sectioning import split_document
+from app.llm import Completion, embeddings, get_llm
+from app.models import Document, IndexStats
 from app.rag.headers import headings, path_at, with_header
-from app.rag.parser import parse
+from app.rag.parser import parse_in_thread
 from app.rag.splitter import split
 from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
-from app.repositories import jobs as job_repo
+from app.repositories import llm_usage as usage_repo
+from app.repositories import sections as section_repo
+from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
-from app.repositories.jobs import EMBED_JOB, Job
+from app.repositories.jobs import Job
+from app.services import suggestions
 
 
 async def index_document(db: Database, job: Job) -> IndexStats:
@@ -49,10 +53,13 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     if data is None:
         raise PermanentJobError("Original file is missing")
 
-    # 解析失败 (编码不对, 文件损坏, 扫描版 PDF) 重试也不会好: 转成永久错误, 不浪费重试次数.
+    # 解析失败 (编码不对, 文件损坏, 扫描版 PDF, 解析超时) 重试也不会好:
+    # 转成永久错误, 不浪费重试次数.
     # 解析 PDF / DOCX 是吃 CPU 的同步代码: 放到线程里, 别卡住事件循环 (API 请求和 worker 共用它)
     try:
-        parsed = await asyncio.to_thread(parse, data, document.content_type)
+        parsed = await parse_in_thread(
+            data, document.content_type, timeout=get_settings().parse_timeout_seconds
+        )
     except UnreadableContentError as e:
         raise PermanentJobError(e.message) from e
     text = parsed.text
@@ -86,6 +93,10 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         vectors = await embedder.embed(texts, patient=True)
         await chunk_repo.set_embeddings(db, document.id, vectors)
 
+    # 切节 (学习按节出题). 有标题的不调模型; 没标题的用平台的模型分, 模型用不了就均匀分 -
+    # 切节本身不会让索引失败
+    await index_sections(db, document, text)
+
     # 写完再确认一次文档还在: 用户可能在我们切块, 算向量的这段时间里删掉了它.
     # 删除是 "先标记文档已删除, 再删块" (services/documents.delete_document), 所以:
     #   我们的块写在删块之前 → 被删除那一步删掉
@@ -94,6 +105,8 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     if await doc_repo.get(db, job.doc_id) is None:
         await chunk_repo.delete_by_docs(db, [job.doc_id])
         await text_repo.delete_by_docs(db, [job.doc_id])
+        await section_repo.delete_by_docs(db, [job.doc_id])
+        await suggestion_repo.delete_by_docs(db, [job.doc_id])
         raise PermanentJobError("Document was deleted")
 
     return IndexStats(
@@ -103,24 +116,43 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     )
 
 
-async def backfill_embeddings(db: Database) -> int:
-    """给检索上线 (Day 6) 之前就处理好的文档补上向量. 返回排了几个任务.
+async def index_sections(db: Database, document: Document, text: str) -> None:
+    """给一份文档切节, 出建议问题, 都存下来. 索引时和补算脚本 (scripts/backfill_sections.py) 都调它.
 
-    这是一次性的数据迁移, 由 scripts/backfill_embeddings.py 手动运行, 不放在每次启动里:
-    它要扫一遍所有子块, 放在启动路径上会拖慢每一次部署.
-
-    哪些要补: 子块还没有向量, 文档还在而且是 ready 的.
-    每个文档入队一次 (幂等入队, 跑多少次都一样); 上次补失败了的 (比如被限流) 重新排队.
-    真正的计算由后台 worker 慢慢做; 补的过程中文档保持 ready (见 worker.BACKGROUND_KINDS).
-    没配 embedding 的 key 时什么都不做.
+    没有标题的文档切节要调一次平台的模型; 建议问题每份文档调一次 (都只看骨架, 很便宜),
+    用量记在文档主人名下. 建议问题要用检索验证, 所以放在嵌入之后.
     """
-    if embeddings.get_embedder() is None:
-        return 0
-    queued = 0
-    for doc_id in await chunk_repo.docs_missing_embeddings(db):
-        document = await doc_repo.get(db, doc_id)
-        if document is not None and document.status == "ready":
-            await job_repo.enqueue(db, EMBED_JOB, doc_id, document.owner_id)
-            await job_repo.requeue_failed(db, EMBED_JOB, doc_id)
-            queued += 1
-    return queued
+
+    async def record(c: Completion) -> None:
+        s = get_settings()
+        await usage_repo.record(
+            db,
+            user_id=document.owner_id,
+            kb_id=document.kb_id,
+            source="platform",
+            provider=s.platform_provider,
+            model=c.model,
+            input_tokens=c.input_tokens,
+            output_tokens=c.output_tokens,
+            now=datetime.now(UTC),
+        )
+
+    title = next((h.title for h in headings(text) if h.level == 1), document.filename)
+    gateway = get_llm()
+    spans, method = await split_document(text, title, gateway, record)
+    await section_repo.replace_for_document(db, document, spans, method)
+
+    # 建议问题 (Ask 里没提问时显示): 用切好的节做骨架让模型出题, 再用检索验证. 失败也不影响文档
+    questions = await suggestions.generate(
+        db,
+        doc_id=document.id,
+        kb_id=document.kb_id,
+        owner_id=document.owner_id,
+        text=text,
+        spans=spans,
+        gateway=gateway,
+        on_usage=record,
+    )
+    await suggestion_repo.replace_for_document(
+        db, document.id, document.kb_id, questions, datetime.now(UTC)
+    )

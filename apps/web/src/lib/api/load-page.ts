@@ -10,7 +10,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { routes } from "@/lib/routes";
-import { ErrorCode, isApiError } from "./errors";
+import { ErrorCode, isApiError } from "@askfolio/core/api";
 
 export async function loadPage<T>(load: Promise<T>, currentPath: string): Promise<T> {
   try {

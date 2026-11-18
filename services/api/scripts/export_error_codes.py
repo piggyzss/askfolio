@@ -1,4 +1,4 @@
-"""把后端的 ErrorCode 导出成前端的 TypeScript 常量 (apps/web/src/lib/api/error-codes.ts).
+"""把后端的 ErrorCode 导出成前端的 TypeScript 常量 (packages/core/src/api/error-codes.ts).
 
 运行: 前端的 `pnpm gen:api` 会调用这里, 一般不用手动跑.
 

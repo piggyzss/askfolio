@@ -9,6 +9,11 @@
 
 额度按 "用户 + UTC 日期" 计, 不按会话: 按会话的话, 开一个新会话就绕过去了.
 
+学习 (acquire_for_learning) 是同样的四条规则, 只是额度单独算,
+按 "轮" 扣 (learn_free_rounds_per_day):
+一轮要调好几次模型, 和提问共用的话学一轮就把提问用光了. 一轮里后面的调用 (批改, 追问) 不再扣,
+用开这一轮时选定的那把 key 接着用 (lease_for_round).
+
 什么时候退回扣掉的次数: 只有在拿到第一块内容之前失败时 (services/ask.py 的 start_answer).
 回答已经开始输出, 中途才失败的不退: 用户已经拿到了一部分回答, 服务商也已经按 token 计费了.
 """
@@ -23,6 +28,7 @@ from app.crypto import decrypt
 from app.db import Database
 from app.errors import (
     FreeTurnsExhaustedError,
+    LearnRoundsExhaustedError,
     LLMNotConfiguredError,
     LLMRequestError,
     UserLLMRejectedError,
@@ -113,7 +119,15 @@ async def acquire(
         return _user_lease(factory, own)
 
     if platform is not None:
-        charged = await _charge_free_turn(db, user_id, now)
+        s = get_settings()
+        charged = await _charge(
+            db,
+            quota_key(user_id, now),
+            s.free_turns_per_day,
+            platform_key(now),
+            s.platform_daily_turn_cap,
+            now,
+        )
         if charged:
             s = get_settings()
             return Lease(platform, "platform", s.platform_provider, s.llm_model, charged)
@@ -134,20 +148,74 @@ async def refund(db: Database, lease: Lease) -> None:
         await quota_repo.refund(db, key)
 
 
-async def _charge_free_turn(db: Database, user_id: str, now: datetime) -> tuple[str, ...]:
+async def acquire_for_learning(
+    db: Database,
+    platform: LLMGateway | None,
+    factory: GatewayFactory,
+    user_id: str,
+    stored: UserSettings,
+    now: datetime,
+) -> Lease:
+    """开一轮学习时选 key: 规则和 acquire 一样, 扣的是学习的额度 (一轮一次)."""
+    own, prefer_own = own_key(stored)
+    if own and prefer_own:
+        return _user_lease(factory, own)
+
+    s = get_settings()
+    if platform is not None:
+        day = now.date().isoformat()
+        charged = await _charge(
+            db,
+            f"learn:{user_id}:{day}",
+            s.learn_free_rounds_per_day,
+            f"learn:*:{day}",
+            s.platform_daily_learn_round_cap,
+            now,
+        )
+        if charged:
+            return Lease(platform, "platform", s.platform_provider, s.llm_model, charged)
+
+    if own:
+        return _user_lease(factory, own)
+    if platform is None:
+        raise LLMNotConfiguredError("learning is not configured on this server: no LLM API key")
+    raise LearnRoundsExhaustedError(
+        f"free learning rounds used up for today ({s.learn_free_rounds_per_day} per day)",
+        details={"limit": s.learn_free_rounds_per_day, "resets_at": next_reset(now).isoformat()},
+    )
+
+
+def lease_for_round(
+    source: Source, platform: LLMGateway | None, factory: GatewayFactory, stored: UserSettings
+) -> Lease:
+    """一轮里后面的调用 (批改, 追问): 用开这一轮时选定的那一方的 key, 不再扣额度.
+
+    这一轮开始后用户删了自己的 key / 平台撤了 key: 说清楚, 而不是悄悄换成另一方 (可能扣对方的钱).
+    """
+    if source == "platform":
+        if platform is None:
+            raise LLMNotConfiguredError("learning is not configured on this server: no LLM API key")
+        s = get_settings()
+        return Lease(platform, "platform", s.platform_provider, s.llm_model)
+    own, _ = own_key(stored)
+    if own is None:
+        raise LLMNotConfiguredError("the API key this round started with has been removed")
+    return _user_lease(factory, own)
+
+
+async def _charge(
+    db: Database, mine: str, limit: int, everyone: str, cap: int | None, now: datetime
+) -> tuple[str, ...]:
     """先扣用户自己的, 再扣全平台的; 全平台满了就把用户那次退回去.
 
-    返回扣过的计数器 key (空 = 没扣成).
+    返回扣过的计数器 key (空 = 没扣成). 提问和学习各用各的 key 和上限.
     """
-    s = get_settings()
     expires = next_reset(now) + timedelta(days=1)
-    mine = quota_key(user_id, now)
-    if not await quota_repo.try_consume(db, mine, s.free_turns_per_day, expires):
+    if not await quota_repo.try_consume(db, mine, limit, expires):
         return ()
-    if s.platform_daily_turn_cap is None:
+    if cap is None:
         return (mine,)
-    everyone = platform_key(now)
-    if not await quota_repo.try_consume(db, everyone, s.platform_daily_turn_cap, expires):
+    if not await quota_repo.try_consume(db, everyone, cap, expires):
         await quota_repo.refund(db, mine)
         return ()
     return (mine, everyone)

@@ -11,11 +11,14 @@ import { Tooltip } from "./tooltip";
 //   danger      悬停变红 (删除)
 //   brand       品牌色实心, 不能点时退成浅灰 (提问框的发送键)
 //   brand-soft  淡紫底 + 品牌色图标, 比实心轻 (生成中的停止键: 不抢正在出字的回答)
+//   inverse     紫色顶栏上的图标 (桌面 App)
 const TONES = {
   default: "text-graphite hover:bg-ink/5 hover:text-ink",
   danger: "text-graphite hover:bg-danger/8 hover:text-danger",
   brand: "bg-brand text-on-fill hover:bg-brand/85 disabled:bg-line disabled:text-graphite/60",
   "brand-soft": "bg-brand/12 text-brand hover:bg-brand/20",
+  // 放在紫色顶栏上 (桌面 App): 浅色图标, 悬停浮一层浅色
+  inverse: "text-on-titlebar/80 hover:bg-on-titlebar/15 hover:text-on-titlebar",
 };
 
 type Tone = keyof typeof TONES;

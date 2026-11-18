@@ -6,7 +6,7 @@
  */
 
 import type { Visibility } from "@/lib/api/client";
-import type { Dictionary } from "@/locales";
+import type { Dictionary } from "@askfolio/core/locales";
 
 export type KnowledgeBaseFormState = {
   ok?: boolean;

@@ -27,11 +27,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as database
 from app.config import get_settings
-from app.deps import require_internal_key
+from app.deps import authenticate, require_internal_key
 from app.errors import DomainError, ErrorCode
+from app.learn import checkpoint
 from app.models import ErrorResponse, error_response_doc
 from app.repositories import ensure_all_indexes, users
-from app.routers import ask, auth, documents, knowledge_bases, settings
+from app.routers import ask, auth, documents, knowledge_bases, learn, sessions, settings
 from app.services import worker
 
 
@@ -54,7 +55,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await ensure_all_indexes(db)
     # 用户设置并进 users 集合 (接手机号登录时): 旧集合还在就搬过来, 搬完删掉; 之后每次启动什么都不做
     await users.migrate_user_settings(db)
-    # 检索上线 (Day 6) 之前的旧文档补向量是一次性迁移, 不在这里做: scripts/backfill_embeddings.py
+    # 学习链路的存档器: 另一个 (同步) 客户端, 见 app/learn/checkpoint.py
+    await checkpoint.connect(settings.mongo_url, settings.db_name)
 
     # asyncio: Python 版的事件循环
     # 为什么需要worker? - 上传一个文档, 接口会立刻返回 pending, 不会等它处理完
@@ -93,6 +95,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         worker_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await worker_task
+    await checkpoint.disconnect()
     await database.disconnect()
 
 # Sentry 必须在创建 app 之前初始化, 它要在 FastAPI/Starlette 上挂钩子来捕获未处理异常.
@@ -151,25 +154,37 @@ app.add_middleware(
 
 # 挂载路由
 # 把各组路由规则挂到应用上, 规则才真正生效.
-# 所有业务路由先挂到同一个 internal 上, 再把它挂到应用上:
-# dependencies=: internal 下的每个接口都先过一遍服务间密钥检查, 新加的 router 挂到这里就自动受保护,
-# 不会因为漏写一处而裸奔. /health 不在其中 - 平台的健康检查不会带密钥.
-internal = APIRouter(dependencies=[Depends(require_internal_key)])
+# 路由按 "谁能调" 分成三组, 每组先挂到一个 APIRouter 上, 再把它挂到应用上.
+# dependencies=: 组里的每个接口都先过一遍这一组的检查, 新加的 router 挂进组里就自动受保护,
+# 不会因为漏写一处而裸奔. /health 不在任何一组 - 平台的健康检查不会带密钥.
+# (Day 15 之前只有 internal 一组: 所有接口都只给 Next.js.)
+#   user_api  业务接口. Next.js (服务间密钥 + X-User-Id) 或手机 App (访问令牌) 都能调,
+#             见 deps.authenticate
+#   internal  只给 Next.js: 网页登录那一刻的 /auth/* (它们相信调用方说的 "这个账号登录了")
+#   public    手机 App 的登录接口 /session/*: 不要密钥 (App 里放不了密钥), 每一种登录由后端自己核实
+user_api = APIRouter(dependencies=[Depends(authenticate)])
 for router in (
     knowledge_bases.router,
     documents.kb_documents,
     documents.documents,
     ask.router,
     settings.router,
-    auth.router,
+    learn.router,
+    sessions.me,
 ):
-    internal.include_router(router)
+    user_api.include_router(router)
+app.include_router(user_api)
+
+internal = APIRouter(dependencies=[Depends(require_internal_key)])
+internal.include_router(auth.router)
 app.include_router(internal)
+
+app.include_router(sessions.router)
 
 # 所有错误都在这里变成同一种响应体 {code, message, data: null, retryable, details}
 # (外壳见 models.py).
 # 四个入口: 我们自己的领域异常, 框架的 HTTPException (路由不存在等), 请求校验失败, 未捕获的异常.
-# 前端只需要认一种格式 (apps/web/src/lib/api/errors.ts).
+# 前端只需要认一种格式 (packages/core/src/api/errors.ts, 网页和手机 App 共用).
 
 
 def _error_response(

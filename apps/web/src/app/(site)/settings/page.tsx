@@ -22,6 +22,7 @@ import { Usage } from "@/features/settings/components/usage";
 import { getLlmSettings, getUsage } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { getT } from "@/lib/i18n-server";
+import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 
 // 三个标签, 当前哪个记在地址里 (?tab=). 不带 tab (包括 "Open Settings" 这类链接) = 第一个: key 在那里.
@@ -32,7 +33,7 @@ type Tab = (typeof TABS)[number];
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: requested } = await searchParams;
   const tab: Tab = TABS.find((id) => id === requested) ?? "model";
-  const t = (await getT()).settings;
+  const [t, desktop] = await Promise.all([getT().then((d) => d.settings), desktopPlatform()]);
   // 用量只有第一个标签用到, 其他标签不白请求; 两个请求互不依赖, 并发
   const [settings, usage] = await Promise.all([
     loadPage(getLlmSettings(), routes.settings),
@@ -41,8 +42,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <BackLink href={routes.home}>{t.back}</BackLink>
-      <section className="mt-5 animate-rise">
+      {/* 桌面 App 里知识库在左侧栏, 不要 "‹ 返回" */}
+      {!desktop && <BackLink href={routes.home}>{t.back}</BackLink>}
+      <section className={`${desktop ? "" : "mt-5"} animate-rise`}>
         <PageHeader title={t.title} description={t.description} />
       </section>
 

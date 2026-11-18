@@ -238,6 +238,33 @@ async def get_parents(db: Database, keys: Iterable[ParentKey]) -> dict[ParentKey
     }
 
 
+async def list_parents(
+    db: Database,
+    kb_id: str,
+    *,
+    doc_id: str | None = None,
+    seq: int | None = None,
+    exclude_docs: Iterable[str] = (),
+    limit: int = 500,
+) -> list[MongoDoc]:
+    """一个知识库的父块 (学习出题时, 还没切节的文档退回用它), 按文档, 序号排.
+
+    可以只要某份文档, 或某一个父块; exclude_docs 里的文档不要 (它们已经有节了, 先排除再 limit,
+    否则排在前面的大文档会占满 limit, 后面的文档一块都取不到).
+    返回 doc_id, seq, text. 调用方要再用 documents.filenames 过滤掉已经删除的文档.
+    """
+    query: MongoDoc = {"kb_id": kb_id}
+    excluded = list(exclude_docs)
+    if excluded:
+        query["doc_id"] = {"$nin": excluded}
+    if doc_id is not None:
+        query["doc_id"] = doc_id
+    if seq is not None:
+        query["seq"] = seq
+    cursor = db[PARENTS].find(query, {"_id": 0, "doc_id": 1, "seq": 1, "text": 1})
+    return await cursor.sort([("doc_id", 1), ("seq", 1)]).limit(limit).to_list(None)
+
+
 async def list_spans(db: Database, doc_id: str) -> list[ParentChunkSpan]:
     """一篇文档的全部块, 父块按顺序排, 子块挂在各自的父块下. 只取位置, 不取文字 (查看页用)."""
     projection = {"_id": 0, "seq": 1, "char_start": 1, "char_end": 1, "tokens": 1}
@@ -250,12 +277,6 @@ async def list_spans(db: Database, doc_id: str) -> list[ParentChunkSpan]:
         ParentChunkSpan(**p, children=children.get(p["seq"], []))
         async for p in db[PARENTS].find({"doc_id": doc_id}, projection).sort("seq", 1)
     ]
-
-
-async def docs_missing_embeddings(db: Database) -> list[str]:
-    """还有子块没有向量的文档 (只给一次性的补算脚本用: 没有索引, 会扫整个集合)."""
-    doc_ids: list[str] = await db[CHILDREN].distinct("doc_id", {"embedding": {"$exists": False}})
-    return doc_ids
 
 
 async def delete_by_docs(db: Database, doc_ids: list[str]) -> None:

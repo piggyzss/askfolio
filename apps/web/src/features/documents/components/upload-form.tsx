@@ -151,7 +151,7 @@ export function UploadForm({
         <ButtonTrigger panelDrop={id !== undefined} />
       )}
       {/* 结果用弹出提示显示, 不在页面上占位置 */}
-      <Toast id={state.at} message={state.error ?? state.notice} tone={state.error ? "danger" : "info"} />
+      <Toast id={state.at} message={state.error ?? state.notice} tone={state.error ? "error" : "info"} />
     </form>
   );
 }

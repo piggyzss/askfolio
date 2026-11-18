@@ -8,11 +8,13 @@
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../apps/web/src/lib/api/openapi.json && uv run python -m scripts.export_error_codes > ../../apps/web/src/lib/api/error-codes.ts && cd ../../apps/web && openapi-typescript src/lib/api/openapi.json -o src/lib/api/api-types.ts",
+    "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../packages/core/src/api/openapi.json && uv run python -m scripts.export_error_codes > ../../packages/core/src/api/error-codes.ts && cd ../../apps/web && openapi-typescript ../../packages/core/src/api/openapi.json -o ../../packages/core/src/api/api-types.ts",
     "test:e2e": "playwright test",
     "test": "vitest run"
   },
   "dependencies": {
+    "@askfolio/core": "workspace:*",
+    "@askfolio/tokens": "workspace:*",
     "@chinese-fonts/jhlst": "3.0.0",
     "docx-preview": "0.4.1",
     "misans": "5.0.0",

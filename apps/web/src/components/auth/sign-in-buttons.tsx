@@ -2,34 +2,74 @@
 
 /**
  * GitHub / Google 两个登录按钮 (放在 SignInOptions 里, 手机号登录的下面).
+ * 上次在这台浏览器上用的那种标 "上次使用" (last-sign-in.ts): 不同的登录方式是不同的账号, 选错了会进到空账号里.
  * 客户端组件只是为了用 useT() 取按钮文案; 服务端组件里照样能直接渲染.
  * 按钮仍是 form + Server Action: JS 加载前 (服务端渲染出的 HTML) 就能提交.
+ * 在桌面 App 的窗口里 (lib/desktop.ts): 不提交表单, 请桌面 App 打开系统浏览器去登录
+ * (Google 不允许在 App 内嵌的网页里登录), 这里显示一句 "在浏览器里完成登录".
  */
 
+import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { signInAction } from "@/lib/auth/actions";
+import { desktopBridge } from "@/lib/desktop";
+import { rememberSignIn, type SignInMethod } from "./last-sign-in";
 
-export function SignInButtons({ redirectTo }: { redirectTo: string }) {
+export function SignInButtons({
+  redirectTo,
+  lastUsed = null,
+}: {
+  redirectTo: string;
+  /** 上次在这台浏览器上用的登录方式: 给它标 "上次使用" */
+  lastUsed?: SignInMethod | null;
+}) {
   const t = useT().auth;
+  // 桌面 App 里: 已经打开了系统浏览器, 等用户在那边登录完
+  const [inBrowser, setInBrowser] = useState(false);
+
+  const submit = (provider: "github" | "google") => (event: React.FormEvent) => {
+    rememberSignIn(provider);
+    const desktop = desktopBridge();
+    if (!desktop) return; // 普通浏览器: 照常提交表单
+    event.preventDefault();
+    setInBrowser(true);
+    void desktop.signIn(provider, redirectTo);
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      <form action={signInAction.bind(null, "github", redirectTo)}>
-        <ProviderButton label={t.continueWithGithub} icon={<GitHubMark />} />
+      <form action={signInAction.bind(null, "github", redirectTo)} onSubmit={submit("github")}>
+        <ProviderButton label={t.continueWithGithub} icon={<GitHubMark />} last={lastUsed === "github"} />
       </form>
-      <form action={signInAction.bind(null, "google", redirectTo)}>
-        <ProviderButton label={t.continueWithGoogle} icon={<GoogleMark />} />
+      <form action={signInAction.bind(null, "google", redirectTo)} onSubmit={submit("google")}>
+        <ProviderButton label={t.continueWithGoogle} icon={<GoogleMark />} last={lastUsed === "google"} />
       </form>
+      {inBrowser && (
+        <p className="text-center text-sm text-graphite" role="status">
+          {t.finishInBrowser}
+        </p>
+      )}
     </div>
   );
 }
 
-function ProviderButton({ label, icon }: { label: string; icon: React.ReactNode }) {
+/** 上次用的那种: 边框淡淡的品牌紫, 按钮右侧一个 "上次使用" 小标签 (淡紫底), 看得到又不抢主按钮 */
+function ProviderButton({ label, icon, last }: { label: string; icon: React.ReactNode; last: boolean }) {
   return (
-    <Button type="submit" variant="secondary" size="lg" className="w-full">
+    <Button type="submit" variant="secondary" size="lg" className={`relative w-full ${last ? "border-brand/40" : ""}`}>
       {icon}
       {label}
+      {last && <LastUsedTag className="absolute right-3" />}
     </Button>
+  );
+}
+
+/** "上次使用" 小标签: 第三方按钮里, 和手机号表单上方共用 */
+export function LastUsedTag({ className = "" }: { className?: string }) {
+  const t = useT().auth;
+  return (
+    <span className={`rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand ${className}`}>{t.lastUsed}</span>
   );
 }
 

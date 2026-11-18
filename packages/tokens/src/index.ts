@@ -1,0 +1,137 @@
+/**
+ * 设计变量 (三端共用): 颜色 (浅色 / 深色), 圆角, 字体.
+ *
+ * 网页的颜色写在 apps/web/src/app/globals.css (Tailwind 的 @theme 和 .dark), 这里是同一组值给手机 App 用
+ * (React Native 没有 CSS 变量). 两边必须一样: apps/web 的 src/app/tokens.test.ts 逐个比对,
+ * 改了 globals.css 的颜色没改这里 (或反过来), 单元测试就失败.
+ * 名字和 CSS 一一对应: --color-line-strong ↔ lineStrong.
+ * 每个颜色是做什么用的, 见 globals.css 里的注释和 .claude/skills/askfolio-ui-style/SKILL.md.
+ */
+
+const light = {
+  canvas: "#f5f4f1",
+  surface: "#ffffff",
+  ink: "#16151a",
+  graphite: "#6e6c75",
+  line: "#e9e7e2",
+  lineStrong: "#dad7d0",
+  bubble: "#f5f4f1",
+  brand: "#6a5ad6",
+  primary: "#16151a",
+  onFill: "#ffffff",
+  titlebar: "#6a5ad6",
+  onTitlebar: "#ffffff",
+  flashcard: "#8a7be3",
+  ok: "#1e8e5a",
+  warn: "#b7791f",
+  noticeError: "#e5484d",
+  noticeSuccess: "#2fa36b",
+  noticeInfo: "#3b82f6",
+  noticeWarning: "#facc15",
+  stateLearning: "#2f6fb3",
+  stateReview: "#c4501b",
+  stateStar: "#b37800",
+  stateStarWash: "#fff4c2",
+  stateStarLine: "#f5c842",
+  danger: "#d93d44",
+  butter: "#fbe08a",
+  lilac: "#cdbdf9",
+  peach: "#fbc4b0",
+  sky: "#bbd8f8",
+  artLilac: "#ab9ff2",
+  artLilacDeep: "#8a7be3",
+  artButter: "#ffd966",
+  artPeach: "#ffb39a",
+  artCoral: "#ff8466",
+  artMint: "#86dcae",
+  artSky: "#94c3f5",
+  artInk: "#1d1b26",
+  artPaper: "#ffffff",
+  artRule: "#e6e2ee",
+  page: "#ffffff",
+  pageInk: "#16151a",
+  pageLine: "#e9e7e2",
+  pageLink: "#6a5ad6",
+  viewerBackdrop: "#2a2930",
+  viewerText: "#b9b6c4",
+  markLilac: "#7b68e0",
+  markButter: "#e0a422",
+  markSky: "#4a90e2",
+  codeKeyword: "#6a5ad6",
+  codeString: "#1f7a4f",
+  codeFunction: "#b4541c",
+  codeNumber: "#a76a12",
+  codeType: "#2f6db0",
+  codeComment: "#8f8c99",
+  codePunctuation: "#6e6c75",
+} as const;
+
+export type ColorName = keyof typeof light;
+export type Palette = Record<ColorName, string>;
+
+/** 深色模式: 只改了一部分, 没改的和浅色一样 */
+const dark: Palette = {
+  canvas: "#131218",
+  surface: "#1c1b22",
+  ink: "#f3f2f7",
+  graphite: "#9c99a8",
+  line: "#2a2931",
+  lineStrong: "#393742",
+  bubble: "#26252d",
+  brand: "#b3a7f7",
+  primary: "#ab9ff2",
+  onFill: "#15131c",
+  titlebar: "#3a2f78",
+  onTitlebar: "#f3f2f7",
+  flashcard: "#a597f0",
+  ok: "#4fc48e",
+  warn: "#e7b65a",
+  noticeError: "#f2777b",
+  noticeSuccess: "#4cc38a",
+  noticeInfo: "#6ea8fe",
+  noticeWarning: "#fde047",
+  stateLearning: "#8cc0f5",
+  stateReview: "#f59a6b",
+  stateStar: "#f0c75e",
+  stateStarWash: "#3a3115",
+  stateStarLine: "#8f7224",
+  danger: "#f0767c",
+  butter: "#6b5a24",
+  lilac: "#4a3d96",
+  peach: "#6e3a3f",
+  sky: "#24476f",
+  artLilac: "#ab9ff2",
+  artLilacDeep: "#8a7be3",
+  artButter: "#ffd966",
+  artPeach: "#ffb39a",
+  artCoral: "#ff8466",
+  artMint: "#86dcae",
+  artSky: "#94c3f5",
+  artInk: "#1d1b26",
+  artPaper: "#2c2a36",
+  artRule: "#423f50",
+  page: "#ffffff",
+  pageInk: "#16151a",
+  pageLine: "#e9e7e2",
+  pageLink: "#6a5ad6",
+  viewerBackdrop: "#2a2930",
+  viewerText: "#b9b6c4",
+  markLilac: "#ab9ff2",
+  markButter: "#ffd966",
+  markSky: "#94c3f5",
+  codeKeyword: "#b3a7f7",
+  codeString: "#79d4a3",
+  codeFunction: "#f2a774",
+  codeNumber: "#e7b65a",
+  codeType: "#82b6f2",
+  codeComment: "#7a778a",
+  codePunctuation: "#9c99a8",
+};
+
+export const colors: { light: Palette; dark: Palette } = { light, dark };
+
+/** 圆角 (px): 按钮一律胶囊, 卡片和对话 16, 浮层 (弹窗, 抽屉) 24 */
+export const radius = { pill: 9999, card: 16, overlay: 24, row: 12 } as const;
+
+/** 字体: 拉丁字母 Figtree, 中文 MiSans, 代码 Source Code Pro (手机 App 用 expo-font 加载同一套) */
+export const fonts = { sans: "Figtree", sansZh: "MiSans", mono: "SourceCodePro" } as const;

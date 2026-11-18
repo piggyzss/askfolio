@@ -10,7 +10,7 @@ import { AskArt, IndexArt, LearnArt, UploadArt } from "@/components/illustration
 import { SectionHeader } from "@/components/ui/section-header";
 import { getT } from "@/lib/i18n-server";
 
-// 每一步的插画; 标题和说明在 src/locales (home.howItWorks.steps), 顺序一一对应
+// 每一步的插画; 标题和说明在 packages/core/src/locales (home.howItWorks.steps), 顺序一一对应
 const ARTS = [UploadArt, IndexArt, AskArt, LearnArt];
 
 export async function HowItWorks({ className = "" }: { className?: string }) {

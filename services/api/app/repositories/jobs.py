@@ -24,7 +24,7 @@ worker 跑到一半挂了怎么办? 失败了重试几次, 隔多久? 重复提�
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Literal, get_args
 
 from bson import ObjectId
 from pymongo import ReturnDocument
@@ -37,10 +37,11 @@ COLLECTION = "jobs"
 
 # 任务类型. 一个文档每种类型最多一张任务单 (唯一索引 (kind, doc_id))
 #   index_document  上传后的索引: 解析 → 切分 → 存块 → 算向量 (services/indexing.py)
-#   embed_document  给检索上线 (Day 6) 前的旧文档补向量: 同一个处理函数, 但不改文档状态 (见 worker)
-JobKind = Literal["index_document", "embed_document"]
+JobKind = Literal["index_document"]
 INDEX_JOB: JobKind = "index_document"
-EMBED_JOB: JobKind = "embed_document"
+# claim 只领这些类型: 库里如果还留着已经下线的类型 (比如以前补向量用的 embed_document), 不会被领走.
+# 否则 worker 找不到它的处理函数, 会走放弃的分支, 把一份好好的文档标成 failed
+KNOWN_KINDS: list[str] = list(get_args(JobKind))
 
 
 @dataclass(frozen=True)
@@ -109,13 +110,20 @@ async def enqueue(
         # 唯一索引会挡住第二个, 而第二个请求的目的 (让这个文档有一张任务单) 其实已经达成了, 所以直接忽略这个错误
         pass
 
+
 # 机制二: 原子领取 (claim)
+# claim - 「认领」。在本项目里，它指 worker 从任务队列里领走一个任务，并标明这个任务现在归我
+# 它一步做完三件事：
+# 1. 找一个可以领的任务，满足下面任意一条：
+#    - 状态是 queued（排队中），而且已经到了可以执行的时间（run_after 不晚于现在。重试的任务要等退避时间过去才能领）；
+#    - 状态是 running，但租约已经过期（之前领走它的 worker 可能崩了）。
+# 2. 标成「我在做」：状态改为 running，写上自己的 worker_id，写租约到期时间（现在 + 60 秒），attempts 加 1。
+# 3. 把这条任务交给 worker：返回更新后的任务；没找到就返回 None。
 async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -> Job | None:
     """原子地领一个任务.
 
-    错误写法: 先 find 一个 queued 的, 再 update 成 running. 两步之间另一个 worker
-    也能 find 到同一个 - 经典的 check-then-act 竞态.
-    find_one_and_update 在数据库里一步完成, 同一时刻只有一个 worker 的更新能命中这条记录.
+    find_one_and_update 把 "找到" 和 "改成 running" 一步做完, 两个 worker 不会领到同一个.
+    (拆成先 find 再 update, 两步之间别人也能 find 到它: check-then-act 竞态)
 
     租约 (lease): 领走时写一个 lease_until. worker 正常结束会清掉它;
     worker 崩了它就会过期, 第二个 $or 分支就能把这个任务重新领走.
@@ -131,6 +139,7 @@ async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -
             # 文档被删除后, 它的任务也被软删除: 不再领取.
             # 用 $ne True 而不是 deleted: False - 加软删除之前的老任务没有这个字段, 也要能被领
             "deleted": {"$ne": True},
+            "kind": {"$in": KNOWN_KINDS},
         },
         {
             "$set": {
@@ -198,7 +207,7 @@ async def requeue_failed(db: Database, kind: JobKind, doc_id: str) -> bool:
 
     条件里写死 status=failed - 对一个 queued / running 的任务点重试是空操作,
     不会出现 "用户狂点重试, 一个任务被并发执行三次".
-    要带上 kind: 一个文档可能同时有索引和补向量两张单, 只重排指定的那张.
+    带上 kind: 一个文档每种类型各有一张单, 只重排指定类型的那张.
     """
     now = datetime.now(UTC)
     result = await db[COLLECTION].update_one(

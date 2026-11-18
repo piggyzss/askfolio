@@ -1,12 +1,16 @@
 "use client";
 
-/** 快速检查 (选择题): 选一个 → Check answer → 对 / 不对 + 讲解 + 原文 → 下一题. 判卷不调模型 (答案随题生成) */
+/**
+ * 快速检查 (选择题): 选一个 → Check answer → 交给后端判 → 对 / 不对 + 讲解 + 原文 → 下一题.
+ * 正确答案不在题目里 (交了才从批改里拿到), 开发者工具里也看不到.
+ */
 
 import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
-import type { ChoiceQuestion } from "../utils/model";
+import type { LearnQuestion, LearnRound } from "@/lib/api/client";
+import type { Send } from "./round";
 import { Explanation, Footer, Prompt } from "./step-parts";
 
 export function ChoiceStep({
@@ -15,19 +19,34 @@ export function ChoiceStep({
   question,
   last,
   askAbout,
-  onNext,
+  send,
+  advance,
 }: {
   number: number;
   from?: string;
-  question: ChoiceQuestion;
+  question: LearnQuestion;
   last: boolean;
   askAbout: (text: string) => string;
-  onNext: (right: boolean) => void;
+  send: Send;
+  advance: (next: LearnRound) => void;
 }) {
   const t = useT().learn;
   const [picked, setPicked] = useState<number | null>(null);
-  const [checked, setChecked] = useState(false);
-  const right = picked === question.answer;
+  const [busy, setBusy] = useState(false);
+  // 交了以后后端返回的状态: 里面的 feedback 是这一题的批改, question 是下一题
+  const [result, setResult] = useState<LearnRound | null>(null);
+  const feedback = result?.feedback;
+  const checked = Boolean(feedback);
+  const answer = feedback ? Number(feedback.correct_answer) : null;
+
+  async function submit(value: string, skip = false) {
+    setBusy(true);
+    const next = await send(value);
+    setBusy(false);
+    if (!next) return;
+    if (skip) advance(next); // 跳过: 不看讲解, 直接下一题
+    else setResult(next);
+  }
 
   return (
     <>
@@ -35,8 +54,8 @@ export function ChoiceStep({
         {question.prompt}
       </Prompt>
       <div role="radiogroup" aria-label={t.choice.choices} className="mt-4 space-y-2">
-        {question.choices.map((c, i) => {
-          const isAnswer = i === question.answer;
+        {(question.choices ?? []).map((c, i) => {
+          const isAnswer = i === answer;
           const isPicked = i === picked;
           // 判过之后: 正确答案绿色; 选错的那个划掉变灰; 其他的不动
           const tone = checked
@@ -55,7 +74,7 @@ export function ChoiceStep({
               type="button"
               role="radio"
               aria-checked={isPicked}
-              disabled={checked}
+              disabled={checked || busy}
               onClick={() => setPicked(i)}
               className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-base transition focus-ring disabled:cursor-default ${tone}`}
             >
@@ -68,21 +87,21 @@ export function ChoiceStep({
         })}
       </div>
 
-      {checked ? (
+      {feedback && result ? (
         <Explanation
-          icon={right ? "right" : "again"}
-          lead={right ? t.choice.right : t.choice.wrong}
-          question={question}
+          icon={feedback.right ? "right" : "again"}
+          lead={feedback.right ? t.choice.right : t.choice.wrong}
+          feedback={feedback}
           last={last}
           askAbout={askAbout}
-          onNext={() => onNext(right)}
+          onNext={() => advance(result)}
         />
       ) : (
         <Footer>
-          <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => submit("", true)}>
             {t.round.skip}
           </Button>
-          <Button size="sm" disabled={picked === null} onClick={() => setChecked(true)}>
+          <Button size="sm" disabled={picked === null || busy} onClick={() => submit(String(picked))}>
             {t.choice.check}
           </Button>
         </Footer>

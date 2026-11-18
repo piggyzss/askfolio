@@ -73,8 +73,15 @@ export function Folio({
   mood = "happy",
   color = "lilac",
   tone = "full",
+  blink = false,
   ...at
-}: Place & { mood?: Mood; color?: ArtColor; tone?: "full" | "soft" | "pale" }) {
+}: Place & {
+  mood?: Mood;
+  color?: ArtColor;
+  tone?: "full" | "soft" | "pale";
+  /** 隔几秒眨一下眼 (动画插画里用) */
+  blink?: boolean;
+}) {
   const soft = tone === "soft";
   const body = tone === "pale" ? PALE_BODY : soft ? TINT[color].light : FILL[color];
   const ink = soft ? "fill-art-ink/70" : "fill-art-ink";
@@ -97,8 +104,10 @@ export function Folio({
       <circle cx="61" cy="60" r="4.5" className="fill-art-peach/80 transition-[fill] duration-200 group-hover/folio:fill-art-peach" />
       {[32, 52].map((cx) => (
         <g key={cx} className={`${LIVELY} group-hover/folio:scale-y-110`}>
-          <ellipse cx={cx} cy="49" rx="3.8" ry={mood === "wow" ? 5.8 : 5} className={ink} />
-          <circle cx={cx + 1.3} cy="46.8" r="1.3" className="fill-white" />
+          <g className={blink ? "origin-center animate-blink [transform-box:fill-box]" : undefined}>
+            <ellipse cx={cx} cy="49" rx="3.8" ry={mood === "wow" ? 5.8 : 5} className={ink} />
+            <circle cx={cx + 1.3} cy="46.8" r="1.3" className="fill-white" />
+          </g>
         </g>
       ))}
       {mood === "sad" && (

@@ -8,22 +8,26 @@
  */
 
 import { PhoneSignInForm } from "./phone-sign-in-form";
-import { SignInButtons } from "./sign-in-buttons";
+import { useLastSignIn } from "./last-sign-in";
+import { LastUsedTag, SignInButtons } from "./sign-in-buttons";
 import { useT } from "@/components/layout/locale-provider";
 import { PHONE_SIGN_IN_ENABLED } from "@/lib/features";
 
 export function SignInOptions({ redirectTo }: { redirectTo: string }) {
   const t = useT().auth;
-  if (!PHONE_SIGN_IN_ENABLED) return <SignInButtons redirectTo={redirectTo} />;
+  // 上次在这台浏览器上用的登录方式: 给它标 "上次使用" (手机号标在表单上方, 第三方标在按钮里)
+  const last = useLastSignIn();
+  if (!PHONE_SIGN_IN_ENABLED) return <SignInButtons redirectTo={redirectTo} lastUsed={last} />;
   return (
     <div>
+      {last === "phone" && <LastUsedTag className="mb-2 inline-block" />}
       <PhoneSignInForm redirectTo={redirectTo} />
       <div className="my-6 flex items-center gap-3 text-xs text-graphite">
         <span className="h-px flex-1 bg-line" />
         {t.or}
         <span className="h-px flex-1 bg-line" />
       </div>
-      <SignInButtons redirectTo={redirectTo} />
+      <SignInButtons redirectTo={redirectTo} lastUsed={last} />
     </div>
   );
 }

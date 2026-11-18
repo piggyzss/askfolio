@@ -10,20 +10,20 @@ import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { SourceChip } from "@/components/ui/source-chip";
-import type { SectionState } from "../utils/model";
+import type { LearnRound } from "@/lib/api/client";
 import { ResultMark, type Scope, StatePill } from "./parts";
-import type { Result } from "./round";
 
 export function Summary({
   scope,
-  results,
+  round,
   next,
   askAbout,
   onAgain,
   onDone,
 }: {
   scope: Scope;
-  results: Result[];
+  /** 做完的这一轮 (后端的收获在 round.summary 里: 弄清楚的, 值得再看的) */
+  round: LearnRound;
   /** 下一步练什么 (同一份文档里下一节还没熟的, 或者推荐里的); 没有就不显示 */
   next?: { label: string; start: () => void };
   askAbout: (text: string) => string;
@@ -32,15 +32,11 @@ export function Summary({
   onDone: () => void;
 }) {
   const t = useT().learn;
-  const allRight = results.every((r) => r.right);
-  // 软状态往前走一步: 全对了才升一级; 没全对也至少是 "还在学" (学过了)
-  // 只练一节时才有 "软状态变化"; 练整份文档或混合时不显示
+  const summary = round.summary ?? { right: 0, total: 0, understood: [], review: [] };
+  // 只练一节时才有 "软状态变化": 之后是哪一档由后端按这一轮的正确率算好 (section_state); 练整份文档或混合时没有
   const before = scope.state;
-  // 全对: 原来就熟了 (Familiar) → 金星; 否则 → Familiar. 没全对 → Learning (学过了). 金星全对还是金星
-  // (真实规则看最近两次是否都全对、而且不在同一天, 见 mock.ts 的 SectionState)
-  const after: SectionState | undefined =
-    before && (allRight ? (before === "familiar" || before === "star" ? "star" : "familiar") : "learning");
-  const missed = results.filter((r) => !r.right);
+  const after = round.summary?.section_state ?? undefined;
+  const missed = summary.review;
 
   return (
     <div className="p-4 md:p-6">
@@ -57,22 +53,27 @@ export function Summary({
         </div>
       </header>
 
+      {/* 先列弄清楚的 (收获一句话), 再列值得再看的 (带原文出处) */}
       <ul className="mt-5 space-y-2">
-        {results.map(({ question, right }) => (
-          <li key={question.id} className="flex gap-3 rounded-xl border border-line px-4 py-3">
-            <ResultMark right={right} />
+        {summary.understood.map((takeaway, i) => (
+          <li key={`ok-${i}`} className="flex gap-3 rounded-xl border border-line px-4 py-3">
+            <ResultMark right />
+            <p className="min-w-0 text-base text-ink">{takeaway}</p>
+          </li>
+        ))}
+        {summary.review.map((item) => (
+          <li key={item.question.id} className="flex gap-3 rounded-xl border border-line px-4 py-3">
+            <ResultMark right={false} />
             <div className="min-w-0">
               <p className="text-base text-ink">
-                {right ? "" : <span className="text-graphite">{t.summary.worthAnotherLook}</span>}
-                {question.takeaway}
+                <span className="text-graphite">{t.summary.worthAnotherLook}</span>
+                {item.takeaway}
               </p>
-              {!right && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {question.sources.map((s, i) => (
-                    <SourceChip key={s.name + i} index={i + 1} name={s.name} />
-                  ))}
-                </div>
-              )}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {item.sources.map((s, i) => (
+                  <SourceChip key={s.name + i} index={i + 1} name={s.name} />
+                ))}
+              </div>
             </div>
           </li>
         ))}
@@ -89,7 +90,7 @@ export function Summary({
           </Button>
         )}
         {missed.length > 0 && (
-          <KbTabLink href={askAbout(t.ask.explainMore(missed[0].question.takeaway))} className={buttonClasses("secondary", "sm")}>
+          <KbTabLink href={askAbout(t.ask.explainMore(missed[0].takeaway))} className={buttonClasses("secondary", "sm")}>
             {t.summary.askMissed}
           </KbTabLink>
         )}

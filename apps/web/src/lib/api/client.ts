@@ -23,8 +23,8 @@
 import "server-only";
 import createClient from "openapi-fetch";
 import { getUserId } from "@/lib/auth/session";
-import type { components, paths } from "./api-types";
-import { ApiError, ErrorCode, toErrorBody } from "./errors";
+import type { components, LearnAnswer, LearnRoundCreate, paths } from "@askfolio/core/api";
+import { ApiError, ErrorCode, toErrorBody } from "@askfolio/core/api";
 
 const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
@@ -58,17 +58,28 @@ client.use({
   },
 });
 
-// 对外的类型直接取自生成的 schema, 页面代码不需要知道 api-types.ts 的存在
-export type KnowledgeBase = components["schemas"]["KnowledgeBase"];
-export type Document = components["schemas"]["Document"];
-export type DocumentStatus = Document["status"];
-export type Visibility = KnowledgeBase["visibility"];
-export type LlmSettings = components["schemas"]["LlmSettings"];
-export type AnswerPreferences = components["schemas"]["AnswerPreferences"];
-export type GenerationSettings = components["schemas"]["GenerationSettings"];
-export type UsageSummary = components["schemas"]["UsageSummary"];
-export type AskHistoryItem = components["schemas"]["AskHistoryItem"];
-export type AnswerSource = components["schemas"]["AnswerSource"];
+// 对外的类型在共享包里 (手机 App 也用): 页面代码照旧从这里 import, 不需要知道共享包的存在
+export type {
+  AnswerPreferences,
+  AnswerSource,
+  AskHistoryItem,
+  Document,
+  DocumentStatus,
+  GenerationSettings,
+  KnowledgeBase,
+  LearnAnswer,
+  LearnFeedback,
+  LearnFollowUp,
+  LearnOverview,
+  LearnQuestion,
+  LearnRound,
+  LearnRoundCreate,
+  LearnSectionDetail,
+  LearnSource,
+  LlmSettings,
+  UsageSummary,
+  Visibility,
+} from "@askfolio/core/api";
 type LlmCredentialInput = components["schemas"]["LlmCredentialSave"];
 type KnowledgeBaseInput = components["schemas"]["KnowledgeBaseCreate"];
 type KnowledgeBasePatch = components["schemas"]["KnowledgeBaseUpdate"];
@@ -286,4 +297,73 @@ export async function updateLlmPreference(patch: components["schemas"]["LlmPrefe
 /** 这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开 */
 export async function getUsage() {
   return unwrap(await client.GET("/me/usage", { cache: "no-store" }), "Loading usage");
+}
+
+// - 学习 (Learn 标签): 后端的 app/routers/learn.py -
+
+/** 总览: 文档 → 节 (带当前用户的掌握程度), 没做完的一轮. */
+export async function getLearnOverview(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/learn", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading learn overview",
+  );
+}
+
+/** 一节: 整节原文 + 当前用户在这一节答过的题. */
+export async function getLearnSection(kbId: string, sectionId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/learn/sections/{section_id}", {
+      params: { path: { kb_id: kbId, section_id: sectionId } },
+      cache: "no-store",
+    }),
+    "Loading section",
+  );
+}
+
+/** 开一轮: 后端出好 10 道题 (调模型, 要等几秒), 返回第 1 题. */
+export async function startLearnRound(kbId: string, input: LearnRoundCreate) {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/learn/rounds", { params: { path: { kb_id: kbId } }, body: input }),
+    "Starting a round",
+  );
+}
+
+/** 交一道题 (或者它的追问): 返回批改 + 下一题 / 追问 / 收获. */
+export async function answerLearnRound(roundId: string, input: LearnAnswer) {
+  return unwrap(
+    await client.POST("/learn/rounds/{round_id}/answer", { params: { path: { round_id: roundId } }, body: input }),
+    "Answering",
+  );
+}
+
+/** 一轮现在的状态 (Continue, 刷新页面). 不推进. */
+export async function getLearnRound(roundId: string) {
+  return unwrap(
+    await client.GET("/learn/rounds/{round_id}", { params: { path: { round_id: roundId } }, cache: "no-store" }),
+    "Loading round",
+  );
+}
+
+/** 这个知识库的题型设置 (每个人各一份), 从下一轮开始生效. */
+export async function saveLearnPreference(kbId: string, preference: components["schemas"]["LearnPreference"]["preference"]) {
+  return unwrap(
+    await client.PUT("/knowledge-bases/{kb_id}/learn/preference", { params: { path: { kb_id: kbId } }, body: { preference } }),
+    "Saving question type",
+  );
+}
+
+/** Ask 的建议问题: 从这个知识库的文档里出, 检索验证过; 各文档轮流, 新的文档在前. */
+export async function listSuggestions(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/suggestions", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading suggestions",
+  );
+}
+
+/**
+ * 手机 App 的 GitHub / Google 登录: 当前 (已登录的) 用户替 App 要一个一次性登录码,
+ * 和 App 发起时给的 code_challenge 绑在一起. 流程见 app/mobile/ 和 services/api/app/services/sessions.py
+ */
+export async function createAppSignInCode(codeChallenge: string) {
+  return unwrap(await client.POST("/auth/app-codes", { body: { code_challenge: codeChallenge } }), "Signing in to the app");
 }

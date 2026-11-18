@@ -4,30 +4,63 @@ import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import type { ExplainQuestion } from "../utils/model";
+import type { LearnFollowUp, LearnQuestion, LearnRound } from "@/lib/api/client";
 import { CitedText, ResultMark } from "./parts";
+import type { Send } from "./round";
 import { Explanation, Footer, Prompt } from "./step-parts";
 
-/** 用自己的话讲: 作答 → 讲到了 / 漏了 + 追问 → 回答追问 → 讲解. 追问只有一次 */
+/**
+ * 用自己的话讲: 作答 → 后端对照原文批改.
+ *   讲全了          → 讲解
+ *   漏了要点        → 讲到了什么, 漏了哪方面 + 追问一次 → 回答追问 → 讲解
+ * 追问只有一次; "不确定" 和跳过追问都不调模型, 直接算没讲全.
+ * 追问的状态在后端 (followUp 来自这一轮的状态): 刷新页面回来, 还停在追问.
+ */
 export function ExplainStep({
   number,
   from,
   question,
+  followUp,
   last,
   askAbout,
-  onNext,
+  send,
+  onFollowUp,
+  advance,
 }: {
   number: number;
   from?: string;
-  question: ExplainQuestion;
+  question: LearnQuestion;
+  /** 后端在等这道题的追问回答: 讲到了什么, 漏了哪方面, 追问的那一句 */
+  followUp?: LearnFollowUp | null;
   last: boolean;
   askAbout: (text: string) => string;
-  onNext: (right: boolean) => void;
+  send: Send;
+  /** 后端说漏了要点, 要追问: 把这一轮换成 "在等追问" 的状态 (还是这道题) */
+  onFollowUp: (round: LearnRound) => void;
+  advance: (next: LearnRound) => void;
 }) {
   const t = useT().learn.explain;
-  const [stage, setStage] = useState<"answer" | "followUp" | "done">("answer");
   const [answer, setAnswer] = useState("");
-  const [followUp, setFollowUp] = useState("");
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  // 批改完了 (讲全了, 或者追问也答了): 后端返回的状态, feedback 是这一题的批改
+  const [result, setResult] = useState<LearnRound | null>(null);
+  const feedback = result?.feedback;
+
+  async function submit(value: string, isReply: boolean, skip = false) {
+    setBusy(true);
+    const next = await send(value, isReply);
+    setBusy(false);
+    if (!next) return;
+    if (skip) advance(next);
+    else if (!isReply && next.follow_up && next.index === number - 1) onFollowUp(next);
+    else setResult(next);
+  }
+
+  // 讲到了 / 漏了: 追问时来自追问, 批改完来自批改 (讲全了时没有 "漏了")
+  const covered = followUp?.covered ?? feedback?.covered;
+  const missing = followUp?.missing ?? (feedback && !feedback.right ? feedback.missing : null);
+  const started = Boolean(followUp || feedback);
 
   return (
     <>
@@ -35,7 +68,7 @@ export function ExplainStep({
         {question.prompt}
       </Prompt>
 
-      {stage === "answer" ? (
+      {!started ? (
         <>
           <Textarea
             value={answer}
@@ -44,73 +77,80 @@ export function ExplainStep({
             placeholder={t.placeholder}
             aria-label={t.answerLabel}
             className="mt-4"
+            disabled={busy}
           />
           <Footer>
-            <Button variant="ghost" size="sm" onClick={() => onNext(false)}>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => submit("", false, true)}>
               {t.notSure}
             </Button>
-            <Button size="sm" disabled={!answer.trim()} onClick={() => setStage("followUp")}>
+            <Button size="sm" disabled={!answer.trim() || busy} onClick={() => submit(answer, false)}>
               {t.submit}
             </Button>
           </Footer>
         </>
       ) : (
         <div className="mt-4 animate-tab-in space-y-4">
-          <p className="rounded-xl bg-bubble px-4 py-3 text-sm leading-relaxed text-ink">{answer}</p>
-          <div className="flex gap-3">
-            <ResultMark right />
-            <div>
-              <p className="text-sm text-graphite">{t.covered}</p>
-              <p className="mt-0.5 text-base leading-relaxed text-ink">
-                <CitedText text={question.covered} />
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <ResultMark right={false} />
-            <div>
-              <p className="text-sm text-graphite">{t.missing}</p>
-              <p className="mt-0.5 text-base leading-relaxed text-ink">
-                <CitedText text={question.missing} />
-              </p>
-            </div>
-          </div>
-
-          {stage === "followUp" ? (
-            <div className="rounded-2xl border border-brand/20 bg-brand-wash p-4">
-              <p className="font-mono text-xs text-brand">{t.followUp}</p>
-              <p className="mt-1 text-base text-ink">{question.followUp}</p>
-              <Textarea
-                value={followUp}
-                onChange={(e) => setFollowUp(e.target.value)}
-                rows={2}
-                placeholder={t.followUpPlaceholder}
-                aria-label={t.followUpLabel}
-                className="mt-3"
-              />
-              <div className="mt-3 flex justify-end gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setStage("done")}>
-                  {t.skipFollowUp}
-                </Button>
-                <Button size="sm" disabled={!followUp.trim()} onClick={() => setStage("done")}>
-                  {t.answer}
-                </Button>
+          {/* 刷新页面回到追问时, 第一次写的那段已经不在浏览器里了: 不显示 */}
+          {answer && <p className="rounded-xl bg-bubble px-4 py-3 text-sm leading-relaxed text-ink">{answer}</p>}
+          {covered && (
+            <div className="flex gap-3">
+              <ResultMark right />
+              <div>
+                <p className="text-sm text-graphite">{t.covered}</p>
+                <p className="mt-0.5 text-base leading-relaxed text-ink">
+                  <CitedText text={covered} />
+                </p>
               </div>
             </div>
-          ) : (
+          )}
+          {missing && (
+            <div className="flex gap-3">
+              <ResultMark right={false} />
+              <div>
+                <p className="text-sm text-graphite">{t.missing}</p>
+                <p className="mt-0.5 text-base leading-relaxed text-ink">
+                  <CitedText text={missing} />
+                </p>
+              </div>
+            </div>
+          )}
+
+          {feedback && result ? (
             <Explanation
-              icon={followUp.trim() ? "right" : "again"}
-              lead={followUp.trim() ? t.gotIt : t.missingPiece}
-              question={question}
+              icon={feedback.right ? "right" : "again"}
+              lead={feedback.right ? t.gotIt : t.missingPiece}
+              feedback={feedback}
               last={last}
               askAbout={askAbout}
-              onNext={() => onNext(Boolean(followUp.trim()))}
+              onNext={() => advance(result)}
             />
+          ) : (
+            followUp && (
+              <div className="rounded-2xl border border-brand/20 bg-brand-wash p-4">
+                <p className="font-mono text-xs text-brand">{t.followUp}</p>
+                <p className="mt-1 text-base text-ink">{followUp.question}</p>
+                <Textarea
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  rows={2}
+                  placeholder={t.followUpPlaceholder}
+                  aria-label={t.followUpLabel}
+                  className="mt-3"
+                  disabled={busy}
+                />
+                <div className="mt-3 flex justify-end gap-2">
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => submit("", true)}>
+                    {t.skipFollowUp}
+                  </Button>
+                  <Button size="sm" disabled={!reply.trim() || busy} onClick={() => submit(reply, true)}>
+                    {t.answer}
+                  </Button>
+                </div>
+              </div>
+            )
           )}
         </div>
       )}
     </>
   );
 }
-
-// 自评: 三个 Folio 表情. 只有 "Knew it" 算记住了; 另外两个在收获里列为 "值得再看看"

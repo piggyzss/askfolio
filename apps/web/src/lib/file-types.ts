@@ -33,3 +33,12 @@ const FILE_TYPES: Record<string, FileType> = {
 export function fileType(contentType: string): FileType {
   return FILE_TYPES[contentType] ?? { label: contentType, ext: "FILE", color: "sky", tile: "bg-art-sky/20" };
 }
+
+/**
+ * 文件类型的人话名称: 列表的小字, 文档抽屉的元信息用.
+ * Markdown / PDF / Word 是专有名词, 两种语言一样; 只有 "Plain text" 中文写成 "纯文本"
+ */
+export function fileTypeLabel(contentType: string, locale: "en" | "zh" = "en"): string {
+  const { label } = fileType(contentType);
+  return locale === "zh" && label === "Plain text" ? "纯文本" : label;
+}

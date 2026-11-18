@@ -1,0 +1,21 @@
+# pnpm 工作区: 一次 pnpm install 装好所有前端包, 包之间用 "workspace:*" 互相引用 (不发布到 npm).
+#   apps/web       Next.js 网页
+#   apps/desktop   Electron 桌面端
+#   apps/mobile    Expo 手机端 (iOS + 安卓)
+#   packages/core  三端共用的逻辑: 接口类型, 错误码和文案, 中英文案, Learn 规则, 日期格式化
+#   packages/tokens 设计变量 (颜色, 圆角, 字号): 网页的 CSS 变量和手机端的样式都从这里来
+packages:
+  - apps/*
+  - packages/*
+
+# 依赖装成 "平铺" 的 node_modules (npm 的样子), 不用 pnpm 默认的符号链接结构.
+# React Native 的打包工具 Metro 和 electron-builder 都按平铺结构找依赖, 用符号链接结构会找不到.
+# (写在这里而不是 .npmrc: npm 也读 .npmrc, 不认识这一项会报警告, 比如运行 npx expo 时)
+nodeLinker: hoisted
+
+# 需要跑安装脚本的依赖 (pnpm 默认不跑, 防止依赖里藏恶意脚本): 只放行这几个
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+  - sharp
+  - unrs-resolver

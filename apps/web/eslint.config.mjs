@@ -14,7 +14,7 @@ const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta
 
 const config = [
   // 生成的文件不检查: 改了也会被下一次 pnpm gen:api 覆盖
-  { ignores: [".next/**", "node_modules/**", "src/lib/api/api-types.ts", "src/lib/api/error-codes.ts", "next-env.d.ts"] },
+  { ignores: [".next/**", "node_modules/**", "next-env.d.ts"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
 
   // 目录的依赖方向: app → features → components → lib, 只能往下依赖 (见 docs/codemap.md)

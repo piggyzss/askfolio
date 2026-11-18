@@ -31,7 +31,7 @@ export function DocumentSearch({
     <>
       {/* sticky: 整页往下滚时, 搜索框停在站点顶栏下面 (顶栏 h-14 / md:h-16, 也是吸顶的), 白底挡住滚上去的行.
           离卡片顶边的距离全在自己的 pt-4 / md:pt-6 里: 吸顶时这段白底也跟着, 滚上去的行不会从缝里露出来 */}
-      <div className="sticky top-14 z-20 flex items-center gap-2 bg-surface pt-4 pb-2 md:top-16 md:pt-6">
+      <div className="sticky top-(--header-h) z-20 flex items-center gap-2 bg-surface pt-4 pb-2 md:pt-6">
         {/* 悬停和聚焦的效果和提问框 (composer) 一样: 聚焦时淡品牌色边框 + 轻轻浮起的阴影 */}
         <SearchField value={query} onChange={setQuery} placeholder={t.placeholder} label={t.label} className="flex-1" />
         {action}

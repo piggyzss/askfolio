@@ -1,0 +1,10 @@
+{
+  "name": "@askfolio/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Askfolio 的设计变量 (颜色, 圆角, 字体), 网页和手机 App 共用",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": "^5.6" }
+}

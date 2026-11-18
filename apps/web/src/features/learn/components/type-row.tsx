@@ -7,7 +7,7 @@
  */
 
 import { useT } from "@/components/layout/locale-provider";
-import type { Mode } from "../utils/model";
+import type { Mode } from "@askfolio/core/learn";
 import { MODES } from "./parts";
 
 export function TypeRow({ mode, auto, note }: { mode: Mode; auto: boolean; note: string }) {

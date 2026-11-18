@@ -9,7 +9,7 @@
  */
 
 import { getDocumentFile } from "@/lib/api/client";
-import { isApiError } from "@/lib/api/errors";
+import { isApiError } from "@askfolio/core/api";
 
 export const dynamic = "force-dynamic";
 

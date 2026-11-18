@@ -282,6 +282,15 @@ Railway 部署新版本时，会反复请求 `railway.json` 里配置的 `/healt
 
 ### 2.6 多实例 = 多个 worker
 
+**worker 有几个？代码里找不到这个数字**，因为它不由代码决定：每个 API 进程启动时，lifespan 运行一次，`create_task` 起一个 `run_forever` 循环。这个循环一次只处理一个任务，做完再领下一个。所以：
+
+**worker 个数 = 同时在跑的 API 进程个数。**
+
+- 现在线上：`Dockerfile` 启动 uvicorn 时没有加 `--workers`（1 个容器里 1 个进程），`railway.json` 没有设置副本数（1 个容器）→ 平时只有 **1 个 worker**。
+- 会变多的情况：uvicorn 加 `--workers N`、Railway 加副本、本地开发连的是同一个数据库，以及下面说的部署期间。
+
+所以 `jobs.py` 的设计目标是：**不管有几个 worker，结果都正确**，因此不需要知道具体有几个。
+
 worker 跑在 API 进程里。
 Railway 上把实例数（Replicas）调成 2，就有 **2 个 worker 同时在抢任务**。
 另外，**每次部署时**，新旧两个版本会有一段时间同时运行 —— 哪怕只有 1 个实例，也会短暂出现 2 个 worker。

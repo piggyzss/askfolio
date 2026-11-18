@@ -14,7 +14,8 @@ import { MoonIcon, SunIcon } from "@/components/ui/icons";
 import { THEME_KEY } from "@/lib/theme";
 import { useT } from "./locale-provider";
 
-export function ThemeToggle() {
+/** tone: 放在紫色顶栏上 (桌面 App) 时传 "inverse" */
+export function ThemeToggle({ tone }: { tone?: React.ComponentProps<typeof IconButton>["tone"] }) {
   const t = useT();
   function toggle() {
     const dark = document.documentElement.classList.toggle("dark");
@@ -24,7 +25,7 @@ export function ThemeToggle() {
   }
 
   return (
-    <IconButton label={t.common.header.toggleTheme} onClick={toggle}>
+    <IconButton label={t.common.header.toggleTheme} onClick={toggle} tone={tone}>
       <MoonIcon className="size-4 dark:hidden" />
       <SunIcon className="hidden size-4 dark:block" />
     </IconButton>

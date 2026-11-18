@@ -14,8 +14,8 @@
 ## 安装依赖（clone 之后执行一次）
 
 ```bash
-# 前端：按 pnpm-lock.yaml 安装到 apps/web/node_modules
-cd apps/web && pnpm install
+# 前端：网页、桌面端、手机端和共享包是一个 pnpm 工作区，在仓库根目录装一次（按根目录的 pnpm-lock.yaml）
+pnpm install
 
 # 后端：按 uv.lock 创建 services/api/.venv 并安装（含测试、lint 等开发依赖）
 cd services/api && uv sync
@@ -46,6 +46,53 @@ cd services/api && uv run uvicorn app.main:app --reload
 #    （3000 被你另一个 Vite 项目占着，这里固定用 3001）
 cd apps/web && pnpm dev
 ```
+
+## 看桌面端（Electron）
+
+桌面端的窗口里加载的就是网页，所以**先按上面把后端和前端开起来**（`./scripts/dev.sh` 或分开启动），再开一个终端：
+
+```bash
+cd apps/desktop
+pnpm dev         # 编译后弹出桌面窗口，加载 http://localhost:3001
+```
+
+- 在窗口里点 GitHub / Google 登录，会打开系统浏览器；在浏览器里登录完，窗口会自动登录。手机号登录直接在窗口里完成。
+- 想让窗口加载别的地址：`ASKFOLIO_URL=https://… pnpm dev`。
+- 打包：`pnpm dist`（输出在 `apps/desktop/release/`）。打包前把 `apps/desktop/package.json` 里的 `askfolio.url` 改成线上地址。
+- 设计和登录流程见 [`docs/ideas/multi-platform.md`](docs/ideas/multi-platform.md)。
+- 如果提示找不到 Electron（重装依赖后偶尔会漏下载它的程序文件），在仓库根目录跑一次 `node node_modules/electron/install.js`。
+
+## 看手机端（Expo，在自己的手机上）
+
+第一次准备：手机上装 **Expo Go**（iPhone 在 App Store 搜「Expo Go」；安卓在 https://expo.dev/go 下载），手机和电脑连**同一个 Wi-Fi**。
+
+然后开两个终端：
+
+```bash
+# 终端 1（仓库根目录）：数据库 + 后端 + 网页。--lan 让后端也能被同一个 Wi-Fi 里的手机访问
+./scripts/dev.sh --lan
+
+# 终端 2：手机 App 的打包服务，会打出一个二维码
+cd apps/mobile && pnpm start
+```
+
+用 iPhone 的相机（或安卓 Expo Go 里的「Scan QR code」）扫二维码，App 就在手机上打开了。登录选手机号，**验证码填 `000000`**（开发环境不真的发短信）。
+
+两个终端分别是什么：
+
+| | 终端 1：`./scripts/dev.sh --lan` | 终端 2：`pnpm start` |
+|---|---|---|
+| 跑的是 | 数据库、**后端**（:8000）、网页（:3001） | 手机 App 的**打包服务** Metro（:8081） |
+| 手机找它做什么 | App 运行时的数据：登录、知识库、做题、提问，都是调后端的接口 | App 的代码：Expo Go 扫码后从这里下载打包好的 JS，改了代码保存后手机自动刷新 |
+| 为什么要 `--lan` | 后端默认只让本机访问；手机是另一台设备，要开放给局域网才连得上 | 不需要，打包服务默认就开放给局域网 |
+
+所以两个都要开：只开终端 2，App 能打开但登录不了（连不上后端）；只开终端 1，手机上没有 App 可打开。
+
+- **Expo Go 里登录了 Expo 账号时，电脑上也要登录同一个账号**（`npx expo login`，登录后重启 `pnpm start`），否则手机上会报「You're signed in to Expo Go as …, but not signed in to Expo CLI」。Expo Go 里不登录账号就不需要这一步。
+- `--lan` 只在自己的网络里用：开发环境不检查服务间密钥，同一个 Wi-Fi 里的任何人都能冒充任何用户调后端。
+- 新的手机号账号没有知识库，首页会提示先建一个。可以在电脑浏览器里打开 http://localhost:3001 ，用**同一个手机号**登录，建知识库、上传文档，手机上下拉刷新就看到了。
+- 开发时 GitHub / Google 登录在手机上用不了（它们登记的回调地址是 localhost），先用手机号。
+- 连不上、在电脑上预览、代码在哪：见 [`apps/mobile/README.md`](apps/mobile/README.md)。
 
 ## 配置平台的模型
 

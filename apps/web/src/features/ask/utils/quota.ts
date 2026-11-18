@@ -7,8 +7,8 @@
  */
 
 import type { LlmSettings } from "@/lib/api/client";
-import { formatDate } from "@/lib/format";
-import type { Dictionary } from "@/locales";
+import { formatDate } from "@askfolio/core/format";
+import type { Dictionary } from "@askfolio/core/locales";
 
 export type Quota =
   | { kind: "own"; model: string }

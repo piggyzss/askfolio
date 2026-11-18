@@ -38,10 +38,11 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `brand` | `#6A5AD6` | `#B3A7F7` | 品牌紫：强调词、Eyebrow、链接悬停、焦点、选中态 |
 | `primary` | `#16151A` | `#AB9FF2` | 主按钮、发送按钮的填充 |
 | `flashcard` | `#8A7BE3` | `#A597F0` | 闪卡正面（比品牌紫浅一档的薰衣草紫），上面的字用 `on-fill` |
-| `state-learning` / `state-star` | `#2F6FB3` / `#B37800` | `#8CC0F5` / `#F0C75E` | Learn 章节软状态 Learning（天蓝）和 Gold star（金）的文字色；圆点和进度小格用 `art-sky` / `art-butter` |
+| `state-learning` / `state-review` / `state-star` | `#2F6FB3` / `#C4501B` / `#B37800` | `#8CC0F5` / `#F59A6B` / `#F0C75E` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
 | `state-star-wash` / `state-star-line` | `#FFF4C2` / `#F5C842` | `#3A3115` / `#8F7224` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
 | `on-fill` | `#FFFFFF` | `#15131C` | **任何实色填充**（primary / brand / danger）上的文字。不写 `text-white` |
 | `ok` / `warn` / `danger` | 深绿 / 琥珀 / 红 | 提亮的同色 | 只表达状态 |
+| `notice-error` / `-success` / `-info` / `-warning` | 红 / 绿 / 蓝 / 柠檬黄 | 提亮的同色 | 只给通知（`Toast`）用：比状态色亮，在页面角落一眼看到；蓝色不用品牌紫（紫色在全站是「能点 / 被选中」） |
 | `butter` `lilac` `peach` `sky` | 柔和浅色 | 深而饱和的同色 | **只给** `aura` / `gradient-soft` 两个装饰工具类用 |
 
 - 半透明叠加用 token + 透明度：悬停 `hover:bg-ink/5`（两种模式下都是「稍微变深 / 变亮」）。
@@ -71,7 +72,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - **中文首页大标题「机打油墨」**：中文用京华老宋体（`@chinese-fonts/jhlst`，老式铅字印刷宋体），英文（askfolio.）用打字机字体 Special Elite（next/font）；只用在 `h1[data-hero-title]`，字号比英文版小一档（`clamp(1.45rem, 3.4vw + 0.6rem, 2.6rem)`，否则显得吵）。介绍段不用它：京华老宋体字形偏老式（真 → 眞、内 → 內），正文里很扎眼。京华老宋体的版权声明是 All rights reserved，作者说可免费商用，但没有正式许可证。试过思源黑体、MiSans、霞鹜文楷、得意黑、思源宋体、站酷小薇（缺字）、汇文明朝体（日文式标点）。
 - **中文排版**（`globals.css` 末尾，`:lang(zh-CN)`）：标题字距归零（不用负字距）；页面大标题 h1 用 500；正文整体 350、小字（text-sm / text-xs）300，写在 `@layer base` 里，元素上明确写了字重的（按钮、标签）不受影响；`font-light` 用 350；首页介绍段（`data-lead`）行距 1.85。
 - **中文首页标题文案**：要像说话，不要喊口号（试过「把文档变成答案」「让文档开口说话」等，用户嫌像口号），现在是「读文档太慢？那就问 askfolio. 吧」（英文 Too much to read? Just ask askfolio.），askfolio. 用彩色字标（`WordmarkLetters`，文案里写 `{askfolio}`，`Rich` 的 slots 换成它）。
-- **界面文案不写在组件里**：放在 `src/locales/{en,zh}/<功能>.ts`（en 是基准，zh 类型检查键一致）；服务端 `await getT()`，客户端 `useT()`；句中强调用 `*星号*` + `Rich`。中文按中文习惯重写，中文和英文 / 数字之间留空格。
+- **界面文案不写在组件里**：放在共享包 `packages/core/src/locales/{en,zh}/<功能>.ts`（手机 App 也用）（en 是基准，zh 类型检查键一致）；服务端 `await getT()`，客户端 `useT()`；句中强调用 `*星号*` + `Rich`。中文按中文习惯重写，中文和英文 / 数字之间留空格。
 
 ---
 
@@ -144,6 +145,16 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 卡片网格：`grid gap-4 sm:grid-cols-2 lg:grid-cols-3`。
 
 ---
+
+### 桌面 App（Electron）的外壳
+
+桌面窗口里页面内容和网页共用，**外壳不同**（`components/layout/desktop-chrome.tsx`，服务端从 User-Agent 认出桌面，见 `lib/desktop-server.ts`）：
+
+- **整体紧凑一档**：`<html class="desktop-app">` 的基准字号 15px（网页 16px），rem 算的字号和间距一起缩。不要在组件里单独写桌面字号。
+- **顶栏** `h-12 bg-titlebar text-on-titlebar`（一整条品牌紫，深色模式深一档；token `titlebar` / `on-titlebar`）：左边白色字标（`Wordmark inverse`，Mac 留出红绿灯 `pl-[84px]`），右边语言 / 主题（`tone="inverse"`）、设置、一条竖分隔、头像 + 名字、退出。整条能拖动窗口（`[-webkit-app-region:drag]`），按钮和链接包一层 `[-webkit-app-region:no-drag]`。
+- **左侧栏** `w-64 border-r bg-canvas`（`features/knowledge-base/components/desktop-nav.tsx`）：顶上 `SearchField`（和网页同一个，输入即筛选，⌘K 聚焦）；每行 `rounded-xl px-2 py-2`：`size-9` 的配色图块（和右边两行字一样高）里放 `FolderArt`（配色用 `card.tsx` 的 `paletteOf` / `TILE`）+ 名字 `text-sm` + 一行 `text-xs`「2 份文档 · 私有」；悬停 `bg-brand-wash`，当前 `bg-brand-wash-strong`。底部固定一块新建角 `rounded-2xl bg-brand-wash p-4`：`NewFolderArt` + 一句话 + 整宽主按钮。
+- **工作区** `bg-surface`（白底），自己滚动（`data-scroll-root`），内容 `max-w-5xl px-8 pt-7`；页面里的大白卡加 `data-desktop-flat`，桌面里去掉边框和阴影（不框里套框），并用负外边距抵掉里面内容的左右留白，内容和标签下的分割线一样宽。没有页脚、首页介绍和「‹ 返回」（知识库页、设置页都不要）。
+- 页面里吸顶的东西用 `top-(--header-h)`，不写死网页顶栏的高度；滚回顶部先找 `data-scroll-root`。
 
 ## 6. 卡片与列表
 
@@ -257,8 +268,10 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - Learn 标签里换一层（首页 → 文档页 → 一轮 → 收获，以及返回）：整层 `animate-view-in`（淡入 + 上浮 10px，0.4s，先快后慢），`learn-panel.tsx` 的 `ViewIn` 按层换 key 重新播放；开关章节抽屉不算换层，不重播。
 - 交互过渡用 `transition`（颜色、边框、2px 位移），不做弹跳和缩放。
 - 必须尊重 `prefers-reduced-motion`（globals.css 已全局处理）。
-- **唯一的循环动画**：首页预览卡片（`features/home/components/answer-preview.tsx`）循环演示流式回答 —— 问题出现 → 「正在思考」三个点（`animate-typing`）→ 回答按小段流出（光标跟随、引用角标流到才出现）→ 来源依次出现 → 停留 → 淡出重来。
-  首屏和服务端渲染是完整状态，挂载几秒后才开始循环；未流出的文字透明占位，卡片高度不跳；`prefers-reduced-motion` 时不播。别的地方不加循环动画。
+- **循环动画只有两处**（「正在等」的时候才用，别的地方不加）：
+- 一处：首页预览卡片（`features/home/components/answer-preview.tsx`）循环演示流式回答 —— 问题出现 → 「正在思考」三个点（`animate-typing`）→ 回答按小段流出（光标跟随、引用角标流到才出现）→ 来源依次出现 → 停留 → 淡出重来。
+  首屏和服务端渲染是完整状态，挂载几秒后才开始循环；未流出的文字透明占位，卡片高度不跳；`prefers-reduced-motion` 时不播。
+- 另一处：Learn 开一轮时等出题的几秒（`learn-panel.tsx` 的 `Preparing`）—— 动画插画 `PreparingArt`（`scenes.tsx`）按题型设置演一场：闪卡和「自动」→ 发牌（题卡依次飞进来）、快速检查 → 想题（思考泡泡里 ? → A → 对勾轮流出现）、用自己的话讲 → 写题（铅笔一行行写，写完盖对勾章）；Folio 会眨眼（`Folio` 的 `blink`）。下面是横排的三步（读这一节 → 出 10 道题 → 对照原文检查），每 2 秒亮一步，当前步的圆圈里是跳动的三个点，做完变绿色对勾。SVG 元素自带 `transform` 属性，CSS 动画要加在里面一层 `<g>` 上（`Anim`）。
 - 无头 Chrome 截图默认带 `--force-prefers-reduced-motion`，看到的是这个动画的完整状态；要截中间帧得去掉这个参数。
 
 ---
@@ -293,9 +306,10 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `Segmented` | 分段选择：白底胶囊里排几个选项，选中的铺 `bg-ink/[0.06]`，选了立刻生效。某个选项需要一句说明时传 `hint`：选项文字后面带小 ⓘ（只是图标，选项本身是按钮，不能再套按钮）：**只有悬停 ⓘ 本身**才弹出气泡（悬停整个选项就弹会挡住点击），键盘聚焦这个选项时也弹，并用 `aria-describedby` 关联。`size`：`sm`（设置项，手机上内边距收窄，保持一行）/ `xs`（工具栏，如文档抽屉的 Preview / Source）。选项多或每个都要解释时用 `RadioCards` |
 | `RadioCards` | 单选卡片：每个选项写清楚「选了会怎样」，用于可见性这类有后果的选择。原生 radio + `has-checked:`，不需要 JS |
 | `Dialog` / `DialogActions` | 弹窗：包装原生 `<dialog>`（遮罩、Esc、焦点锁定都是原生的）。受控 `open` / `onClose`；所有弹窗打开、关闭都有过渡（面板略小略低 ↔ 原样、遮罩淡入淡出；CSS `@starting-style` + `transition-discrete`，内容在关闭动画播完前不卸载，每次打开换 key 重新挂载）；打开时聚焦 `data-autofocus` 元素，没有则聚焦面板。头部三种：`art`（插画）—— 新建（`NewFolderArt`）、登录（`SignInArt`）这种「欢迎」弹窗；`icon`（小图标块，`iconTone` 为 `soft` 渐变底 / `danger` 淡红底）—— 设置、删除确认这种办事的弹窗，**不放插画（太重）**，只有一块打开时左右摇一摇再立正（`animate-wiggle`）的圆角图标块 + 两颗小星星；都不传就是普通左对齐弹窗。传了 `art` 或 `icon`：顶部一团柔和光晕，图、标题、说明居中，关闭按钮在面板右上角。`DialogActions stretch`：按钮等宽并排 |
-| `Drawer` | 抽屉：从右侧滑出的面板，用来**不离开当前页看详情**（文档）。和 `Dialog` 共用 `use-native-dialog.ts`（原生 `<dialog>`、受控 `open` / `onClose`、遮罩淡入淡出、内容在关闭动画播完前不卸载）。桌面上是浮在右侧的 `rounded-3xl` 面板（四周留 12px，最宽 44rem），手机上铺满全屏不圆角；滑入滑出 `translate` 300ms。头部固定（一行标题 + 一行 `meta` + 右上角关闭，所有抽屉一致，补充信息都放进 `meta`；可选 `actions` 放在关闭按钮前，如章节抽屉的 ‹ ›），只有内容区滚动；可选 `footer` 是底部固定的一条操作栏（`footerClassName` 可以让它只在手机上出现）。`Dialog` 是「做一件事」，`Drawer` 是「看」 |
+| `Collapsible` | 折叠行：点一行展开下面的内容，再点收起，展开 / 收起都有高度过渡（grid 行高 `0fr ↔ 1fr` + 淡入，0.3s）。整行是按钮（`aria-expanded`），悬停整行浅紫底（`bg-brand-wash`，**没有圆角**），行末 ⌄ 展开后翻成 ⌃。收着时内容加 `inert`。不用原生 `<details>`：它展开是瞬间的，能加动画的 `::details-content` 现在只有 Chrome 支持高度过渡 |
+| `Drawer` | 抽屉：从右侧滑出的面板，用来**不离开当前页看详情**（文档）。和 `Dialog` 共用 `use-native-dialog.ts`（原生 `<dialog>`、受控 `open` / `onClose`、遮罩淡入淡出、内容在关闭动画播完前不卸载）。桌面上是浮在右侧的 `rounded-3xl` 面板（四周留 12px，最宽 44rem），手机上铺满全屏不圆角；滑入滑出 `translate` 300ms。头部固定（一行标题 + 一行 `meta` + 右上角关闭，所有抽屉一致，补充信息都放进 `meta`），只有内容区滚动；可选 `footer` 是底部固定的一条操作栏（`footerClassName` 可以让它只在手机上出现）。`Dialog` 是「做一件事」，`Drawer` 是「看」。**叠放**：一个抽屉开着时又打开另一个（章节抽屉里点出处打开文档），新的盖在上面（后打开的原生 dialog 在最上层，Esc 只关最上面那个），下面的往左让 3rem、露出一条边；关掉上面的，下面的退回来。谁压着谁记在 `drawer.tsx` 的模块级栈里，调用方什么都不用传 |
 | `ConfirmDialog` | 确认弹窗：**每处只给 `title` 和 `description`**，按钮固定 —— `tone="confirm"` 主按钮色 Confirm，`tone="danger"` 红色 Delete（淡红垃圾桶图标块，两个按钮等宽并排；描述里的对象名用 `ConfirmSubject` 包成小标签），不允许自定义按钮文案和颜色。没有右上角关闭按钮（有「取消」；Esc、点遮罩照样能关）。接收一个 Server Action，处理中状态、错误显示都内置；**默认聚焦「取消」**，误按回车不会执行 |
-| `Toast` | 弹出提示：右下角（手机底部居中）浮层，几秒后自动消失，不占版面。用于「需要知道、但不值得在页面上留位置」的结果（上传失败、重复文件）。整块实色填充：`info` 品牌紫、`danger` 红，字和关闭按钮用 `on-fill`（白底的提示在角落里容易被忽略）。传 `id` 让同一条提示能再次出现 |
+| `Toast` | 弹出通知：**右上角**（顶栏下方；手机上左右撑满）的小窗，从上面落下来，几秒后自动消失，不占版面。用于「需要知道、但不值得在页面上留位置」的结果（上传失败、重复文件、Learn 开一轮失败、免费轮次用完）。四种 `tone`：`error` 红 / `success` 绿 / `info` 蓝 / `warning` 柠檬黄（`notice-*` 四个 token，比状态色亮）。样子：整块铺一层这个颜色的浅底 + 同色描边；左边一个实心色圆，里面的符号四种各不相同（✕ / ✓ / i / !，不看颜色也分得清；警告的符号用深色，黄底白字看不清）。出错和警告是 `role="alert"`，其他是 `status`。传 `id` 让同一条提示能再次出现；挂在不会因换页重新挂载的地方（否则换页时又弹一次） |
 | `Tooltip` | 悬停提示（`components/ui/tooltip.tsx`，**全站唯一的提示气泡组件**，不在别处另写）：黑底白字（`bg-primary text-on-fill`，和首页 New 按钮同色；深色模式下是淡紫底深色字），`rounded-xl`、`shadow-composer`。`children` 是函数，拿到气泡 id 放到触发元素的 `aria-describedby`；`placement` 选 `bottom-start` / `bottom-end`（往离屏幕边缘远的方向展开），`wide` 是多行说明（`w-64`），不传是一行短提示；特殊位置用 `bubbleClassName`。**显示规则**：鼠标悬停，或键盘 Tab 到（`:focus-visible`）；**鼠标点击后不显示**（只认 `:focus-visible`，不用 focus-within）。上传按钮的格式说明、`InfoTip` 都用它。不用浏览器自带的 `title` 提示 |
 | `InfoTip` | 标题旁边的 ⓘ：悬停或键盘聚焦时弹出一小段说明（白底圆角气泡，`text-xs`，宽 `w-64`，在图标下方：默认桌面左对齐，手机右对齐 —— 往右会伸出屏幕，隐藏时也会撑出横向滚动）。纯 CSS 显示隐藏；**只放纯文字**，鼠标移开就消失，放链接点不到。目前用在提问框左下角（免费额度、用谁的模型） |
 | `Chip` | 可点的小胶囊（按钮）：点一下把值填进别处，如设置页的模型建议、提问的建议问题。传 `selected` 就是可选中的（带 `aria-pressed`，选中时淡品牌色高亮），不传就是普通按钮；`mono`（默认）用等宽字体，普通短句传 `mono={false}`。和 `Badge` / `Tag` 的区别：那两个只展示、不能点 |
@@ -365,7 +379,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
   - **Learn 标签**（`features/learn/`，每一层只回答一个问题，见 `docs/product/design-log.md`；学习单位是 文档 → 章节，一次一道题，不打分）：
     - 首页（`home.tsx`，「我现在该练什么」）：**只有一个主角**：顶上一块（`bg-brand-wash rounded-2xl`，左边 `LearnArt`），有没做完的一轮是「Unfinished · 2 days ago / 章节名 / 文档 · question 2 of 3」+ Continue，否则是 Next up + Start，都熟了是「All caught up」+ Practice（混合）。下面一行灰色下划线链接「or mix questions from all your documents」。「Your documents」两列卡片（和首页知识库卡片同一种手法）：右上角一块斜着的淡色色块（`art-*`，按顺序轮流 lilac / sky / butter / mint），色块上站着同色的 Folio（`FolioFaceArt`）。两样都调淡，不用粉彩原色（原色和白卡片不和谐）：色块 `art-*/10–15`，Folio 身体是 40% 粉彩色 + 60% 卡片底色、折角 65%（传 `bodyClass` / `foldClass`）。**表情跟着这份文档的状态**（New 平静 `calm` / Learning、Familiar 微笑 / Gold star 惊喜 + 一颗金色小星星），悬停卡片时往上跳一下，**表情不换，只动细节**：嘴巴放大一点（圆嘴、笑嘴放大 1.25 倍，一字嘴变长），眼睛略睁大，腮红变深（卡片带具名的 `group/folio`，`Folio` 里用 `group-hover/folio:`，别处普通的 `group` 不会牵动它）；左边标题（最多占 62% 宽）→ 状态胶囊 → 进度一句话 + › → 细进度条。**不写文档类型**（MD / PDF）：学的是内容，不是文件格式。标题右边一个齿轮 `IconButton`（Question types）→ 标准 `Dialog`（`icon` 头部）：四张选项卡片（图标块 + 一句说明，Automatic · recommended），选了立刻生效并关上。**开始之前没有任何题型选择**
     - 文档页（`doc-view.tsx`，「学到哪了」）：「‹ All documents」→ 文件图块 + 标题 + 进度一句话 + 右边文字链接「Practice whole document」→ 细进度条 → **Next up**（主按钮 Start；有没做完的一轮时是「Unfinished」+「Continue · 2 / 3」；都熟了是「You know this document well」）→「Sections」+ 搜索框 → 按文档顺序编号的目录（`divide-y`，方角行；编号、章节名、状态胶囊 `StatePill`、›）。**点一行打开章节抽屉（只看）；悬停这一行时开练**：整行 `bg-brand-wash`（不是灰色），章节名变 `text-brand`（和 Documents 列表一致），编号淡出换成品牌紫实心小三角（`PlayIcon`，只是标记，本身没有悬停效果、没有提示），行末展开墨黑实心小胶囊「Practice」（`h-7 bg-primary text-on-fill text-xs font-medium`，悬停 `bg-primary/85`，深色模式是淡紫；试过淡紫底：不醒目、不好读）（没做完的那一节「Continue · 2/3」），宽度 0 → 自身（grid `0fr → 1fr`，300ms），把状态胶囊往左挤。整行是铺满的底层按钮，Practice 叠在上面（兄弟元素，不嵌套）。手机上没有悬停：不显示三角和 Practice，开练在抽屉底部
-    - 章节抽屉（`section-drawer.tsx`，「掌握得怎样」）：标准 `Drawer`，标题是章节名，meta 是等宽小字「Section 03 of 12 · 文档名」，头部右边 ‹ › 翻上一节 / 下一节（`Drawer` 的 `actions`）。内容：状态胶囊 + 一句依据 →「The section」：原文开头（左边一条竖线的引用），「Read the whole section」在原地展开整节（不开第二个抽屉）→ 关键词 · about 3 min read →「Ask about this section」→「Your past questions · 3」：原生 `details`，每行对 / 再看看的小图块 + 题目 + 日期 · 题型 + ›（展开时转 90°），展开是当时的讲解和原文引用；没有时一句「Nothing yet.」。**桌面上抽屉里没有 Practice**（抽屉是「看」，开练要换页面，放进来就成了先关抽屉再换页的两次跳转）；手机上抽屉铺满全屏，底部一条（`Drawer` 的 `footer` + `footerClassName="md:hidden"`）整宽主按钮 Practice this section / Continue · question 2
+    - 章节抽屉（`section-drawer.tsx`，「掌握得怎样」）：标准 `Drawer`，标题是章节名，meta 是等宽小字「Section 03 of 12 · 文档名」，头部只有关闭（不放上一节 / 下一节：章节抽屉是从目录点进来看一节的，看完关掉回目录）。内容：状态胶囊 + 一句依据 →「Your past questions · 3」（不放原文：要看原文从出处点进文档抽屉）：`Collapsible`（展开 / 收起有过渡），每行对 / 再看看的小图块 + 题目 + 日期 · 题型 + ⌄（展开后翻成 ⌃），展开是当时的讲解和原文引用（和题目左对齐，不缩进；出处能点，文档抽屉叠在上面并高亮那一句）；没有时一句「Nothing yet.」。**桌面上抽屉里没有 Practice**（抽屉是「看」，开练要换页面，放进来就成了先关抽屉再换页的两次跳转）；手机上抽屉铺满全屏，底部一条（`Drawer` 的 `footer` + `footerClassName="md:hidden"`）整宽主按钮 Practice this section / Continue · question 2
     - 一轮里的题型（`type-row.tsx` 的 `TypeRow`）：题目上方一行带边框的说明（不能点）：品牌色题型图标 + 名字（`font-medium`）+ `auto` 小胶囊（系统选的才有）+ 一句灰色理由（Picked because this section is new / Your default, set on the Learn home）。**一轮里不能换题型**：题目在开始时一次出好（见 `docs/ideas/learn-graph.md`），想固定某种在首页的题型设置里改，下一轮生效。原来的「Change + 展开三张选项卡片」已去掉
     - 混合练习时每道题的「Question n」后面跟着灰色小字出处「文档 · 章节」，练整份文档时只写章节；收获页最右边一个 ghost「Done」，回到进来的地方（首页或文档视图）
     - 一轮：顶上图块（文档的文件图块；混合 / 从 Ask 来时是淡紫星星）+ 范围名 + 小字「所在文档 · 题型」，右边几段短条进度 + `2 / 3`（只说第几题，不说对了几题）+ 关闭；内容 `max-w-2xl` 居中。题目在淡紫底块里（等宽小字 Question n）；选项是 `rounded-xl` 按钮（选中淡紫 + 实心紫字母；判后正确的绿色对勾，选错的划掉变灰，**不用红色**）；讲解前一个小图块（对 = 薄荷绿对勾，再看看 = 黄色 `RetryIcon`），正文带角标，下面直接引用原文那一句（左边品牌色竖线 + `mark` 高亮）；底部左「Ask about this →」右下一题
@@ -415,6 +429,17 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 3. 只加载了两种字体（`layout.tsx` 里只有两个 `next/font` 调用）。
 4. 所有字号都能在第 3 节的表里找到。
 5. `pnpm typecheck`、`pnpm lint`、`pnpm test` 都通过（看退出码，不要接 `| tail` —— 管道会吞掉失败）。
+
+## 12.5 手机端（apps/mobile）和网页不同的地方
+
+手机端和网页共用 token、文案、插画，但视觉规则不一样（为什么见 `docs/product/design-log.md` 2026-11-18）：
+
+- **插画**：用网页组件原样，不重画。`apps/mobile/scripts/gen-art.mjs` 把网页插画渲染成数据（`src/art/web-art.json`），`src/art/art.tsx` 照着画；网页插画改了跑 `pnpm gen:art`。
+- **背景**：开屏和欢迎页 `AuraBackground`（网页弹窗 aura 原样配方转 90 度）；其他页 `AppBackground`（浅灰 + 很淡的紫）。不要自己调光晕的颜色和位置。
+- **卡片**：磨砂玻璃 `Frost`（半透明白 + 背景模糊 + 白描边 + 上沿高光），不用实心白卡。
+- **字**：Inter，标题 400、小字 300，不加粗；正文 `#24222b` 不用纯黑。
+- **颜色**：黑色只给最重要的按钮；其余强调用品牌紫，次要按钮淡紫底；标签栏只有图标。
+- **动效**：只动插画里的零件（网页悬停时那几个），不整张放大；一次只动一处。
 
 ## 13. 试过又放弃的方案（不要再往这些方向改）
 

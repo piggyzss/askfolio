@@ -12,12 +12,11 @@ import { useEffect, useId, useState, useTransition } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/input";
-import { errorMessage } from "@/lib/api/errors";
+import { errorMessage } from "@askfolio/core/api";
 import { phoneSignInAction, sendPhoneCodeAction } from "@/lib/auth/actions";
+import { isMainlandMobile, normalizePhone } from "@askfolio/core/phone";
+import { rememberSignIn } from "./last-sign-in";
 
-// 和后端 models._normalize_phone 同一条规则 (后端会再检查一遍): 去掉空格和横线后是 1 开头的 11 位
-const MOBILE = /^1[3-9]\d{9}$/;
-const normalize = (value: string) => value.replace(/[\s-]/g, "").replace(/^\+?86(?=1\d{10}$)/, "");
 
 const FIELD =
   "flex h-11 items-center rounded-xl border border-line-strong bg-surface transition focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15";
@@ -42,10 +41,10 @@ export function PhoneSignInForm({ redirectTo }: { redirectTo: string }) {
     return () => clearTimeout(timer);
   }, [wait]);
 
-  const number = normalize(phone);
+  const number = normalizePhone(phone);
 
   function sendCode() {
-    if (!MOBILE.test(number)) {
+    if (!isMainlandMobile(number)) {
       setError(p.invalidPhone);
       return;
     }
@@ -65,6 +64,7 @@ export function PhoneSignInForm({ redirectTo }: { redirectTo: string }) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    rememberSignIn("phone");
     startSigningIn(async () => {
       // 成功时这里不会返回: Server Action 直接让浏览器跳转
       const result = await phoneSignInAction(number, code, redirectTo);
@@ -116,7 +116,7 @@ export function PhoneSignInForm({ redirectTo }: { redirectTo: string }) {
         />
       </div>
 
-      <Button type="submit" size="lg" className="w-full" disabled={!MOBILE.test(number) || code.length !== 6 || signingIn}>
+      <Button type="submit" size="lg" className="w-full" disabled={!isMainlandMobile(number) || code.length !== 6 || signingIn}>
         {p.submit}
       </Button>
 

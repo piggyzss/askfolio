@@ -5,8 +5,8 @@
  * 后端加了格式要同步改这里 (accept, formats) 和 lib/file-types.ts (名字, 图块配色).
  */
 
-import { formatBytes } from "@/lib/format";
-import type { Dictionary } from "@/locales";
+import { formatBytes } from "@askfolio/core/format";
+import type { Dictionary } from "@askfolio/core/locales";
 
 // 线上的硬上限是 Vercel 函数的请求体 4.5 MB, 后端设为 4,000,000 (见 docs/log/day03.md 2.8)
 const MAX_BYTES = 4_000_000;

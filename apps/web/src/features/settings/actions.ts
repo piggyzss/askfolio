@@ -12,7 +12,7 @@ import { revalidatePath } from "next/cache";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteLlmCredential, saveLlmCredential, updateLlmPreference } from "@/lib/api/client";
 import type { AnswerPreferences, GenerationSettings, LlmSettings } from "@/lib/api/client";
-import { ErrorCode, errorMessage, isApiError } from "@/lib/api/errors";
+import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 

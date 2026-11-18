@@ -25,7 +25,7 @@ import { useLocale, useT } from "@/components/layout/locale-provider";
 type Segment = { text: string; ink?: boolean } | { cite: number };
 type Scene = { kb: string; docs: number; question: string; answer: Segment[]; sources: [string, string] };
 
-// 场景内容在文案里 (src/locales/*/home.ts 的 preview.scenes), 每轮换一组, 覆盖不同的行业 / 岗位.
+// 场景内容在文案里 (packages/core/src/locales/*/home.ts 的 preview.scenes), 每轮换一组, 覆盖不同的行业 / 岗位.
 // 回答是一段带标记的文字: *星号* 包住的是墨色强调, [1] 是引用角标; 这里拆成一段一段, 流式动画按段走
 function toSegments(answer: string): Segment[] {
   return answer

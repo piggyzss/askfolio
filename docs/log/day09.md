@@ -47,7 +47,7 @@
 
 ## 第三部分 · 接下来
 
-- Learn 现在全是假数据（`apps/web/src/features/learn/mock.ts`），形状贴近以后接口返回的样子。
+- Learn 现在全是假数据（`apps/web/src/features/learn/utils/mock.ts`），形状贴近以后接口返回的样子。
 - 一轮学习以后是一张 LangGraph 图：选范围 → 出题 → interrupt 等作答 → 批改 → 讲解 / 追问 → 下一题 → 收获；三种题型是可替换的节点，状态存在 MongoDB 的 checkpointer 里（也就是 Continue 回到的那一轮）。
 - 后台还有一步「切节」：给没有标题的文档切节起名，顺带出建议问题。
 - 先学 LangGraph 的基础，再决定具体怎么拆步骤。

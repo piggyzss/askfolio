@@ -26,11 +26,12 @@ import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { VisibilityBadge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { getKnowledgeBase, getLlmSettings, listDocuments } from "@/lib/api/client";
+import { getKnowledgeBase, getLlmSettings, listDocuments, listSuggestions } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { isOwner } from "@/lib/auth/session";
-import { formatCalendarDate } from "@/lib/format";
+import { formatCalendarDate } from "@askfolio/core/format";
 import { getLocale, getT } from "@/lib/i18n-server";
+import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 import { AskPanel } from "@/features/ask/components/ask-panel";
 import { quotaSummary } from "@/features/ask/utils/quota";
@@ -60,17 +61,19 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
   const { id } = await params;
   const { doc: docId, from, to, tab: tabParam } = await searchParams;
   const highlight = from && to ? { from: Number(from), to: Number(to) } : undefined;
-  const [kb, docs, llm] = await loadPage(
+  const [kb, docs, llm, suggestions] = await loadPage(
     Promise.all([
       getKnowledgeBase(id),
       listDocuments(id),
       // 只用来显示提问区块的额度提示: 取不到就不显示那个 ⓘ, 不影响页面
       getLlmSettings().catch(() => null),
+      // Ask 的建议问题 (从文档里出的): 取不到就用通用的几句, 不影响页面
+      listSuggestions(id).catch(() => []),
     ]),
     routes.knowledgeBase(id),
   );
   const owner = await isOwner(kb);
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const [t, locale, desktop] = await Promise.all([getT(), getLocale(), desktopPlatform()]);
   const summary = summarizeDocuments(docs.items);
   const empty = summary.total === 0;
   // 要打开的文档直接从列表里找: 不用再请求一次; 找不到 (已删除, 别的知识库的 id) 就当没打开
@@ -83,10 +86,11 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
     // 新知识库没有分步引导: 每个标签的空状态自己说明下一步 (Documents 的拖放区, Ask / Learn 的 "Upload a file"),
     // Documents 标签旁的小点和状态胶囊的悬停说明告诉你 "在后台处理"
     <>
-      <BackLink href={routes.home}>{t.kb.page.back}</BackLink>
+      {/* 桌面 App 里知识库在左侧栏切换, 不要 "‹ 返回" */}
+      {!desktop && <BackLink href={routes.home}>{t.kb.page.back}</BackLink>}
 
       {/* 工作区用紧凑的页面头部: 省下高度, 下面两块面板 (上传, 提问框) 第一屏就能完整看到 */}
-      <section className="mt-5 animate-rise">
+      <section className={`${desktop ? "" : "mt-5"} animate-rise`}>
         <PageHeader
           compact={owner}
           eyebrow={owner ? undefined : t.kb.page.publicEyebrow}
@@ -126,8 +130,14 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           panels={{
             documents: <DocumentsPanel {...documents} />,
             // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
-            ask: <AskPanel kbId={id} kbName={kb.name} documents={summary} quota={llm ? quotaSummary(llm) : undefined} />,
-            // Learn 还是假数据: 线上先显示 "即将推出", 本地开发照常 (lib/features.ts)
+            ask: <AskPanel
+                kbId={id}
+                kbName={kb.name}
+                documents={summary}
+                quota={llm ? quotaSummary(llm) : undefined}
+                suggestions={suggestions.map((s) => s.question)}
+              />,
+            // Learn 线上还没默认打开: 先显示 "即将推出", 本地开发照常 (lib/features.ts)
             learn: LEARN_ENABLED ? <LearnPanel kbId={id} documents={summary} /> : <LearnComingSoon />,
           }}
         />

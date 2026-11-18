@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from "@playwright/test";
-import { createKnowledgeBase, resetUser, uploadDocument } from "./helpers";
+import { createKnowledgeBase, resetUser, uploadDocument, waitUntilReady } from "./helpers";
 
 test.beforeEach(async ({ request }) => resetUser(request));
 
@@ -79,4 +79,19 @@ test("switching away while an answer streams keeps it, and the box keeps its hei
   await expect(page.getByText("Use Railway.")).toBeVisible();
   const height = await input.evaluate((el) => el.getBoundingClientRect().height);
   expect(height).toBeGreaterThan(20);
+});
+
+test("suggested questions come from the documents, and a click fills the question box", async ({ page, request }) => {
+  // 建议问题在文档索引时生成; e2e 测试用户在开发环境里拿到固定的几道 ("What does “<节名>” say?"), 不调模型
+  const kbId = await createKnowledgeBase(request, "Suggestions");
+  const guide = "# Guide\n\n" + [0, 1, 2].map((i) => `## Topic ${i}\n\n${"Words here. ".repeat(60)}\n\n`).join("");
+  await uploadDocument(request, kbId, "guide.md", guide);
+  await waitUntilReady(request, kbId);
+  await page.goto(`/kb/${kbId}?tab=ask`);
+
+  const chip = page.getByRole("button", { name: "What does “Topic 0” say?" });
+  await expect(chip).toBeVisible();
+  await expect(page.getByRole("button", { name: "Summarize these documents" })).toHaveCount(0); // 不再是通用的那几句
+  await chip.click();
+  await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue("What does “Topic 0” say?");
 });

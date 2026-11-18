@@ -96,7 +96,7 @@ class ChunkSpan(BaseModel):
     """块在原文里的位置, 不带文字: 前端已经有原文 (/content), 按区间去截就行, 不必再传一遍.
 
     注意区间是按 Python 的字符 (Unicode 码点) 算的. JS 字符串按 UTF-16 编码单元计数,
-    emoji 这类字符占两个单元 - 前端要先把文本拆成码点数组再截, 不能直接 text.slice.
+    😀 这类基本平面之外的字符占两个单元 - 前端截取前要先换算 (viewers/offsets.ts), 不能直接 text.slice.
     """
 
     seq: int
@@ -151,6 +151,13 @@ class AnswerSource(BaseModel):
 
 # completed 正常说完 (包括被长度上限截断); stopped 用户中途停止
 AskHistoryStatus = Literal["completed", "stopped"]
+
+
+class AskSuggestion(BaseModel):
+    """一道建议问题 (Ask 里没提问时显示): 从这份文档里出, 检索验证过, 点了能拿到带引用的回答."""
+
+    question: str
+    document_id: str
 
 
 class AskHistoryItem(BaseModel):
@@ -338,6 +345,231 @@ class SignedInUser(BaseModel):
     image: str | None
     # 手机号用户没有名字时, 界面显示 "用户 8000" 这种 (尾号); 其他用户是 None
     phone_last4: str | None = None
+
+
+# - 手机 App 的令牌登录 (Day 15, 见 app/tokens.py 和 app/routers/sessions.py) -
+
+# PKCE 的两样东西的格式 (RFC 7636): verifier 是 43-128 个 "不用转义的 URL 字符",
+# challenge 是 sha256 的 base64url (固定 43 个字符)
+CodeVerifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9\-._~]{43,128}$")]
+CodeChallenge = Annotated[str, Field(pattern=r"^[A-Za-z0-9\-_]{43}$")]
+
+
+class AppPhoneCodeRequest(BaseModel):
+    """App 直接请求发验证码. 没有 client_ip 字段: IP 由后端从请求本身取 (App 自己报的不可信)."""
+
+    phone: PhoneNumber
+
+
+class SignInCodeRequest(BaseModel):
+    """网页 (已经登录) 替手机 App 要一个一次性登录码, 绑定 App 发起时给的 code_challenge."""
+
+    code_challenge: CodeChallenge
+
+
+class SignInCode(BaseModel):
+    code: str
+
+
+class CodeExchange(BaseModel):
+    """App 拿网页交回来的登录码 + 自己留着的 code_verifier 换令牌."""
+
+    code: str = Field(min_length=1, max_length=200)
+    code_verifier: CodeVerifier
+
+
+class AppleSignIn(BaseModel):
+    identity_token: str = Field(min_length=1, max_length=10_000)
+    # App 发起时生成的随机串原文 (交给 Apple 的是它的 sha256), 见 app/apple.py
+    nonce: str = Field(min_length=16, max_length=200)
+    # 只有第一次授权时 iPhone 才给名字, 之后是 None
+    name: str | None = Field(default=None, max_length=200)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=200)
+
+
+class TokenPair(BaseModel):
+    """登录 / 续期的结果. App 把两个令牌存进系统的安全存储 (iOS 钥匙串 / 安卓 Keystore)."""
+
+    access_token: str
+    refresh_token: str
+    # 访问令牌还有多少秒过期. App 可以提前续, 也可以等收到 4010502 再续
+    expires_in: int
+    token_type: Literal["Bearer"] = "Bearer"
+    user: SignedInUser
+
+
+# - 学习 (一轮 10 道题, 见 app/routers/learn.py 和 docs/ideas/learn-graph.md) -
+
+
+class LearnRoundCreate(BaseModel):
+    """开一轮: 练什么 (范围) + 题型设置. 范围是哪个知识库由路径决定."""
+
+    level: Literal["section", "document", "mixed", "question"] = "mixed"
+    document_id: str | None = None
+    section_id: str | None = None
+    question: str | None = Field(default=None, max_length=2000)  # Ask 带过来的一问
+    preference: Literal["auto", "quick", "explain", "cards"] = "auto"
+
+
+class LearnAnswer(BaseModel):
+    """交一道题的答案.
+
+    index + follow_up 说明 "答的是哪一步": 第 index 题, 还是第 index 题的追问.
+    和正在等的那一步对不上就拒绝 (重复提交, 两个标签页同时答).
+    answer: 选择题是选项下标; 闪卡是 knew / again (自评); 用自己的话讲是用户写的话.
+    """
+
+    index: int = Field(ge=0)
+    follow_up: bool = False
+    answer: str = Field(max_length=4000)
+
+
+class LearnSource(BaseModel):
+    """出处: 文件名 + 原文里的一句和前后文. doc_id + char_start / char_end 是这一句在文档里的位置
+    (点出处打开文档抽屉并高亮); 不知道位置时没有, 出处就只能看不能点."""
+
+    name: str
+    before: str
+    highlight: str
+    after: str
+    doc_id: str | None = None
+    char_start: int | None = None
+    char_end: int | None = None
+
+
+class LearnQuestion(BaseModel):
+    """给前端的一道题: **不带答案和讲解** (交了答案之后才在 LearnFeedback 里给).
+
+    例外是闪卡: 翻过来就是看答案, 而且自己评记得怎么样, 没有对错可言, 所以背面和出处随题给.
+    """
+
+    id: str
+    kind: Literal["choice", "explain", "card"]
+    section_id: str
+    prompt: str  # 题目; 闪卡是正面
+    choices: list[str] | None
+    back: str | None = None  # 闪卡的背面
+    sources: list[LearnSource] = []  # 闪卡的出处 (其他题型交了答案才给)
+
+
+class LearnFeedback(BaseModel):
+    """上一道题的批改: 对不对, 正确答案 (用自己的话讲: 要点; 闪卡: 背面), 讲解和原文出处."""
+
+    question_id: str
+    right: bool
+    answer: str
+    correct_answer: int | str
+    explanation: str
+    sources: list[LearnSource]
+    takeaway: str
+    followed_up: bool
+    covered: str | None  # 用自己的话讲: 讲到了什么
+    missing: str | None  # 用自己的话讲: 漏了什么
+
+
+class LearnFollowUp(BaseModel):
+    """用自己的话讲漏了要点: 先告诉用户讲到了什么, 再追问一句. 题号不变, 用户再答一次."""
+
+    question: str
+    covered: str
+    missing: str
+
+
+class LearnReviewItem(BaseModel):
+    """值得再看的一题: 题目, 要点一句话, 出处 (收获页只显示这些)"""
+
+    question: LearnQuestion
+    sources: list[LearnSource]
+    takeaway: str
+
+
+class LearnSummary(BaseModel):
+    right: int
+    total: int
+    understood: list[str]  # 答对的题的收获一句话
+    review: list[LearnReviewItem]  # 值得再看的: 答错的题
+    # 只练一节时: 做完这一轮, 这一节变成哪一档 (收获页显示 "之前 → 之后"; 规则在 app/learn/progress.py)
+    section_state: Literal["review", "familiar", "star"] | None = None
+
+
+class LearnSectionView(BaseModel):
+    """目录里的一节: 标题, 这个人现在的掌握程度."""
+
+    id: str
+    title: str
+    state: Literal["new", "learning", "review", "familiar", "star"]
+
+
+class LearnDocumentView(BaseModel):
+    id: str
+    title: str
+    content_type: str
+    sections: list[LearnSectionView]
+
+
+class LearnUnfinished(BaseModel):
+    """最近一轮没做完的 (首页的 Continue): 练的是什么, 答到第几题."""
+
+    round_id: str
+    level: Literal["section", "document", "mixed", "question"]
+    document_id: str | None
+    section_id: str | None
+    answered: int
+    updated_at: datetime
+
+
+class LearnPreference(BaseModel):
+    """题型设置: 自动 (按每一节的掌握程度), 或者总是某一种. 每个人在每个知识库各一份"""
+
+    preference: Literal["auto", "quick", "explain", "cards"]
+
+
+class LearnOverview(BaseModel):
+    """Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个知识库的题型设置."""
+
+    documents: list[LearnDocumentView]
+    unfinished: LearnUnfinished | None
+    preference: Literal["auto", "quick", "explain", "cards"] = "auto"
+
+
+class LearnPastQuestion(BaseModel):
+    round_id: str  # 哪一轮答的 (状态的依据按轮算: "上一轮 3 道对了 2 道")
+    prompt: str
+    kind: Literal["choice", "explain", "card"]
+    right: bool
+    answered_at: datetime
+    explanation: str
+    sources: list[LearnSource]
+
+
+class LearnSectionDetail(BaseModel):
+    """章节抽屉: 这个人在这一节答过的题. 状态不在这里: 总览里已经有了 (算它要读整个知识库的作答记录)."""
+
+    id: str
+    title: str
+    past: list[LearnPastQuestion]
+
+
+class LearnRound(BaseModel):
+    """一轮的当前状态. 开一轮, 交答案, 刷新页面都返回它.
+
+    in_progress: question 是正在等的那道题; feedback 是刚交的上一道的批改 (第一题时没有);
+                 follow_up 不为空 = 正在等这道题的追问回答 (交答案时带 follow_up=true)
+    finished:    question 是 null; summary 是这一轮的收获
+    """
+
+    id: str
+    kb_id: str
+    status: Literal["in_progress", "finished"]
+    index: int  # 正在等第几题 (从 0 开始); 做完时等于 total
+    total: int
+    question: LearnQuestion | None
+    follow_up: LearnFollowUp | None
+    feedback: LearnFeedback | None
+    summary: LearnSummary | None
 
 
 # - 响应外壳: 所有 JSON 响应 (成功和失败) 都是 {code, message, data, ...} 这一个形状 -

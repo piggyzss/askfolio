@@ -1,13 +1,13 @@
 /**
  * 提问框什么时候能用, 以及每种情况的文案 (输入框里的占位文字 + 还没提问时下面的说明).
- * 文案在 src/locales 的 ask.blockers, 说明里 *星号* 包住的是强调 (用 <Rich> 渲染).
+ * 文案在 packages/core/src/locales 的 ask.blockers, 说明里 *星号* 包住的是强调 (用 <Rich> 渲染).
  *
  * 没有可用文档时为什么不能问: 页面已经拿到了文档统计, 不用等用户问了才报错.
  * 和后端 KB_HAS_NO_DOCUMENTS / KB_NOT_READY 是同一个判断.
  */
 
 import type { DocumentSummary } from "@/types/documents";
-import type { Dictionary } from "@/locales";
+import type { Dictionary } from "@askfolio/core/locales";
 
 type Blocker = "empty" | "indexing" | "failed";
 

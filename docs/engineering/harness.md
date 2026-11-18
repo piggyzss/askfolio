@@ -85,7 +85,7 @@
 | 学习文档的规则 | ✅ | `.cursor/rules/learning-docs.mdc`（日志开头格式） |
 | 仓库级的总规则（`CLAUDE.md`） | ✅ | 2026-11-17 起：根目录 `CLAUDE.md`，命令、改完跑什么、不要做、工作方式、文档约定；Claude Code 每次都会读 |
 | 只存在于记忆里的规则 | ✅ | 2026-11-17 已搬进 `CLAUDE.md`（不 build、不整目录 format、计划优先、视觉改动先出方案、日志 / 学习文档约定、措辞要求、不经允许不提交） |
-| 接口契约 | ✅ | `pnpm gen:api`：从后端导出 OpenAPI 和错误码，生成前端类型（`src/lib/api/api-types.ts`、`error-codes.ts`），前端调接口由 TypeScript 检查 |
+| 接口契约 | ✅ | `pnpm gen:api`：从后端导出 OpenAPI 和错误码，生成前端类型（共享包 `packages/core/src/api/` 的 `api-types.ts`、`error-codes.ts`，网页和手机 App 共用），前端调接口由 TypeScript 检查 |
 
 ### ③ AI 编码
 
@@ -170,7 +170,7 @@
 |---|---|---|---|---|
 | 1 | ~~仓库级 `CLAUDE.md` + 把记忆里的规则搬进来~~ | 已完成（2026-11-17） | —— | 已做 |
 | 2 | ~~`.claude/settings.json` hooks~~ | 已完成（2026-11-17） | —— | 已做 |
-| 3 | ~~Learn 规则的单元测试 + 拆 `mock.ts` 里的规则~~ | 已完成（2026-11-17）：规则在 `learn/model.ts`，测试在 `model.test.ts` | —— | 已做 |
+| 3 | ~~Learn 规则的单元测试 + 拆 `mock.ts` 里的规则~~ | 已完成（2026-11-17）：规则在 `packages/core/src/learn/model.ts`，测试在旁边的 `model.test.ts` | —— | 已做 |
 | 4 | LangGraph 评测集（随功能一起建） | 出题 / 批改 / 追问是模型输出，没有评测就不知道好坏；和 Day 7「先测、再加手段」同一思路 | 每个节点 0.5–1 天 | Day 10–13 |
 | 5 | CI（GitHub Actions） | 一个人开发也需要：本地漏跑的检查由它补上；Day 15 计划里本来就有 | 1 天 | Day 15（可提前） |
 | 6 | Playwright 截图对比 | Day 9 改了几十轮 UI，全靠人眼对比 | 半天 | Day 14–15 |

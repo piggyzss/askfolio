@@ -1,9 +1,11 @@
 /**
- * Learn 标签 (现在是假数据). 每一层只回答一个问题:
- *   首页 (我现在该练什么) → 文档页 (学到哪了) → 章节抽屉 (掌握得怎样, 答过的题) → 一轮 (一次一道题)
- * 章节抽屉只用来看; 开练在目录那一行的编号位置 (悬停变成小三角), 手机上在抽屉底部.
- * 题型在一轮开始前定好 (系统按章节的掌握程度安排, 或者首页设置里固定一种), 一轮里不能换.
- * 有就绪的文档才能学, 没有时是空状态.
+ * Learn 标签, 接着真的后端跑 (docs/learn-loop.md). 每一层只回答一个问题:
+ *   首页 (我现在该练什么) → 文档页 (学到哪了) → 章节抽屉 (掌握得怎样, 答过的题) → 一轮 (一次一道题) → 收获
+ *
+ * 出题和批改: e2e 测试用户在开发环境里用演示版 (services/api/app/learn/demo.py), 不调模型, 结果固定:
+ *   每节取第一句做材料; 快速检查的正确选项就是那一句; 用自己的话讲, 写够 20 个字算讲全, 不够就追问一次;
+ *   闪卡正面是节名, 背面是那一句.
+ * 文档是真的上传, 真的切节 (按标题分成 Topic 0 / 1 / 2 三节).
  */
 
 import { expect, type Page, test } from "@playwright/test";
@@ -11,161 +13,168 @@ import { createKnowledgeBase, resetUser, uploadDocument, waitUntilReady } from "
 
 test.beforeEach(async ({ request }) => resetUser(request));
 
-/** 一个有一份就绪文档的知识库 (Learn 才有东西可学), 打开它的 Learn 标签 */
+// 三节, 每节第一句是 "Topic N is explained here in one clear sentence." (够长, 才会按标题分节)
+const GUIDE =
+  "# Guide\n\n" +
+  [0, 1, 2]
+    .map((i) => `## Topic ${i}\n\nTopic ${i} is explained here in one clear sentence. ${"More words. ".repeat(40)}\n\n`)
+    .join("");
+const point = (i: number) => `Topic ${i} is explained here in one clear sentence.`;
+
+/** 一个有一份就绪文档的知识库, 打开它的 Learn 标签 */
 async function openLearn(page: Page, request: Parameters<typeof createKnowledgeBase>[0]): Promise<string> {
   const kbId = await createKnowledgeBase(request, "Learn notes");
-  await uploadDocument(request, kbId, "hooks.md", "# Hooks\n\nuseState and useEffect.");
+  await uploadDocument(request, kbId, "guide.md", GUIDE);
   await waitUntilReady(request, kbId);
   await page.goto(`/kb/${kbId}?tab=learn`);
   return kbId;
 }
 
-/** 开练一节还没看过的章节 (React handbook 的 05 Custom hooks): 自动题型是 Quick check */
-async function practiceNewSection(page: Page) {
-  await page.getByRole("button", { name: /^React handbook/ }).click();
-  await page.getByRole("button", { name: /^05/ }).hover();
-  await page.getByRole("button", { name: "Practice Custom hooks" }).click();
+/** 首页角落的题型设置 */
+async function alwaysUse(page: Page, option: "Always Explain it" | "Always Flashcards" | "Always Quick check") {
+  await page.getByRole("button", { name: "Question types" }).click();
+  await page.getByRole("radio", { name: new RegExp(option) }).click();
 }
 
-test("home has one main action: Continue resumes the unfinished round, then Next up takes over", async ({
-  page,
-  request,
-}) => {
-  await openLearn(page, request);
-
-  await expect(page.getByText(/^Unfinished/)).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Question 2")).toBeVisible();
-  // 一轮 10 题: 从第 2 题接着做, 剩下 9 题都跳过
-  for (let i = 2; i <= 10; i++) await page.getByRole("button", { name: /^Skip|I'm not sure/ }).click();
-  await expect(page.getByRole("heading", { name: "What you picked up" })).toBeVisible();
-
-  // 做完以后没有 "没做完的一轮" 了: 首页的主角换成 Next up
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText("Next up")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
-});
-
-test("question type is decided before the round and stays fixed", async ({ page, request }) => {
-  await openLearn(page, request);
-
-  // 混合练习: 第一题出自一节还在学的 (useEffect and cleanup) → 自动选 "Explain it", 并说明为什么
-  await page.getByRole("button", { name: "or mix questions from all your documents" }).click();
-  const typeRow = page.getByTestId("question-type");
-  await expect(typeRow).toContainText("Explain it");
-  await expect(typeRow).toContainText("auto");
-  await expect(typeRow).toContainText("Picked because you're still learning this");
-  await expect(page.getByText("React handbook · useEffect and cleanup")).toBeVisible();
-  // 一轮里不能换题型 (题目在开始时一次出好)
-  await expect(page.getByRole("button", { name: /Change/ })).toHaveCount(0);
-
-  // 一节还没看过的章节: 自动是 Quick check; 选对了有讲解和原文出处
-  await page.getByRole("button", { name: "End this round" }).click();
-  await practiceNewSection(page);
-  await expect(page.getByTestId("question-type")).toContainText("Quick check");
-  await page.getByRole("radio", { name: /Before the effect re-runs/ }).click();
+/** 答一道快速检查 (选正确的那一句), 看完讲解去下一题 */
+async function answerRight(page: Page, topic: number, next = "Next question") {
+  await page.getByRole("radio", { name: point(topic) }).click();
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByText("Nice, that's it.")).toBeVisible();
-  await expect(page.locator("mark", { hasText: "call your cleanup function" })).toBeVisible();
-});
+  await page.getByRole("button", { name: next }).click();
+}
 
-test("explain it: one follow-up on the missing point", async ({ page, request }) => {
+test("Next up starts a round; a quick check is graded by the server", async ({ page, request }) => {
   await openLearn(page, request);
 
-  // 文档页 → 悬停那一节, 点编号位置的小三角: 这一节还在学, 自动是 Explain it
-  await page.getByRole("button", { name: /^React handbook/ }).click();
-  await page.getByRole("button", { name: /^04/ }).hover();
-  await page.getByRole("button", { name: "Practice Dependency arrays" }).click();
-  await page.getByLabel("Your answer", { exact: true }).fill("State is matched by position.");
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("One thing missing")).toBeVisible();
-  await page.getByLabel("Your answer to the follow-up").fill("The next hook reads the wrong state.");
-  await page.getByRole("button", { name: "Answer" }).click();
-  await expect(page.getByText("That's the missing piece.")).toBeVisible();
-});
-
-test("a fixed question type from the corner setting: always flashcards", async ({ page, request }) => {
-  await openLearn(page, request);
-
-  // 齿轮 → 题型弹窗 → 选 "总是闪卡", 弹窗关上
-  await page.getByRole("button", { name: "Question types" }).click();
-  await page.getByRole("radio", { name: /Always Flashcards/ }).click();
-  await expect(page.getByRole("dialog", { name: "Question types" })).toBeHidden();
-
-  await page.getByRole("button", { name: /^System design notes/ }).click();
+  // 首页的主角: 一节都没练过 → Next up 是第一节
+  await expect(page.getByText("Next up")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Topic 0" })).toBeVisible();
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  // 固定了题型: 没有 "auto" 标记, 下面写着这是你的默认
-  await expect(page.getByText("Your default, set on the Learn home")).toBeVisible();
-  // 每张: 先翻面 (翻过来才有出处和自评), 再说记得怎么样
-  for (const rating of ["Knew it", "Almost", "Knew it", "Knew it", "Knew it", "Knew it", "Knew it", "Knew it", "Knew it", "Knew it"]) {
-    await page.getByRole("button", { name: "Show the answer" }).click();
-    await expect(page.getByText("From your documents", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: rating }).click();
+
+  await expect(page.getByText("Which of these comes from “Topic 0”?")).toBeVisible();
+  await expect(page.getByText("1 / 10")).toBeVisible();
+  // 选错: 正确答案标出来, 讲解带原文出处
+  await page.getByRole("radio", { name: "None of the above." }).click();
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.getByText("Not quite. Here's the idea:")).toBeVisible();
+  await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
+  // 点出处: 文档抽屉里高亮那一句; 关掉还停在这一题的讲解上
+  await page.getByRole("link", { name: /guide\.md/ }).click();
+  await expect(page.getByRole("dialog", { name: "guide.md" }).locator("mark")).toHaveText(point(0));
+  await page.getByRole("dialog", { name: "guide.md" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByText("2 / 10")).toBeVisible();
+});
+
+test("an unfinished round comes back as Continue, even after reloading", async ({ page, request }) => {
+  await openLearn(page, request);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await answerRight(page, 0);
+  await expect(page.getByText("2 / 10")).toBeVisible();
+
+  // 关掉, 刷新: 状态在后端, Continue 回到第 2 题
+  await page.getByRole("button", { name: "End this round" }).click();
+  await page.reload();
+  await expect(page.getByText(/^Unfinished · /)).toBeVisible();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("2 / 10")).toBeVisible();
+});
+
+test("explain it: a short answer gets one follow-up", async ({ page, request }) => {
+  await openLearn(page, request);
+  await alwaysUse(page, "Always Explain it");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+
+  await expect(page.getByText("In your own words, what does “Topic 0” say?")).toBeVisible();
+  await page.getByRole("textbox", { name: "Your answer" }).fill("short");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("What is the main point of this section?")).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Your answer to the follow-up" }).fill("It explains the first topic clearly.");
+  await page.getByRole("button", { name: "Answer" }).click();
+  await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
+});
+
+test("the question type is saved for this knowledge base; flashcards show their back", async ({ page, request }) => {
+  await openLearn(page, request);
+  await alwaysUse(page, "Always Flashcards");
+  // 存在后端 (每个知识库各一份): 刷新以后还是闪卡
+  await page.reload();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+
+  await page.getByRole("button", { name: "Show the answer" }).click();
+  await expect(page.getByText(point(0)).first()).toBeVisible();
+  await page.getByRole("button", { name: "Knew it" }).click();
+  await expect(page.getByText(/2 \/ 10/).first()).toBeVisible();
+});
+
+test("a whole round ends with what you picked up, and the section's state moves", async ({ page, request }) => {
+  await openLearn(page, request);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  // 练的是一节 (Topic 0): 10 道题都出自它
+  for (let i = 0; i < 9; i++) await answerRight(page, 0);
+  await answerRight(page, 0, "See what you picked up");
+
+  await expect(page.getByRole("heading", { name: "What you picked up" })).toBeVisible();
+  await expect(page.getByText(point(0)).first()).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // 首页: 这一节熟了, Next up 换成下一节
+  await expect(page.getByRole("heading", { name: "Topic 1" })).toBeVisible();
+});
+
+test("a finished round under 60% is Needs review, and the section offers Try again", async ({ page, request }) => {
+  await openLearn(page, request);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  // 10 道全选错: 正确率 0%, 不及格
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole("radio", { name: "None of the above." }).click();
+    await page.getByRole("button", { name: "Check answer" }).click();
+    await page.getByRole("button", { name: i < 9 ? "Next question" : "See what you picked up" }).click();
   }
   await expect(page.getByRole("heading", { name: "What you picked up" })).toBeVisible();
-  await expect(page.getByText("Worth another look:")).toHaveCount(1);
+  await expect(page.getByText("Needs review").first()).toBeVisible(); // New → Needs review
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // 首页: 还是这一节 (没熟), 但它做完过一轮: 按钮是 Try again
+  await expect(page.getByRole("heading", { name: "Topic 0" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^guide/ }).click();
+  await expect(page.getByText("0 of 3 sections known · 1 need review")).toBeVisible();
 });
 
-test("document page: progress in words, Next up by the rule, searchable contents", async ({ page, request }) => {
+test("document page and section drawer: real sections, the state, past questions", async ({ page, request }) => {
   await openLearn(page, request);
+  await page.getByRole("button", { name: /^guide/ }).click();
+  await expect(page.getByText("Not started · 3 sections")).toBeVisible();
 
-  // React handbook 有没做完的一轮: Next up 就是它
-  await page.getByRole("button", { name: /^React handbook/ }).click();
-  await expect(page.getByText("3 of 12 sections known · 3 learning")).toBeVisible();
-  await expect(page.getByText("Unfinished")).toBeVisible();
-
-  // 别的文档: 按顺序第一个还没熟的节
-  await page.getByRole("button", { name: "All documents" }).click();
-  await page.getByRole("button", { name: /^System design notes/ }).click();
-  await expect(page.getByText("Next up")).toBeVisible();
-  // 带着和目录里一样的编号
-  await expect(page.locator("section").getByText(/^\s*\d{2}\s*Caching$/)).toBeVisible();
-
-  await page.getByLabel("Find a section").fill("limit");
-  await expect(page.getByText("1 of 10 sections match")).toBeVisible();
-  await expect(page.locator("mark", { hasText: "limit" })).toBeVisible();
+  await page.getByRole("button", { name: /Topic 1/ }).first().click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText("Not practiced yet")).toBeVisible();
+  await expect(drawer.getByText("Nothing yet. Questions you answer on this section will show up here.")).toBeVisible();
 });
 
-test("section drawer: why it has its state, the section text, past questions, and paging", async ({ page, request }) => {
+test("a source opens the document over the section drawer, with the quoted sentence highlighted", async ({ page, request }) => {
   await openLearn(page, request);
+  // 先答一题 (Topic 0), 它就出现在这一节的 "答过的题" 里
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await answerRight(page, 0);
+  await page.getByRole("button", { name: "End this round" }).click();
+  await page.getByRole("button", { name: /^guide/ }).click();
+  await page.getByRole("button", { name: /Topic 0/ }).first().click();
 
-  await page.getByRole("button", { name: /^React handbook/ }).click();
-  await page.getByRole("button", { name: /^03/ }).click();
-  const drawer = page.getByRole("dialog", { name: "useEffect and cleanup" });
-  await expect(drawer.getByText("2 of 3 right last time · Nov 14")).toBeVisible();
-  await expect(drawer.getByText(/Effects let you synchronize a component/)).toBeVisible();
-  // 只看, 不开练 (桌面上开练在目录那一行)
-  await expect(drawer.getByRole("button", { name: "Practice this section" })).toBeHidden();
+  const sectionDrawer = page.getByRole("dialog", { name: "Topic 0" });
+  await sectionDrawer.getByText("Which of these comes from “Topic 0”?").click();
+  await sectionDrawer.getByRole("link", { name: /guide\.md/ }).click();
 
-  // 原文在原地展开整节
-  await drawer.getByRole("button", { name: "Read the whole section" }).click();
-  await expect(drawer.getByText(/return a cleanup function from your Effect/)).toBeVisible();
-
-  // 答过的题: 点开看当时的讲解和出处
-  await drawer.getByText("When does React run the cleanup function returned from useEffect?").click();
-  await expect(drawer.locator("details[open] mark", { hasText: "call your cleanup function" })).toBeVisible();
-
-  // 下一节: 还没练过, 没有答过的题
-  await drawer.getByRole("button", { name: "Next section" }).click();
-  await page.getByRole("dialog", { name: "Dependency arrays" }).getByRole("button", { name: "Next section" }).click();
-  await expect(page.getByRole("dialog", { name: "Custom hooks" }).getByText("Nothing yet.")).toBeVisible();
-
-  // 关上: 回到目录
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByText("Sections", { exact: true })).toBeVisible();
-});
-
-test("on a phone the section drawer has the Practice button", async ({ page, request }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openLearn(page, request);
-
-  await page.getByRole("button", { name: /^React handbook/ }).click();
-  await page.getByRole("button", { name: /^03/ }).click();
-  // 没做完的那一轮就在这一节: 是 Continue
-  await page.getByRole("dialog", { name: "useEffect and cleanup" }).getByRole("button", { name: "Continue · 2/10" }).click();
-  await expect(page.getByText("2 / 10")).toBeVisible();
+  // 文档抽屉盖在章节抽屉上面: 高亮的正是出处那一句
+  const docDrawer = page.getByRole("dialog", { name: "guide.md" });
+  await expect(docDrawer.locator("mark")).toHaveText(point(0));
+  // 关掉文档: 章节抽屉还在
+  await docDrawer.getByRole("button", { name: "Close" }).click();
+  await expect(docDrawer).toBeHidden();
+  await expect(sectionDrawer.getByText("Which of these comes from “Topic 0”?")).toBeVisible();
 });
 
 test("without documents, Learn says why and points to Documents", async ({ page, request }) => {
@@ -177,9 +186,10 @@ test("without documents, Learn says why and points to Documents", async ({ page,
   await expect(page).toHaveURL(/\?tab=documents$/);
 });
 
-test("switching tabs keeps a Learn round where it was, without asking the server", async ({ page, request }) => {
+test("switching tabs keeps a Learn round where it was, without asking the server for the page", async ({ page, request }) => {
   const kbId = await openLearn(page, request);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await answerRight(page, 0);
 
   // 换标签只在浏览器里换显示: 不再向服务端要这一页 (Next 的软导航会带着 RSC 请求头来取页面)
   const pageRequests: string[] = [];
@@ -199,11 +209,10 @@ test("switching tabs keeps a Learn round where it was, without asking the server
 
 test("Ask about this carries the point over to Ask's question box", async ({ page, request }) => {
   await openLearn(page, request);
-
-  await practiceNewSection(page);
-  await page.getByRole("radio", { name: /Before the effect re-runs/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("radio", { name: point(0) }).click();
   await page.getByRole("button", { name: "Check answer" }).click();
   await page.getByRole("link", { name: "Ask about this" }).click();
 
-  await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue(/^Can you explain more about this: Cleanup runs/);
+  await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue(`Can you explain more about this: ${point(0)}`);
 });
