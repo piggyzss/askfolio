@@ -146,7 +146,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 14 | 新客户端 | 1 | 桌面端（Electron 外壳加载网页；GitHub / Google 在系统浏览器里登录，再交回桌面窗口）（设计见 [`ideas/multi-platform.md`](ideas/multi-platform.md)） ✅ |
 | 15 | 支撑设施 | 2、3、5 | 给手机端铺路：后端令牌登录（手机号；GitHub / Google 在网页登录后用一次性登录码 + PKCE 交回 App；Apple 验身份令牌；刷新令牌轮换 + 被偷检测）；前端改成 pnpm 工作区，共享包 `packages/core`（接口类型、错误文案、中英文案、Learn 规则、格式化）和 `packages/tokens`（设计变量） ✅ |
 | 16–18 | 新客户端 | 1 | 手机端（Expo：iOS + 安卓一套代码）：登录、Learn、Ask，界面单独打磨得更精致。Day 16 骨架 + 登录 ✅；Day 17 视觉定稿（11-19 换成「学习笔记本」）+ 开屏 / 欢迎 / 学习 / 提问 / 知识库 / 我的 ✅；Day 18 做题 ✅ |
-| 19 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph）。11-19 定：这天做成本统计 ✅、CI 静态检查 ✅（H4–H6）、故障演练；链路追踪、e2e 进 CI、截图对比、组件库 lint 留在 `harness-plan.md` 慢慢做 |
+| 19 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph）。11-19 定：这天做成本统计 ✅、CI 静态检查 ✅（H4–H6）、故障演练 ✅（见 `engineering/fault-drills.md`）；链路追踪、e2e 进 CI、截图对比、组件库 lint 留在 `harness-plan.md` 慢慢做 |
 | 20 | 验收 | — | 整体复盘与讲解演练 |
 
 这张表是项目的实际计划（`PLAN.md` 里最初的 28 天周期表已废弃）。

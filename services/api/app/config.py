@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     #   - 不设 internal_api_key 时不检查服务间密钥
     #   - 不设 credentials_key 时用固定的开发密钥加密用户的 key (app/crypto.py)
     environment: str = "production"
+    # 故障演练 (app/faults.py): 让指定的步骤故意失败 / 变慢, 只许在开发环境设. 例: "grade=error,sms=account"
+    faults: str = ""
     # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
     # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
     # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
@@ -214,6 +216,13 @@ class Settings(BaseSettings):
                 "ASKFOLIO_INTERNAL_API_KEY is required outside development "
                 "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _faults_only_in_development(self) -> "Settings":
+        """故障演练开关 (app/faults.py) 会让真的请求失败: 只许在开发环境开."""
+        if self.faults and self.environment != "development":
+            raise ValueError("ASKFOLIO_FAULTS is only allowed with ASKFOLIO_ENVIRONMENT=development")
         return self
 
     @model_validator(mode="after")

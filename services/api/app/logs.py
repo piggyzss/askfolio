@@ -37,6 +37,14 @@ class LogEvent(Enum):
         self.level = level
         self.summary = summary
 
+    # 00 通用
+    REQUEST_FAILED_UPSTREAM = (
+        "L0001",
+        WARNING,
+        "a request failed because a dependency (model, SMS, ...) failed; "
+        "the user saw a retryable error",
+    )
+
     # 02 文档 (后台任务, 索引)
     JOB_LEASE_LOST_RUNNING = (
         "L0201",

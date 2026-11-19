@@ -163,6 +163,7 @@ services/api/app/
 │   ├── rerank.py             ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 │   ├── timing.py             ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
 │   ├── pricing.py            ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
+├── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
 ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 ├── routers/settings.py       ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
 ├── services/suggestions.py   ✅ D13 Ask 的建议问题：文档骨架 → 模型出题 → 检索验证 → 留 6 道；各文档轮流显示

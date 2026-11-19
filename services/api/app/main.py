@@ -30,6 +30,7 @@ from app.config import get_settings
 from app.deps import authenticate, require_internal_key
 from app.errors import DomainError, ErrorCode
 from app.learn import checkpoint
+from app.logs import LogEvent, log_event
 from app.models import ErrorResponse, error_response_doc
 from app.repositories import ensure_all_indexes, users
 from app.routers import ask, auth, documents, knowledge_bases, learn, profile, sessions, settings
@@ -200,8 +201,17 @@ def _error_response(
 
 
 @app.exception_handler(DomainError)
-async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
+async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
     # LLM 的错误只有在流开始前发生时才会走到这里 (见 services/ask.py 的 start_answer)
+    if exc.code.http_status >= 500:
+        # 5xx 的领域错误 = 我们依赖的服务 (模型, 短信) 出了问题, 不是用户的错: 记一条, 线上才查得到.
+        # 故障演练 (2026-11-19) 发现批改失败时日志里什么都没有
+        log_event(
+            LogEvent.REQUEST_FAILED_UPSTREAM,
+            path=request.url.path,
+            code=int(exc.code),
+            error=exc.message,
+        )
     return _error_response(exc.code, exc.message, retryable=exc.retryable, details=exc.details)
 
 

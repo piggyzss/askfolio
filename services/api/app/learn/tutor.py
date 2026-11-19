@@ -9,12 +9,13 @@
 我们在原文里找到它, 前后各取一段做上下文. 找不到 (模型改了几个字) 就只标这一句, 没有上下文.
 """
 
+import asyncio
 import json
 import random
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
-from app.errors import LearnGenerationError
+from app.errors import LearnGenerationError, LLMUnavailableError
 from app.learn import prompts
 from app.learn.ports import ExplainGrade
 from app.learn.state import Mode, Passage, Question, Source
@@ -31,6 +32,18 @@ BATCH_TOKENS = 8000
 GRADE_TOKENS = 600
 FOLLOW_UP_TOKENS = 300
 _VERDICTS = {"right", "missing", "wrong"}
+
+# 每一步最多等多久 (秒), 从发请求到写完. 到时间就报 "模型这会儿忙" (LLMUnavailableError, 可以重试).
+# 为什么要有: SDK 的超时是 "两段数据之间最多等 60 秒", 还会自动重试 2 次 —— 服务商卡住时用户最坏要等 3 分钟
+# (故障演练, 2026-11-19). 时限按量到的耗时给足余量 (scripts/llm_costs.py): 批改平时 2 秒、慢的 6 秒;
+# 出一轮题 4–5 秒. 用户不在等的后台步骤 (切节, 建议问题) 不设.
+DEADLINES: dict[Step, float] = {
+    "grade": 20,
+    "follow_up": 20,
+    "dictation": 20,
+    "report": 30,
+    "questions": 60,
+}
 
 
 class LLMTutor:
@@ -103,6 +116,7 @@ async def ask_json(
 
     流式返回的文字拼起来 (不需要一个字一个字给用户看); 最后的 Completion 记一次用量
     (带上 step 和耗时, 见 app/llm/timing.py); 被截断 (max_tokens) 的输出解析不了, 直接报错.
+    用户在等的步骤有总时限 (DEADLINES), 超时按 "模型这会儿忙" 报.
     """
     parts: list[str] = []
     truncated = False
@@ -115,13 +129,17 @@ async def ask_json(
         ),
         step,
     )
+    deadline = DEADLINES.get(step)
     try:
-        async for event in events:
-            if isinstance(event, TextDelta):
-                parts.append(event.text)
-            elif isinstance(event, Completion):
-                await on_usage(event)
-                truncated = event.stop_reason == "max_tokens"
+        async with asyncio.timeout(deadline):  # None = 不限时
+            async for event in events:
+                if isinstance(event, TextDelta):
+                    parts.append(event.text)
+                elif isinstance(event, Completion):
+                    await on_usage(event)
+                    truncated = event.stop_reason == "max_tokens"
+    except TimeoutError as e:
+        raise LLMUnavailableError(f"{step} took longer than {deadline:.0f}s") from e
     finally:
         await events.aclose()
     if truncated:

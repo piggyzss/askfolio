@@ -65,6 +65,16 @@ async def test_failure_before_first_chunk_refunds_the_turn(client, db, use_llm):
     assert (await get_settings_json(client))["free_turns"]["used"] == 0
 
 
+async def test_failure_mid_stream_refunds_the_turn(client, db, use_llm):
+    """流到一半模型出错 (故障演练发现的): 用户只拿到半句和一条错误, 这次也不算."""
+    use_llm(FakeLLM(["a", "b"], fail_at=1))
+    kb_id = await make_ready_kb(client, db)
+
+    r = await ask(client, kb_id)
+    assert r.status_code == 200 and "event: error" in r.text
+    assert (await get_settings_json(client))["free_turns"]["used"] == 0
+
+
 async def test_platform_daily_cap_protects_the_bill(client, db, use_llm, monkeypatch):
     from app.config import get_settings
 
