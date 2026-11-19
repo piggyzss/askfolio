@@ -16,7 +16,8 @@ def test_error_code_layout(code):
     assert 1_000_000 <= code < 10_000_000
     status = HTTPStatus(code.http_status)
     assert status.is_client_error or status.is_server_error
-    assert code // 100 % 100 in (0, 1, 2, 3, 4, 5, 6)  # 模块: 通用, 知识库, 文档, 问答, 设置, 登录, 学习
+    # 模块: 通用, 知识库, 文档, 问答, 设置, 登录, 学习, 个人资料
+    assert code // 100 % 100 in (0, 1, 2, 3, 4, 5, 6, 7)
 
 
 async def test_missing_user_is_401_with_code(client):

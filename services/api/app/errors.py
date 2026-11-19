@@ -4,7 +4,7 @@
 不解析 message (message 是写给开发者和日志看的英文).
 
 编号规则: 7 位 = HTTP 状态码 (3 位) + 模块 (2 位) + 模块内序号 (2 位)
-  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录  06 学习
+  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录  06 学习  07 个人资料
   例: 4090102 = 409 冲突 · 01 知识库 · 第 2 个
 
   - 模块按后端的业务对象分, 不按页面分: 同一个 "知识库不存在" 会出现在详情页, 上传, 提问里,
@@ -73,6 +73,10 @@ class ErrorCode(IntEnum):
     LEARN_ROUNDS_EXHAUSTED = 4290601
     ROUND_CALL_LIMIT = 4290602
     LEARN_GENERATION_FAILED = 5020601
+    # 07 个人资料 (昵称, 头像)
+    AVATAR_NOT_FOUND = 4040701
+    AVATAR_TOO_LARGE = 4130701
+    AVATAR_UNSUPPORTED = 4150701
 
     @property
     def http_status(self) -> int:
@@ -374,3 +378,24 @@ class SectionNotFoundError(NotFoundError):
     """这一节不存在 (文档删了, 或者重新切节以后序号变了)."""
 
     code = ErrorCode.SECTION_NOT_FOUND
+
+
+# - 个人资料 -
+
+
+class AvatarNotFoundError(NotFoundError):
+    """没有上传过头像 (或者已经恢复成默认的)."""
+
+    code = ErrorCode.AVATAR_NOT_FOUND
+
+
+class AvatarTooLargeError(DomainError):
+    """头像图片太大. 浏览器 / 手机会先缩到 256 像素再传, 正常不会超; details 带 max_bytes."""
+
+    code = ErrorCode.AVATAR_TOO_LARGE
+
+
+class AvatarUnsupportedError(DomainError):
+    """不是 PNG / JPEG / WebP (按文件开头的字节判断, 不信文件名和声明的类型)."""
+
+    code = ErrorCode.AVATAR_UNSUPPORTED

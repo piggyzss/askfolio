@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { MicButton } from "@/components/ui/mic-button";
 import type { LearnFollowUp, LearnQuestion, LearnRound } from "@/lib/api/client";
 import { CitedText, ResultMark } from "./parts";
 import type { Send } from "./round";
@@ -26,7 +27,10 @@ export function ExplainStep({
   send,
   onFollowUp,
   advance,
+  polish,
 }: {
+  /** 语音作答说完后的校对 (对照这道题的原文改掉听错的字) */
+  polish?: (text: string) => Promise<string>;
   number: number;
   from?: string;
   question: LearnQuestion;
@@ -83,9 +87,13 @@ export function ExplainStep({
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => submit("", false, true)}>
               {t.notSure}
             </Button>
-            <Button size="sm" disabled={!answer.trim() || busy} onClick={() => submit(answer, false)}>
-              {t.submit}
-            </Button>
+            <span className="flex items-center gap-2">
+              {/* 语音作答: 浏览器自带的识别, 字接在输入框后面, 能改了再交 (桌面 App 和不支持的浏览器里不出现) */}
+              <MicButton value={answer} onChange={setAnswer} disabled={busy} label={t.speak} stopLabel={t.stopSpeaking} errors={t.speechErrors} prompt={question.prompt} langLabel={t.speechLanguage} polish={polish} polishingLabel={t.polishing} />
+              <Button size="sm" disabled={!answer.trim() || busy} onClick={() => submit(answer, false)}>
+                {t.submit}
+              </Button>
+            </span>
           </Footer>
         </>
       ) : (
@@ -138,7 +146,8 @@ export function ExplainStep({
                   className="mt-3"
                   disabled={busy}
                 />
-                <div className="mt-3 flex justify-end gap-2">
+                <div className="mt-3 flex items-center justify-end gap-2">
+                  <MicButton value={reply} onChange={setReply} disabled={busy} label={t.speak} stopLabel={t.stopSpeaking} errors={t.speechErrors} prompt={question.prompt} langLabel={t.speechLanguage} polish={polish} polishingLabel={t.polishing} />
                   <Button variant="ghost" size="sm" disabled={busy} onClick={() => submit("", true)}>
                     {t.skipFollowUp}
                   </Button>

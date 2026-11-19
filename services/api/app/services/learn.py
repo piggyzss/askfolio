@@ -106,9 +106,7 @@ class _Usage:
             kb_id=self._kb_id,
             source=self._lease.source,
             provider=self._lease.provider,
-            model=completion.model,
-            input_tokens=completion.input_tokens,
-            output_tokens=completion.output_tokens,
+            completion=completion,
             now=datetime.now(UTC),
         )
         if self._round_id is not None:

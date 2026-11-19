@@ -142,4 +142,8 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.LEARN_GENERATION_FAILED]: (_, m) => m.learnGenerationFailed,
   [ErrorCode.SECTION_NOT_FOUND]: (_, m) => m.sectionNotFound,
   [ErrorCode.ROUND_CALL_LIMIT]: (_, m) => m.roundCallLimit,
+
+  [ErrorCode.AVATAR_NOT_FOUND]: (_, m) => m.avatarNotFound,
+  [ErrorCode.AVATAR_TOO_LARGE]: (_, m) => m.avatarTooLarge,
+  [ErrorCode.AVATAR_UNSUPPORTED]: (_, m) => m.avatarUnsupported,
 };

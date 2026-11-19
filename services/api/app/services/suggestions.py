@@ -13,19 +13,17 @@ Ask 那边没有建议问题时退回通用的几句.
 展示 (list_for_kb): 各文档轮流取, 新上传的文档排在前面 (刚上传的就是最想问的).
 """
 
-import logging
 from collections.abc import Sequence
 
 from app.config import get_settings
 from app.db import Database
 from app.learn.tutor import UsageHook, ask_json
 from app.llm import LLMGateway
+from app.logs import LogEvent, log_event
 from app.models import AskSuggestion
 from app.rag.sections import SectionSpan, lead_sentence
 from app.repositories import suggestions as suggestion_repo
 from app.services import retriever
-
-logger = logging.getLogger(__name__)
 
 MAX_ASKED = 8
 MAX_KEPT = 6
@@ -78,6 +76,7 @@ async def generate(
             SYSTEM.format(n=MAX_ASKED),
             f"<outline>\n{outline(text, spans)}\n</outline>\n\nReply with JSON only.",
             TOKENS,
+            step="suggestions",
         )
         raw = data.get("questions") if isinstance(data, dict) else None
         asked = [q.strip() for q in raw if isinstance(q, str) and q.strip()] if raw else []
@@ -91,7 +90,7 @@ async def generate(
                 break
         return kept
     except Exception as e:  # 建议问题只是锦上添花: 任何失败都不影响文档
-        logger.warning("suggestions for %s failed: %s", doc_id, e)
+        log_event(LogEvent.SUGGESTIONS_FAILED, doc=doc_id, error=str(e))
         return []
 
 

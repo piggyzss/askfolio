@@ -337,14 +337,41 @@ class PhoneSignIn(BaseModel):
     code: str = Field(pattern=r"^\d{4,8}$")
 
 
+class Avatar(BaseModel):
+    """头像有两种 (都没有时接口返回 null, 界面画默认头像):
+    url     GitHub / Google 带来的图片地址
+    upload  自己上传的图片. 图片从 GET /me/profile/avatar 取, version 每换一次加一 (拼进地址, 避开缓存)
+    """
+
+    kind: Literal["url", "upload"]
+    url: str | None = None
+    version: int | None = None
+
+
 class SignedInUser(BaseModel):
-    """登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它."""
+    """登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.
+    name / avatar 是 "有效" 的: 自己设过昵称 / 头像就是自己设的, 没设过是登录方式带来的."""
 
     id: str
     name: str | None
-    image: str | None
+    avatar: Avatar | None = None
     # 手机号用户没有名字时, 界面显示 "用户 8000" 这种 (尾号); 其他用户是 None
     phone_last4: str | None = None
+
+
+class ProfileSettings(BaseModel):
+    """设置页「个人资料」: 当前的有效资料 + 自己设过什么 (清空昵称 / 恢复默认头像后会变成什么)."""
+
+    user: SignedInUser
+    nickname: str | None  # 自己设的昵称; None = 没设过, 显示的是 provider_name 或手机尾号
+    provider_name: str | None  # GitHub / Google 带来的名字
+    provider_image: str | None  # GitHub / Google 带来的头像地址
+    custom_avatar: bool  # 自己上传过头像; False = 用的是登录方式带来的 (或者没有)
+
+
+class NicknameUpdate(BaseModel):
+    # 空字符串或 null = 不用自己的昵称了, 恢复成登录方式带来的名字
+    nickname: str | None = Field(default=None, max_length=30)
 
 
 # - 手机 App 的令牌登录 (Day 15, 见 app/tokens.py 和 app/routers/sessions.py) -
@@ -551,6 +578,75 @@ class LearnSectionDetail(BaseModel):
     id: str
     title: str
     past: list[LearnPastQuestion]
+
+
+class LearnDictation(BaseModel):
+    """语音作答: 系统识别出来的文字 (纠错前 / 纠错后)."""
+
+    text: str = Field(max_length=4000)
+
+
+class LearnReportCreate(BaseModel):
+    """生成学习报告: 点评用哪种语言写 (界面语言)."""
+
+    locale: Literal["en", "zh"] = "en"
+
+
+class LearnReportSection(BaseModel):
+    """报告里提到的一节: 在哪份文档, 现在在哪一档; 薄弱的节带着最近答错的那道题和它的原文."""
+
+    doc_id: str
+    doc_title: str
+    section_id: str
+    title: str
+    state: Literal["new", "learning", "review", "familiar", "star"]
+    missed: str | None = None  # 最近一道答错的题 (薄弱的节才有)
+    source: LearnSource | None = None  # 那道题的出处, 点了看原文
+
+
+class LearnReportCounts(BaseModel):
+    """每一档有几节"""
+
+    new: int = 0
+    learning: int = 0
+    review: int = 0
+    familiar: int = 0
+    star: int = 0
+
+
+class LearnReportPrevious(BaseModel):
+    """上一份报告的几个数, 用来写「比上次多掌握了几节」"""
+
+    created_at: datetime
+    practiced: int
+    known: int
+
+
+class LearnReport(BaseModel):
+    """一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.
+
+    known = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个).
+    """
+
+    id: str
+    kb_id: str
+    created_at: datetime
+    sections_total: int
+    practiced: int  # 练过的节 (不是 new)
+    known: int
+    counts: LearnReportCounts
+    answers: int  # 一共答了几道
+    right: int  # 其中答对几道
+    active_days: int  # 有作答的天数
+    first_at: datetime | None
+    last_at: datetime | None
+    weak: list[LearnReportSection]
+    strong: list[LearnReportSection]
+    next: list[LearnReportSection]
+    asked: int  # 在这个知识库里问过几个问题
+    recent_questions: list[str]  # 最近问的几个
+    previous: LearnReportPrevious | None
+    commentary: str | None  # 模型写的两三句点评; 没配模型 / 出错时为空, 报告照样有
 
 
 class LearnRound(BaseModel):

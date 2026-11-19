@@ -13,6 +13,15 @@ export const documents: Dictionary["documents"] = {
     documentsWord: () => "个文档",
     chunksWord: () => "个片段",
   },
+  /** 列表上方: 有文档 Ready 了, 还没去过 Ask (ask-nudge.tsx) */
+  askNudge: {
+    title: (filename: string) => `${filename} 已就绪。`,
+    text: "现在可以提问了，每个回答都会标出原文出处。",
+    action: "去提问",
+    /** 手机上按钮的短字 */
+    actionShort: "提问",
+    dismiss: "关闭",
+  },
   search: {
     placeholder: "按名称筛选",
     label: "按名称筛选文档",

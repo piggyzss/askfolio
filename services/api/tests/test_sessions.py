@@ -254,7 +254,7 @@ async def test_web_hands_a_code_to_the_app(client) -> None:
     assert r.json()["data"]["user"] == {
         "id": "github:1",
         "name": "Ada",
-        "image": None,
+        "avatar": None,
         "phone_last4": None,
     }
 

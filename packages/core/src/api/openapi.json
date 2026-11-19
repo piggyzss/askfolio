@@ -3489,6 +3489,946 @@
         }
       }
     },
+    "/knowledge-bases/{kb_id}/learn/reports": {
+      "post": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Create Report",
+        "description": "生成一份学习报告 (手动点的).\n\n数字由程序算, 点评由平台模型写 (不扣免费回答次数), 存一份快照.",
+        "operationId": "create_report_knowledge_bases__kb_id__learn_reports_post",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnReport_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "知识库不存在或没有权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/knowledge-bases/{kb_id}/learn/reports/latest": {
+      "get": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Latest Report",
+        "description": "最近一份学习报告; 还没生成过是 null.",
+        "operationId": "latest_report_knowledge_bases__kb_id__learn_reports_latest_get",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_Union_LearnReport__NoneType__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "知识库不存在或没有权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/learn/rounds/{round_id}/dictation": {
+      "post": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Fix Dictation",
+        "description": "语音作答说完后: 对照这道题和它的原文, 改掉听错的字 (中英混说时英文术语常被听成汉字).\n\n只改听错的, 不补内容. 平台模型, 不扣免费回答次数; 用不了模型时原样返回.",
+        "operationId": "fix_dictation_learn_rounds__round_id__dictation_post",
+        "parameters": [
+          {
+            "name": "round_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Round Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnDictation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnDictation_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "这一轮不存在, 不是你的, 或者已经过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "模型批改的输出用不了, 可以重试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/profile": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Get Profile",
+        "operationId": "get_profile_me_profile_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_ProfileSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/profile/nickname": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Set Nickname",
+        "operationId": "set_nickname_me_profile_nickname_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NicknameUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_ProfileSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/profile/avatar": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Upload Avatar",
+        "operationId": "upload_avatar_me_profile_avatar_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_avatar_me_profile_avatar_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_ProfileSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "图片太大 (details.max_bytes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "不是 PNG / JPEG / WebP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Reset Avatar",
+        "operationId": "reset_avatar_me_profile_avatar_delete",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_ProfileSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Get Avatar",
+        "operationId": "get_avatar_me_profile_avatar_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有上传过头像",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -4713,6 +5653,60 @@
         "title": "AskSuggestion",
         "description": "一道建议问题 (Ask 里没提问时显示): 从这份文档里出, 检索验证过, 点了能拿到带引用的回答."
       },
+      "Avatar": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "url",
+              "upload"
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Avatar",
+        "description": "头像有两种 (都没有时接口返回 null, 界面画默认头像):\nurl     GitHub / Google 带来的图片地址\nupload  自己上传的图片. 图片从 GET /me/profile/avatar 取, version 每换一次加一 (拼进地址, 避开缓存)"
+      },
+      "Body_upload_avatar_me_profile_avatar_put": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_avatar_me_profile_avatar_put"
+      },
       "Body_upload_document_knowledge_bases__kb_id__documents_post": {
         "properties": {
           "file": {
@@ -5176,6 +6170,21 @@
         "title": "LearnAnswer",
         "description": "交一道题的答案.\n\nindex + follow_up 说明 \"答的是哪一步\": 第 index 题, 还是第 index 题的追问.\n和正在等的那一步对不上就拒绝 (重复提交, 两个标签页同时答).\nanswer: 选择题是选项下标; 闪卡是 knew / again (自评); 用自己的话讲是用户写的话."
       },
+      "LearnDictation": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "LearnDictation",
+        "description": "语音作答: 系统识别出来的文字 (纠错前 / 纠错后)."
+      },
       "LearnDocumentView": {
         "properties": {
           "id": {
@@ -5492,6 +6501,286 @@
         ],
         "title": "LearnQuestion",
         "description": "给前端的一道题: **不带答案和讲解** (交了答案之后才在 LearnFeedback 里给).\n\n例外是闪卡: 翻过来就是看答案, 而且自己评记得怎么样, 没有对错可言, 所以背面和出处随题给."
+      },
+      "LearnReport": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "title": "Kb Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sections_total": {
+            "type": "integer",
+            "title": "Sections Total"
+          },
+          "practiced": {
+            "type": "integer",
+            "title": "Practiced"
+          },
+          "known": {
+            "type": "integer",
+            "title": "Known"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/LearnReportCounts"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "right": {
+            "type": "integer",
+            "title": "Right"
+          },
+          "active_days": {
+            "type": "integer",
+            "title": "Active Days"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First At"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "weak": {
+            "items": {
+              "$ref": "#/components/schemas/LearnReportSection"
+            },
+            "type": "array",
+            "title": "Weak"
+          },
+          "strong": {
+            "items": {
+              "$ref": "#/components/schemas/LearnReportSection"
+            },
+            "type": "array",
+            "title": "Strong"
+          },
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/LearnReportSection"
+            },
+            "type": "array",
+            "title": "Next"
+          },
+          "asked": {
+            "type": "integer",
+            "title": "Asked"
+          },
+          "recent_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recent Questions"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearnReportPrevious"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commentary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commentary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kb_id",
+          "created_at",
+          "sections_total",
+          "practiced",
+          "known",
+          "counts",
+          "answers",
+          "right",
+          "active_days",
+          "first_at",
+          "last_at",
+          "weak",
+          "strong",
+          "next",
+          "asked",
+          "recent_questions",
+          "previous",
+          "commentary"
+        ],
+        "title": "LearnReport",
+        "description": "一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.\n\nknown = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个)."
+      },
+      "LearnReportCounts": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New",
+            "default": 0
+          },
+          "learning": {
+            "type": "integer",
+            "title": "Learning",
+            "default": 0
+          },
+          "review": {
+            "type": "integer",
+            "title": "Review",
+            "default": 0
+          },
+          "familiar": {
+            "type": "integer",
+            "title": "Familiar",
+            "default": 0
+          },
+          "star": {
+            "type": "integer",
+            "title": "Star",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "LearnReportCounts",
+        "description": "每一档有几节"
+      },
+      "LearnReportCreate": {
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "title": "Locale",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "title": "LearnReportCreate",
+        "description": "生成学习报告: 点评用哪种语言写 (界面语言)."
+      },
+      "LearnReportPrevious": {
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "practiced": {
+            "type": "integer",
+            "title": "Practiced"
+          },
+          "known": {
+            "type": "integer",
+            "title": "Known"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created_at",
+          "practiced",
+          "known"
+        ],
+        "title": "LearnReportPrevious",
+        "description": "上一份报告的几个数, 用来写「比上次多掌握了几节」"
+      },
+      "LearnReportSection": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "doc_title": {
+            "type": "string",
+            "title": "Doc Title"
+          },
+          "section_id": {
+            "type": "string",
+            "title": "Section Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "learning",
+              "review",
+              "familiar",
+              "star"
+            ],
+            "title": "State"
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearnSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_id",
+          "doc_title",
+          "section_id",
+          "title",
+          "state"
+        ],
+        "title": "LearnReportSection",
+        "description": "报告里提到的一节: 在哪份文档, 现在在哪一档; 薄弱的节带着最近答错的那道题和它的原文."
       },
       "LearnReviewItem": {
         "properties": {
@@ -6100,6 +7389,24 @@
         ],
         "title": "LlmSettings"
       },
+      "NicknameUpdate": {
+        "properties": {
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "title": "NicknameUpdate"
+      },
       "OAuthSignIn": {
         "properties": {
           "provider": {
@@ -6328,6 +7635,60 @@
         ],
         "title": "PhoneSignIn"
       },
+      "ProfileSettings": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SignedInUser"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          },
+          "provider_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Image"
+          },
+          "custom_avatar": {
+            "type": "boolean",
+            "title": "Custom Avatar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "nickname",
+          "provider_name",
+          "provider_image",
+          "custom_avatar"
+        ],
+        "title": "ProfileSettings",
+        "description": "设置页「个人资料」: 当前的有效资料 + 自己设过什么 (清空昵称 / 恢复默认头像后会变成什么)."
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -6412,6 +7773,29 @@
         ],
         "title": "Resp[KnowledgeBase]"
       },
+      "Resp_LearnDictation_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LearnDictation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[LearnDictation]"
+      },
       "Resp_LearnOverview_": {
         "properties": {
           "code": {
@@ -6457,6 +7841,29 @@
           "data"
         ],
         "title": "Resp[LearnPreference]"
+      },
+      "Resp_LearnReport_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LearnReport"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[LearnReport]"
       },
       "Resp_LearnRound_": {
         "properties": {
@@ -6642,6 +8049,29 @@
         ],
         "title": "Resp[PhoneCodeSent]"
       },
+      "Resp_ProfileSettings_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProfileSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[ProfileSettings]"
+      },
       "Resp_SignInCode_": {
         "properties": {
           "code": {
@@ -6710,6 +8140,36 @@
           "data"
         ],
         "title": "Resp[TokenPair]"
+      },
+      "Resp_Union_LearnReport__NoneType__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearnReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[Union[LearnReport, NoneType]]"
       },
       "Resp_UsageSummary_": {
         "properties": {
@@ -6806,16 +8266,15 @@
             ],
             "title": "Name"
           },
-          "image": {
+          "avatar": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Avatar"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Image"
+            ]
           },
           "phone_last4": {
             "anyOf": [
@@ -6832,11 +8291,10 @@
         "type": "object",
         "required": [
           "id",
-          "name",
-          "image"
+          "name"
         ],
         "title": "SignedInUser",
-        "description": "登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它."
+        "description": "登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.\nname / avatar 是 \"有效\" 的: 自己设过昵称 / 头像就是自己设的, 没设过是登录方式带来的."
       },
       "TokenPair": {
         "properties": {
@@ -6956,7 +8414,10 @@
           4090602,
           4290601,
           4290602,
-          5020601
+          5020601,
+          4040701,
+          4130701,
+          4150701
         ],
         "title": "ErrorCode",
         "type": "integer"

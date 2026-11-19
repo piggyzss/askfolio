@@ -1,0 +1,92 @@
+# CI: 每次推代码 / 开 PR, 在 GitHub 的干净机器上把检查全部重跑一遍 (本地漏跑的由它补上).
+# 三个任务并行, 互不依赖:
+#   frontend  网页 / 桌面 / 手机 / 共享包: 类型检查 + 网页 lint + 单元测试          (harness-plan H4)
+#   api       后端: pytest (要 MongoDB) + ruff check + mypy                       (H5)
+#   contract  前后端接口一致: 重新生成前端的接口类型, 和提交的不一样就失败           (H6)
+# 都不调真的模型, 不需要任何密钥: 测试里的模型是假的.
+# e2e (Playwright) 还没进来: 要起整套服务, 见 docs/engineering/harness-plan.md 的 H9.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 同一个分支连推几次: 只跑最新的, 旧的取消
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 桌面端的依赖 electron 安装时会下载 100 多 MB 的程序: 类型检查和测试用不到
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # 版本取根目录 package.json 的 packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck (all packages)
+        run: pnpm typecheck
+      - name: Lint (web)
+        run: pnpm --filter askfolio-web lint
+      - name: Unit tests (all packages)
+        run: pnpm test
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      # 后端测试连真的 MongoDB (测试库 askfolio_test, 见 tests/conftest.py), 和本地 docker compose 同一个版本
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Tests
+        run: uv run pytest -q
+      - name: Lint
+        # E501 (行太长) 先跳过: 已有的长注释还没整理, 和本地 hook 一样 (harness-plan「以后」)
+        run: uv run ruff check --ignore E501 .
+      - name: Types
+        run: uv run mypy app
+
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --frozen
+        working-directory: services/api
+      - name: Regenerate API types
+        run: pnpm --filter askfolio-web gen:api
+      - name: Generated files must match the committed ones
+        # 失败 = 后端接口改了, 却没在 apps/web 跑 pnpm gen:api 并提交生成的文件
+        run: git diff --exit-code -- packages/core/src/api/

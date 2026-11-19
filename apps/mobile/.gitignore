@@ -4,3 +4,6 @@
 
 expo-env.d.ts
 # @end expo-cli
+# 原生工程由 `npx expo run:ios / run:android` (prebuild) 按 app.json 生成, 不进仓库: 配置只改 app.json
+/ios
+/android

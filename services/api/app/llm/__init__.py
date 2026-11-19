@@ -21,11 +21,13 @@ from functools import lru_cache
 from app.config import get_settings
 from app.llm.chat import LLMGateway
 from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
+from app.llm.timing import timed
 from app.llm.types import (
     DEFAULT_OPTIONS,
     ChatMessage,
     Completion,
     GenerationOptions,
+    Step,
     StreamEvent,
     TextDelta,
 )
@@ -39,12 +41,14 @@ __all__ = [
     "GatewayFactory",
     "LLMGateway",
     "Provider",
+    "Step",
     "StreamEvent",
     "TextDelta",
     "build_gateway",
     "get_gateway_factory",
     "get_llm",
     "supports_temperature",
+    "timed",
 ]
 
 # 用户的网关: (服务商 id, 模型, key) → 网关

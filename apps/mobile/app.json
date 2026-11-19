@@ -21,11 +21,27 @@
       "expo-localization",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Askfolio uses the photo you pick as your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Askfolio uses the microphone when you choose to say your answer instead of typing it.",
+          "speechRecognitionPermission": "Askfolio turns what you say into text so you can answer a question by voice."
+        }
+      ],
+      "expo-dev-client"
     ],
     "experiments": {
       "typedRoutes": true

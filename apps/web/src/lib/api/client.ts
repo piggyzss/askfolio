@@ -72,11 +72,13 @@ export type {
   LearnFollowUp,
   LearnOverview,
   LearnQuestion,
+  LearnReport,
   LearnRound,
   LearnRoundCreate,
   LearnSectionDetail,
   LearnSource,
   LlmSettings,
+  ProfileSettings,
   UsageSummary,
   Visibility,
 } from "@askfolio/core/api";
@@ -328,6 +330,30 @@ export async function startLearnRound(kbId: string, input: LearnRoundCreate) {
   );
 }
 
+/** 语音作答说完后: 对照题目和原文改掉听错的字 (中英混说时英文术语常被听成汉字) */
+export async function fixDictation(roundId: string, text: string) {
+  return unwrap(
+    await client.POST("/learn/rounds/{round_id}/dictation", { params: { path: { round_id: roundId } }, body: { text } }),
+    "Fixing a dictated answer",
+  );
+}
+
+/** 最近一份学习报告; 还没生成过是 null */
+export async function getLatestReport(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/learn/reports/latest", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading study report",
+  );
+}
+
+/** 生成一份学习报告 (数字后端算, 点评用界面语言写) */
+export async function generateReport(kbId: string, locale: "en" | "zh") {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/learn/reports", { params: { path: { kb_id: kbId } }, body: { locale } }),
+    "Generating study report",
+  );
+}
+
 /** 交一道题 (或者它的追问): 返回批改 + 下一题 / 追问 / 收获. */
 export async function answerLearnRound(roundId: string, input: LearnAnswer) {
   return unwrap(
@@ -366,4 +392,40 @@ export async function listSuggestions(kbId: string) {
  */
 export async function createAppSignInCode(codeChallenge: string) {
   return unwrap(await client.POST("/auth/app-codes", { body: { code_challenge: codeChallenge } }), "Signing in to the app");
+}
+
+// - 个人资料 (设置页「个人资料」): 昵称和头像 -
+
+
+export async function getProfile() {
+  return unwrap(await client.GET("/me/profile", { cache: "no-store" }), "Loading profile");
+}
+
+export async function setNickname(nickname: string | null) {
+  return unwrap(await client.PUT("/me/profile/nickname", { body: { nickname } }), "Saving nickname");
+}
+
+export async function uploadAvatar(file: Blob) {
+  return unwrap(
+    await client.PUT("/me/profile/avatar", {
+      body: { file: file as unknown as string },
+      bodySerializer: () => {
+        const form = new FormData();
+        form.append("file", file, "avatar");
+        return form;
+      },
+    }),
+    "Uploading avatar",
+  );
+}
+
+export async function resetAvatar() {
+  return unwrap(await client.DELETE("/me/profile/avatar"), "Resetting avatar");
+}
+
+/** 自己上传的头像图片 (原样的响应, 交给 /api/me/avatar 转给浏览器) */
+export async function getAvatarImage(signal: AbortSignal) {
+  const result = await client.GET("/me/profile/avatar", { parseAs: "stream", cache: "no-store", signal });
+  checked(result, "Loading avatar");
+  return result.response;
 }

@@ -10,20 +10,18 @@ run_once 和 run_forever 分开: 测试直接调 run_once, 一步一步推进状
 """
 
 import asyncio
-import logging
 from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.db import Database
 from app.errors import PermanentJobError
+from app.logs import LogEvent, log_event
 from app.models import IndexStats
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories.jobs import INDEX_JOB, Job
 from app.services.indexing import index_document
-
-log = logging.getLogger(__name__)
 
 # 这里只是定义了一个类型别名：给「处理函数应该长什么样」起个名字
 # - Callable[[参数类型...], 返回类型]：表示「一个可以调用的东西」，也就是函数。
@@ -121,7 +119,7 @@ async def run_once(
     try:
         stats = await _run_with_heartbeat(db, job, handler, lease)
     except LeaseLostError:
-        log.warning("job %s lease lost while running, another worker took over", job.id)
+        log_event(LogEvent.JOB_LEASE_LOST_RUNNING, job=job.id)
     except PermanentJobError as e:
         await _give_up(db, job, str(e))
     except Exception as e:
@@ -131,13 +129,13 @@ async def run_once(
         if job.attempts >= job.max_attempts:
             await _give_up(db, job, error)
         else:
-            log.warning("job %s attempt %d failed, will retry: %s", job.id, job.attempts, error)
+            log_event(LogEvent.JOB_WILL_RETRY, job=job.id, attempt=job.attempts, error=error)
             await job_repo.schedule_retry(db, job, error, now + backoff(job.attempts))
     else:
         if not await job_repo.mark_succeeded(db, job):
             # 围栏挡住了: 租约已过期, 任务被别人领走了. handler 是幂等的, 所以无害;
             # 文档状态也不写 - 那是现在持有租约的 worker 的事
-            log.warning("job %s lease lost before completion", job.id)
+            log_event(LogEvent.JOB_LEASE_LOST_AT_FINISH, job=job.id)
         else:
             # 先确认 "这次领取有效" (带围栏), 再写 ready: 过期的 worker 改不了文档状态
             await doc_repo.set_status(db, job.doc_id, "ready", stats=stats)
@@ -160,7 +158,7 @@ async def run_forever(
             did_work = await run_once(db, worker_id=worker_id, lease=lease)
         except Exception:
             # run_once 里出了意料之外的异常，只记日志、不退出循环
-            log.exception("worker loop error")
+            log_event(LogEvent.WORKER_LOOP_CRASHED, exc_info=True)
             did_work = False
         if not did_work:
             # 没有任务时它怎么知道要睡觉？谁来通知它？-> 没有人通知它。它是自己去看的 -> 这种机制叫轮询（polling）

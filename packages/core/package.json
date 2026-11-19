@@ -13,7 +13,9 @@
     "./locales": "./src/locales/index.ts",
     "./locales/en": "./src/locales/en/index.ts",
     "./locales/zh": "./src/locales/zh/index.ts",
-    "./phone": "./src/phone.ts"
+    "./offsets": "./src/offsets.ts",
+    "./phone": "./src/phone.ts",
+    "./speech": "./src/speech.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -2,14 +2,16 @@
 export const settings = {
   back: "Back",
   title: "Settings",
-  description: "Choose which model answers your questions, and how it answers.",
+  description: "Your profile, which model answers your questions, and how it answers.",
   tabsLabel: "Settings sections",
   tabs: {
+    profile: "Profile",
     model: "Model & usage",
     answers: "Answers",
     parameters: "Parameters",
   },
   sections: {
+    profile: { title: "Profile", description: "Your name and picture, shown at the top of the page." },
     free: { title: "Free answers", description: "Answers from Askfolio's model, a few each day. No setup needed." },
     ownModel: {
       title: "Your own model",
@@ -97,4 +99,17 @@ export const settings = {
   },
   saving: "Saving…",
   saved: "Saved. Applies to your next question.",
+  /** 个人资料 (设置页第一个标签, features/settings/components/profile-form.tsx; 手机 App 的「我的」也用) */
+  profile: {
+    avatar: { title: "Avatar", description: "Upload a photo. Without one, you get the default avatar." },
+    upload: "Upload photo",
+    uploading: "Uploading…",
+    reset: "Remove photo",
+    nickname: { title: "Nickname", description: "Shown at the top of the page. Leave empty to use the name from your sign-in." },
+    nicknamePlaceholder: (fallback: string) => fallback || "Your nickname",
+    save: "Save",
+    saved: "Saved",
+    tooLarge: "That image is too large. Try a smaller one.",
+    unsupported: "Use a PNG, JPEG or WebP image.",
+  },
 };

@@ -68,6 +68,11 @@
   /* 插画里的 "纸" 和纸上的横线: 跟着主题变, 深色模式下纸是深灰 */
   --color-art-paper: #ffffff;
   --color-art-rule: #e6e2ee;
+  /* 默认头像 (没有照片时): 浅灰圆底上一个浅紫色的 Folio (折角文档 + 浅一点的紫色表情), 两种模式都一样 (不在 .dark 里覆盖) */
+  --color-avatar-bg: #e8e6e1;
+  --color-avatar-paper: #c9c1f6;
+  --color-avatar-fold: #b3a8ef;
+  --color-avatar-face: #7f73d9;
   /* 文档原件的纸张 (Word 原件视图): 两种模式都是白的, 不在 .dark 里覆盖.
      原件里的文字颜色是文档自己定的 (默认黑色), 纸跟着主题变黑就看不见了 - 和 PDF 阅读器一样, 原件就是白纸黑字.
      纸上用到的颜色也都固定成浅色模式的值 (不能用 ink / line / brand: 它们在深色模式下变浅, 白纸上就看不见了) */

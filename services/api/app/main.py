@@ -32,7 +32,7 @@ from app.errors import DomainError, ErrorCode
 from app.learn import checkpoint
 from app.models import ErrorResponse, error_response_doc
 from app.repositories import ensure_all_indexes, users
-from app.routers import ask, auth, documents, knowledge_bases, learn, sessions, settings
+from app.routers import ask, auth, documents, knowledge_bases, learn, profile, sessions, settings
 from app.services import worker
 
 
@@ -170,6 +170,7 @@ for router in (
     ask.router,
     settings.router,
     learn.router,
+    profile.router,
     sessions.me,
 ):
     user_api.include_router(router)

@@ -52,12 +52,33 @@ class Completion:
       max_tokens - 被 llm_max_tokens 截断了
       refusal    - 模型出于安全原因拒绝回答
     model 是**实际**生成回答的模型: 开启了拒答兜底时, 它可能和请求的不一样.
+
+    前四项由网关 (各家服务商) 填; 后三项网关不管, 由调用方用 app/llm/timing.py 的 timed() 补上:
+      step           - 这次调用是哪一步 (问答 / 出题 / 批改 ...), 统计成本时按它分组
+      first_token_ms - 从发出请求到收到第一个字, 毫秒
+      total_ms       - 从发出请求到写完, 毫秒
     """
 
     model: str
     stop_reason: str | None
     input_tokens: int
     output_tokens: int
+    step: "Step | None" = None
+    first_token_ms: int | None = None
+    total_ms: int | None = None
+
+
+# 调模型的每一步. 记进 llm_usage, 成本和耗时按它分组 (scripts/llm_costs.py)
+Step = Literal[
+    "ask",  # 问答
+    "questions",  # 出一轮题
+    "grade",  # 批改「用自己的话讲」
+    "follow_up",  # 漏了要点时写追问
+    "dictation",  # 语音作答的校对
+    "sections",  # 没有标题的文档, 由模型切节
+    "suggestions",  # 文档的建议问题
+    "report",  # 学习报告的点评
+]
 
 # 网关 stream() 吐出来的每个事件
 StreamEvent = TextDelta | Completion

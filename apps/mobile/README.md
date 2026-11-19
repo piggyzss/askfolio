@@ -4,10 +4,17 @@
 
 ## 在自己的手机上跑起来
 
-第一次准备：
+App 用到了 Expo Go 里没有的原生模块（语音作答用的系统语音识别 `expo-speech-recognition`），所以要装一个**自己打的开发版 App**（development build）代替 Expo Go。开发版只要装一次；之后和 Expo Go 一样扫码打开、改代码自动刷新。只有加了新的原生模块（改了 `app.json` 的 `plugins` 或者装了带原生代码的包）才要重新打一次。
 
-1. 手机上装 **Expo Go**：iPhone 在 App Store 搜「Expo Go」；安卓在 https://expo.dev/go 下载安装包。
-2. 手机和 Mac 连**同一个 Wi-Fi**。
+第一次准备（二选一）：
+
+- **本机打（免费）**
+  - iPhone：装 Xcode，手机用数据线连 Mac，手机上打开「开发者模式」，然后在 `apps/mobile` 里跑 `npx expo run:ios --device`，选你的手机。第一次会让你在 Xcode 里选签名团队：用你的 Apple ID（免费的个人团队就行）。装好后在手机「设置 → 通用 → VPN 与设备管理」里信任这个开发者。
+  - 安卓：装 Android Studio，手机打开 USB 调试并连电脑，跑 `npx expo run:android`。
+  - 这一步会在 `apps/mobile` 下生成 `ios/` / `android/` 原生工程，已经在 `.gitignore` 里：配置只改 `app.json`。
+- **云端打（不用装 Xcode）**：`npx eas build --profile development --platform ios`（或 `android`），需要 Expo 账号；打完扫页面上的码安装。iPhone 要先把手机的 UDID 登记进去（命令会引导）。
+
+手机和 Mac 还要连**同一个 Wi-Fi**。
 
 每次开发：
 
@@ -19,10 +26,12 @@
 cd apps/mobile && pnpm start
 ```
 
-3. 扫二维码：iPhone 用系统相机扫，点弹出的「在 Expo Go 中打开」；安卓打开 Expo Go，点「Scan QR code」。
+3. 扫二维码：用系统相机扫，点弹出的「在 Askfolio 中打开」（打开的是你装的开发版，不是 Expo Go）。
 4. 登录：先用**手机号**，验证码是 `000000`（开发环境不真的发短信，后端日志里也会打出来）。
 
 改了代码保存后，手机上会自动刷新。在终端 2 里按 `r` 可以手动重新加载。
+
+还用 Expo Go 也能打开（终端 2 里按 `s` 切换），只是语音作答的麦克风不会出现，其余都一样。
 
 ## 连不上时
 
@@ -49,9 +58,9 @@ cd apps/mobile && pnpm web    # http://localhost:8082
 | `src/api/client.ts` | 调后端的唯一出口：带访问令牌，过期了续一次再重发 |
 | `src/api/tokens.ts` | 令牌的管理：续期同一时间只有一个（并发续期会被后端当成令牌被偷） |
 | `src/auth/` | 刷新令牌存在系统安全存储；GitHub / Google（借网页登录 + PKCE）；Apple |
-| `src/ui/` | 按钮、输入框、文字、两种背景（`AuraBackground` 开屏 / 欢迎页，`AppBackground` 其他页）、磨砂玻璃 `Frost` |
+| `src/ui/` | 按钮、输入框、文字、头像、麦克风（`mic.tsx`：语音作答，系统识别）；`paper.tsx`（页面头部、索引卡、小文档图标、进度条、进度环）、`tab-icons.tsx`（标签栏图标）。视觉规则见样式规范的 12.5，设计稿在 `design/` |
 | `src/art/` | 网页插画的数据（`web-art.json`，由 `scripts/gen-art.mjs` 从网页组件生成）+ `art.tsx` 照着画。**网页插画改了跑 `pnpm gen:art`**，不要手改 json |
-| `src/features/` | 开屏、欢迎页的三步动画、学习首页（插画、规则 `home-model.ts` + 单元测试、数据） |
-| `src/i18n.tsx` | 跟着系统语言；文案和网页共用 `@askfolio/core/locales` |
+| `src/features/` | 开屏、学习首页（规则 `home-model.ts` + 单元测试、数据）、提问（`ask/`：SSE 解析 + 单元测试，用 `expo/fetch` 读流）、知识库列表 |
+| `src/i18n.tsx` | 默认跟着系统语言，「我的」里改过就记在本机；文案和网页共用 `@askfolio/core/locales` |
 
 检查：`pnpm typecheck` / `pnpm test`。不开模拟器也能确认能打包：`npx expo export --platform ios --platform android --output-dir /tmp/expo-export`。

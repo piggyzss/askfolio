@@ -42,6 +42,15 @@ async def for_section(
     return await cursor.sort("answered_at", -1).limit(limit).to_list(None)
 
 
+async def for_report(db: Database, owner_id: str, kb_id: str) -> list[MongoDoc]:
+    """学习报告要的: 每道题的节, 对错, 时间; 答错的题还要题目和出处 (报告里「最近答错的一道」)."""
+    cursor = db[COLLECTION].find(
+        {"owner_id": owner_id, "kb_id": kb_id},
+        {"_id": 0, "section_id": 1, "right": 1, "answered_at": 1, "prompt": 1, "sources": 1},
+    )
+    return await cursor.sort("answered_at", 1).to_list(None)
+
+
 async def delete_for_docs(db: Database, doc_ids: list[str]) -> None:
     if doc_ids:
         await db[COLLECTION].delete_many({"doc_id": {"$in": doc_ids}})

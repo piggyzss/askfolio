@@ -106,17 +106,21 @@ async def test_cut_off_output_is_an_error() -> None:
 
 async def test_grade_and_follow_up() -> None:
     question = {"id": "q0", "kind": "explain", "prompt": "Explain custom hooks.", "answer": "x"}
-    tutor, _, _ = tutor_for({"verdict": "missing", "covered": "You said A.", "missing": "B"})
+    tutor, _, usage = tutor_for({"verdict": "missing", "covered": "You said A.", "missing": "B"})
     grade = await tutor.grade_explanation(question, [PASSAGE], "A")  # type: ignore[arg-type]
     assert (grade.verdict, grade.covered, grade.missing) == ("missing", "You said A.", "B")
+    # 用量上标着是哪一步, 带着耗时 (成本统计按步骤分组)
+    assert usage[0].step == "grade"
+    assert usage[0].total_ms is not None and usage[0].first_token_ms is not None
 
     tutor, _, _ = tutor_for({"verdict": "great"})
     with pytest.raises(LearnGenerationError, match="verdict"):
         await tutor.grade_explanation(question, [PASSAGE], "A")  # type: ignore[arg-type]
 
-    tutor, _, _ = tutor_for({"question": "What do their names start with?"})
+    tutor, _, usage = tutor_for({"question": "What do their names start with?"})
     ask = await tutor.write_follow_up(question, [PASSAGE], "A", "B")  # type: ignore[arg-type]
     assert ask == "What do their names start with?"
+    assert usage[0].step == "follow_up"
 
 
 def test_locate_tolerates_whitespace_and_falls_back() -> None:

@@ -29,19 +29,18 @@ from app.config import get_settings
 from app.db import Database
 from app.errors import PermanentJobError, UnreadableContentError
 from app.learn.sectioning import split_document
-from app.llm import Completion, embeddings, get_llm
+from app.llm import embeddings, get_llm
 from app.models import Document, IndexStats
 from app.rag.headers import headings, path_at, with_header
 from app.rag.parser import parse_in_thread
 from app.rag.splitter import split
 from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
-from app.repositories import llm_usage as usage_repo
 from app.repositories import sections as section_repo
 from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
 from app.repositories.jobs import Job
-from app.services import suggestions
+from app.services import llm_access, suggestions
 
 
 async def index_document(db: Database, job: Job) -> IndexStats:
@@ -123,19 +122,7 @@ async def index_sections(db: Database, document: Document, text: str) -> None:
     用量记在文档主人名下. 建议问题要用检索验证, 所以放在嵌入之后.
     """
 
-    async def record(c: Completion) -> None:
-        s = get_settings()
-        await usage_repo.record(
-            db,
-            user_id=document.owner_id,
-            kb_id=document.kb_id,
-            source="platform",
-            provider=s.platform_provider,
-            model=c.model,
-            input_tokens=c.input_tokens,
-            output_tokens=c.output_tokens,
-            now=datetime.now(UTC),
-        )
+    record = llm_access.platform_usage(db, document.owner_id, document.kb_id)
 
     title = next((h.title for h in headings(text) if h.level == 1), document.filename)
     gateway = get_llm()

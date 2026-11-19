@@ -455,6 +455,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{kb_id}/learn/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Report
+         * @description 生成一份学习报告 (手动点的).
+         *
+         *     数字由程序算, 点评由平台模型写 (不扣免费回答次数), 存一份快照.
+         */
+        post: operations["create_report_knowledge_bases__kb_id__learn_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/learn/reports/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Report
+         * @description 最近一份学习报告; 还没生成过是 null.
+         */
+        get: operations["latest_report_knowledge_bases__kb_id__learn_reports_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/rounds/{round_id}/dictation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix Dictation
+         * @description 语音作答说完后: 对照这道题和它的原文, 改掉听错的字 (中英混说时英文术语常被听成汉字).
+         *
+         *     只改听错的, 不补内容. 平台模型, 不扣免费回答次数; 用不了模型时原样返回.
+         */
+        post: operations["fix_dictation_learn_rounds__round_id__dictation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_me_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/nickname": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Nickname */
+        put: operations["set_nickname_me_profile_nickname_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Avatar */
+        get: operations["get_avatar_me_profile_avatar_get"];
+        /** Upload Avatar */
+        put: operations["upload_avatar_me_profile_avatar_put"];
+        post?: never;
+        /** Reset Avatar */
+        delete: operations["reset_avatar_me_profile_avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -794,6 +911,28 @@ export interface components {
             /** Document Id */
             document_id: string;
         };
+        /**
+         * Avatar
+         * @description 头像有两种 (都没有时接口返回 null, 界面画默认头像):
+         *     url     GitHub / Google 带来的图片地址
+         *     upload  自己上传的图片. 图片从 GET /me/profile/avatar 取, version 每换一次加一 (拼进地址, 避开缓存)
+         */
+        Avatar: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "upload";
+            /** Url */
+            url?: string | null;
+            /** Version */
+            version?: number | null;
+        };
+        /** Body_upload_avatar_me_profile_avatar_put */
+        Body_upload_avatar_me_profile_avatar_put: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_document_knowledge_bases__kb_id__documents_post */
         Body_upload_document_knowledge_bases__kb_id__documents_post: {
             /** File */
@@ -1018,6 +1157,14 @@ export interface components {
             /** Answer */
             answer: string;
         };
+        /**
+         * LearnDictation
+         * @description 语音作答: 系统识别出来的文字 (纠错前 / 纠错后).
+         */
+        LearnDictation: {
+            /** Text */
+            text: string;
+        };
         /** LearnDocumentView */
         LearnDocumentView: {
             /** Id */
@@ -1143,6 +1290,133 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["LearnSource"][];
+        };
+        /**
+         * LearnReport
+         * @description 一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.
+         *
+         *     known = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个).
+         */
+        LearnReport: {
+            /** Id */
+            id: string;
+            /** Kb Id */
+            kb_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sections Total */
+            sections_total: number;
+            /** Practiced */
+            practiced: number;
+            /** Known */
+            known: number;
+            counts: components["schemas"]["LearnReportCounts"];
+            /** Answers */
+            answers: number;
+            /** Right */
+            right: number;
+            /** Active Days */
+            active_days: number;
+            /** First At */
+            first_at: string | null;
+            /** Last At */
+            last_at: string | null;
+            /** Weak */
+            weak: components["schemas"]["LearnReportSection"][];
+            /** Strong */
+            strong: components["schemas"]["LearnReportSection"][];
+            /** Next */
+            next: components["schemas"]["LearnReportSection"][];
+            /** Asked */
+            asked: number;
+            /** Recent Questions */
+            recent_questions: string[];
+            previous: components["schemas"]["LearnReportPrevious"] | null;
+            /** Commentary */
+            commentary: string | null;
+        };
+        /**
+         * LearnReportCounts
+         * @description 每一档有几节
+         */
+        LearnReportCounts: {
+            /**
+             * New
+             * @default 0
+             */
+            new: number;
+            /**
+             * Learning
+             * @default 0
+             */
+            learning: number;
+            /**
+             * Review
+             * @default 0
+             */
+            review: number;
+            /**
+             * Familiar
+             * @default 0
+             */
+            familiar: number;
+            /**
+             * Star
+             * @default 0
+             */
+            star: number;
+        };
+        /**
+         * LearnReportCreate
+         * @description 生成学习报告: 点评用哪种语言写 (界面语言).
+         */
+        LearnReportCreate: {
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "zh";
+        };
+        /**
+         * LearnReportPrevious
+         * @description 上一份报告的几个数, 用来写「比上次多掌握了几节」
+         */
+        LearnReportPrevious: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Practiced */
+            practiced: number;
+            /** Known */
+            known: number;
+        };
+        /**
+         * LearnReportSection
+         * @description 报告里提到的一节: 在哪份文档, 现在在哪一档; 薄弱的节带着最近答错的那道题和它的原文.
+         */
+        LearnReportSection: {
+            /** Doc Id */
+            doc_id: string;
+            /** Doc Title */
+            doc_title: string;
+            /** Section Id */
+            section_id: string;
+            /** Title */
+            title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "learning" | "review" | "familiar" | "star";
+            /** Missed */
+            missed?: string | null;
+            source?: components["schemas"]["LearnSource"] | null;
         };
         /**
          * LearnReviewItem
@@ -1366,6 +1640,11 @@ export interface components {
             answer: components["schemas"]["AnswerPreferences"];
             generation: components["schemas"]["GenerationSettings"];
         };
+        /** NicknameUpdate */
+        NicknameUpdate: {
+            /** Nickname */
+            nickname?: string | null;
+        };
         /**
          * OAuthSignIn
          * @description GitHub / Google 登录成功后, 告诉后端 "这个第三方账号登录了", 换回我们的用户 id.
@@ -1445,6 +1724,21 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * ProfileSettings
+         * @description 设置页「个人资料」: 当前的有效资料 + 自己设过什么 (清空昵称 / 恢复默认头像后会变成什么).
+         */
+        ProfileSettings: {
+            user: components["schemas"]["SignedInUser"];
+            /** Nickname */
+            nickname: string | null;
+            /** Provider Name */
+            provider_name: string | null;
+            /** Provider Image */
+            provider_image: string | null;
+            /** Custom Avatar */
+            custom_avatar: boolean;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
@@ -1495,6 +1789,21 @@ export interface components {
             message: string;
             data: components["schemas"]["KnowledgeBase"];
         };
+        /** Resp[LearnDictation] */
+        Resp_LearnDictation_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LearnDictation"];
+        };
         /** Resp[LearnOverview] */
         Resp_LearnOverview_: {
             /**
@@ -1524,6 +1833,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["LearnPreference"];
+        };
+        /** Resp[LearnReport] */
+        Resp_LearnReport_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LearnReport"];
         };
         /** Resp[LearnRound] */
         Resp_LearnRound_: {
@@ -1645,6 +1969,21 @@ export interface components {
             message: string;
             data: components["schemas"]["PhoneCodeSent"];
         };
+        /** Resp[ProfileSettings] */
+        Resp_ProfileSettings_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["ProfileSettings"];
+        };
         /** Resp[SignInCode] */
         Resp_SignInCode_: {
             /**
@@ -1689,6 +2028,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["TokenPair"];
+        };
+        /** Resp[Union[LearnReport, NoneType]] */
+        Resp_Union_LearnReport__NoneType__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LearnReport"] | null;
         };
         /** Resp[UsageSummary] */
         Resp_UsageSummary_: {
@@ -1737,14 +2091,14 @@ export interface components {
         /**
          * SignedInUser
          * @description 登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.
+         *     name / avatar 是 "有效" 的: 自己设过昵称 / 头像就是自己设的, 没设过是登录方式带来的.
          */
         SignedInUser: {
             /** Id */
             id: string;
             /** Name */
             name: string | null;
-            /** Image */
-            image: string | null;
+            avatar?: components["schemas"]["Avatar"] | null;
             /** Phone Last4 */
             phone_last4?: string | null;
         };
@@ -1793,7 +2147,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040601 | 4040602 | 4090601 | 4090602 | 4290601 | 4290602 | 5020601;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040601 | 4040602 | 4090601 | 4090602 | 4290601 | 4290602 | 5020601 | 4040701 | 4130701 | 4150701;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -3629,6 +3983,499 @@ export interface operations {
             };
             /** @description 知识库不存在或没有权限 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_report_knowledge_bases__kb_id__learn_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnReport_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    latest_report_knowledge_bases__kb_id__learn_reports_latest_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Union_LearnReport__NoneType__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fix_dictation_learn_rounds__round_id__dictation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnDictation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnDictation_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这一轮不存在, 不是你的, 或者已经过期 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型批改的输出用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_profile_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ProfileSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_nickname_me_profile_nickname_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicknameUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ProfileSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_avatar_me_profile_avatar_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有上传过头像 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_avatar_me_profile_avatar_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_avatar_me_profile_avatar_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ProfileSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 图片太大 (details.max_bytes) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不是 PNG / JPEG / WebP */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reset_avatar_me_profile_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ProfileSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

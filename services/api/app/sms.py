@@ -13,7 +13,6 @@
 """
 
 import json
-import logging
 from functools import lru_cache
 from typing import Any, NoReturn, Protocol
 
@@ -27,8 +26,7 @@ from app.errors import (
     PhoneNumberRejectedError,
     PhoneSignInUnavailableError,
 )
-
-logger = logging.getLogger(__name__)
+from app.logs import LogEvent, log_event
 
 # 验证码多久有效, 同一个号码多久能再发一次 (秒). 前端的倒计时用 RESEND_SECONDS
 CODE_VALID_SECONDS = 300
@@ -56,7 +54,7 @@ class FakeSms:
     CODE = "000000"
 
     async def send_code(self, phone: str) -> None:
-        logger.warning("dev SMS to %s: code is %s", mask(phone), self.CODE)
+        log_event(LogEvent.DEV_SMS_CODE, phone=mask(phone), code=self.CODE)
 
     async def check_code(self, phone: str, code: str) -> bool:
         return code == self.CODE
@@ -70,6 +68,25 @@ _TOO_FREQUENT = {
     "BUSINESS_LIMIT_CONTROL",
     "LimitExceeded.SmsCode",
     "isp.QPS_LIMIT",
+}
+# 我们自己账号的问题 (欠费停机, 签名 / 模板不对, 子账号没权限, AccessKey 不对): 用户解决不了,
+# 用户照样只看到 "暂时不可用"; 日志里单独记成 SMS_ACCOUNT_PROBLEM (L0502), 提醒去阿里云控制台处理
+_OUR_ACCOUNT = {
+    # 欠费停机 (2026-11-19 真遇到过: "Account suspended due to an insufficient balance")
+    "isv.OUT_OF_SERVICE",
+    "isv.AMOUNT_NOT_ENOUGH",
+    "isv.ACCOUNT_ABNORMAL",
+    "isv.ACCOUNT_NOT_EXISTS",
+    "isv.SMS_SIGNATURE_ILLEGAL",
+    "isv.SMS_TEMPLATE_ILLEGAL",
+    "isv.SMS_SIGN_ILLEGAL",
+    "isv.INVALID_PARAMETERS",
+    "Forbidden.RAM",
+    "Forbidden.NoPermission",
+    "NoPermission",
+    "InvalidAccessKeyId.NotFound",
+    "InvalidAccessKeyId.Inactive",
+    "SignatureDoesNotMatch",
 }
 _BAD_NUMBER = {
     "isv.MOBILE_NUMBER_ILLEGAL",
@@ -143,8 +160,10 @@ class AliyunSms:
             )
         if code in _BAD_NUMBER:
             raise PhoneNumberRejectedError("this number can't receive codes")
-        # 签名 / 权限 / 欠费 / 网络: 我们这边的问题. 记下来排查, 用户看到的是 "暂时用不了"
-        logger.error("aliyun sms failed: %s %s", code, message)
+        # 我们这边的问题 (账号, 网络, 没见过的错误码): 记下来排查, 用户看到的都是 "暂时用不了"
+        ours = code in _OUR_ACCOUNT
+        event = LogEvent.SMS_ACCOUNT_PROBLEM if ours else LogEvent.SMS_PROVIDER_FAILED
+        log_event(event, provider="aliyun", provider_code=code, detail=message)
         raise PhoneSignInUnavailableError("phone sign-in is unavailable", retryable=True)
 
 

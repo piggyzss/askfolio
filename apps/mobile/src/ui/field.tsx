@@ -1,5 +1,5 @@
 /**
- * 输入框: 半透明白底 + 白描边 + 14 圆角, 聚焦时边框换品牌紫.
+ * 输入框: 纸色底 + 细边框 + 14 圆角, 聚焦时边框换品牌紫.
  * prefix: 框里左边的固定文字 (手机号的 +86); trailing: 框里右边的按钮 (获取验证码).
  */
 
@@ -17,19 +17,19 @@ export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?
         alignItems: "center",
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: focused ? ui.brand : "#ffffff",
-        backgroundColor: "rgba(255,255,255,0.72)",
+        borderColor: focused ? ui.brand : ui.line,
+        backgroundColor: ui.paper,
         paddingLeft: 16,
         paddingRight: trailing ? 6 : 16,
         gap: 10,
       }}
     >
-      {prefix && <Text style={{ fontSize: 15, fontFamily: font.light, color: ui.graphite }}>{prefix}</Text>}
+      {prefix && <Text style={{ fontSize: 15, fontFamily: font.regular, color: ui.graphite }}>{prefix}</Text>}
       <TextInput
         placeholderTextColor={ui.soft}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={{ flex: 1, height: "100%", fontSize: 16, fontFamily: font.regular, color: ui.text }}
+        style={{ flex: 1, height: "100%", fontSize: 16, fontFamily: font.regular, color: ui.ink, outlineWidth: 0 }}
         {...input}
       />
       {trailing}

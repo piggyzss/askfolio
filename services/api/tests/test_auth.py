@@ -52,7 +52,7 @@ async def test_oauth_keeps_the_old_id_format_and_refreshes_the_profile(client, d
     assert r.json()["data"] == {
         "id": "github:1",
         "name": "Ada",
-        "image": "https://a/1",
+        "avatar": {"kind": "url", "url": "https://a/1", "version": None},
         "phone_last4": None,
     }
 

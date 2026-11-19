@@ -19,7 +19,7 @@ from app.main import app
 from app.routers.learn import get_learning
 from app.services.learn import Learning
 from langgraph.checkpoint.mongodb import MongoDBSaver
-from tests.conftest import ALICE, BOB, as_user, make_kb, upload
+from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, upload
 from tests.test_learn_graph import FakeGrader, FakeSource, FakeTutor, FakeWriter, passage
 
 PLATFORM: Any = object()  # "平台配了模型" 的占位: 假的出题批改不调它
@@ -518,4 +518,35 @@ async def test_question_type_is_saved_per_knowledge_base(client, learn) -> None:
     r = await client.put(
         f"/knowledge-bases/{a}/learn/preference", json={"preference": "quick"}, headers=as_user(BOB)
     )
+    assert r.status_code == 404
+
+
+async def test_a_dictated_answer_is_fixed_against_the_source(client, db, learn, use_llm) -> None:
+    """语音作答说完后: 模型对照题目和原文改掉听错的字 (平台模型, 不扣学习额度)."""
+    kb_id = await make_kb(client)
+    round_id = (await start(client, kb_id, preference="explain")).json()["data"]["id"]
+    fake = use_llm(FakeLLM(['{"text": "webpack 是打包工具"}']))
+    r = await client.post(
+        f"/learn/rounds/{round_id}/dictation",
+        json={"text": "玩排骨是打包工具"},
+        headers=as_user(ALICE),
+    )
+    assert r.json()["data"]["text"] == "webpack 是打包工具"
+    system, messages = fake.calls[0]
+    assert "<transcript>\n玩排骨是打包工具" in messages[-1].content
+    assert "<source>" in messages[-1].content  # 原文给了模型, 用来认术语
+    # 不扣学习额度, 但用量照样记账 (平台的钱)
+    row = await db["llm_usage"].find_one({"step": "dictation"})
+    assert row is not None and (row["user_id"], row["source"]) == (ALICE, "platform")
+
+
+async def test_dictation_falls_back_to_the_raw_text(client, learn, use_llm) -> None:
+    kb_id = await make_kb(client)
+    round_id = (await start(client, kb_id, preference="explain")).json()["data"]["id"]
+    use_llm(FakeLLM(["not json"]))
+    url = f"/learn/rounds/{round_id}/dictation"
+    r = await client.post(url, json={"text": "原样"}, headers=as_user(ALICE))
+    assert (r.status_code, r.json()["data"]["text"]) == (200, "原样")
+    # 别人的这一轮: 404
+    r = await client.post(url, json={"text": "x"}, headers=as_user(BOB))
     assert r.status_code == 404

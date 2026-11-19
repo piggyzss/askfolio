@@ -3,14 +3,16 @@ import type { Dictionary } from "..";
 export const settings: Dictionary["settings"] = {
   back: "返回",
   title: "设置",
-  description: "选择用哪个模型回答你的问题，以及怎么回答。",
+  description: "你的个人资料，用哪个模型回答问题，怎么回答。",
   tabsLabel: "设置分类",
   tabs: {
+    profile: "个人资料",
     model: "模型和用量",
     answers: "回答",
     parameters: "参数",
   },
   sections: {
+    profile: { title: "个人资料", description: "页面顶部显示的名字和头像。" },
     free: { title: "免费回答", description: "使用 Askfolio 提供的模型，每天有几次，不用任何设置。" },
     ownModel: {
       title: "你自己的模型",
@@ -94,4 +96,16 @@ export const settings: Dictionary["settings"] = {
   },
   saving: "保存中…",
   saved: "已保存，下次提问时生效。",
+  profile: {
+    avatar: { title: "头像", description: "上传一张照片。不上传就用默认头像。" },
+    upload: "上传照片",
+    uploading: "上传中…",
+    reset: "移除照片",
+    nickname: { title: "昵称", description: "显示在页面顶部。留空就用登录方式带来的名字。" },
+    nicknamePlaceholder: (fallback) => fallback || "你的昵称",
+    save: "保存",
+    saved: "已保存",
+    tooLarge: "图片太大了，换一张小一点的。",
+    unsupported: "请用 PNG、JPEG 或 WebP 格式的图片。",
+  },
 };

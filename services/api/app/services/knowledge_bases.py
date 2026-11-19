@@ -17,7 +17,7 @@ from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
-from app.repositories import learn_answers, learn_preferences, learn_rounds
+from app.repositories import learn_answers, learn_preferences, learn_reports, learn_rounds
 from app.repositories import sections as section_repo
 from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
@@ -85,5 +85,6 @@ async def delete(db: Database, owner_id: str, kb_id: str) -> None:
     await learn_rounds.delete_for_kb(db, kb_id)
     await learn_answers.delete_for_kb(db, kb_id)
     await learn_preferences.delete_for_kb(db, kb_id)
+    await learn_reports.delete_for_kb(db, kb_id)
     await history_repo.soft_delete_by_kb(db, kb_id)
     await kb_repo.soft_delete(db, owner_id, kb_id)

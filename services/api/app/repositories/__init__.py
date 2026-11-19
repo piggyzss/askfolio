@@ -4,12 +4,14 @@ from app.db import Database
 from app.repositories import (
     accounts,
     ask_history,
+    avatars,
     chunks,
     documents,
     jobs,
     knowledge_bases,
     learn_answers,
     learn_preferences,
+    learn_reports,
     learn_rounds,
     llm_usage,
     quota,
@@ -34,9 +36,11 @@ async def ensure_all_indexes(db: Database) -> None:
         learn_rounds,
         learn_answers,
         learn_preferences,
+        learn_reports,
         sections,
         suggestions,
         refresh_tokens,
         sign_in_codes,
+        avatars,
     ):
         await repo.ensure_indexes(db)

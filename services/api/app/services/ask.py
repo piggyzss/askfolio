@@ -8,7 +8,6 @@
 """
 
 import asyncio
-import logging
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,7 +25,9 @@ from app.llm import (
     LLMGateway,
     StreamEvent,
     TextDelta,
+    timed,
 )
+from app.logs import LogEvent, log_event
 from app.models import AnswerPreferences, AnswerSource, AskHistoryItem, GenerationSettings
 from app.repositories import ask_history as history_repo
 from app.repositories import documents as doc_repo
@@ -36,8 +37,6 @@ from app.repositories.llm_usage import Source
 from app.services import llm_access, retriever
 from app.services.knowledge_bases import require_owned
 from app.services.stream_pace import StreamPace
-
-log = logging.getLogger(__name__)
 
 # 系统提示词的固定部分放在常量里, 不拼任何变量: 以后开 prompt caching 时, 前缀稳定才能命中缓存.
 # 检索到的段落和问题放在 user 消息里 (build_user_message), 用户的回答偏好追加在系统提示词最后.
@@ -155,10 +154,14 @@ async def start_answer(
     # 用户设置只读一次: "用谁的 key" 和 "回答偏好, 模型参数" 都从这里取
     stored = await settings_repo.get(db, owner_id)
     lease = await llm_access.acquire(db, platform, factory, owner_id, stored, datetime.now(UTC))
-    events = lease.gateway.stream(
-        system=build_system_prompt(stored.answer),
-        messages=[ChatMessage("user", build_user_message(context, question))],
-        options=generation_options(stored.generation, lease.source),
+    # timed: 在最后的「账单」上补上这一步的首字和总耗时 (从调模型算起, 不含检索), 一起记进 llm_usage
+    events = timed(
+        lease.gateway.stream(
+            system=build_system_prompt(stored.answer),
+            messages=[ChatMessage("user", build_user_message(context, question))],
+            options=generation_options(stored.generation, lease.source),
+        ),
+        "ask",
     )
     try:
         first = await anext(events)
@@ -232,9 +235,7 @@ async def _forward(
                     kb_id=kb_id,
                     source=lease.source,
                     provider=lease.provider,
-                    model=event.model,
-                    input_tokens=event.input_tokens,
-                    output_tokens=event.output_tokens,
+                    completion=event,
                     now=now,
                 )
                 await history_repo.record(
@@ -280,7 +281,7 @@ async def _forward(
         # 用户中途断开时, Starlette 会取消这个生成器; 这里把取消传到 SDK 那一层,
         # 关掉和模型服务商的连接 - 模型停止生成, 后面的 token 不再计费.
         await rest.aclose()
-        log.info("ask pace kb=%s model=%s %s", kb_id, lease.model, pace.summary())
+        log_event(LogEvent.ASK_PACE, kb=kb_id, model=lease.model, pace=pace.summary())
 
 
 async def list_history(

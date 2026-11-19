@@ -55,6 +55,9 @@ export async function resetUser(request: APIRequestContext): Promise<void> {
     await request.delete(`${API_URL}/knowledge-bases/${kb.id}`, { headers: headers() });
   }
   await request.delete(`${API_URL}/me/llm-settings/credential`, { headers: headers() });
+  // 个人资料改回登录方式带来的名字和头像 (页面顶部显示的名字, 别的测试会用到)
+  await request.put(`${API_URL}/me/profile/nickname`, { headers: headers(), data: { nickname: null } });
+  await request.delete(`${API_URL}/me/profile/avatar`, { headers: headers() });
 }
 
 export async function createKnowledgeBase(request: APIRequestContext, name: string): Promise<string> {

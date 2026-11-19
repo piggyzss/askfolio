@@ -17,14 +17,8 @@ from app.db import Database
 from app.errors import DomainError, PhoneCodeInvalidError, PhoneCodeTooFrequentError
 from app.models import SignedInUser
 from app.repositories import accounts, quota, users
+from app.services.profile import signed_in as _signed_in
 from app.sms import RESEND_SECONDS, SmsVerifier
-
-
-def _signed_in(profile: users.Profile) -> SignedInUser:
-    return SignedInUser(
-        id=profile.id, name=profile.name, image=profile.image, phone_last4=profile.phone_last4
-    )
-
 
 # ----------------------------------------------------------------------------- GitHub / Google
 

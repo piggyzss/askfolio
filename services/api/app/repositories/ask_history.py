@@ -95,6 +95,16 @@ async def list_page(
     return [_to_model(d) async for d in cursor], total
 
 
+async def recent_questions(
+    db: Database, owner_id: str, kb_id: str, limit: int
+) -> tuple[list[str], int]:
+    """学习报告用: 最近问的几个问题 (新的在前) + 一共问过几个."""
+    query: MongoDoc = {"kb_id": kb_id, "owner_id": owner_id, **ALIVE}
+    total = await db[COLLECTION].count_documents(query)
+    cursor = db[COLLECTION].find(query, {"question": 1}).sort("_id", -1).limit(limit)
+    return [d["question"] async for d in cursor], total
+
+
 async def soft_delete_by_kb(db: Database, kb_id: str) -> None:
     """删除知识库时级联: 历史跟着删 (保留期后由 TTL 清理)."""
     await db[COLLECTION].update_many({"kb_id": kb_id, **ALIVE}, {"$set": deleted_fields()})

@@ -2,7 +2,7 @@
 
 每次调用:
   1. 发提示词 (app/learn/prompts.py), 把流式返回的文字拼起来 (这里不需要一个字一个字给用户看)
-  2. 记一次用量 (on_usage: 谁, 用谁的 key, 多少 token, 写进 llm_usage, 和问答一样)
+  2. 记一次用量 (on_usage: 谁, 用谁的 key, 哪一步, 多少 token, 多少毫秒, 写进 llm_usage, 和问答一样)
   3. 解析 JSON 并逐项校验. 格式不对 / 缺字段 / 选项下标越界: 抛 LearnGenerationError, 不猜不补
 
 出处 (Source) 不让模型直接给 "before / highlight / after": 模型只给原文里的一句 (quote),
@@ -18,7 +18,7 @@ from app.errors import LearnGenerationError
 from app.learn import prompts
 from app.learn.ports import ExplainGrade
 from app.learn.state import Mode, Passage, Question, Source
-from app.llm import ChatMessage, Completion, GenerationOptions, LLMGateway, TextDelta
+from app.llm import ChatMessage, Completion, GenerationOptions, LLMGateway, Step, TextDelta, timed
 
 UsageHook = Callable[[Completion], Awaitable[None]]
 
@@ -42,7 +42,7 @@ class LLMTutor:
 
     async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
         data = await self._ask(
-            prompts.WRITE_BATCH_SYSTEM, prompts.write_batch_message(plan), BATCH_TOKENS
+            "questions", prompts.WRITE_BATCH_SYSTEM, prompts.write_batch_message(plan), BATCH_TOKENS
         )
         items = data.get("questions") if isinstance(data, dict) else None
         if not isinstance(items, list) or len(items) != len(plan):
@@ -59,7 +59,10 @@ class LLMTutor:
         self, question: Question, passages: Sequence[Passage], answer: str
     ) -> ExplainGrade:
         data = await self._ask(
-            prompts.GRADE_SYSTEM, prompts.grade_message(question, passages, answer), GRADE_TOKENS
+            "grade",
+            prompts.GRADE_SYSTEM,
+            prompts.grade_message(question, passages, answer),
+            GRADE_TOKENS,
         )
         verdict = data.get("verdict") if isinstance(data, dict) else None
         if verdict not in _VERDICTS:
@@ -74,6 +77,7 @@ class LLMTutor:
         self, question: Question, passages: Sequence[Passage], answer: str, missing: str
     ) -> str:
         data = await self._ask(
+            "follow_up",
             prompts.FOLLOW_UP_SYSTEM,
             prompts.follow_up_message(question, passages, answer, missing),
             FOLLOW_UP_TOKENS,
@@ -82,25 +86,34 @@ class LLMTutor:
 
     # ------------------------------------------------------------------------- 调用 + 解析
 
-    async def _ask(self, system: str, message: str, max_tokens: int) -> Any:
-        return await ask_json(self._gateway, self._on_usage, system, message, max_tokens)
+    async def _ask(self, step: Step, system: str, message: str, max_tokens: int) -> Any:
+        return await ask_json(self._gateway, self._on_usage, system, message, max_tokens, step=step)
 
 
 async def ask_json(
-    gateway: LLMGateway, on_usage: UsageHook, system: str, message: str, max_tokens: int
+    gateway: LLMGateway,
+    on_usage: UsageHook,
+    system: str,
+    message: str,
+    max_tokens: int,
+    *,
+    step: Step,
 ) -> Any:
-    """调一次模型, 要一个 JSON 对象回来. 出题, 批改, 追问, 切节都走这里.
+    """调一次模型, 要一个 JSON 对象回来. 出题, 批改, 追问, 切节, 建议问题, 校对, 报告点评都走这里.
 
-    流式返回的文字拼起来 (不需要一个字一个字给用户看); 最后的 Completion 记一次用量;
-    被截断 (max_tokens) 的输出解析不了, 直接报错.
+    流式返回的文字拼起来 (不需要一个字一个字给用户看); 最后的 Completion 记一次用量
+    (带上 step 和耗时, 见 app/llm/timing.py); 被截断 (max_tokens) 的输出解析不了, 直接报错.
     """
     parts: list[str] = []
     truncated = False
-    events = gateway.stream(
-        system=system,
-        messages=[ChatMessage(role="user", content=message)],
-        # 要稳定, 不要发散; 上限给够, 被截断的 JSON 解析不了
-        options=GenerationOptions(temperature=0.3, max_tokens=max_tokens),
+    events = timed(
+        gateway.stream(
+            system=system,
+            messages=[ChatMessage(role="user", content=message)],
+            # 要稳定, 不要发散; 上限给够, 被截断的 JSON 解析不了
+            options=GenerationOptions(temperature=0.3, max_tokens=max_tokens),
+        ),
+        step,
     )
     try:
         async for event in events:

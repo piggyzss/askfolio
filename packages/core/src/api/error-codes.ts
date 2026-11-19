@@ -39,6 +39,9 @@ export const ErrorCode = {
   LEARN_ROUNDS_EXHAUSTED: 4290601,
   ROUND_CALL_LIMIT: 4290602,
   LEARN_GENERATION_FAILED: 5020601,
+  AVATAR_NOT_FOUND: 4040701,
+  AVATAR_TOO_LARGE: 4130701,
+  AVATAR_UNSUPPORTED: 4150701,
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

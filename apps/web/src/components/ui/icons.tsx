@@ -192,3 +192,9 @@ export const MoonIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
+export const MicIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+  </svg>
+);

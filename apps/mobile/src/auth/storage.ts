@@ -24,3 +24,22 @@ export async function saveRefreshToken(token: string | null): Promise<void> {
   if (token) await SecureStore.setItemAsync(KEY, token);
   else await SecureStore.deleteItemAsync(KEY);
 }
+
+// - 本机的小设置 (不是机密, 但安全存储用起来最省事; 网页预览同样退回 localStorage) -
+
+export async function loadSetting(key: string): Promise<string | null> {
+  const k = `askfolio.${key}`;
+  if (Platform.OS === "web") return globalThis.localStorage?.getItem(k) ?? null;
+  return SecureStore.getItemAsync(k);
+}
+
+export async function saveSetting(key: string, value: string | null): Promise<void> {
+  const k = `askfolio.${key}`;
+  if (Platform.OS === "web") {
+    if (value) globalThis.localStorage?.setItem(k, value);
+    else globalThis.localStorage?.removeItem(k);
+    return;
+  }
+  if (value) await SecureStore.setItemAsync(k, value);
+  else await SecureStore.deleteItemAsync(k);
+}
