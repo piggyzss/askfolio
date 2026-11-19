@@ -26,6 +26,7 @@ from app.errors import (
     PhoneNumberRejectedError,
     PhoneSignInUnavailableError,
 )
+from app.faults import SMS_CODES, fault_for
 from app.logs import LogEvent, log_event
 
 # 验证码多久有效, 同一个号码多久能再发一次 (秒). 前端的倒计时用 RESEND_SECONDS
@@ -179,6 +180,17 @@ def get_sms() -> SmsVerifier | None:
     而不是带着 "000000 能登录任何号码" 上线. 测试里用 dependency_overrides 换成假实现.
     """
     s = get_settings()
+    if fault_for("sms") is not None:
+        return DrillSms()  # 故障演练 (只在开发环境, 见 app/faults.py)
     if s.sms_provider == "aliyun":
         return _aliyun()
     return FakeSms() if s.environment == "development" else None
+
+
+class DrillSms(FakeSms):
+    """故障演练: 发验证码时按配置返回阿里云的错误码, 走和线上一样的错误码处理 (AliyunSms._raise)."""
+
+    async def send_code(self, phone: str) -> None:
+        fault = fault_for("sms")
+        kind = fault[0] if fault else "down"
+        AliyunSms._raise(SMS_CODES.get(kind, SMS_CODES["down"]), f"drill: sms {kind}")

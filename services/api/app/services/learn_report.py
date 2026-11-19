@@ -194,7 +194,7 @@ async def _commentary(
         comment = data.get("comment") if isinstance(data, dict) else None
         return comment.strip() if isinstance(comment, str) and comment.strip() else None
     except Exception as e:  # 点评只是锦上添花: 失败了报告照样有
-        log_event(LogEvent.REPORT_COMMENT_FAILED, kb=report.get("kb_id"), error=str(e))
+        log_event(LogEvent.REPORT_COMMENT_FAILED, kb=kb_id, error=str(e))
         return None
 
 

@@ -7,7 +7,7 @@
 
 - `docs/architecture.md`：两条链路、五层、逐日计划表（**以它为准**，`PLAN.md` 已废弃）
 - `docs/codemap.md`：每个目录 / 文件做什么，前端目录的依赖方向
-- `docs/engineering/harness.md`：这套「约束 + 验证 + 反馈」环境的现状和计划；`harness-plan.md` 是按天推进的清单
+- `docs/engineering/harness.md`：这套「约束 + 验证 + 反馈」环境的现状和计划；`harness-plan.md` 是按天推进的清单；`fault-drills.md` 是故障演练（开发环境的故障开关 `ASKFOLIO_FAULTS` 怎么用、每次演练的结果）
 - 改界面之前：`.claude/skills/askfolio-ui-style/SKILL.md`（token、组件、禁止清单）
 
 ## 目录

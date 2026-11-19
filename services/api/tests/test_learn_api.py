@@ -7,6 +7,7 @@
 只靠 MongoDB 里的存档读回同一轮.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -141,7 +142,7 @@ async def test_explain_round_with_one_follow_up(client, learn) -> None:
     assert feedback["answer"] == "only A\n\nand B"
 
 
-async def test_a_failed_grading_can_be_retried(client, learn) -> None:
+async def test_a_failed_grading_can_be_retried(client, learn, caplog) -> None:
     class FlakyGrader(FakeGrader):
         async def grade_explanation(self, question, passages, answer):
             if not self.graded:
@@ -153,9 +154,12 @@ async def test_a_failed_grading_can_be_retried(client, learn) -> None:
     kb_id = await make_kb(client)
     round_id = (await start(client, kb_id, preference="explain")).json()["data"]["id"]
 
-    r = await answer(client, round_id, 0, "first try")
+    with caplog.at_level(logging.WARNING):
+        r = await answer(client, round_id, 0, "first try")
     assert r.status_code == 502
     assert r.json()["retryable"] is True
+    # 依赖出错导致的 5xx 都记一条 (故障演练发现: 以前批改失败时日志里什么都没有)
+    assert "L0001" in caplog.text and f"/learn/rounds/{round_id}/answer" in caplog.text
     # 还停在第 0 题, 可以再交 (这次的答案会替换掉上次的)
     assert (await current(client, round_id))["index"] == 0
     view = (await answer(client, round_id, 0, "second try")).json()["data"]

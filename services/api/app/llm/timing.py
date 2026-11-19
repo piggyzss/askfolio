@@ -12,12 +12,15 @@ import time
 from collections.abc import AsyncGenerator
 from dataclasses import replace
 
+from app import faults
 from app.llm.types import Completion, Step, StreamEvent, TextDelta
 
 
 async def timed(events: AsyncGenerator[StreamEvent], step: Step) -> AsyncGenerator[StreamEvent]:
     start = time.perf_counter()
     first: int | None = None
+    # 故障演练 (只在开发环境): 这一步配了故障就按配置失败 / 变慢; 没配就原样转发
+    events = faults.llm(events, step)
     try:
         async for event in events:
             if isinstance(event, TextDelta) and first is None:
