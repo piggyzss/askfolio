@@ -16,7 +16,7 @@ import { useT } from "@/i18n";
 import { font, shadow, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
-import { CitedText, Explanation, Footer, Mark, PromptText, QuestionCard, SourceQuote } from "./parts";
+import { CitedText, Explanation, Footer, Mark, PromptText, QuestionCard, SlowHint, SourceQuote } from "./parts";
 
 /** 交一次答案: 返回这一轮的新状态; 出错返回 null (错误由做题页显示) */
 export type Send = (answer: string, followUp?: boolean) => Promise<LearnRound | null>;
@@ -168,6 +168,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
             <Button variant="plain" label={t.notSure} height={40} disabled={busy} onPress={() => submit("", false, true)} />
             <Button label={t.submit} height={44} busy={busy} disabled={!answer.trim() || busy} onPress={() => submit(answer, false)} />
           </Footer>
+          <SlowHint active={busy} />
         </>
       ) : (
         <View style={{ marginTop: 18, gap: 12 }}>
@@ -208,6 +209,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                 <Button variant="plain" label={t.skipFollowUp} height={40} disabled={busy} onPress={() => submit("", true)} />
                 <Button label={t.answer} height={44} busy={busy} disabled={!reply.trim() || busy} onPress={() => submit(reply, true)} />
               </Footer>
+              <SlowHint active={busy} onTint />
             </View>
           ) : null}
         </View>

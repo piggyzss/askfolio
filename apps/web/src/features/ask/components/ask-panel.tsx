@@ -109,10 +109,30 @@ export function AskPanel({
     inputRef.current?.focus();
   }
 
+  // 回答失败: 把这一问放回输入框 (想改一改再问不用重打); 说明旁边另有「重试」原样再问一次.
+  // 只在输入框空着时放, 不覆盖用户已经开始打的下一问. 在渲染时比较 (同上面的 prefill), 不用 effect
+  const [refilled, setRefilled] = useState<string | null>(null);
+  if (phase === "error" && asked && refilled !== asked) {
+    setRefilled(asked);
+    if (!question) setQuestion(asked);
+  }
+  if (phase !== "error" && refilled) setRefilled(null);
+
   const hasResult = Boolean(asked && (answer || streaming || message));
+  const retry = phase === "error" && asked && (
+    <button
+      type="button"
+      onClick={() => submit(asked)}
+      className="ml-2 inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 align-middle text-xs text-ink transition hover:border-line-strong focus-ring"
+    >
+      <RetryIcon className="size-3" />
+      {t.panel.retry}
+    </button>
+  );
   const note = message && (
     <p className={`text-sm ${phase === "error" ? "text-danger" : "text-graphite"}`}>
       {message}
+      {retry}
       {fixInSettings && (
         <>
           {" "}

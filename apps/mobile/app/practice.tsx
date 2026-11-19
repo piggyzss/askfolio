@@ -44,13 +44,15 @@ export default function Practice() {
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<Params>();
   const [round, setRound] = useState<LearnRound | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const started = useRef(false);
+  const [error, setError] = useState<{ message: string; retryable: boolean } | null>(null);
+  // 第几次尝试: 出题失败点「再试一次」时加一, 下面的 effect 重新开一轮
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
 
   // 进来就开始: 接着做 = 读这一轮; 否则开一轮 (题型设置用这个知识库存着的那个, 和网页一样)
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    if (started.current === attempt) return;
+    started.current = attempt;
     (async () => {
       try {
         if (p.round) return setRound(await getRound(p.round));
@@ -66,10 +68,11 @@ export default function Practice() {
           }),
         );
       } catch (e) {
-        setError(isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed);
+        // 网络断了也算能重试; 额度用完这类 (retryable=false) 重试也没用, 不给「再试一次」
+        setError({ message: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, retryable: isApiError(e) ? e.retryable : true });
       }
     })();
-  }, [p.round, p.kb, p.level, p.doc, p.section, p.q, t]);
+  }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, t]);
 
   const send: Send = async (answer, followUp = false) => {
     if (!round) return null;
@@ -82,7 +85,7 @@ export default function Practice() {
         const fresh = await getRound(round.id).catch(() => null);
         if (fresh) setRound(fresh);
       }
-      setError(isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed);
+      setError({ message: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, retryable: true });
       return null;
     }
   };
@@ -108,10 +111,18 @@ export default function Practice() {
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 40 }}>
         {!round && !error && <Preparing scope={title} />}
-        {!round && error && <Failed message={error} />}
+        {!round && error && (
+          <Failed
+            message={error.message}
+            onRetry={error.retryable ? () => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            } : undefined}
+          />
+        )}
         {round && !finished && <Step round={round} send={send} setRound={setRound} />}
         {round && finished && <Summary round={round} title={title} />}
-        {round && error && <T variant="small" color={ui.danger} style={{ marginTop: 14 }}>{error}</T>}
+        {round && error && <T variant="small" color={ui.danger} style={{ marginTop: 14 }}>{error.message}</T>}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -169,14 +180,22 @@ function Preparing({ scope }: { scope: string }) {
   );
 }
 
-function Failed({ message }: { message: string }) {
+/** 开不了这一轮 (出题失败, 额度用完...): 能重试的, 主按钮是「再试一次」, Done 退成下面的灰字 */
+function Failed({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const t = useT();
   return (
     <View style={{ minHeight: 420, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }}>
       <Art name="emptyBox" width={130} />
       <T variant="body" style={{ marginTop: 20, textAlign: "center", lineHeight: 22 }}>{message}</T>
-      <View style={{ marginTop: 18 }}>
-        <Button variant="outline" label={t.learn.summary.done} height={44} onPress={() => router.back()} />
+      <View style={{ marginTop: 18, alignItems: "center", gap: 6 }}>
+        {onRetry ? (
+          <>
+            <Button label={t.learn.round.tryAgain} height={44} onPress={onRetry} />
+            <Button variant="plain" label={t.learn.summary.done} height={40} onPress={() => router.back()} />
+          </>
+        ) : (
+          <Button variant="outline" label={t.learn.summary.done} height={44} onPress={() => router.back()} />
+        )}
       </View>
     </View>
   );

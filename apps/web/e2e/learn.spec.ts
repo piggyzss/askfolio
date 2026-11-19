@@ -92,7 +92,7 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
   await expect(page.getByText("What is the main point of this section?")).toBeVisible();
 
   await page.getByRole("textbox", { name: "Your answer to the follow-up" }).fill("It explains the first topic clearly.");
-  await page.getByRole("button", { name: "Answer" }).click();
+  await page.getByRole("button", { name: "Answer", exact: true }).click();
   await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
 });
 

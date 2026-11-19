@@ -8,7 +8,7 @@ import { MicButton } from "@/components/ui/mic-button";
 import type { LearnFollowUp, LearnQuestion, LearnRound } from "@/lib/api/client";
 import { CitedText, ResultMark } from "./parts";
 import type { Send } from "./round";
-import { Explanation, Footer, Prompt } from "./step-parts";
+import { Explanation, Footer, Prompt, SlowHint } from "./step-parts";
 
 /**
  * 用自己的话讲: 作答 → 后端对照原文批改.
@@ -95,6 +95,7 @@ export function ExplainStep({
               </Button>
             </span>
           </Footer>
+          <SlowHint active={busy} />
         </>
       ) : (
         <div className="mt-4 animate-tab-in space-y-4">
@@ -155,6 +156,7 @@ export function ExplainStep({
                     {t.answer}
                   </Button>
                 </div>
+                <SlowHint active={busy} onTint />
               </div>
             )
           )}

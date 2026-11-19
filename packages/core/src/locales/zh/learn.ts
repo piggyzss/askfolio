@@ -96,6 +96,7 @@ export const learn: Dictionary["learn"] = {
   },
   round: {
     end: "结束这一轮",
+    tryAgain: "再试一次",
     reasons: {
       quick: "因为这一节还没开始",
       explain: "因为这一节还在学",
@@ -133,6 +134,7 @@ export const learn: Dictionary["learn"] = {
     speak: "说出你的回答",
     stopSpeaking: "停止收音",
     polishing: "正在对照原文校对…",
+    slow: "Folio 正在仔细看你的回答，再等几秒。",
     speechLanguage: (name) => `现在按${name}识别，点一下切换`,
     speechErrors: {
       denied: "麦克风被拦住了：在地址栏里允许，并在「系统设置 → 隐私与安全性 → 麦克风」里勾上这个浏览器。",
