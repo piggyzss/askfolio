@@ -87,6 +87,10 @@ jobs:
         working-directory: services/api
       - name: Regenerate API types
         run: pnpm --filter askfolio-web gen:api
+        env:
+          # 导出接口文档要加载后端的配置: CI 上没有 .env, 不是开发环境时会要求内部密钥等线上配置.
+          # 接口文档和环境无关, 按开发环境加载即可 (测试也是这样, 见 tests/conftest.py)
+          ASKFOLIO_ENVIRONMENT: development
       - name: Generated files must match the committed ones
         # 失败 = 后端接口改了, 却没在 apps/web 跑 pnpm gen:api 并提交生成的文件
         run: git diff --exit-code -- packages/core/src/api/
