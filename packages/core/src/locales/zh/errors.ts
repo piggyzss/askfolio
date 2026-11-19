@@ -61,5 +61,8 @@ export const errors: Dictionary["errors"] = {
     learnGenerationFailed: "这一步没准备好，请再试一次。",
     sectionNotFound: "这一节已经不在了，文档可能更新过。",
     roundCallLimit: "这一轮的次数用到上限了，开一轮新的接着练吧。",
+    avatarNotFound: "还没有上传过头像。",
+    avatarTooLarge: "图片太大了，换一张小一点的。",
+    avatarUnsupported: "请用 PNG、JPEG 或 WebP 格式的图片。",
   },
 };

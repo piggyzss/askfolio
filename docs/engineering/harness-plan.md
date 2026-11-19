@@ -11,9 +11,9 @@
 | H1 | 根目录 `CLAUDE.md`：命令、改完跑什么、不要做、工作方式、文档约定 | ② 规则 | 1 小时 | ✅ 2026-11-17 |
 | H2 | hooks：拦危险命令、改完查当前文件、结束前类型检查 | ④ 约束 | 1 小时 | ✅ 2026-11-17 |
 | H3 | 组件库的 ESLint 规则 | ④ 约束 | 45 分钟 | ⬜ |
-| H4 | 前端静态检查进 CI（typecheck / lint / vitest） | ⑥ CI | 45 分钟 | ⬜ |
-| H5 | 后端进 CI（pytest / ruff check / mypy） | ⑥ CI | 45 分钟 | ⬜ |
-| H6 | 前后端接口一致性检查（`gen:api` 漂移） | ⑥ CI | 30 分钟 | ⬜ |
+| H4 | 前端静态检查进 CI（typecheck / lint / vitest） | ⑥ CI | 45 分钟 | 🟡 2026-11-19 写好，等推到 GitHub 验证 |
+| H5 | 后端进 CI（pytest / ruff check / mypy） | ⑥ CI | 45 分钟 | 🟡 2026-11-19 写好，等推到 GitHub 验证 |
+| H6 | 前后端接口一致性检查（`gen:api` 漂移） | ⑥ CI | 30 分钟 | 🟡 2026-11-19 写好，等推到 GitHub 验证 |
 | H7 | 组件陈列页（开发用） | ⑤ 验证 | 1 小时 | ⬜ |
 | H8 | 截图对比：组件陈列页 + 关键页面 | ⑤ 验证 | 1 小时 | ⬜ |
 | H9 | e2e 进 CI（docker compose 起 MongoDB + API） | ⑥ CI | 1 小时 | ⬜ |
@@ -23,6 +23,8 @@
 | H13 | LangGraph 链路追踪（LangSmith 或 Langfuse） | ⑧ 反馈 | 1 小时 | ⬜ |
 | H14 | 前后端错误监控 | ⑧ 反馈 | 1 小时 | ⬜ |
 | H15 | 回答 / 讲解的「有帮助吗」反馈，坏例子进评测集 | ⑧ 反馈 | 1 小时 | ⬜ |
+
+**Day 19（2026-11-19 定）**：主线这天做成本统计（每次调模型记步骤和耗时）、H4–H6（CI 静态检查 + 接口一致）、故障演练；其余几格（H3 组件库 lint、H7 / H8 截图对比、H9 e2e 进 CI、H13 链路追踪等）照这张表在之后慢慢做。
 
 顺序的理由：先做「每次改动都受益、又不依赖新功能」的（H3–H6）；截图对比要先有陈列页（H7 → H8）；e2e 进 CI 要起整套服务，放在静态检查之后；H12 起和 LangGraph 主线同步。
 
@@ -49,6 +51,12 @@
 - 做什么：在 `apps/web/eslint.config.mjs` 用 `no-restricted-syntax` 检查 `className` 字符串，禁止：Tailwind 默认色板（`zinc-`、`gray-`…）、`text-white` / `bg-white`、十六进制颜色、`font-semibold` / `font-bold`、`dark:`（`theme-toggle` 除外）
 - 先扫一遍现有代码：目前已知一处 `dark:`（知识库卡片水印的透明度），决定是加 token 还是列为例外
 - 做完的标准：`pnpm lint` 通过；故意写一个 `bg-zinc-100` 会报错
+
+### H4 / H5 / H6 · CI（2026-11-19 写好：`.github/workflows/ci.yml`，三个任务 frontend / api / contract 并行）
+
+- 本地已按 CI 的命令跑过：所有包 typecheck、网页 lint、单元测试（core 17、mobile 11、web 30）；后端在**没有 `.env`** 的目录里跑 pytest（400 过，等于 CI 的干净环境）、`ruff check --ignore E501 .`、`mypy app`；`pnpm gen:api` 重新生成后和现有文件一致；`pnpm install --frozen-lockfile` 和 `uv lock --check` 都对得上
+- 手机端的 `tsc` 不依赖 `expo start` 生成的 `.expo/types` 和 `expo-env.d.ts`（这两个不进 git；挪开后照样通过）
+- 还差：推到 GitHub 看 Actions 是绿的，再各故意改坏一处看它变红
 
 ### H4 · 前端静态检查进 CI
 

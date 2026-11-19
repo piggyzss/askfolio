@@ -116,7 +116,7 @@ export function AskPanel({
       {fixInSettings && (
         <>
           {" "}
-          <Link href={routes.settings} className={textLinkClasses}>
+          <Link href={routes.settingsModel} className={textLinkClasses}>
             {t.panel.openSettings}
           </Link>
         </>

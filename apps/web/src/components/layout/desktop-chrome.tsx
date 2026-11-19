@@ -63,7 +63,7 @@ export async function DesktopChrome({
                 </Link>
               </Tooltip>
               <span aria-hidden="true" className="mx-2 h-5 w-px bg-on-titlebar/25" />
-              <Avatar src={user.image} name={name} />
+              <Avatar src={user.image} />
               <span className="mr-1 ml-2 max-w-40 truncate text-sm">{name}</span>
               {/* 退出也是一个图标 (和左边几个一样), 悬停提示: 顶栏右边只有名字一段文字, 不会两段字对不齐 */}
               <form action={signOutAction} className="flex">

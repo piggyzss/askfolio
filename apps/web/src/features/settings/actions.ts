@@ -2,7 +2,7 @@
 
 /**
  * 设置页的 Server Actions: 保存 / 删除自己的 key, 切换 "先用免费额度还是自己的 key",
- * 回答偏好和模型参数 (改了就存, 没有保存按钮).
+ * 回答偏好和模型参数 (改了就存, 没有保存按钮), 个人资料 (昵称, 头像).
  *
  * key 的路径: 浏览器表单 → 这里 (Next.js 服务端) → FastAPI. 浏览器从不直接和 FastAPI 说话,
  * 保存之后任何地方都只回传最后 4 位, 明文 key 不会再出现在页面上.
@@ -10,8 +10,17 @@
 
 import { revalidatePath } from "next/cache";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
-import { deleteLlmCredential, saveLlmCredential, updateLlmPreference } from "@/lib/api/client";
-import type { AnswerPreferences, GenerationSettings, LlmSettings } from "@/lib/api/client";
+import {
+  deleteLlmCredential,
+  resetAvatar,
+  saveLlmCredential,
+  setNickname,
+  updateLlmPreference,
+  uploadAvatar,
+} from "@/lib/api/client";
+import type { AnswerPreferences, GenerationSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
+import { avatarSrc } from "@/lib/auth/avatar";
+import { updateSession } from "@/lib/auth/config";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
@@ -93,4 +102,36 @@ async function savePatch(patch: Parameters<typeof updateLlmPreference>[0]): Prom
   }
   revalidatePath(routes.settings);
   return null;
+}
+
+// - 个人资料: 改完把新的名字和头像写回登录会话 (页面顶部的头像读的是会话), 再刷新整个布局 -
+
+export type ProfileResult = { profile: ProfileSettings } | { error: string };
+
+export async function saveNicknameAction(nickname: string): Promise<ProfileResult> {
+  return saveProfile(() => setNickname(nickname.trim() || null));
+}
+
+// 图片在浏览器里已经裁成正方形、缩到 256px (profile-form.tsx), 这里原样转给后端; 格式和大小由后端把关
+export async function uploadAvatarAction(formData: FormData): Promise<ProfileResult> {
+  const file = formData.get("file");
+  if (!(file instanceof Blob)) return { error: (await getT()).settings.profile.unsupported };
+  return saveProfile(() => uploadAvatar(file));
+}
+
+export async function resetAvatarAction(): Promise<ProfileResult> {
+  return saveProfile(resetAvatar);
+}
+
+async function saveProfile(save: () => Promise<ProfileSettings>): Promise<ProfileResult> {
+  let profile: ProfileSettings;
+  try {
+    profile = await save();
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  await updateSession({ user: { name: profile.user.name, image: avatarSrc(profile.user.avatar) } });
+  revalidatePath(routes.home, "layout");
+  return { profile };
 }

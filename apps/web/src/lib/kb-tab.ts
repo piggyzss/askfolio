@@ -30,3 +30,23 @@ export function resolveKbTab(param: string | undefined, remembered: string | und
 export function rememberKbTab(kbPath: string, tab: KbTab) {
   document.cookie = `${KB_TAB_COOKIE}=${tab}; path=${kbPath}; max-age=31536000; samesite=lax`;
 }
+
+/**
+ * 这个知识库进过 Ask 没有: 没进过, Documents 列表上方会提示 "可以提问了" (features/documents/components/ask-nudge.tsx).
+ * 记在 localStorage (只是提示, 换浏览器再提示一次没关系); 隐私模式等读写失败时当作 "进过", 不提示
+ */
+const ASK_VISITED_KEY = (kbId: string) => `askfolio-kb-ask-visited:${kbId}`;
+
+export function markAskVisited(kbId: string) {
+  try {
+    localStorage.setItem(ASK_VISITED_KEY(kbId), "1");
+  } catch {}
+}
+
+export function hasVisitedAsk(kbId: string): boolean {
+  try {
+    return localStorage.getItem(ASK_VISITED_KEY(kbId)) === "1";
+  } catch {
+    return true;
+  }
+}

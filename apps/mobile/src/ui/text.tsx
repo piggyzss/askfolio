@@ -1,33 +1,48 @@
 /**
- * 文字. 手机端定下来的规则: Inter (中文落到系统字体), 标题 400, 小字 300, 不加粗; 强调换颜色不加粗.
+ * 文字. 和网页同一套字体 (Figtree, 中文落到系统字体), 字重只用 400 / 500; 强调换颜色不加粗.
+ *   display  页面大标题 (模块名): 36px, 字距收紧
+ *   greet    大标题下面那行灰色副标题
+ *   title    卡片里的大字 (题目)
+ *   section  区块标题 (Your shelf)
+ *   body     正文; small 说明; eyebrow 等宽大写小字 (日期, 卡片上的 01 UPLOAD)
  */
 
 import { Text, type TextProps, type TextStyle } from "react-native";
 import { font, ui } from "@/theme";
 
-type Variant = "display" | "title" | "section" | "body" | "small" | "tiny";
+type Variant = "display" | "greet" | "title" | "section" | "body" | "small" | "eyebrow";
 
 const SIZES: Record<Variant, TextStyle> = {
-  display: { fontSize: 30, lineHeight: 38, fontFamily: font.regular, letterSpacing: -0.3 },
-  title: { fontSize: 20, lineHeight: 26, fontFamily: font.regular, letterSpacing: -0.2 },
-  section: { fontSize: 16, lineHeight: 22, fontFamily: font.regular },
+  display: { fontSize: 36, lineHeight: 40, fontFamily: font.regular, letterSpacing: -1.4 },
+  greet: { fontSize: 18, lineHeight: 24, fontFamily: font.regular, letterSpacing: -0.2 },
+  title: { fontSize: 21, lineHeight: 27, fontFamily: font.regular, letterSpacing: -0.4 },
+  section: { fontSize: 20, lineHeight: 26, fontFamily: font.medium, letterSpacing: -0.2 },
   body: { fontSize: 15, lineHeight: 22, fontFamily: font.regular },
-  small: { fontSize: 12.5, lineHeight: 18, fontFamily: font.light },
-  tiny: { fontSize: 11.5, lineHeight: 16, fontFamily: font.light },
+  small: { fontSize: 13, lineHeight: 18, fontFamily: font.regular },
+  eyebrow: { fontSize: 11, lineHeight: 15, fontFamily: font.mono, letterSpacing: 0.9, textTransform: "uppercase" },
+};
+
+const DEFAULT_COLOR: Record<Variant, string> = {
+  display: ui.ink,
+  greet: ui.soft,
+  title: ui.ink,
+  section: ui.ink,
+  body: ui.ink,
+  small: ui.graphite,
+  eyebrow: ui.graphite,
 };
 
 export function T({ variant = "body", color, style, ...rest }: TextProps & { variant?: Variant; color?: string }) {
-  const fallback = variant === "small" || variant === "tiny" ? ui.graphite : ui.text;
-  return <Text style={[SIZES[variant], { color: color ?? fallback }, style]} {...rest} />;
+  return <Text style={[SIZES[variant], { color: color ?? DEFAULT_COLOR[variant] }, style]} {...rest} />;
 }
 
-/** 文案里 *星号* 包住的词用品牌紫 (和网页的 Rich 同一个约定, 文案共用) */
-export function Rich({ text, variant = "body", style }: { text: string; variant?: Variant; style?: TextStyle }) {
+/** 文案里 *星号* 包住的词换颜色 (和网页的 Rich 同一个约定, 文案共用); 默认墨色 (灰色句子里的强调) */
+export function Rich({ text, variant = "small", em = ui.ink, style }: { text: string; variant?: Variant; em?: string; style?: TextStyle }) {
   return (
     <T variant={variant} style={style}>
       {text.split(/(\*[^*]+\*)/).map((part, i) =>
         part.startsWith("*") && part.endsWith("*") ? (
-          <Text key={i} style={{ color: ui.brand }}>
+          <Text key={i} style={{ color: em }}>
             {part.slice(1, -1)}
           </Text>
         ) : (
@@ -41,7 +56,7 @@ export function Rich({ text, variant = "body", style }: { text: string; variant?
 /** 字标: a / f / 最后一个 o 彩色, 句点品牌紫 (和网页的 WordmarkLetters 一样) */
 export function Wordmark({ size = 20 }: { size?: number }) {
   return (
-    <Text style={{ fontSize: size, fontFamily: font.medium, letterSpacing: -0.03 * size, color: ui.text }}>
+    <Text style={{ fontSize: size, fontFamily: font.medium, letterSpacing: -0.03 * size, color: ui.ink }}>
       <Text style={{ color: "#7b68e0" }}>a</Text>sk<Text style={{ color: "#e0a422" }}>f</Text>oli
       <Text style={{ color: "#4a90e2" }}>o</Text>
       <Text style={{ color: ui.brand }}>.</Text>

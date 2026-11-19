@@ -52,7 +52,7 @@
 | `components/markdown/markdown.tsx` | react-markdown + remark-gfm；一个小插件把普通文字里的 `[n]` 换成角标（代码块里的 `arr[1]` 不动）；代码块用 Prism 高亮，按需加载 |
 | `features/ask/hooks/use-ask-stream.ts` | 接收 `sources` 事件 |
 | `features/ask/components/ask-panel.tsx`、`exchange.tsx`、`history-drawer.tsx` | 回答和历史里显示角标和来源 |
-| `features/documents/components/viewers/text-view.tsx` | `?from=&to=` 的区间用 `<mark>` 高亮并滚到开头（区间按码点算，截取前先换算，见 `offsets.ts`）；视图切换在 `viewers/shell.tsx` |
+| `features/documents/components/viewers/text-view.tsx` | `?from=&to=` 的区间用 `<mark>` 高亮并滚到开头（区间按码点算，截取前先换算，见 `@askfolio/core/offsets`）；视图切换在 `viewers/shell.tsx` |
 | `lib/routes.ts` | `routes.document(kbId, docId, { from, to })` |
 | `app/kb/[id]/page.tsx` | 读地址里的 `doc`、`from`、`to`，打开文档抽屉 |
 

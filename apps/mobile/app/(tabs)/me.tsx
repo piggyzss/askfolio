@@ -1,20 +1,288 @@
-/** 我的: 现在只有名字和退出登录 (设置页之后再做) */
+/**
+ * 我的 (设计稿 apps/mobile/design/me.png):
+ *   页面头部: 怎么登录的 → 「Me」→ 灰色「Hi, 名字.」(这页不放 Folio: 头像就在下面)
+ *   头像卡: 头像 (没上传照片是默认头像, 右下角一个小相机: 点了换照片; 有照片时可以选移除) + 名字 + 手机尾号
+ *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
+ *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
+ *   最下面: 退出登录
+ * 个人资料和网页设置页同一套接口、同一套文案 (settings.profile / settings.answerPrefs).
+ *
+ * 选照片时用系统自带的裁剪框裁成正方形, 再缩到 256px、压成 JPEG 才上传:
+ * 手机照片动辄几 MB, 头像最大只显示 64px; 后端只收 300KB 以内的图.
+ */
 
-import { signOut } from "@/api/client";
+import type { AnswerPreferences, LlmSettings, ProfileSettings } from "@askfolio/core/api";
+import { errorMessage, isApiError } from "@askfolio/core/api";
+import { Feather } from "@expo/vector-icons";
+import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
+import { launchImageLibraryAsync } from "expo-image-picker";
+import { router, useFocusEffect } from "expo-router";
+import { type ReactNode, useCallback, useState } from "react";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
 import { displayName, useSession } from "@/auth/session";
-import { useT } from "@/i18n";
+import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
+import { font, ui } from "@/theme";
+import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
-import { Soon } from "@/ui/soon";
+import { IndexCard, PageHeader } from "@/ui/paper";
 import { T } from "@/ui/text";
+
+const AVATAR_PX = 256;
+
+/** 现在显示的名字 (昵称输入框的初始值): 自己设过的昵称, 没设过就是登录方式带来的名字 */
+function shownName(profile: ProfileSettings): string {
+  return profile.nickname ?? profile.provider_name ?? "";
+}
+
+/** 要存的昵称: 空或者和登录方式带来的名字一样 = 不自定义 (存 null), 以后那边改名这里跟着变 */
+function nicknameToSave(value: string, profile: ProfileSettings | null): string | null {
+  const v = value.trim();
+  return v && v !== profile?.provider_name ? v : null;
+}
+
+/** 设置卡的一行: 左边名字, 右边当前值; 点了展开 (下面放选项或输入框) */
+function Row({ label, value, open, onPress, last, navigate, children }: { label: string; value: string; open?: boolean; onPress?: () => void; last?: boolean; navigate?: boolean; children?: ReactNode }) {
+  return (
+    <View style={{ borderBottomWidth: last ? 0 : 1, borderColor: ui.line }}>
+      <Pressable
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityState={onPress && !navigate ? { expanded: !!open } : undefined}
+        disabled={!onPress}
+        onPress={onPress}
+        style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8 }}
+      >
+        <T variant="body">{label}</T>
+        <T variant="small" numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14 }}>{value}</T>
+        {onPress && <Feather name={open ? "chevron-down" : "chevron-right"} size={16} color={ui.off} />}
+      </Pressable>
+      {open && <View style={{ paddingBottom: 14 }}>{children}</View>}
+    </View>
+  );
+}
+
+/** 几个选项排成一行的胶囊 (语言) */
+function Choices<V extends string>({ options, value, onPick }: { options: { value: V; label: string }[]; value: V; onPick: (v: V) => void }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => onPick(o.value)}
+            style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: on ? ui.ink : ui.paper, borderWidth: 1, borderColor: on ? ui.ink : ui.line }}
+          >
+            <T variant="small" color={on ? "#ffffff" : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function Me() {
   const t = useT();
+  const m = t.mobile.me;
+  const p = t.settings.profile;
+  const insets = useSafeAreaInsets();
   const session = useSession();
-  const name = session.status === "signedIn" ? displayName(session.user, t.common.header.phoneUser) : "";
+  const { choice, choose } = useLocaleChoice();
+  const [profile, setProfile] = useState<ProfileSettings | null>(null);
+  const [llm, setLlm] = useState<LlmSettings | null>(null);
+  const [nickname, setNicknameText] = useState("");
+  const [open, setOpen] = useState<null | "nickname" | "answer" | "length" | "app">(null);
+  const [busy, setBusy] = useState<"upload" | "other" | null>(null);
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+
+  // 每次切到这个标签都拉一次 (网页上可能改过)
+  useFocusEffect(
+    useCallback(() => {
+      getProfile()
+        .then((data) => {
+          setProfile(data);
+          setNicknameText(shownName(data));
+        })
+        .catch(() => null);
+      getLlmSettings().then(setLlm).catch(() => null);
+    }, []),
+  );
+
+  const user = profile?.user ?? (session.status === "signedIn" ? session.user : null);
+  const name = user ? displayName(user, t.common.header.phoneUser) : "";
+
+  async function run(kind: "upload" | "other", action: () => Promise<ProfileSettings>) {
+    setBusy(kind);
+    setNote(null);
+    try {
+      const data = await action();
+      setProfile(data);
+      setNicknameText(shownName(data));
+      setNote({ text: p.saved });
+    } catch (e) {
+      setNote({ text: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, error: true });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function pickPhoto() {
+    const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 1 });
+    const asset = picked.canceled ? null : picked.assets[0];
+    if (!asset) return;
+    await run("upload", async () => {
+      // 系统裁剪框已经是正方形; 没裁 (安卓有的相册不支持) 就从中间裁一块
+      const side = Math.min(asset.width, asset.height);
+      const crop = { originX: (asset.width - side) / 2, originY: (asset.height - side) / 2, width: side, height: side };
+      const small = await manipulateAsync(
+        asset.uri,
+        [...(asset.width === asset.height ? [] : [{ crop }]), { resize: { width: AVATAR_PX, height: AVATAR_PX } }],
+        { compress: 0.85, format: SaveFormat.JPEG },
+      );
+      return uploadAvatar(small.uri);
+    });
+  }
+
+  // 回答语言 / 长度: 先在界面上换过来, 再存到后端 (网页设置页是同一个设置)
+  async function saveAnswer(change: Partial<AnswerPreferences>) {
+    if (!llm) return;
+    const answer = { ...llm.answer, ...change };
+    setLlm({ ...llm, answer });
+    try {
+      setLlm(await setAnswerPreferences(answer));
+    } catch (e) {
+      setNote({ text: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, error: true });
+    }
+  }
+
+  // 点头像: 没有照片直接去选; 有照片弹出 换照片 / 移除 / 取消 (系统自带的弹窗, iOS 和安卓都有)
+  function avatarMenu() {
+    if (!profile?.custom_avatar) return pickPhoto();
+    Alert.alert(m.editPhoto, undefined, [
+      { text: m.changePhoto, onPress: pickPhoto },
+      { text: m.removePhoto, style: "destructive", onPress: () => run("other", resetAvatar) },
+      { text: t.kb.form.cancel, style: "cancel" },
+    ]);
+  }
+
+  const free = llm?.free_turns;
+  const langs = t.settings.answerPrefs.languages;
+  const toggle = (key: NonNullable<typeof open>) => setOpen(open === key ? null : key);
+
   return (
-    <Soon title={t.mobile.tabs.me}>
-      <T variant="section">{name}</T>
-      <Button variant="soft" label={t.mobile.me.signOut} onPress={signOut} />
-    </Soon>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 40 }}>
+        <PageHeader eyebrow={user?.phone_last4 ? m.signedInWith.phone : m.signedInWith.other} title={m.title} greet={m.hi(name)} />
+
+        <IndexCard style={{ marginTop: 28 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            {/* 头像可以点: 右下角一个小相机表示能换; 点了弹出 换照片 / 移除 / 取消 */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={m.editPhoto}
+              disabled={!!busy}
+              onPress={avatarMenu}
+              style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+            >
+              <UserAvatar avatar={user?.avatar} size={64} />
+              <View
+                style={{
+                  position: "absolute",
+                  right: -2,
+                  bottom: -2,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: ui.ink,
+                  borderWidth: 2.5,
+                  borderColor: ui.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {busy === "upload" ? <ActivityIndicator size="small" color="#fff" style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color="#fff" />}
+              </View>
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T variant="body" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
+              {user?.phone_last4 ? <T variant="small" style={{ marginTop: 2 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : null}
+            </View>
+          </View>
+        </IndexCard>
+
+        <IndexCard style={{ marginTop: 14 }} padding={0}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Row label={m.nickname} value={profile ? shownName(profile) : ""} open={open === "nickname"} onPress={() => toggle("nickname")}>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <TextInput
+                  value={nickname}
+                  onChangeText={setNicknameText}
+                  placeholder={p.nicknamePlaceholder(profile?.provider_name ?? "")}
+                  placeholderTextColor={ui.soft}
+                  maxLength={40}
+                  accessibilityLabel={m.nickname}
+                  style={{ flex: 1, height: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
+                />
+                <Button
+                  label={p.save}
+                  height={40}
+                  disabled={!!busy || !profile || nickname.trim() === shownName(profile)}
+                  onPress={() => run("other", () => setNickname(nicknameToSave(nickname, profile))).then(() => setOpen(null))}
+                />
+              </View>
+            </Row>
+            {/* 模型和用量: 单独一页 (app/model.tsx). 右边写现在用的是什么: 一直用自己的 key 就写 key, 否则写免费回答还剩几次 */}
+            <Row
+              label={m.modelUsage}
+              value={
+                !llm || !free
+                  ? ""
+                  : llm.credential && (llm.prefer_own_key || !free.available)
+                    ? `${m.ownKeyShort} · ${llm.credential.model}`
+                    : free.available
+                      ? m.freeLeft(Math.max(free.limit - free.used, 0), free.limit)
+                      : m.freeOff
+              }
+              onPress={() => router.push("/model")}
+              navigate
+            />
+            <Row label={m.answerLanguage} value={llm ? langs[llm.answer.language] : ""} open={open === "answer"} onPress={llm ? () => toggle("answer") : undefined}>
+              <Choices
+                options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: langs[v] }))}
+                value={llm?.answer.language ?? "auto"}
+                onPick={(language) => saveAnswer({ language })}
+              />
+              <T variant="small" style={{ marginTop: 8 }}>
+                {llm?.answer.language === "auto" ? t.settings.answerPrefs.languageAuto : t.settings.answerPrefs.languageFixed}
+              </T>
+            </Row>
+            <Row label={t.settings.answerPrefs.lengthLabel} value={llm ? t.settings.answerPrefs.lengths[llm.answer.length].label : ""} open={open === "length"} onPress={llm ? () => toggle("length") : undefined}>
+              <Choices
+                options={(["concise", "balanced", "detailed"] as const).map((v) => ({ value: v, label: t.settings.answerPrefs.lengths[v].label }))}
+                value={llm?.answer.length ?? "balanced"}
+                onPick={(length) => saveAnswer({ length })}
+              />
+              <T variant="small" style={{ marginTop: 8 }}>{t.settings.answerPrefs.lengths[llm?.answer.length ?? "balanced"].hint}</T>
+            </Row>
+            <Row label={m.appLanguage} value={m.appLanguages[choice]} open={open === "app"} onPress={() => toggle("app")} last>
+              <Choices<LocaleChoice>
+                options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: m.appLanguages[v] }))}
+                value={choice}
+                onPick={choose}
+              />
+            </Row>
+          </View>
+        </IndexCard>
+
+        {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: 12, textAlign: "center" }}>{note.text}</T>}
+
+        <View style={{ marginTop: 18, alignItems: "center" }}>
+          <Button variant="plain" label={m.signOut} onPress={signOut} />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

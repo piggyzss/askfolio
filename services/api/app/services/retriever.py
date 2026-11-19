@@ -14,7 +14,6 @@
 每一项的选择 (混合检索, 重排, 阈值怎么用) 都由评测数据决定, 见 eval/matrix.md.
 """
 
-import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -23,14 +22,13 @@ from app.db import Database
 from app.errors import LLMError
 from app.llm import embeddings
 from app.llm.rerank import Reranker, get_reranker
+from app.logs import LogEvent, log_event
 from app.models import AnswerSource
 from app.rag.composer import Passage, compose
 from app.rag.keyword import identifiers
 from app.rag.ranking import Candidate, first_stage, reorder, to_hits
 from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
-
-log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -76,7 +74,7 @@ async def rerank(reranker: Reranker, question: str, ranked: list[Candidate]) -> 
     try:
         scores = await reranker.rerank(question, [c.text for c in ranked])
     except LLMError as e:
-        log.warning("rerank failed, keeping retrieval order: %s", e)
+        log_event(LogEvent.RERANK_FAILED, error=str(e))
         return ranked
     return reorder(ranked, scores)
 

@@ -64,5 +64,8 @@ export const errors = {
     learnGenerationFailed: "Couldn't prepare this step. Please try again.",
     sectionNotFound: "This section isn't there anymore. The document may have been updated.",
     roundCallLimit: "This round has hit its limit. Start a new round to keep practicing.",
+    avatarNotFound: "No uploaded avatar.",
+    avatarTooLarge: "That image is too large. Try a smaller one.",
+    avatarUnsupported: "Use a PNG, JPEG or WebP image.",
   },
 };

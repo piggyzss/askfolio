@@ -22,8 +22,11 @@ from app.learn.passages import DocumentPassages
 from app.learn.tutor import LLMTutor
 from app.models import (
     LearnAnswer,
+    LearnDictation,
     LearnOverview,
     LearnPreference,
+    LearnReport,
+    LearnReportCreate,
     LearnRound,
     LearnRoundCreate,
     LearnSectionDetail,
@@ -31,8 +34,9 @@ from app.models import (
     error_response_doc,
     ok,
 )
+from app.services import dictation, learn_overview, learn_report
 from app.services import learn as service
-from app.services import learn_overview
+from app.services.knowledge_bases import require_readable
 
 router = APIRouter(tags=["learn"])
 
@@ -133,3 +137,48 @@ async def save_preference(
     """这个知识库的题型设置 (每个人各一份), 从下一轮开始生效."""
     await learn_overview.save_preference(db, user_id, kb_id, payload.preference)
     return ok(payload)
+
+
+@router.post(
+    "/knowledge-bases/{kb_id}/learn/reports",
+    status_code=status.HTTP_201_CREATED,
+    responses={404: error_response_doc("知识库不存在或没有权限")},
+)
+async def create_report(
+    kb_id: str, payload: LearnReportCreate, db: Db, user_id: CurrentUserId, platform: PlatformLlm
+) -> Resp[LearnReport]:
+    """生成一份学习报告 (手动点的).
+
+    数字由程序算, 点评由平台模型写 (不扣免费回答次数), 存一份快照.
+    """
+    report = await learn_report.generate(
+        db, user_id, kb_id, locale=payload.locale, gateway=platform
+    )
+    return ok(report)
+
+
+@router.get(
+    "/knowledge-bases/{kb_id}/learn/reports/latest",
+    responses={404: error_response_doc("知识库不存在或没有权限")},
+)
+async def latest_report(kb_id: str, db: Db, user_id: CurrentUserId) -> Resp[LearnReport | None]:
+    """最近一份学习报告; 还没生成过是 null."""
+    await require_readable(db, user_id, kb_id)
+    return ok(await learn_report.latest(db, user_id, kb_id))
+
+
+@router.post("/learn/rounds/{round_id}/dictation", responses=_ROUND_ERRORS)
+async def fix_dictation(
+    round_id: str,
+    payload: LearnDictation,
+    db: Db,
+    user_id: CurrentUserId,
+    learning: Learning,
+    platform: PlatformLlm,
+) -> Resp[LearnDictation]:
+    """语音作答说完后: 对照这道题和它的原文, 改掉听错的字 (中英混说时英文术语常被听成汉字).
+
+    只改听错的, 不补内容. 平台模型, 不扣免费回答次数; 用不了模型时原样返回.
+    """
+    text = await dictation.fix(db, learning, user_id, round_id, payload.text, platform)
+    return ok(LearnDictation(text=text))

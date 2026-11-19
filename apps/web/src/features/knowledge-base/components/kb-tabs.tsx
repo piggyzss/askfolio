@@ -12,7 +12,7 @@ import { useEffect } from "react";
 import { useKbNav } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { LinkTabs } from "@/components/ui/link-tabs";
-import { KB_TABS, type KbTab, rememberKbTab } from "@/lib/kb-tab";
+import { KB_TABS, type KbTab, markAskVisited, rememberKbTab } from "@/lib/kb-tab";
 import { routes } from "@/lib/routes";
 
 export function KbTabs({
@@ -31,7 +31,8 @@ export function KbTabs({
 
   useEffect(() => {
     rememberKbTab(path, current);
-  }, [path, current]);
+    if (current === "ask") markAskVisited(kbId);
+  }, [path, current, kbId]);
 
   return (
     <LinkTabs

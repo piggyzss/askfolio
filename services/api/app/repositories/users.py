@@ -5,9 +5,16 @@
       name: "Ada" | null,            ← GitHub / Google 登录时带来 (每次登录刷新); 手机号用户没有
       image: "https://..." | null,   ← 头像地址, 同上
       phone_last4: "8000",           ← 只有手机号用户有: 没名字时界面显示 "用户 8000"
+      nickname: "小明" | null,        ← 用户自己设的昵称 (设置页). 有它就显示它, 不显示 name
+      avatar: {kind: "upload", version: 3} | null
+                                     ← 用户自己设的头像. 有它就显示它, 不显示 image.
+                                       上传的图片在 user_avatars 集合
       created_at, updated_at,
       llm, prefer_own_key, answer, generation   ← 用户设置, 读写在 user_settings.py
     }
+
+name / image 是登录方式带来的 (每次登录刷新), nickname / avatar 是用户自己设的 (不会被登录覆盖).
+界面上显示的是 "有效" 的那个: 自己设过就用自己设的 (见 Profile).
 
 "这个人是谁" 和 "他怎么登录" 分开存: 登录方式在 accounts 集合 (accounts.py),
 一个用户以后可以挂好几种登录方式 (账号绑定).
@@ -22,6 +29,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from pymongo import ReturnDocument
 
@@ -35,25 +43,50 @@ LEGACY_SETTINGS = "user_settings"
 
 @dataclass(frozen=True)
 class Profile:
+    """界面上显示的用户资料: 自己设过的优先, 没设过用登录方式带来的."""
+
     id: str
-    name: str | None
-    image: str | None
+    name: str | None  # 有效的名字: nickname → 第三方的 name
+    avatar: dict[str, Any] | None  # 有效的头像: 自己设的 → 第三方的图片地址 {kind: "url"} → 没有
     phone_last4: str | None
+    nickname: str | None  # 自己设的昵称 (设置页要知道 "是不是自己改过")
+    provider_name: str | None  # 第三方带来的名字 (清空昵称后恢复成它)
+    provider_image: str | None
+
+
+def to_profile(doc: dict[str, Any]) -> Profile:
+    provider = {"kind": "url", "url": doc["image"]} if doc.get("image") else None
+    # 只认现在还有的两种 (upload / url). 库里留着的旧数据 (2026-11-19 删掉的
+    # Folio 预设头像 {kind: "preset"}) 当作没设过
+    own = doc.get("avatar")
+    avatar = (own if own and own.get("kind") in ("upload", "url") else None) or provider
+    return Profile(
+        id=str(doc["_id"]),
+        name=doc.get("nickname") or doc.get("name"),
+        avatar=avatar,
+        phone_last4=doc.get("phone_last4"),
+        nickname=doc.get("nickname"),
+        provider_name=doc.get("name"),
+        provider_image=doc.get("image"),
+    )
 
 
 async def save_oauth_profile(
     db: Database, user_id: str, *, name: str | None, image: str | None, now: datetime
 ) -> Profile:
-    """GitHub / Google 登录: 名字和头像以第三方为准, 每次登录刷新 (用户在那边改了, 这边跟着变)."""
-    await db[COLLECTION].update_one(
+    """GitHub / Google 登录: 第三方的名字和头像每次登录刷新 (用户在那边改了, 这边跟着变).
+    自己设的昵称和头像存在另外的字段, 不受影响."""
+    doc = await db[COLLECTION].find_one_and_update(
         {"_id": user_id},
         {
             "$set": {"name": name, "image": image, "updated_at": now},
             "$setOnInsert": {"created_at": now},
         },
         upsert=True,
+        return_document=ReturnDocument.AFTER,
     )
-    return Profile(user_id, name, image, None)
+    assert doc is not None
+    return to_profile(doc)
 
 
 async def ensure_phone_user(
@@ -75,7 +108,7 @@ async def ensure_phone_user(
         return_document=ReturnDocument.AFTER,
     )
     assert doc is not None  # upsert + 返回更新后的文档: 一定有
-    return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
+    return to_profile(doc)
 
 
 async def ensure_apple_user(
@@ -94,14 +127,28 @@ async def ensure_apple_user(
         )
     doc = await db[COLLECTION].find_one({"_id": user_id})
     assert doc is not None
-    return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
+    return to_profile(doc)
 
 
 async def get_profile(db: Database, user_id: str) -> Profile | None:
-    doc = await db[COLLECTION].find_one({"_id": user_id}, {"name": 1, "image": 1, "phone_last4": 1})
-    if doc is None:
-        return None
-    return Profile(user_id, doc.get("name"), doc.get("image"), doc.get("phone_last4"))
+    doc = await db[COLLECTION].find_one(
+        {"_id": user_id}, {"name": 1, "image": 1, "phone_last4": 1, "nickname": 1, "avatar": 1}
+    )
+    return to_profile(doc) if doc else None
+
+
+async def set_nickname(db: Database, user_id: str, nickname: str | None, now: datetime) -> None:
+    await db[COLLECTION].update_one(
+        {"_id": user_id}, {"$set": {"nickname": nickname, "updated_at": now}}
+    )
+
+
+async def set_avatar(
+    db: Database, user_id: str, avatar: dict[str, Any] | None, now: datetime
+) -> None:
+    await db[COLLECTION].update_one(
+        {"_id": user_id}, {"$set": {"avatar": avatar, "updated_at": now}}
+    )
 
 
 async def migrate_user_settings(db: Database) -> int:

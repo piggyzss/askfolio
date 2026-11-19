@@ -11,6 +11,7 @@
 
 import {
   answerLearnRound,
+  fixDictation,
   getLearnOverview,
   getLearnRound,
   getLearnSection,
@@ -61,4 +62,10 @@ export async function savePreferenceAction(
   preference: LearnRoundCreate["preference"] & string,
 ): Promise<ActionResult<unknown>> {
   return attempt(() => saveLearnPreference(kbId, preference));
+}
+
+/** 语音作答说完后的校对: 失败时原样返回 (校对只是锦上添花, 不能挡住作答) */
+export async function fixDictationAction(roundId: string, text: string): Promise<string> {
+  const result = await attempt(() => fixDictation(roundId, text));
+  return result.ok ? result.data.text : text;
 }

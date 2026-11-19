@@ -60,6 +60,8 @@ export function createTokenKeeper(store: Store, refresh: (refreshToken: string) 
     accept,
     clear,
     renew,
+    /** 改了昵称 / 头像: 令牌不变, 只把新的用户资料告诉界面 */
+    updateUser: (user: SignedInUser) => emit(user),
     onChange(listener: (user: SignedInUser | null) => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);

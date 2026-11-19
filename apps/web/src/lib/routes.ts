@@ -15,8 +15,10 @@ export const routes = {
   homeWithCreate: "/?create=1",
   /** 登录页; 传 callbackUrl 时登录完回到那里 */
   login: (callbackUrl?: string) => (callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login"),
-  /** 用户设置 (之后放 LLM 提供方, API key 等) */
+  /** 用户设置; 不带 tab = 第一个标签「个人资料」 */
   settings: "/settings",
+  /** 设置页的「模型和用量」: 填 key 的地方 (Ask 出错时的 "Open Settings") */
+  settingsModel: "/settings?tab=model",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
   /**
    * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),
@@ -26,6 +28,8 @@ export const routes = {
     const params = new URLSearchParams({ tab, ...extra });
     return `/kb/${kbId}?${params}`;
   },
+  /** 一个知识库的学习报告 (手动生成; 桌面 App 里同一页) */
+  knowledgeBaseReport: (kbId: string) => `/kb/${kbId}/report`,
   /**
    * 在知识库页上打开文档抽屉; 带 range 时打开原文并高亮这一段 (回答里的引用点过来).
    * 链到这里的 <Link> 一律加 replace: 抽屉和标签页一样是页面上的一个视图, 不占浏览器历史.

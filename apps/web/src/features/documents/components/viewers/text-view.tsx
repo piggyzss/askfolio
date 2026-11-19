@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { codePointLength, utf16Index } from "./offsets";
+import { codePointLength, utf16Index } from "@askfolio/core/offsets";
 import type { Range } from "./types";
 
 /**

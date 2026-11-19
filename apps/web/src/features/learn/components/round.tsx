@@ -18,7 +18,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { CloseIcon } from "@/components/ui/icons";
 import type { LearnRound } from "@/lib/api/client";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
-import { answerAction, loadRoundAction } from "../actions";
+import { answerAction, fixDictationAction, loadRoundAction } from "../actions";
 import { modeOfKind, type TypePreference } from "@askfolio/core/learn";
 import { type Scope, ScopeTile } from "./parts";
 import { CardStep } from "./card-step";
@@ -122,6 +122,7 @@ export function Round({
               send={send}
               onFollowUp={setRound}
               advance={advance}
+              polish={(text) => fixDictationAction(round.id, text)}
             />
           ) : (
             <CardStep key={question.id} number={number} total={round.total} label={from ?? scope.name} card={question} send={send} advance={advance} />

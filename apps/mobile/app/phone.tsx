@@ -13,10 +13,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sendPhoneCode, signInWithPhone } from "@/api/client";
 import { useT } from "@/i18n";
 import { font, ui } from "@/theme";
-import { AuraBackground } from "@/ui/backgrounds";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
-import { Frost } from "@/ui/frost";
+import { IndexCard } from "@/ui/paper";
 import { Rich, T } from "@/ui/text";
 
 export default function Phone() {
@@ -61,24 +60,23 @@ export default function Phone() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <AuraBackground />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingHorizontal: 22 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: ui.paper }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingHorizontal: 22 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.mobile.phone.back}
           onPress={() => router.back()}
-          style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.7)", borderWidth: 1, borderColor: "#fff" }}
+          style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line }}
         >
-          <Feather name="chevron-down" size={22} color={ui.text} />
+          <Feather name="chevron-down" size={22} color={ui.ink} />
         </Pressable>
         <View style={{ marginTop: 28, paddingHorizontal: 4 }}>
-          <T variant="tiny" color={ui.soft} style={{ letterSpacing: 1 }}>{t.auth.login.eyebrow}</T>
-          <T variant="display" style={{ marginTop: 10, fontSize: 28 }}>{t.mobile.phone.title}</T>
-          <Rich text={t.auth.login.description} variant="small" style={{ marginTop: 8, fontSize: 14, lineHeight: 22 }} />
+          <T variant="eyebrow">{t.auth.login.eyebrow}</T>
+          <T variant="display" style={{ marginTop: 10, fontSize: 30, lineHeight: 34 }}>{t.mobile.phone.title}</T>
+          <Rich text={t.auth.login.description} style={{ marginTop: 8, fontSize: 14, lineHeight: 21 }} />
         </View>
 
-        <Frost radius={28} style={{ marginTop: 28 }}>
-          <View style={{ padding: 16, gap: 12 }}>
+        <IndexCard style={{ marginTop: 28 }}>
+          <View style={{ gap: 12 }}>
             <Field
               prefix={p.prefix}
               placeholder={p.placeholder}
@@ -105,16 +103,16 @@ export default function Phone() {
               accessibilityLabel={p.codeLabel}
             />
             {sent && !error && <T variant="small">{p.sent}</T>}
-            {error && <T variant="small" color={ui.art.coral}>{error}</T>}
+            {error && <T variant="small" color={ui.danger}>{error}</T>}
             <Button
               label={p.submit}
               busy={busy === "sign-in"}
               disabled={busy !== null || code.length < 4 || !isMainlandMobile(number)}
               onPress={() => run("sign-in", () => signInWithPhone(number, code))}
             />
-            <T variant="tiny" color={ui.soft} style={{ textAlign: "center" }}>{p.newAccount}</T>
+            <T variant="small" color={ui.soft} style={{ textAlign: "center", fontSize: 12 }}>{p.newAccount}</T>
           </View>
-        </Frost>
+        </IndexCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );

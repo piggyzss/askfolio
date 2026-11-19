@@ -15,7 +15,6 @@
 """
 
 import asyncio
-import logging
 import math
 import re
 from collections.abc import Sequence
@@ -28,8 +27,7 @@ from openai import AsyncOpenAI
 from app.config import get_settings
 from app.errors import LLMUnavailableError, llm_status_error
 from app.llm.providers import PROVIDERS, ProviderId
-
-log = logging.getLogger(__name__)
+from app.logs import LogEvent, log_event
 
 Vector = list[float]
 
@@ -99,7 +97,7 @@ class OpenAICompatEmbedder:
                 if not patient or waits >= _MAX_WAITS or delay > _MAX_WAIT_SECONDS:
                     raise llm_status_error(429) from e
                 waits += 1
-                log.info("embedding rate limited, waiting %.0fs (%d/%d)", delay, waits, _MAX_WAITS)
+                log_event(LogEvent.EMBEDDING_RATE_LIMITED, wait_seconds=round(delay), attempt=f"{waits}/{_MAX_WAITS}")
                 await asyncio.sleep(delay + 1)
             except openai.APIConnectionError as e:
                 raise LLMUnavailableError("Embedding request timed out or could not connect") from e

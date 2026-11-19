@@ -8,7 +8,7 @@ import { resetUser } from "./helpers";
 
 test.beforeEach(async ({ request, page }) => {
   await resetUser(request);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=model");
 });
 
 test("choose a provider with the mouse", async ({ page }) => {

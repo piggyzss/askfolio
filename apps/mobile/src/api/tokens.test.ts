@@ -7,7 +7,7 @@ const pair = (n: number): TokenPair => ({
   refresh_token: `r${n}`,
   expires_in: 900,
   token_type: "Bearer",
-  user: { id: "u_1", name: null, image: null, phone_last4: "8000" },
+  user: { id: "u_1", name: null, phone_last4: "8000" },
 });
 
 function memoryStore(initial: string | null) {

@@ -26,6 +26,7 @@ from app.errors import (
 from app.models import SignedInUser, TokenPair
 from app.repositories import accounts, refresh_tokens, sign_in_codes, users
 from app.services import auth
+from app.services import profile as profile_service
 from app.sms import SmsVerifier
 
 # 一次性登录码多久过期: 浏览器跳回 App, App 马上来换, 正常一两秒
@@ -71,10 +72,7 @@ async def _issue(db: Database, user: SignedInUser, *, family: str | None = None)
     )
 
 
-def _signed_in(profile: users.Profile) -> SignedInUser:
-    return SignedInUser(
-        id=profile.id, name=profile.name, image=profile.image, phone_last4=profile.phone_last4
-    )
+_signed_in = profile_service.signed_in
 
 
 async def current_user(db: Database, user_id: str) -> SignedInUser:

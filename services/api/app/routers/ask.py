@@ -22,7 +22,6 @@ WebSocket 适合双向, 长连接的场景 (协同编辑, 聊天室).
 """
 
 import json
-import logging
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -34,6 +33,7 @@ from pydantic import BaseModel, Field
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.errors import ErrorCode, LLMError
 from app.llm import Completion, TextDelta
+from app.logs import LogEvent, log_event
 from app.models import (
     AskHistoryItem,
     AskSuggestion,
@@ -46,8 +46,6 @@ from app.models import (
 from app.services import ask as ask_service
 from app.services import suggestions
 from app.services.knowledge_bases import require_readable
-
-log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["ask"])
 
@@ -82,13 +80,13 @@ async def _to_sse(kb_id: str, events: AsyncIterator[ask_service.AskEvent]) -> As
                 yield _sse("delta", {"text": ev.text})
             elif isinstance(ev, Completion):
                 # 用量已由 services/ask.py 记进 llm_usage 集合; 日志里也留一行, 在 Railway 里能看
-                log.info(
-                    "ask completed kb=%s model=%s stop=%s in=%d out=%d",
-                    kb_id,
-                    ev.model,
-                    ev.stop_reason,
-                    ev.input_tokens,
-                    ev.output_tokens,
+                log_event(
+                    LogEvent.ASK_COMPLETED,
+                    kb=kb_id,
+                    model=ev.model,
+                    stop=ev.stop_reason,
+                    tokens_in=ev.input_tokens,
+                    tokens_out=ev.output_tokens,
                 )
                 yield _sse(
                     "done",
@@ -100,13 +98,13 @@ async def _to_sse(kb_id: str, events: AsyncIterator[ask_service.AskEvent]) -> As
                     },
                 )
     except LLMError as e:
-        log.warning("ask stream failed kb=%s: %s", kb_id, e)
+        log_event(LogEvent.ASK_STREAM_FAILED, kb=kb_id, error=str(e))
         yield _sse_error(ErrorBody(code=e.code, message=e.message, retryable=e.retryable))
     except Exception as e:
         # 状态码早就发出去了, 异常再往上抛只会让连接莫名断开.
         # 手动报给 Sentry, 再给前端一个能显示的错误事件.
         sentry_sdk.capture_exception(e)
-        log.exception("ask stream crashed kb=%s", kb_id)
+        log_event(LogEvent.ASK_STREAM_CRASHED, exc_info=True, kb=kb_id)
         yield _sse_error(
             ErrorBody(
                 code=ErrorCode.INTERNAL_ERROR,

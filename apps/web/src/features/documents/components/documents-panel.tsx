@@ -8,6 +8,7 @@
 import type { Document } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
 import type { DocumentSummary } from "@/types/documents";
+import { AskNudge } from "./ask-nudge";
 import { DocumentList } from "./document-list";
 import { PanelDrop } from "./panel-drop";
 import { UploadForm } from "./upload-form";
@@ -45,6 +46,8 @@ export function DocumentsPanel({ kbId, documents, summary, activeId }: Props) {
           {/* 列表不在卡片里单独滚动 (会在卡片里多出一条滚动条): 文档多了卡片跟着变高, 整页滚动,
               搜索框贴着站点顶栏吸顶 (见 document-search.tsx). 上面不留内边距: 间距在搜索框自己的 pt-4 里 */}
           <div className="flex-1 px-4 pb-4 md:px-6 md:pb-6">
+            {/* 有文档 Ready 了, 还没进过 Ask: 提示下一步去提问 */}
+            <AskNudge kbId={kbId} readyName={documents.find((d) => d.status === "ready")?.filename} />
             <DocumentList
               kbId={kbId}
               documents={documents}

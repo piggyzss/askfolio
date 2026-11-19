@@ -226,6 +226,9 @@ async def test_usage_is_recorded_with_its_source(client, db, use_llm):
     assert rows[0]["user_id"] == ALICE
     assert rows[0]["source"] == "platform"
     assert (rows[0]["input_tokens"], rows[0]["output_tokens"]) == (12, 3)
+    # 哪一步 + 耗时: 成本统计按步骤分组 (scripts/llm_costs.py)
+    assert rows[0]["step"] == "ask"
+    assert rows[0]["total_ms"] >= rows[0]["first_token_ms"] >= 0
 
 
 # - 一致性 -

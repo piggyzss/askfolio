@@ -1,21 +1,42 @@
 /**
- * 界面语言: 文案和网页共用 (@askfolio/core/locales), 跟着手机的系统语言 (首选中文就中文, 否则英文).
+ * 界面语言: 文案和网页共用 (@askfolio/core/locales).
+ * 默认跟着手机的系统语言 (首选中文就中文, 否则英文); 用户在「我的 → App language」里改过, 就记在本机, 以后都用它.
  */
 
-import { type Locale } from "@askfolio/core/i18n";
+import { isLocale, type Locale } from "@askfolio/core/i18n";
 import { DICTIONARIES, type Dictionary } from "@askfolio/core/locales";
 import { getLocales } from "expo-localization";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { loadSetting, saveSetting } from "@/auth/storage";
+
+/** 用户的选择: auto = 跟系统 */
+export type LocaleChoice = Locale | "auto";
+
+const KEY = "locale";
 
 function systemLocale(): Locale {
   return getLocales()[0]?.languageCode === "zh" ? "zh" : "en";
 }
 
-const LocaleContext = createContext<Locale>("en");
+type Ctx = { locale: Locale; choice: LocaleChoice; choose: (choice: LocaleChoice) => void };
+
+const LocaleContext = createContext<Ctx>({ locale: "en", choice: "auto", choose: () => {} });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  return <LocaleContext.Provider value={systemLocale()}>{children}</LocaleContext.Provider>;
+  const [choice, setChoice] = useState<LocaleChoice>("auto");
+  useEffect(() => {
+    loadSetting(KEY)
+      .then((saved) => isLocale(saved ?? undefined) && setChoice(saved as Locale))
+      .catch(() => null);
+  }, []);
+  function choose(next: LocaleChoice) {
+    setChoice(next);
+    saveSetting(KEY, next === "auto" ? null : next).catch(() => null);
+  }
+  const locale = choice === "auto" ? systemLocale() : choice;
+  return <LocaleContext.Provider value={{ locale, choice, choose }}>{children}</LocaleContext.Provider>;
 }
 
-export const useLocale = () => useContext(LocaleContext);
+export const useLocale = () => useContext(LocaleContext).locale;
+export const useLocaleChoice = () => useContext(LocaleContext);
 export const useT = (): Dictionary => DICTIONARIES[useLocale()];

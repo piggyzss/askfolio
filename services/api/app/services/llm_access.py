@@ -18,7 +18,7 @@
 回答已经开始输出, 中途才失败的不退: 用户已经拿到了一部分回答, 服务商也已经按 token 计费了.
 """
 
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from typing import cast
@@ -36,12 +36,14 @@ from app.errors import (
 from app.llm import (
     DEFAULT_OPTIONS,
     ChatMessage,
+    Completion,
     GatewayFactory,
     GenerationOptions,
     LLMGateway,
     StreamEvent,
 )
 from app.llm.providers import ProviderId
+from app.repositories import llm_usage as usage_repo
 from app.repositories import quota as quota_repo
 from app.repositories.llm_usage import Source
 from app.repositories.user_settings import UserSettings
@@ -251,3 +253,22 @@ class _UserKeyGateway:
             raise UserLLMRejectedError(f"your model provider rejected the request: {e}") from e
         finally:
             await events.aclose()
+
+
+def platform_usage(db: Database, user_id: str, kb_id: str) -> Callable[[Completion], Awaitable[None]]:
+    """平台模型的「后台小调用」(切节, 建议问题, 校对, 报告点评) 的记账: 不扣用户的免费次数,
+    但每次照样记一条进 llm_usage (记在这个用户名下), 统计成本时才不会漏掉这些钱.
+    """
+
+    async def record(completion: Completion) -> None:
+        await usage_repo.record(
+            db,
+            user_id=user_id,
+            kb_id=kb_id,
+            source="platform",
+            provider=get_settings().platform_provider,
+            completion=completion,
+            now=datetime.now(UTC),
+        )
+
+    return record

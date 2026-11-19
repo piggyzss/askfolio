@@ -1,13 +1,14 @@
 /**
  * 用户设置页: /settings (需要登录, middleware 会把没登录的人带去登录页).
  *
- * 三个标签 (地址里的 ?tab=, 见 TABS):
+ * 四个标签 (地址里的 ?tab=, 见 TABS):
+ *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换
  *   Model & usage   Free answers (平台的 key, 每天几次) + Your own model (用户自己的 key)
  *                   + This month (这个月的用量, 免费回答 / 自己的 key 分开)
  *   Answers         回答的语言, 长度 (写进系统提示词)
  *   Parameters      temperature, 回答长度上限 (免费回答另有平台上限)
  * 规则在后端 (services/api/app/services/llm_access.py, ask.py), 这里只负责展示和提交.
- * 后三组改了就存, 没有保存按钮.
+ * 头像和后三组改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
 import { BackLink } from "@/components/ui/back-link";
@@ -18,25 +19,28 @@ import { AnswerPreferences } from "@/features/settings/components/answer-prefere
 import { FreeTurns } from "@/features/settings/components/free-turns";
 import { ModelParameters } from "@/features/settings/components/model-parameters";
 import { OwnKey } from "@/features/settings/components/own-key";
+import { ProfileForm } from "@/features/settings/components/profile-form";
 import { Usage } from "@/features/settings/components/usage";
-import { getLlmSettings, getUsage } from "@/lib/api/client";
+import { getLlmSettings, getProfile, getUsage } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { getT } from "@/lib/i18n-server";
 import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 
-// 三个标签, 当前哪个记在地址里 (?tab=). 不带 tab (包括 "Open Settings" 这类链接) = 第一个: key 在那里.
+// 四个标签, 当前哪个记在地址里 (?tab=). 不带 tab (页面顶部的设置按钮) = 第一个「个人资料」;
+// Ask 出错时的 "Open Settings" 要去填 key, 直接带 ?tab=model (routes.settingsModel).
 // 标签文字在 settings.tabs 里
-const TABS = ["model", "answers", "parameters"] as const;
+const TABS = ["profile", "model", "answers", "parameters"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: requested } = await searchParams;
-  const tab: Tab = TABS.find((id) => id === requested) ?? "model";
+  const tab: Tab = TABS.find((id) => id === requested) ?? "profile";
   const [t, desktop] = await Promise.all([getT().then((d) => d.settings), desktopPlatform()]);
-  // 用量只有第一个标签用到, 其他标签不白请求; 两个请求互不依赖, 并发
-  const [settings, usage] = await Promise.all([
-    loadPage(getLlmSettings(), routes.settings),
+  // 每个标签只请求自己用到的: 资料只有「个人资料」用, 用量只有「模型和用量」用; 互不依赖, 并发
+  const [profile, settings, usage] = await Promise.all([
+    tab === "profile" ? loadPage(getProfile(), routes.settings) : null,
+    tab === "profile" ? null : loadPage(getLlmSettings(), routes.settings),
     tab === "model" ? loadPage(getUsage(), routes.settings) : null,
   ]);
 
@@ -55,13 +59,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           tabs={TABS.map((id) => ({
             id,
             label: t.tabs[id],
-            href: id === "model" ? routes.settings : `${routes.settings}?tab=${id}`,
+            href: id === "profile" ? routes.settings : `${routes.settings}?tab=${id}`,
           }))}
         />
       </div>
 
       <TabPanel id={tab}>
-        {tab === "model" && (
+        {profile && (
+          <section className="mt-7">
+            <SectionHeader title={t.sections.profile.title} description={t.sections.profile.description} />
+            <div className="mt-5">
+              <ProfileForm initial={profile} />
+            </div>
+          </section>
+        )}
+
+        {tab === "model" && settings && (
           <>
             <section className="mt-7">
               <SectionHeader title={t.sections.free.title} description={t.sections.free.description} />
@@ -94,7 +107,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </>
         )}
 
-        {tab === "answers" && (
+        {tab === "answers" && settings && (
           <section className="mt-7">
             <SectionHeader title={t.sections.answers.title} description={t.sections.answers.description} />
             <div className="mt-5">
@@ -103,7 +116,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </section>
         )}
 
-        {tab === "parameters" && (
+        {tab === "parameters" && settings && (
           <section className="mt-7">
             <SectionHeader
               title={t.sections.parameters.title}

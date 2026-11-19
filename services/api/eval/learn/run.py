@@ -8,10 +8,16 @@
   2. 出题      从语料取 10 节, 三种题型轮着出: 能不能解析, 出处能不能在原文里找到 (有没有依据)
   3. 批改      金标集 (grading.jsonl): 模型的结论和应得结论一致的比例, 混淆表
   4. 追问      金标里 "漏了要点" 的: 追问和 "漏了什么" 有没有把答案说出来
+另外每一步记速度和成本 (speed): 调用次数, 首字 / 写完耗时 (p50, p90), 平均 token, 每次多少钱.
+换模型 / 改提示词时, 准不准和快不快、贵不贵一起看.
 
 结果写到 report.md 和 baseline.json; 有旧的 baseline 时打印对比.
+
+只测批改和追问 (最常调、用户在等的那一步; 十几次调用, 一两分钱), 不写 report / baseline:
+    cd services/api && uv run python -m eval.learn.run --only grading --repeat 2
 """
 
+import argparse
 import asyncio
 import json
 import sys
@@ -25,6 +31,7 @@ from app.learn.state import Mode, Question
 from app.learn.tutor import LLMTutor
 from app.llm import Completion, get_llm
 from app.rag.sections import MAX_SECTIONS, MIN_SECTIONS, SHORT_DOC
+from scripts.llm_costs import summarize
 
 from eval.learn.metrics import (
     CORPUS,
@@ -65,11 +72,29 @@ class Usage:
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
+        self.completions: list[Completion] = []  # 每次调用的账单 (带步骤和耗时), 算速度用
 
     async def __call__(self, c: Completion) -> None:
         self.calls += 1
         self.input_tokens += c.input_tokens
         self.output_tokens += c.output_tokens
+        self.completions.append(c)
+
+    def speed(self) -> dict[str, Any]:
+        """每一步的速度和成本, 和 scripts/llm_costs.py 同一种算法 (那边算线上的, 这里算评测这一次的)."""
+        rows = [
+            {
+                "step": c.step,
+                "model": c.model,
+                "input_tokens": c.input_tokens,
+                "output_tokens": c.output_tokens,
+                "first_token_ms": c.first_token_ms,
+                "total_ms": c.total_ms,
+            }
+            for c in self.completions
+        ]
+        keys = ("calls", "first_p50", "total_p50", "total_p90", "avg_in", "avg_out", "cost_per_call")
+        return {g["step"]: {k: g[k] for k in keys} for g in summarize(rows)}
 
 
 async def eval_sections(gateway: Any, usage: Usage) -> tuple[dict[str, Any], list[str]]:
@@ -185,17 +210,33 @@ def compare(old: dict[str, Any], new: dict[str, Any], prefix: str = "") -> list[
     return lines
 
 
+async def grading_only(tutor: LLMTutor, usage: Usage, repeat: int) -> None:
+    """只跑批改 + 追问, 打印准确率和速度; 不写 report / baseline (那是完整评测的)."""
+    for _ in range(repeat):
+        grading, _rows = await eval_grading(tutor)
+        print(json.dumps(grading, ensure_ascii=False))
+    print(json.dumps(usage.speed(), ensure_ascii=False, indent=2))
+
+
 async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=["grading"])
+    parser.add_argument("--repeat", type=int, default=1, help="只测批改时跑几遍 (样本多一些, 耗时更准)")
+    args = parser.parse_args()
     gateway = get_llm()
     if gateway is None:
         sys.exit("没有配置平台的模型 key (ASKFOLIO_PLATFORM_LLM_KEY), 跑不了学习评测")
     usage = Usage()
     tutor = LLMTutor(gateway, usage)
+    if args.only == "grading":
+        await grading_only(tutor, usage, args.repeat)
+        return
 
     sections, section_rows = await eval_sections(gateway, usage)
     questions, question_rows = await eval_questions(tutor)
     grading, grading_rows = await eval_grading(tutor)
     result = {"sections": sections, "questions": questions, "grading": grading}
+    speed = usage.speed()  # 耗时每次会有波动: 只写进报告, 不进 baseline 的对比
 
     report = [
         "# 学习链路评测",
@@ -209,6 +250,12 @@ async def main() -> None:
         "",
         "```json",
         json.dumps(result, ensure_ascii=False, indent=2),
+        "```",
+        "",
+        "## 速度和成本（每一步）",
+        "",
+        "```json",
+        json.dumps(speed, ensure_ascii=False, indent=2),
         "```",
         "",
         "## 1. 切节",

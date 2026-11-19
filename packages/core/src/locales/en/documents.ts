@@ -20,6 +20,15 @@ export const documents = {
     documentsWord: (n: number) => (n === 1 ? "document" : "documents"),
     chunksWord: (n: number) => (n === 1 ? "chunk" : "chunks"),
   },
+  /** 列表上方: 有文档 Ready 了, 还没去过 Ask (ask-nudge.tsx) */
+  askNudge: {
+    title: (filename: string) => `${filename} is ready.`,
+    text: "Ask a question and every answer links back to the original text.",
+    action: "Ask a question",
+    /** 手机上按钮的短字 */
+    actionShort: "Ask",
+    dismiss: "Dismiss",
+  },
   search: {
     placeholder: "Filter by name",
     label: "Filter documents by name",

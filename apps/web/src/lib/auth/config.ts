@@ -30,6 +30,7 @@ import Google from "next-auth/providers/google";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
 import { resolveOAuthUser, verifyPhoneCode } from "./backend";
+import { avatarSrc } from "./avatar";
 import { readHandoffCode } from "./desktop";
 
 declare module "next-auth" {
@@ -66,7 +67,7 @@ const phone = Credentials({
   async authorize(input) {
     try {
       const user = await verifyPhoneCode(String(input.phone ?? ""), String(input.code ?? ""));
-      return { id: user.id, name: user.name, image: user.image, phoneLast4: user.phone_last4 };
+      return { id: user.id, name: user.name, image: avatarSrc(user.avatar), phoneLast4: user.phone_last4 };
     } catch (e) {
       // 号码格式不对 (422) 也算 "验证码不对": 表单在发验证码那一步就已经检查过号码了
       if (e instanceof ApiError) {
@@ -77,14 +78,20 @@ const phone = Credentials({
   },
 });
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   // Client ID / Secret 按约定从环境变量读: AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET.
   // 会话加密密钥读 AUTH_SECRET. 代码里不出现任何密钥.
   providers: [GitHub, Google, phone, desktop],
   pages: { signIn: routes.login() },
   callbacks: {
     // 只在登录那一刻有 account: 把用户 id 写进 token, 之后每次请求都从 token 里读 (不再问后端)
-    async jwt({ token, account, user }) {
+    async jwt({ token, account, user, trigger, session }) {
+      // 改了昵称 / 头像 (设置页的 Server Action 调 updateSession): 会话里的名字和头像跟着换, 不用重新登录
+      if (trigger === "update" && session?.user) {
+        token.name = session.user.name ?? null;
+        token.picture = session.user.image ?? null;
+        return token;
+      }
       if (account?.provider === "phone" || account?.provider === "desktop") {
         token.uid = user.id; // authorize 里已经认好了 (问过后端 / 凭证里带着)
         token.phoneLast4 = user.phoneLast4 ?? null;
@@ -98,6 +105,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           image: user.image ?? null,
         });
         token.uid = resolved.id;
+        // 用后端认定的名字和头像: 自己设过昵称 / 头像的, 不被 GitHub / Google 带来的覆盖
+        token.name = resolved.name;
+        token.picture = avatarSrc(resolved.avatar);
       }
       return token;
     },

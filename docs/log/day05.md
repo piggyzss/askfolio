@@ -61,7 +61,7 @@ Chunks 视图就是这条规则的直接用法：接口只返回区间，不返�
 
 后端的区间是 Python 字符串下标，按 **Unicode 码点**算；JS 字符串按 **UTF-16 编码单元**算。
 😀 这类基本平面之外的字符（大多数 emoji）在 Python 里是 1 个字符，在 JS 里是 2 个。直接 `text.slice(start, end)`，遇到 emoji 后面的位置全部错位。
-解决：前端截取前先把码点区间换算成 JS 下标（`features/documents/components/viewers/offsets.ts` 的 `utf16Index`，有单元测试）。现在用在引用高亮上（`viewers/text-view.tsx`）。
+解决：前端截取前先把码点区间换算成 JS 下标（`packages/core/src/offsets.ts` 的 `utf16Index`，有单元测试；2026-11-19 从网页挪进共享包，手机看原文也用它）。现在用在引用高亮上（`viewers/text-view.tsx`）。
 （当时的 Chunks 视图后来去掉了，切分结果不再给用户看。高亮代码重写时一度漏掉了这个换算，2026-11-17 补上。）
 
 ### 2.5 token 怎么数

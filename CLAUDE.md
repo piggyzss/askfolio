@@ -70,3 +70,4 @@
 - 执行命令前：拦下 build 和整个目录的 `ruff format`（`guard-bash.mjs`，测试：`node .claude/hooks/guard-bash.test.mjs`）
 - 改完一个文件：前端 `.ts/.tsx` 跑 eslint，后端 `.py` 跑 `ruff check`（先跳过 E501：已有的长注释还没整理），不通过会把错误交回来
 - 结束一轮前：前端有改动就跑一次 `tsc`，不通过不让结束（同一批改动通过过就不再跑）
+- 推到 GitHub 后：CI（`.github/workflows/ci.yml`）在干净环境里重跑前端类型检查 / lint / 单元测试、后端 pytest / ruff / mypy，并检查后端接口变了有没有重新 `pnpm gen:api`

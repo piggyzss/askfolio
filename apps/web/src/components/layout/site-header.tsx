@@ -43,7 +43,7 @@ export async function SiteHeader() {
           {user ? (
             <>
               {/* 头像图片加载失败 (访问不到 GitHub / Google 的 CDN) 时换成首字母, 见 avatar.tsx */}
-              <Avatar src={user.image} name={displayName} />
+              <Avatar src={user.image} />
               <span className="hidden max-w-40 truncate text-sm text-ink sm:inline">{displayName}</span>
               <form action={signOutAction}>
                 <button type="submit" className={TEXT_LINK}>

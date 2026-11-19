@@ -12,12 +12,12 @@
 这样切出来的节一定首尾相接, 覆盖全文, 模型没有机会 "漏掉" 或 "改写" 原文.
 """
 
-import logging
 import math
 
 from app.errors import DomainError
 from app.learn.tutor import UsageHook, ask_json
 from app.llm import LLMGateway
+from app.logs import LogEvent, log_event
 from app.rag.sections import (
     MAX_SECTIONS,
     SHORT_DOC,
@@ -32,8 +32,6 @@ from app.rag.sections import (
     target_count,
     whole,
 )
-
-logger = logging.getLogger(__name__)
 
 PREVIEW_CHARS = 120
 MAX_UNITS = 300
@@ -72,7 +70,7 @@ async def split_document(
                 spans, method = await _with_model(text, paras, gateway, on_usage), "model"
             except (DomainError, ValueError) as e:
                 # 模型出错 / 输出不对: 退回均匀分, 不让文档卡在处理中
-                logger.warning("model sectioning failed, splitting evenly: %s", e)
+                log_event(LogEvent.SECTIONING_FALLBACK, error=str(e))
     check(spans, len(text))
     return spans, method
 
@@ -95,6 +93,7 @@ async def _with_model(
         SYSTEM.format(low=max(2, low - 2), high=high),
         f"<document>\n{listing}\n</document>\n\nReply with JSON only.",
         SECTION_TOKENS,
+        step="sections",
     )
     raw = data.get("sections") if isinstance(data, dict) else None
     if not isinstance(raw, list) or not raw:
