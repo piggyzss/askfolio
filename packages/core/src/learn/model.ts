@@ -75,7 +75,8 @@ export type TypePreference = "auto" | Mode;
  */
 export type Unfinished = {
   roundId: string;
-  level: "section" | "document" | "mixed" | "question";
+  /** report: 从学习报告开的自适应的一轮 (每一步由模型决定, 见 docs/ideas/adaptive-tutor.md) */
+  level: "section" | "document" | "mixed" | "question" | "report";
   docId: string | null;
   sectionId: string | null;
   answered: number;

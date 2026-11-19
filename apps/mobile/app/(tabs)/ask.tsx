@@ -133,6 +133,12 @@ export default function Ask() {
       .catch(() => null);
   }, [kb?.id]);
 
+  // 回答失败: 把这一问放回输入框 (想改一改再问不用重打); 卡片里另有「重试」原样再问一次.
+  // 只在输入框空着时放, 不覆盖用户在等待时已经开始打的下一问
+  useEffect(() => {
+    if (phase === "error" && question) setInput((current) => current || question);
+  }, [phase, question]);
+
   const streaming = phase === "streaming";
   const empty = kb ? kb.document_count === 0 : false;
   const ideas = suggestions.length ? suggestions : t.ask.suggestions[0];
@@ -200,6 +206,16 @@ export default function Ask() {
             <IndexCard style={{ marginTop: 14 }}>
               {answer ? <AnswerText text={answer} /> : streaming ? <T variant="small">{t.ask.panel.thinking}…</T> : null}
               {note && <T variant="small" color={phase === "error" ? ui.danger : ui.graphite} style={{ marginTop: answer ? 10 : 0 }}>{note}</T>}
+              {phase === "error" && question && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => send(question)}
+                  style={({ pressed }) => ({ marginTop: 12, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Feather name="rotate-cw" size={13} color={ui.ink} />
+                  <T variant="small" color={ui.ink} style={{ fontSize: 13.5 }}>{t.ask.panel.retry}</T>
+                </Pressable>
+              )}
               {!streaming && cited.length > 0 && (
                 <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderStyle: "dashed", borderColor: ui.line, gap: 8 }}>
                   {cited.map((s) => (

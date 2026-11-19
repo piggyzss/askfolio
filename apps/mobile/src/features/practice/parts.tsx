@@ -10,8 +10,9 @@
 import type { LearnFeedback, LearnSource } from "@askfolio/core/api";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { Art } from "@/art/art";
 import { useT } from "@/i18n";
 import { font, shadow, ui } from "@/theme";
 import { Button } from "@/ui/button";
@@ -128,4 +129,33 @@ export function Explanation({
 
 export function Footer({ children }: { children: ReactNode }) {
   return <View style={{ marginTop: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>{children}</View>;
+}
+
+/**
+ * 批改比平时慢: 交了以后过了 SLOW_MS 还没结果, 在下面出一条淡紫小条 (Folio + 一句「再等几秒」).
+ * 平时批改 2 秒左右 (见 docs/ideas/learning-report.md 量到的数字), 正常情况看不到它;
+ * 只是让等得久的人知道「还在弄, 没卡死」. 最长等多久由后端的总时限管 (超时会报「模型这会儿忙」).
+ */
+const SLOW_MS = 5000;
+
+/** onTint: 放在淡紫底 (追问框) 里时用白底, 不然看不出来 */
+export function SlowHint({ active, onTint = false }: { active: boolean; onTint?: boolean }) {
+  const t = useT().learn.explain;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [active]);
+  if (!active || !slow) return null;
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: onTint ? ui.card : ui.tab.lilac }}
+    >
+      <Art name="folio_lilac_calm" width={30} />
+      <T variant="small" color={ui.ink} style={{ flex: 1, fontSize: 13.5, lineHeight: 19 }}>{t.slow}</T>
+    </View>
+  );
 }

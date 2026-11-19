@@ -7,6 +7,8 @@ export const ask = {
     newQuestion: "New question",
     moreIdeas: "More ideas",
     quizMe: "Quiz me on this",
+    // The answer failed: ask the same question again
+    retry: "Retry",
     thinking: "Thinking",
     /** 读屏软件: 回答写完了 */
     answerReady: "Answer ready.",

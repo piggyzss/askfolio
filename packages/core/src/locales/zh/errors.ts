@@ -60,6 +60,7 @@ export const errors: Dictionary["errors"] = {
     learnRoundsExhausted: "今天的免费练习轮数用完了。明天会重置，也可以在设置里填自己的 API key。",
     learnGenerationFailed: "这一步没准备好，请再试一次。",
     sectionNotFound: "这一节已经不在了，文档可能更新过。",
+    reportNotFound: "这份学习报告已经不在了，重新生成一份再试。",
     roundCallLimit: "这一轮的次数用到上限了，开一轮新的接着练吧。",
     avatarNotFound: "还没有上传过头像。",
     avatarTooLarge: "图片太大了，换一张小一点的。",

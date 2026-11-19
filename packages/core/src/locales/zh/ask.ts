@@ -6,6 +6,7 @@ export const ask: Dictionary["ask"] = {
     newQuestion: "新问题",
     moreIdeas: "换一组",
     quizMe: "就这个出几道题",
+    retry: "重试",
     thinking: "思考中",
     answerReady: "回答已生成。",
     openSettings: "去设置",

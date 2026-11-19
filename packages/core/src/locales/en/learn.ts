@@ -103,6 +103,8 @@ export const learn = {
   },
   round: {
     end: "End this round",
+    // Starting a round failed (the model was busy): start it again without leaving the page
+    tryAgain: "Try again",
     /** 系统为什么选这种题型 */
     reasons: {
       quick: "Picked because this section is new",
@@ -144,6 +146,8 @@ export const learn = {
     stopSpeaking: "Stop listening",
     // After speaking: the model fixes misheard words against the source (e.g. a Chinese homophone for "webpack")
     polishing: "Fixing misheard words…",
+    // Grading is taking longer than usual (shown after a few seconds)
+    slow: "Folio is reading it carefully — a few more seconds.",
     // The small switch next to the mic: which language to listen for
     speechLanguage: (name: string) => `Listening in ${name}. Tap to switch.`,
     // Why voice input stopped (shown next to the mic)
