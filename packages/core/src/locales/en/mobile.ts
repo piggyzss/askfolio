@@ -51,7 +51,8 @@ export const mobile = {
   home: {
     /** 彩色方块 */
     askTile: { title: "Ask", sub: "Every answer cites its source" },
-    reportTile: "Study report · sections known",
+    /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
+    reportUnit: (total: number) => ` / ${total} sections`,
     librariesTile: (n: number) => pluralWord(n, "knowledge base"),
     tryAsking: "Try asking",
     title: "Learn",

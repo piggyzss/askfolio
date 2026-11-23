@@ -40,7 +40,8 @@ export const mobile: Dictionary["mobile"] = {
   tabs: { learn: "学习", ask: "提问", library: "知识库", me: "我的" },
   home: {
     askTile: { title: "提问", sub: "回答都带出处" },
-    reportTile: "学习报告 · 已掌握",
+    /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
+    reportUnit: (total) => ` / ${total} 节`,
     librariesTile: () => "个知识库",
     tryAsking: "可以问问",
     title: "学习",

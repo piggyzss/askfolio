@@ -12,14 +12,14 @@
 import { ROUND_LENGTH } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { Art } from "@/art/art";
 import { displayName, useSession } from "@/auth/session";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
 import { useCurrentLibrary, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { ui, alpha } from "@/theme";
-import { Chip, Tile, TileFigure, TileText } from "@/ui/blocks";
+import { alpha, font, ui } from "@/theme";
+import { Chip, Tile, TileArrow, TileFigure, TileText } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty";
 import { LibraryPicker } from "@/ui/library-picker";
@@ -114,7 +114,13 @@ export default function Learn() {
                 padding={15}
                 onPress={() => current && router.push({ pathname: "/report", params: { kb: current.kb.id, title: current.kb.name } })}
               >
-                <TileFigure value={current?.known ?? 0} unit={` / ${current?.total ?? 0}`} label={h.reportTile} />
+                {/* 标题在上 (说明这块是什么) + 右上角小箭头 (说明能点), 下面是掌握了几节 */}
+                <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{t.learn.report.open}</T>
+                <Text style={{ marginTop: 4, fontSize: 22, fontFamily: font.mono, color: ui.ink }}>
+                  {current?.known ?? 0}
+                  <Text style={{ fontSize: 13, color: alpha(ui.ink, 0.5) }}>{h.reportUnit(current?.total ?? 0)}</Text>
+                </Text>
+                <TileArrow />
               </Tile>
               <Tile color="sky" height={82} padding={15} onPress={() => router.navigate("/library")}>
                 <TileFigure value={items?.length ?? 0} label={h.librariesTile(items?.length ?? 0)} />

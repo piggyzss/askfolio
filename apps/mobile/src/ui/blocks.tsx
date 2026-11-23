@@ -59,6 +59,15 @@ export function Tile({
   );
 }
 
+/** 方块右上角的小圆箭头: 告诉人「这块能点进去」(数字为主的方块, 比如学习页的学习报告) */
+export function TileArrow() {
+  return (
+    <View style={{ position: "absolute", top: 13, right: 13, width: 24, height: 24, borderRadius: radius.pill, backgroundColor: alpha(ui.card, 0.7), alignItems: "center", justifyContent: "center" }}>
+      <Feather name="arrow-up-right" size={13} color={ui.ink} />
+    </View>
+  );
+}
+
 /** 方块里的标题 + 一句说明 (方块上的字用墨色, 说明是墨色 60%) */
 export function TileText({ title, sub, big = false }: { title: string; sub?: string; big?: boolean }) {
   return (
@@ -117,11 +126,11 @@ export function TileFigure({ value, unit, label }: { value: string | number; uni
 export function Say({ children, footer, on = "paper" }: { children: ReactNode; footer?: ReactNode; on?: "paper" | "card" }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: 32, height: 32, borderRadius: radius.md, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
         <Art name="folioMark" width={14} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: radius.xs, borderTopLeftRadius: radius.xs, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: radius.md, borderTopLeftRadius: radius.xs, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
           {children}
         </View>
         {footer ? <View style={{ marginTop: 10 }}>{footer}</View> : null}
@@ -139,7 +148,7 @@ export function SayText({ children }: { children: ReactNode }) {
 export function Mine({ children }: { children: ReactNode }) {
   return (
     <View style={{ alignItems: "flex-end" }}>
-      <View style={{ maxWidth: "85%", borderRadius: radius.xs, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 10 }}>
+      <View style={{ maxWidth: "85%", borderRadius: radius.md, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 10 }}>
         <Text style={{ fontSize: 15, lineHeight: 23, fontFamily: font.regular, color: ui.ink }}>{children}</Text>
       </View>
     </View>
