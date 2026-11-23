@@ -22,7 +22,8 @@ export function Sheet({
 }: {
   open: boolean;
   onClose: () => void;
-  title: string;
+  /** 不传就不要标题行 (内容自己排, 比如删除确认) */
+  title?: string;
   meta?: string;
   tall?: boolean;
   children: ReactNode;
@@ -45,10 +46,12 @@ export function Sheet({
           }}
         >
           <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: radius.pill, backgroundColor: ui.lineStrong }} />
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginTop: 14, marginBottom: 12 }}>
-            <T variant="heading">{title}</T>
-            {meta ? <T variant="small" numberOfLines={1} style={{ flexShrink: 1, fontSize: 12 }}>{meta}</T> : null}
-          </View>
+          {title ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginTop: 14, marginBottom: 12 }}>
+              <T variant="heading">{title}</T>
+              {meta ? <T variant="small" numberOfLines={1} style={{ flexShrink: 1, fontSize: 12 }}>{meta}</T> : null}
+            </View>
+          ) : null}
           {tall ? <View style={{ flex: 1 }}>{children}</View> : children}
         </View>
       </View>

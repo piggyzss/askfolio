@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { errorText } from "@/api/error-text";
 import { Art, folder } from "@/art/art";
+import { FailedCard, useDocActions } from "@/features/libraries/doc-actions";
 import { reloadLibraries, useLibraryData } from "@/features/libraries/store";
 import { pickAndUpload } from "@/features/libraries/upload";
 import { useProcessingPoll } from "@/features/libraries/use-current";
@@ -20,6 +21,7 @@ import { useLocale, useT } from "@/i18n";
 import { alpha, ui } from "@/theme";
 import { Tile, TileText } from "@/ui/blocks";
 import { DocRow, StatusDot } from "@/ui/doc-row";
+import { SwipeRow } from "@/ui/swipe-row";
 import { UploadTile } from "@/ui/empty";
 import { RoundButton } from "@/ui/round-button";
 import { T } from "@/ui/text";
@@ -36,6 +38,10 @@ export default function KnowledgeBasePage() {
   const [note, setNote] = useState<string | null>(null);
   const locale = useLocale();
   useProcessingPoll(id, docs);
+  const actions = useDocActions(id, kb?.name ?? "");
+  // 处理失败的不放进列表, 单独在列表上方一块提示 (FailedCard)
+  const failed = docs?.filter((d) => d.status === "failed") ?? [];
+  const listed = docs?.filter((d) => d.status !== "failed");
 
   async function upload() {
     setBusy(true);
@@ -94,17 +100,22 @@ export default function KnowledgeBasePage() {
       {note && <T variant="small" color={ui.danger} style={{ marginBottom: 8 }}>{note}</T>}
 
       <View style={{ gap: 10 }}>
-        {docs?.map((d) => (
-          <DocRow
-            key={d.id}
-            filename={d.filename}
-            title={d.filename}
-            meta={d.status === "failed" && d.error ? t.documents.detail.indexingFailed(d.error) : formatBytes(d.size_bytes)}
-            mono={d.status !== "failed"}
-            right={<StatusDot status={d.status} />}
-            disabled={d.status !== "ready"}
-            onPress={() => router.push({ pathname: "/source", params: { doc: d.id } })}
-          />
+        {failed.map((d) => (
+          <FailedCard key={d.id} doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+        ))}
+        {listed?.map((d) => (
+          <SwipeRow key={d.id} label={m.remove.action} onAction={() => actions.askRemove(d)}>
+            <DocRow
+              filename={d.filename}
+              title={d.filename}
+              meta={formatBytes(d.size_bytes)}
+              mono
+              // 已就绪的右边什么都不放 (列表保持干净); 排队 / 处理中才有一个小点
+              right={d.status === "ready" ? undefined : <StatusDot status={d.status} />}
+              disabled={d.status !== "ready"}
+              onPress={() => router.push({ pathname: "/source", params: { doc: d.id } })}
+            />
+          </SwipeRow>
         ))}
         {docs?.length === 0 && (
           <UploadTile big busy={busy} onPress={upload} />
@@ -112,6 +123,7 @@ export default function KnowledgeBasePage() {
       </View>
         </>
       )}
+      {actions.sheet}
     </Screen>
   );
 }

@@ -17,6 +17,7 @@ import {
   type ProfileSettings,
   toErrorBody,
   unwrap,
+  unwrapEmpty,
 } from "@askfolio/core/api";
 
 import createClient from "openapi-fetch";
@@ -167,6 +168,16 @@ export async function uploadDocument(kbId: string, file: { uri: string; name: st
 /** 提问框下面的建议问题 (从文档里出的, 后端检索验证过); 取不到就用通用的几句 */
 export async function listSuggestions(kbId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/suggestions", { params: { path: { kb_id: kbId } } }));
+}
+
+/** 删除一份文档 (后端先软删除, 派生数据随后清理); 成功没有内容 */
+export async function deleteDocument(docId: string) {
+  unwrapEmpty(await api.DELETE("/documents/{doc_id}", { params: { path: { doc_id: docId } } }));
+}
+
+/** 处理失败的文档重新排队处理 */
+export async function retryDocument(docId: string) {
+  return unwrap(await api.POST("/documents/{doc_id}/retry", { params: { path: { doc_id: docId } } }));
 }
 
 /** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */

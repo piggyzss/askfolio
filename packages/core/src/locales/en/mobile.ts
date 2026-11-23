@@ -85,6 +85,27 @@ export const mobile = {
     upload: "Upload a file",
     askIt: { title: "Ask it", sub: "Answers come only from these documents" },
     report: (known: number, total: number) => `${known} of ${total} sections known`,
+    /** 处理失败的文档: 列表上方一块提示, 说清楚原因, 给两个出路 */
+    failed: {
+      title: "One file didn't make it in",
+      reason: {
+        noText: (name: string) => `${name} has no text we can read. It may be a scanned copy.`,
+        missing: (name: string) => `The original of ${name} is missing. Upload it again.`,
+        other: (name: string, error: string) => `${name}: ${error}`,
+      },
+      retry: "Try again",
+      retrying: "Trying…",
+      remove: "Remove it",
+    },
+    /** 左滑删除 + 确认 */
+    remove: {
+      action: "Delete",
+      title: (name: string) => `Delete ${name}?`,
+      body: (kb: string) => `It will be removed from "${kb}".`,
+      confirm: "Delete",
+      busy: "Deleting…",
+      keep: "Keep it",
+    },
   },
   newLibrary: { close: "Close" },
   me: {

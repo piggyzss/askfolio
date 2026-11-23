@@ -71,6 +71,25 @@ export const mobile: Dictionary["mobile"] = {
     upload: "上传文件",
     askIt: { title: "问问它", sub: "回答只来自这几份文档" },
     report: (known, total) => `已掌握 ${known} / ${total} 节`,
+    failed: {
+      title: "有一份没读进来",
+      reason: {
+        noText: (name) => `${name} 里没有能读的文字，可能是扫描版`,
+        missing: (name) => `${name} 的原文件找不到了，重新上传一次吧`,
+        other: (name, error) => `${name}：${error}`,
+      },
+      retry: "再试一次",
+      retrying: "正在重试…",
+      remove: "删掉它",
+    },
+    remove: {
+      action: "删除",
+      title: (name) => `删除 ${name}？`,
+      body: (kb) => `会从「${kb}」里移除`,
+      confirm: "删除",
+      busy: "删除中…",
+      keep: "先不删",
+    },
   },
   newLibrary: { close: "关闭" },
   me: {

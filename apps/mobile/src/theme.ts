@@ -45,6 +45,8 @@ export const ui = {
   ok: L.ok,
   warn: L.warn,
   danger: L.danger,
+  // 删除这类「要小心」的操作: 灰调砖红, 比 danger (报错的字) 柔和, 和淡紫 / 蜜桃 / 墨色放一起不跳. 只用在白底红框的删除上
+  remove: "#c4555d",
   // 插画色 (实心): 方块按透明度叠在纸上用它 (blocks.tsx 的 tint), 黄色方块例外, 用奶油黄
   art: { lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk },
   // 每节的掌握度 (网页 Learn 同一套: 进度条用插画色): 金 = 掌握, 绿 = 熟悉, 蓝 = 在学, 橙 = 待巩固, 灰 = 没开始

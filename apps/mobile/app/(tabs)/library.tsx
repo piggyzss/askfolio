@@ -18,11 +18,13 @@ import { Art, folder } from "@/art/art";
 import { errorText } from "@/api/error-text";
 import { pickAndUpload } from "@/features/libraries/upload";
 import { reloadLibraries } from "@/features/libraries/store";
+import { FailedCard, useDocActions } from "@/features/libraries/doc-actions";
 import { useCurrentLibrary, useProcessingPoll } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
 import { ui } from "@/theme";
 import { StatePill, Tile, TileText } from "@/ui/blocks";
 import { DocRow, StatusDot } from "@/ui/doc-row";
+import { SwipeRow } from "@/ui/swipe-row";
 import { EmptyState, Steps, UploadTile } from "@/ui/empty";
 import { LibraryPicker } from "@/ui/library-picker";
 import { Segments } from "@/ui/marks";
@@ -41,6 +43,7 @@ export default function Library() {
   const learned = current?.learn;
   const sections = learned?.documents.flatMap((d) => d.sections) ?? [];
   useProcessingPoll(current?.kb.id, current?.documents);
+  const actions = useDocActions(current?.kb.id ?? "", current?.kb.name ?? "");
 
   async function upload() {
     if (!current) return;
@@ -102,29 +105,39 @@ export default function Library() {
             <T variant="heading" style={{ marginTop: 26, marginBottom: 12 }}>{l.docsTitle}</T>
           )}
           <View style={{ gap: 10, marginTop: current.documents.length ? 0 : 12 }}>
-            {current.documents.map((d) => {
-              const doc = learned?.documents.find((x) => x.id === d.id);
-              const review = doc?.sections.filter((x) => x.state === "review").length ?? 0;
-              const state = doc?.sections.length ? documentState(doc) : null;
-              return (
-                <DocRow
-                  key={d.id}
-                  filename={d.filename}
-                  title={doc?.title ?? d.filename}
-                  meta={doc ? l.docMeta(doc.sections.length, review) : d.status === "failed" && d.error ? t.documents.detail.indexingFailed(d.error) : d.filename}
-                  // 处理好了显示掌握状态; 还没练过 (new) 不显示: 写「未开始」容易被看成文档没处理好
-                  right={d.status === "ready" && state ? state === "new" ? null : <StatePill state={state} /> : <StatusDot status={d.status} />}
-                  disabled={!doc?.sections.length}
-                  onPress={() => doc && router.push({ pathname: "/practice", params: { kb: current.kb.id, level: "document", doc: doc.id, title: doc.title } })}
-                />
-              );
-            })}
+            {/* 处理失败的不放进列表, 单独一块提示 (features/libraries/doc-actions.tsx) */}
+            {current.documents
+              .filter((d) => d.status === "failed")
+              .map((d) => (
+                <FailedCard key={d.id} doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+              ))}
+            {current.documents
+              .filter((d) => d.status !== "failed")
+              .map((d) => {
+                const doc = learned?.documents.find((x) => x.id === d.id);
+                const review = doc?.sections.filter((x) => x.state === "review").length ?? 0;
+                const state = doc?.sections.length ? documentState(doc) : null;
+                return (
+                  <SwipeRow key={d.id} label={l.remove.action} onAction={() => actions.askRemove(d)}>
+                    <DocRow
+                      filename={d.filename}
+                      title={doc?.title ?? d.filename}
+                      meta={doc ? l.docMeta(doc.sections.length, review) : d.filename}
+                      // 处理好了显示掌握状态; 还没练过 (new) 不显示: 写「未开始」容易被看成文档没处理好
+                      right={d.status === "ready" && state ? state === "new" ? null : <StatePill state={state} /> : <StatusDot status={d.status} />}
+                      disabled={!doc?.sections.length}
+                      onPress={() => doc && router.push({ pathname: "/practice", params: { kb: current.kb.id, level: "document", doc: doc.id, title: doc.title } })}
+                    />
+                  </SwipeRow>
+                );
+              })}
             <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
             {note && <T variant="small" color={ui.danger}>{note}</T>}
           </View>
         </>
       )}
 
+      {actions.sheet}
     </Screen>
   );
 }
