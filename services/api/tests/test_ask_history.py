@@ -6,8 +6,8 @@ from collections.abc import AsyncIterator, Sequence
 from app.llm import DEFAULT_OPTIONS, ChatMessage, GenerationOptions, StreamEvent, TextDelta
 from app.services import ask as ask_service
 from bson import ObjectId
+from tests.ask_helpers import ask, make_ready_kb
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, code
-from tests.test_ask import ask, make_ready_kb
 
 
 async def history(client, kb_id: str, user: str = ALICE, **params):

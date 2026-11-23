@@ -71,7 +71,7 @@
 | 项 | 状态 | 现在是什么 |
 |---|---|---|
 | 整体架构和计划 | ✅ | `docs/architecture.md`：两条链路、五层、逐日计划表（Day 1–16）；`PLAN.md` 是最初的版本（已标明废弃，以 architecture 为准） |
-| 产品设计的决定和理由 | ✅ | `docs/product/design-log.md`：每个决定试过什么、为什么放弃；`docs/ideas/learning-loop.md`：学习链路现在的样子 |
+| 产品设计的决定和理由 | ✅ | `docs/product/design-log.md`：每个决定试过什么、为什么放弃；`docs/ideas/done/learning-loop.md`：学习链路现在的样子 |
 | 每天做了什么 | ✅ | `docs/log/day01–09.md`，开头格式由 `.cursor/rules/learning-docs.mdc` 规定 |
 | 先出方案再动手（UI） | 🟡 | 主观的视觉改动先截 2–3 个方案让人选——但这条只存在于 AI 的个人记忆里，不在仓库里 |
 

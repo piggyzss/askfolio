@@ -1,5 +1,5 @@
 /**
- * 桌面端的主进程: 一个窗口, 里面加载 Askfolio 的网页 (设计见 docs/ideas/multi-platform.md).
+ * 桌面端的主进程: 一个窗口, 里面加载 Askfolio 的网页 (设计见 docs/ideas/done/multi-platform.md).
  *
  * 窗口里就是网页本身; 网页从 User-Agent 里的 "AskfolioDesktop/版本 (平台)" 认出自己在桌面 App 里,
  * 换成桌面布局 (左侧知识库列表 + 工作区, 见 apps/web/src/components/layout/desktop-chrome.tsx).
@@ -89,17 +89,17 @@ function focus(win: BrowserWindow): void {
   if (process.platform === "darwin") app.focus({ steal: true });
 }
 
-// 网页点了 GitHub / Google: 系统浏览器里登录, 拿到凭证后在发起登录的那个窗口里打开 exchange
+// 网页点了 GitHub / Google: 系统浏览器里登录, 拿到登录码后在发起登录的那个窗口里打开 exchange (带上 verifier)
 ipcMain.handle("askfolio:sign-in", async (event, provider: unknown, redirectTo: unknown) => {
   // 只接受我们自己的网页发来的请求, 参数也要合规矩 (网页那边的代码可能被改)
   if (!isAppUrl(event.senderFrame?.url ?? "")) return;
   if ((provider !== "github" && provider !== "google") || typeof redirectTo !== "string") return;
-  const code = await signInInBrowser(provider as Provider);
+  const result = await signInInBrowser(provider as Provider);
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!code || !win) return;
+  if (!result || !win) return;
   const exchange = new URL("/desktop/exchange", APP_URL);
   // next 只能是站内地址: 网页服务端还会再检查一次 (safeRedirect)
-  exchange.search = new URLSearchParams({ code, next: redirectTo.startsWith("/") ? redirectTo : "/" }).toString();
+  exchange.search = new URLSearchParams({ ...result, next: redirectTo.startsWith("/") ? redirectTo : "/" }).toString();
   await win.loadURL(exchange.toString());
   focus(win);
 });

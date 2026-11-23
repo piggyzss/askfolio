@@ -5,13 +5,16 @@
  * 列出这一轮弄清楚了什么 (绿色对勾), 哪里值得再看看 (黄色, 带原文), 主题的软状态怎么变了, 再给几个下一步.
  */
 
+import Link from "next/link";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { SourceChip } from "@/components/ui/source-chip";
+import { SourceChip } from "@/components/markdown/source-chip";
 import type { LearnRound } from "@/lib/api/client";
-import { ResultMark, type Scope, StatePill } from "./parts";
+import { routes } from "@/lib/routes";
+import { ResultMark, StatePill } from "./parts";
+import type { Scope } from "../utils/scope";
 
 export function Summary({
   scope,
@@ -45,6 +48,7 @@ export function Summary({
         <div>
           <p className="font-mono text-xs text-brand">{t.summary.roundDone(scope.name)}</p>
           <h2 className="mt-1 text-2xl tracking-[-0.02em] text-ink">{t.summary.title}</h2>
+          {round.mode === "adaptive" && <GoalsResult round={round} />}
           {before && after && after !== before && (
             <p className="mt-2 flex items-center justify-center gap-2 text-sm text-graphite sm:justify-start">
               <StatePill state={before} />→<StatePill state={after} />
@@ -81,9 +85,16 @@ export function Summary({
 
       {/* 下一步: 接着学 (主按钮) / 下一节或混合 / 去问一问 (带着没弄清的那一点); 最右边 Done 回到进来的地方 */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onAgain}>
-          {t.summary.keepGoing}
-        </Button>
+        {/* 从报告开的一轮: 练完已经生成了新报告, 下一步是去看它 (再开一轮要从新报告开) */}
+        {round.mode === "adaptive" ? (
+          <Link href={routes.knowledgeBaseReport(round.kb_id)} className={buttonClasses("primary", "sm")}>
+            {t.summary.seeReport}
+          </Link>
+        ) : (
+          <Button size="sm" onClick={onAgain}>
+            {t.summary.keepGoing}
+          </Button>
+        )}
         {next && (
           <Button variant="secondary" size="sm" onClick={next.start}>
             {next.label}
@@ -99,5 +110,18 @@ export function Summary({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** 自适应的一轮: 目标练熟了几个, 哪些下次再看 (新报告的入口是下面的主按钮) */
+function GoalsResult({ round }: { round: LearnRound }) {
+  const t = useT().learn.summary;
+  const known = round.goals.filter((g) => g.status === "known").length;
+  const later = round.goals.filter((g) => g.status !== "known").map((g) => g.title);
+  return (
+    <p className="mt-2 text-sm text-graphite">
+      <span className="text-ink">{t.goals(known, round.goals.length)}</span>
+      {later.length > 0 && t.goalsLater(later.join(" · "))}
+    </p>
   );
 }

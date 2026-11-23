@@ -55,6 +55,9 @@ def parse_object_id(value: str) -> ObjectId | None:
 
     调用方把 None 当成 "不存在" 处理 (404), 而不是 500 或 422 -
     对客户端来说, 一个格式不对的 id 和一个不存在的 id 没有区别.
+
+    约定: 从请求里来的 id (URL, 请求体) 都走这里; 我们自己存的 id (任务里的 doc_id, 刚建好的文档)
+    一定合法, repository 里直接 ObjectId(...).
     """
     try:
         return ObjectId(value)

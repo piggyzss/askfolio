@@ -22,9 +22,9 @@ export const routes = {
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
   /**
    * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),
-   * quiz = 就这一问开一轮 Learn (Ask 的 "Quiz me on this")
+   * quiz = 就这一问开一轮 Learn (Ask 的 "Quiz me on this"), report = 按这份学习报告开一轮自适应的
    */
-  knowledgeBaseTab: (kbId: string, tab: KbTab, extra?: { ask?: string; quiz?: string }) => {
+  knowledgeBaseTab: (kbId: string, tab: KbTab, extra?: { ask?: string; quiz?: string; report?: string }) => {
     const params = new URLSearchParams({ tab, ...extra });
     return `/kb/${kbId}?${params}`;
   },
@@ -41,16 +41,17 @@ export const routes = {
   /** 单独一页看文档 (抽屉里 Preview 时的「Open in new tab」): 只有文档的预览, 周围深色 */
   documentView: (docId: string) => `/documents/${docId}`,
   /**
-   * 桌面端登录的交接 (Route Handler, 见 app/desktop/ 和 docs/ideas/multi-platform.md):
+   * 桌面端登录的交接 (Route Handler, 见 app/desktop/ 和 docs/ideas/done/multi-platform.md):
    * signIn   在系统浏览器里打开: 发起 GitHub / Google 登录, 登录完到 handoff
    * handoff  系统浏览器里已登录: 签一次性凭证, 跳回桌面 App 在本机开的端口
    * exchange 在桌面窗口里打开: 用凭证登录, 然后到 next
    */
   desktop: {
-    signIn: (provider: "github" | "google", port: string, state: string) =>
-      `/desktop/sign-in?${new URLSearchParams({ provider, port, state })}`,
-    handoff: (port: string, state: string) => `/desktop/handoff?${new URLSearchParams({ port, state })}`,
-    exchange: (code: string, next: string) => `/desktop/exchange?${new URLSearchParams({ code, next })}`,
+    signIn: (provider: "github" | "google", port: string, state: string, challenge: string) =>
+      `/desktop/sign-in?${new URLSearchParams({ provider, port, state, code_challenge: challenge })}`,
+    handoff: (port: string, state: string, challenge: string) =>
+      `/desktop/handoff?${new URLSearchParams({ port, state, code_challenge: challenge })}`,
+    exchange: (code: string, verifier: string, next: string) => `/desktop/exchange?${new URLSearchParams({ code, verifier, next })}`,
   },
   /**
    * 手机 App 的 GitHub / Google 登录 (Route Handler, 见 app/mobile/): App 用系统浏览器打开 signIn,

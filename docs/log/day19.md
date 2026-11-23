@@ -87,7 +87,7 @@ cd services/api && uv run python -m eval.learn.run --only grading --repeat 2
 2. **漏了要点时要等两次。** 先批改、再写追问，中位数加起来约 4.7 秒，慢的时候超过 13 秒。这是「有点慢」的主要来源。
 3. **批改很便宜。** 一次约 0.0003 美元，带追问约 0.0005 美元，一千次不到 0.5 美元。给练习定价时，批改的模型成本几乎可以不算；要算的是出题（一轮 10 题，输出长得多）。
 
-据此把优化顺序改成：先试关掉或调低批改时的思考（改动最小）；再把批改和追问合成一次调用（漏了要点时省一次来回）。都还没做，记在 [`docs/ideas/learning-report.md`](../ideas/learning-report.md) 的「待优化」。
+据此把优化顺序改成：先试关掉或调低批改时的思考（改动最小）；再把批改和追问合成一次调用（漏了要点时省一次来回）。都还没做，记在 [`docs/ideas/product/learning-report.md`](../ideas/product/learning-report.md) 的「待优化」。
 
 ---
 

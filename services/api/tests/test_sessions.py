@@ -285,6 +285,21 @@ async def test_expired_code_is_rejected(client, db) -> None:
     assert error_code(r) == ErrorCode.SIGN_IN_CODE_INVALID
 
 
+async def test_desktop_redeems_a_code_for_the_user(client, db) -> None:
+    """桌面 App: 网页服务端拿登录码 + verifier 兑换出用户 (不发令牌), 码同样只能用一次."""
+    code = await make_code(client)
+    r = await client.post("/auth/app-codes/redeem", json={"code": code, "code_verifier": VERIFIER})
+    assert r.status_code == 200
+    assert r.json()["data"]["id"] == "github:1"
+    assert await db.refresh_tokens.count_documents({}) == 0  # 没有发 App 的令牌
+    r = await client.post("/auth/app-codes/redeem", json={"code": code, "code_verifier": VERIFIER})
+    assert error_code(r) == ErrorCode.SIGN_IN_CODE_INVALID
+
+    code = await make_code(client)
+    r = await client.post("/auth/app-codes/redeem", json={"code": code, "code_verifier": "w" * 43})
+    assert error_code(r) == ErrorCode.SIGN_IN_CODE_INVALID
+
+
 async def test_app_codes_are_only_for_next(client, monkeypatch) -> None:
     """要登录码的接口相信 X-User-Id: 线上只有带服务间密钥的 Next.js 能调."""
     monkeypatch.setattr(get_settings(), "internal_api_key", "s3cret")

@@ -54,12 +54,15 @@ def passage_for(doc: str, section: str) -> Passage:
 
 
 def passage_of(doc: str, text: str, span: SectionSpan) -> Passage:
+    raw = text[span.char_start : span.char_end]
     return {
         "section_id": f"{doc}:{span.seq}",
         "section_title": span.title,
         "document_title": doc,
         "section_state": "new",
-        "text": text[span.char_start : span.char_end].strip(),
+        "text": raw.strip(),
+        "doc_id": doc,
+        "char_start": span.char_start + len(raw) - len(raw.lstrip()),
     }
 
 

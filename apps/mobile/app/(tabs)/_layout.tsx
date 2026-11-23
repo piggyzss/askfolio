@@ -1,13 +1,13 @@
 /**
- * 登录后的四个标签: 学习, 提问, 知识库, 我的. 标签栏 (2026-11-19 定稿): 实色纸底 + 一条细线, 只有图标 (自己画的一套,
- * 见 ui/tab-icons.tsx); 当前这一个墨色 + 一处品牌紫, 其余浅灰. 文字只给读屏 (accessibilityLabel).
+ * 登录后的四个标签: 学习, 提问, 知识库, 我的. 标签栏: 白底 + 一条细线, 图标 (自己画的一套,
+ * 见 ui/tab-icons.tsx) 下面一行小字; 当前这一个墨色 + 一处品牌紫, 其余浅灰.
  */
 
 import { Tabs } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/i18n";
-import { ui } from "@/theme";
+import { font, ui } from "@/theme";
 import { TabIcon, type TabName } from "@/ui/tab-icons";
 
 export default function TabsLayout() {
@@ -22,10 +22,10 @@ export default function TabsLayout() {
           style={{
             flexDirection: "row",
             justifyContent: "space-around",
-            paddingHorizontal: 28,
-            paddingTop: 10,
-            paddingBottom: Math.max(insets.bottom, 12),
-            backgroundColor: ui.paper,
+            paddingHorizontal: 20,
+            paddingTop: 8,
+            paddingBottom: Math.max(insets.bottom, 10),
+            backgroundColor: ui.card,
             borderTopWidth: 1,
             borderTopColor: ui.line,
           }}
@@ -40,9 +40,10 @@ export default function TabsLayout() {
                 accessibilityLabel={labels[name]}
                 accessibilityState={{ selected: focused }}
                 onPress={() => !focused && navigateToTab(route.key)}
-                style={{ width: 52, height: 44, alignItems: "center", justifyContent: "center" }}
+                style={{ width: 64, height: 50, alignItems: "center", justifyContent: "center", gap: 1 }}
               >
-                <TabIcon name={name} active={focused} />
+                <TabIcon name={name} active={focused} size={28} fill={ui.card} />
+                <Text style={{ fontSize: 11, fontFamily: focused ? font.medium : font.regular, color: focused ? ui.ink : ui.soft }}>{labels[name]}</Text>
               </Pressable>
             );
           })}

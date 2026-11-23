@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { MicButton } from "@/components/ui/mic-button";
+import { MicButton } from "./mic-button";
 import type { LearnFollowUp, LearnQuestion, LearnRound } from "@/lib/api/client";
 import { CitedText, ResultMark } from "./parts";
 import type { Send } from "./round";

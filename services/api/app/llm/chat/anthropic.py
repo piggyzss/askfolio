@@ -1,9 +1,9 @@
 """LLMGateway 的 Anthropic 协议实现 (Claude). 全项目只有这个文件 import anthropic.
 
 它负责三件事:
-  1. 把我们自己的 ChatMessage 翻译成 SDK 的请求格式
-  2. 把 SDK 的流翻译成 TextDelta / Completion
-  3. 把 SDK 的异常翻译成 LLMError 的三个子类
+  1. 消息格式：把我们自己的 ChatMessage 翻译成 SDK 的请求格式
+  2. 流：把 SDK 的流翻译成 TextDelta / Completion
+  3. 异常：把 SDK 的异常翻译成 LLMError 的三个子类
 
 超时和重试交给 SDK 的客户端配置, 不自己写循环:
   - timeout: 流式请求里 read 超时是 "两个数据块之间最多等多久".
@@ -91,6 +91,9 @@ class AnthropicGateway:
                 messages=[_to_param(m) for m in messages],
                 **tuning,
             ) as stream:
+                # message_start  { message: { usage: { input_tokens: 812, ... } } }
+                # content_block_delta …（文字）
+                # message_delta    { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 27 } }
                 async for text in stream.text_stream:
                     yield TextDelta(text)
                 final = await stream.get_final_message()
@@ -99,6 +102,7 @@ class AnthropicGateway:
         except anthropic.APIStatusError as e:
             raise llm_status_error(e.status_code) from e
 
+        # 代码里没有手动去读这两个事件，是 SDK 替你拼好的。流结束后调一次 get_final_message()，拿到的就是拼好的完整消息
         yield Completion(
             model=final.model,
             stop_reason=final.stop_reason,

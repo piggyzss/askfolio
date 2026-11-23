@@ -29,9 +29,8 @@ import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
-import { resolveOAuthUser, verifyPhoneCode } from "./backend";
+import { redeemAppSignInCode, resolveOAuthUser, verifyPhoneCode } from "./backend";
 import { avatarSrc } from "./avatar";
-import { readHandoffCode } from "./desktop";
 
 declare module "next-auth" {
   interface Session {
@@ -51,13 +50,18 @@ export class PhoneSignInError extends CredentialsSignin {
   }
 }
 
-// 桌面端的交接: 凭证是网页服务端自己签的 (desktop.ts), 里面就是已经认好的用户, 不用再问后端
+// 桌面端的交接: 拿桌面 App 交回的一次性登录码 + verifier 去后端兑换出用户 (流程见 desktop.ts). 码不对 / 用过了: 登录失败
 const desktop = Credentials({
   id: "desktop",
-  credentials: { code: {} },
+  credentials: { code: {}, verifier: {} },
   async authorize(input) {
-    const user = await readHandoffCode(String(input.code ?? ""));
-    return user && { id: user.id, name: user.name, image: user.image, phoneLast4: user.phoneLast4 };
+    try {
+      const user = await redeemAppSignInCode(String(input.code ?? ""), String(input.verifier ?? ""));
+      return { id: user.id, name: user.name, image: avatarSrc(user.avatar), phoneLast4: user.phone_last4 };
+    } catch (e) {
+      if (e instanceof ApiError) return null;
+      throw e;
+    }
   },
 });
 

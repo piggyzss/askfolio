@@ -8,7 +8,7 @@
 
 from typing import Any
 
-from app.db import Database, MongoDoc
+from app.db import Database, MongoDoc, parse_object_id
 
 COLLECTION = "learn_reports"
 
@@ -22,6 +22,16 @@ async def latest(db: Database, owner_id: str, kb_id: str) -> dict[str, Any] | No
     return await db[COLLECTION].find_one(
         {"owner_id": owner_id, "kb_id": kb_id}, sort=[("created_at", -1)]
     )
+
+
+async def get_owned(
+    db: Database, owner_id: str, kb_id: str, report_id: str
+) -> dict[str, Any] | None:
+    """一份报告: 必须是这个人在这个知识库里的 (别人的, 不存在的, id 格式不对: 都是 None)."""
+    oid = parse_object_id(report_id)
+    if oid is None:
+        return None
+    return await db[COLLECTION].find_one({"_id": oid, "owner_id": owner_id, "kb_id": kb_id})
 
 
 async def delete_for_kb(db: Database, kb_id: str) -> None:

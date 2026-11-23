@@ -271,8 +271,8 @@ WebSocket 适合双向、长期保持连接的场景，比如协同编辑、聊�
 ## 第四部分 · 上线
 
 1. **Anthropic Console** 创建 API key（建议单独建一个 workspace，并设好月度花费上限）
-2. **本地**：在 `services/api/.env` 里加 `ASKFOLIO_ANTHROPIC_API_KEY=sk-ant-...`（`.env` 不进 git）
-3. **Railway** → api 服务 → Variables：加 `ASKFOLIO_ANTHROPIC_API_KEY`。等它自动重新部署
+2. **本地**：在 `services/api/.env` 里加 `ASKFOLIO_LLM_API_KEY=sk-ant-...`（`.env` 不进 git）
+3. **Railway** → api 服务 → Variables：加 `ASKFOLIO_LLM_API_KEY`。等它自动重新部署
 4. **Vercel**：不用加新变量。key 只在 FastAPI 里，Next.js 只负责转发
 5. 冒烟测试：打开任意知识库 → 提问 → 回答逐字出现；回答过程中点 Stop，回答立刻停下
 6. Railway 日志里能看到每次问答的用量：`ask completed kb=... model=... stop=end_turn in=.. out=..`
@@ -283,7 +283,7 @@ WebSocket 适合双向、长期保持连接的场景，比如协同编辑、聊�
 
 | 现象 | 最可能的原因 |
 |---|---|
-| 提示 Q&A isn't set up（`5030301`） | Railway 没设 `ASKFOLIO_ANTHROPIC_API_KEY` |
+| 提示 Q&A isn't set up（`5030301`） | Railway 没设 `ASKFOLIO_LLM_API_KEY` |
 | 提示 The model is busy（`5030302`） | Anthropic 那边限流 / 过载。看 Railway 日志 |
 | `5020301`，message 是 `LLM rejected the request (HTTP 401)` | key 填错了，或者已经被吊销 |
 | 回答不是逐字出现，而是最后一下子全部出来 | 链路上某一跳在缓冲，按 3.4 节的表从外往里查 |

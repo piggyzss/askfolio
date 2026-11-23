@@ -383,7 +383,7 @@ DOCX 从「用 Markdown 查看器」换成「Word 查看器」，就是写了 `d
 
 ## 后续
 
-- Day 9–10：LangGraph 学习链路最小版（见 [`docs/ideas/learning-loop.md`](../ideas/learning-loop.md)）。
+- Day 9–10：LangGraph 学习链路最小版（见 [`docs/ideas/done/learning-loop.md`](../ideas/done/learning-loop.md)）。
 
 ---
 

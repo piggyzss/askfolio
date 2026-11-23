@@ -19,6 +19,8 @@ export const learn: Dictionary["learn"] = {
     mixed: "混合练习",
     mixedDetail: "题目来自你的所有文档",
     fromQuestion: "来自你的提问",
+    fromReport: "按报告练习",
+    fromReportDetail: "每一题都按你上一题的作答来定",
     wholeDocument: "整份文档",
   },
   ask: {
@@ -28,6 +30,11 @@ export const learn: Dictionary["learn"] = {
     title: "正在出题",
     text: (scope) => `正在读「${scope}」，根据它出 10 道题，需要几秒钟。`,
     steps: { read: "读这一节", write: "出 10 道题", check: "对照原文检查" },
+    report: {
+      title: "正在准备这一轮",
+      text: "读你的学习报告，定几个目标，再出第一题。",
+      steps: { read: "读报告", goals: "定目标", write: "出第一题" },
+    },
   },
   empty: {
     waitingTitle: "马上就能开始学了",
@@ -39,6 +46,7 @@ export const learn: Dictionary["learn"] = {
   home: {
     unfinished: (when) => `没做完 · ${when}`,
     unfinishedDetail: (doc, n, total) => `${doc} · 第 ${n} 题，共 ${total} 题`,
+    unfinishedReportDetail: (n) => `边练边定下一题 · 第 ${n} 题`,
     continue: "继续",
     nextUp: "下一节",
     nextUpDetail: (doc) => `${doc} · 下一个还不太熟的章节`,
@@ -163,12 +171,25 @@ export const learn: Dictionary["learn"] = {
   },
   summary: {
     roundDone: (name) => `完成一轮 · ${name}`,
+    goals: (known: number, total: number) => `目标 ${total} 个，练熟了 ${known} 个。`,
+    goalsLater: (titles: string) => `下次再看：${titles}。`,
+    seeReport: "看更新后的报告",
     title: "这一轮的收获",
     worthAnotherLook: "值得再看看：",
     keepGoing: "再来一轮",
     next: (section) => `下一节：${section}`,
     askMissed: "去问问没弄清的地方",
     done: "完成",
+  },
+  /** 从学习报告开的一轮: 每一步由模型决定 (docs/ideas/done/adaptive-tutor.md) */
+  adaptive: {
+    goals: "这一轮的目标",
+    notStarted: "还没开始",
+    status: { practicing: "在练", known: "练熟了", later: "下次再看" },
+    lesson: (goal: string) => `先讲一讲 · ${goal}`,
+    gotIt: "懂了，继续",
+    preparing: "正在想下一题…",
+    next: "下一步",
   },
   report: {
     open: "学习报告",
@@ -189,6 +210,7 @@ export const learn: Dictionary["learn"] = {
     strong: "金星",
     next: "下一步",
     practice: "去练",
+    practiceRound: "按这份报告练一轮",
     asked: "你问过",
     nothingYet: "这里还没练过。从下面第一节开始吧。",
     back: "返回",

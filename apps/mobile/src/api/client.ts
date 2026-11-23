@@ -12,26 +12,25 @@ import {
   type LearnAnswer,
   type LearnRoundCreate,
   type LlmSettings,
+  type components,
   type paths,
   type ProfileSettings,
   toErrorBody,
+  unwrap,
 } from "@askfolio/core/api";
 
-type LlmProvider = LlmSettings["providers"][number]["id"];
 import createClient from "openapi-fetch";
 import { API_URL } from "@/config";
 import { loadRefreshToken, saveRefreshToken } from "@/auth/storage";
 import { createTokenKeeper } from "./tokens";
 
+type LlmProvider = LlmSettings["providers"][number]["id"];
+
 /** 不带令牌: 登录 / 续期 / 退出这几个 /session/* 接口 */
 const open = createClient<paths>({ baseUrl: API_URL });
 
-export function unwrap<T>(result: { data?: { data: T }; error?: unknown; response: Response }): T {
-  if (result.error !== undefined || result.data === undefined) {
-    throw new ApiError(result.response.status, toErrorBody(result.error, result.response.status));
-  }
-  return result.data.data;
-}
+// 拆外壳 + 把错误变成 ApiError: 和网页同一个 unwrap (@askfolio/core/api 的 envelope.ts)
+export { unwrap };
 
 export const tokens = createTokenKeeper(
   { load: loadRefreshToken, save: saveRefreshToken },
@@ -45,22 +44,64 @@ function withToken(request: Request): Request {
 }
 
 /**
- * 带令牌发请求. 内存里还没有访问令牌 (App 刚打开) 先续一次;
- * 收到 4010502 (访问令牌过期) 续一次再重发, 只重发一次. 续不了 = 登录失效, tokens 会通知界面回登录页.
+ * 带令牌发一次请求, 三种发法 (普通接口的 fetch, 上传的 XMLHttpRequest, 提问的 expo/fetch) 共用这一套:
+ * 内存里还没有访问令牌 (App 刚打开) 先续一次; 结果是「访问令牌过期」(4010502) 就续一次再发, 只重发一次.
+ * 续不了 = 登录失效, tokens 会通知界面回登录页. send 每次调用都要现取令牌; expired 说怎么从结果里看出令牌过期.
  */
+async function withRenewal<R>(send: () => Promise<R>, expired: (result: R) => Promise<boolean> | boolean): Promise<R> {
+  if (!tokens.accessToken()) await tokens.renew().catch(() => null);
+  const first = await send();
+  if (!(await expired(first))) return first;
+  return (await tokens.renew().catch(() => null)) ? send() : first;
+}
+
+/** fetch 的响应: 401 且错误码是访问令牌过期 */
+async function responseExpired(response: Response): Promise<boolean> {
+  if (response.status !== 401) return false;
+  const body = (await response.clone().json().catch(() => null)) as { code?: number } | null;
+  return body?.code === ErrorCode.ACCESS_TOKEN_INVALID;
+}
+
 async function authedFetch(request: Request): Promise<Response> {
   const retry = request.clone(); // 请求体只能读一次, 重发要用副本
-  if (!tokens.accessToken()) await tokens.renew().catch(() => null);
-  const response = await fetch(withToken(request));
-  if (response.status !== 401) return response;
-  const body = (await response.clone().json().catch(() => null)) as { code?: number } | null;
-  if (body?.code !== ErrorCode.ACCESS_TOKEN_INVALID) return response;
-  const renewed = await tokens.renew().catch(() => null);
-  return renewed ? fetch(withToken(retry)) : response;
+  let sent = 0;
+  return withRenewal(() => fetch(withToken(sent++ === 0 ? request : retry)), responseExpired);
 }
 
 /** 带令牌: 其余所有接口 */
 export const api = createClient<paths>({ baseUrl: API_URL, fetch: authedFetch });
+
+/**
+ * 上传文件 (文档, 头像) 用 XMLHttpRequest, 不用 fetch:
+ * Expo (SDK 58) 把全局的 fetch 换成了自己的 expo/fetch, 它不认 React Native 的「表单里放 {uri, name, type}」写法
+ * (直接在手机本地抛 Unsupported FormDataPart implementation, 请求根本没发出去). React Native 自带的 XMLHttpRequest 没被换掉,
+ * 它原生支持这种写法 (系统自己按路径读文件). 令牌的处理和别的请求一样 (withRenewal).
+ * makeForm 每次发都重新建一份表单 (重发时不能复用已经发过的那份).
+ */
+async function uploadForm<T>(method: "POST" | "PUT", path: string, makeForm: () => FormData): Promise<T> {
+  const send = () =>
+    new Promise<{ status: number; body: unknown }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, API_URL + path);
+      const access = tokens.accessToken();
+      if (access) xhr.setRequestHeader("Authorization", `Bearer ${access}`);
+      xhr.onload = () => {
+        let body: unknown = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          body = null;
+        }
+        resolve({ status: xhr.status, body });
+      };
+      xhr.onerror = () => reject(new TypeError("Network request failed"));
+      xhr.send(makeForm());
+    });
+  const result = await withRenewal(send, (r) => r.status === 401 && (r.body as { code?: number } | null)?.code === ErrorCode.ACCESS_TOKEN_INVALID);
+  const body = result.body as { data?: T } | null;
+  if (result.status >= 200 && result.status < 300 && body && "data" in body) return body.data as T;
+  throw new ApiError(result.status, toErrorBody(body, result.status));
+}
 
 // - 登录 (结果交给 tokens.accept, 由它存刷新令牌, 通知界面) -
 
@@ -91,10 +132,6 @@ export async function signOut() {
 
 // - 业务接口 -
 
-export async function getMe() {
-  return unwrap(await api.GET("/me"));
-}
-
 export async function listKnowledgeBases() {
   return unwrap(await api.GET("/knowledge-bases"));
 }
@@ -112,29 +149,19 @@ export async function getDocumentContent(docId: string) {
   return unwrap(await api.GET("/documents/{doc_id}/content", { params: { path: { doc_id: docId } } }));
 }
 
-export async function getDocument(docId: string) {
-  return unwrap(await api.GET("/documents/{doc_id}", { params: { path: { doc_id: docId } } }));
-}
-
 /**
  * 上传一个文件到知识库. uri: 系统文件选择器给的本机文件 (已经拷进 App 的缓存);
  * React Native 的 FormData 收 {uri, name, type}, 由系统去读文件 (和上传头像一样).
  * 格式和大小由后端检查 (不支持 / 太大 / 重复都是带错误码的 4xx).
  */
 export async function uploadDocument(kbId: string, file: { uri: string; name: string; mimeType?: string; file?: File }) {
-  return unwrap(
-    await api.POST("/knowledge-bases/{kb_id}/documents", {
-      params: { path: { kb_id: kbId } },
-      body: { file: file.uri },
-      bodySerializer: () => {
-        const form = new FormData();
-        // 网页预览里选择器直接给浏览器的 File; 手机上只有本机路径, 用 {uri, name, type} 让系统去读
-        if (file.file) form.append("file", file.file, file.name);
-        else form.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
-        return form;
-      },
-    }),
-  );
+  return uploadForm<components["schemas"]["Resp_Document_"]["data"]>("POST", `/knowledge-bases/${encodeURIComponent(kbId)}/documents`, () => {
+    const form = new FormData();
+    // 网页预览里选择器直接给浏览器的 File; 手机上只有本机路径, 用 {uri, name, type} 让系统去读
+    if (file.file) form.append("file", file.file, file.name);
+    else form.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
+    return form;
+  });
 }
 
 /** 提问框下面的建议问题 (从文档里出的, 后端检索验证过); 取不到就用通用的几句 */
@@ -184,12 +211,7 @@ export async function askStream(kbId: string, question: string, signal: AbortSig
       body: JSON.stringify({ question }),
       signal,
     }) as unknown as Promise<Response>;
-  if (!tokens.accessToken()) await tokens.renew().catch(() => null);
-  const response = await send();
-  if (response.status !== 401) return response;
-  const body = (await response.clone().json().catch(() => null)) as { code?: number } | null;
-  if (body?.code !== ErrorCode.ACCESS_TOKEN_INVALID) return response;
-  return (await tokens.renew().catch(() => null)) ? send() : response;
+  return withRenewal(send, responseExpired);
 }
 
 // - 学习: 一轮练习 (一张 LangGraph 图, 状态在后端: 中途离开, 下次接着做. 见 docs/learn-loop.md) -
@@ -251,16 +273,11 @@ export async function setNickname(nickname: string | null) {
 /** uri: 本机图片 (已经裁好缩好的 JPEG). React Native 的 FormData 收 {uri, name, type}, 由系统去读文件 */
 export async function uploadAvatar(uri: string) {
   return updated(
-    unwrap(
-      await api.PUT("/me/profile/avatar", {
-        body: { file: uri },
-        bodySerializer: () => {
-          const form = new FormData();
-          form.append("file", { uri, name: "avatar.jpg", type: "image/jpeg" } as unknown as Blob);
-          return form;
-        },
-      }),
-    ),
+    await uploadForm<components["schemas"]["Resp_ProfileSettings_"]["data"]>("PUT", "/me/profile/avatar", () => {
+      const form = new FormData();
+      form.append("file", { uri, name: "avatar.jpg", type: "image/jpeg" } as unknown as Blob);
+      return form;
+    }),
   );
 }
 

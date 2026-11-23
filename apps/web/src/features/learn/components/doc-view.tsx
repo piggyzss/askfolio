@@ -21,8 +21,9 @@ import { Button, buttonClasses, mutedLinkClasses } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/input";
 import { isKnown, type LearnDocument, nextSection, type Unfinished, unfinishedAt, progressText } from "@askfolio/core/learn";
-import { documentScope } from "./home";
-import { againLabel, continueLabel, Highlight, type Scope, ScopeTile, sectionNumber, StartLabel, StatePill, StateProgress } from "./parts";
+import { documentScope, type Scope } from "../utils/scope";
+import { Highlight, ScopeTile, StartLabel, StatePill, StateProgress } from "./parts";
+import { againLabel, continueLabel, sectionNumber } from "../utils/text";
 
 export function DocView({
   doc,

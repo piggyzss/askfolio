@@ -13,22 +13,21 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from app.config import get_settings
 from app.errors import ErrorCode, LearnGenerationError
 from app.learn import checkpoint
 from app.main import app
 from app.routers.learn import get_learning
 from app.services.learn import Learning
-from langgraph.checkpoint.mongodb import MongoDBSaver
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, upload
-from tests.test_learn_graph import FakeGrader, FakeSource, FakeTutor, FakeWriter, passage
-
-PLATFORM: Any = object()  # "平台配了模型" 的占位: 假的出题批改不调它
-
-
-def open_saver() -> MongoDBSaver:
-    s = get_settings()
-    return checkpoint._open(s.mongo_url, s.db_name)
+from tests.learn_fakes import (
+    PLATFORM,
+    FakeGrader,
+    FakeSource,
+    FakeTutor,
+    FakeWriter,
+    open_saver,
+    passage,
+)
 
 
 @pytest.fixture
@@ -464,20 +463,6 @@ async def test_overview_and_section_detail_follow_the_answers(client, db, real_w
     assert detail["title"] == "Topic 0"
     assert [(p["right"], p["kind"]) for p in detail["past"]] == [(True, "choice")]
     assert detail["past"][0]["sources"][0]["char_start"] == src["char_start"]  # 答过的题也能点出处
-
-    # 早先存下的作答记录没有位置 (加位置之前写的): 读的时候按出处的文字在原文里找, 补上
-    await db.learn_answers.update_many(
-        {}, {"$unset": {"sources.$[].doc_id": "", "sources.$[].char_start": "", "sources.$[].char_end": ""}}
-    )
-    r = await client.get(
-        f"/knowledge-bases/{kb_id}/learn/sections/{section}", headers=as_user(DEMO)
-    )
-    [old] = r.json()["data"]["past"][0]["sources"]
-    assert (old["doc_id"], old["char_start"], old["char_end"]) == (
-        src["doc_id"],
-        src["char_start"],
-        src["char_end"],
-    )
 
     missing = await client.get(
         f"/knowledge-bases/{kb_id}/learn/sections/{section}9", headers=as_user(DEMO)

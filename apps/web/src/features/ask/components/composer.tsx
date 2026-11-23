@@ -12,7 +12,7 @@ import { ArrowUpIcon } from "@/components/ui/icons";
 import { InfoTip } from "@/components/ui/info-tip";
 import { composerFrameClasses } from "@/components/ui/input";
 import { useLocale, useT } from "@/components/layout/locale-provider";
-import { type Quota, quotaText } from "../utils/quota";
+import { type Quota, quotaText } from "@askfolio/core/quota";
 
 export function Composer({
   value,

@@ -74,6 +74,7 @@ Step = Literal[
     "questions",  # 出一轮题
     "grade",  # 批改「用自己的话讲」
     "follow_up",  # 漏了要点时写追问
+    "decide",  # 自适应的一轮: 决定下一步 (同时写好下一道题 / 讲解)
     "dictation",  # 语音作答的校对
     "sections",  # 没有标题的文档, 由模型切节
     "suggestions",  # 文档的建议问题

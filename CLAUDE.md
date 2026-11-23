@@ -18,7 +18,7 @@
 - `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：设计变量（颜色和 `globals.css` 一致，有测试比对）
 - 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
-- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/` / `learning/`（通用知识笔记）/ `engineering/`
+- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/`（想法，按层分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
 
 ## 命令
 
@@ -53,7 +53,7 @@
 
 ## 工作方式
 
-- **计划优先**：先把 `architecture.md` 里排好的天做完。中途冒出的新想法只讨论可行性，定下来后记到 `docs/ideas/`，不直接开工
+- **计划优先**：先把 `architecture.md` 里排好的天做完。中途冒出的新想法只讨论可行性，定下来后记到 `docs/ideas/`，不直接开工。`docs/ideas/` 按层分目录（`2-rag/` … `6-branches/`，和 `docs/interview/ai-roadmap.md` 的分层一致；纯产品优化放 `product/`，基础设施放 `infra/`，完全做完的挪进 `done/`），新想法放进对应目录并登记到 `docs/ideas/README.md`
 - **主观的视觉改动先出方案**：颜色、图标、位置这类，先截 2–3 个方案的图让作者挑，选定后再改，并清理掉没选中的方案留下的代码
 - **界面文案进字典**：所有用户看得到的文字放在 `packages/core/src/locales/{en,zh}/`（网页和手机 App 共用），不在组件里写死；英文改了，中文也要跟着改（类型会检查键是否一致）
 - **组件库优先**：界面用 `apps/web/src/components/ui/` 里的组件和 `globals.css` 的 token，缺了就加到组件库，不在页面里各写一份

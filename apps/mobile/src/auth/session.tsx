@@ -4,6 +4,7 @@
  */
 
 import type { SignedInUser } from "@askfolio/core/api";
+import { displayName as coreDisplayName } from "@askfolio/core/user";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { tokens } from "@/api/client";
 
@@ -34,5 +35,5 @@ export const useSession = () => useContext(SessionContext);
 
 /** 没名字的手机号用户显示 "用户 8000" */
 export function displayName(user: SignedInUser, phoneUser: (last4: string) => string): string {
-  return user.name ?? (user.phone_last4 ? phoneUser(user.phone_last4) : "");
+  return coreDisplayName({ name: user.name, phoneLast4: user.phone_last4 }, phoneUser);
 }

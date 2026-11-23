@@ -1,7 +1,8 @@
 /**
- * 我的 (设计稿 apps/mobile/design/me.png):
- *   页面头部: 怎么登录的 → 「Me」→ 灰色「Hi, 名字.」(这页不放 Folio: 头像就在下面)
- *   头像卡: 头像 (没上传照片是默认头像, 右下角一个小相机: 点了换照片; 有照片时可以选移除) + 名字 + 手机尾号
+ * 我的:
+ *   「我的」大标题
+ *   淡紫方块: 头像 (没上传照片是默认头像, 右下角一个小相机: 点了换照片; 有照片时可以选移除) + 名字 + 手机尾号
+ *   两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去书架)
  *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
  *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
  *   最下面: 退出登录
@@ -12,22 +13,25 @@
  */
 
 import type { AnswerPreferences, LlmSettings, ProfileSettings } from "@askfolio/core/api";
-import { errorMessage, isApiError } from "@askfolio/core/api";
+import { freeLeft, quotaSummary } from "@askfolio/core/quota";
 import { Feather } from "@expo/vector-icons";
 import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
 import { getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
+import { errorText } from "@/api/error-text";
 import { displayName, useSession } from "@/auth/session";
+import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, ui, alpha } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
-import { IndexCard, PageHeader } from "@/ui/paper";
+import { listCard, Sparkle, Tile, TileFigure } from "@/ui/blocks";
+import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
+import { Screen } from "@/ui/screen";
 
 const AVATAR_PX = 256;
 
@@ -74,9 +78,9 @@ function Choices<V extends string>({ options, value, onPick }: { options: { valu
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(o.value)}
-            style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: on ? ui.ink : ui.paper, borderWidth: 1, borderColor: on ? ui.ink : ui.line }}
+            style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
           >
-            <T variant="small" color={on ? "#ffffff" : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
+            <T variant="small" color={on ? ui.onFill : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -88,11 +92,12 @@ export default function Me() {
   const t = useT();
   const m = t.mobile.me;
   const p = t.settings.profile;
-  const insets = useSafeAreaInsets();
   const session = useSession();
   const { choice, choose } = useLocaleChoice();
   const [profile, setProfile] = useState<ProfileSettings | null>(null);
   const [llm, setLlm] = useState<LlmSettings | null>(null);
+  // 几个知识库: 四个标签页共用的知识库数据
+  const libraries = useLibraryData().items?.length ?? null;
   const [nickname, setNicknameText] = useState("");
   const [open, setOpen] = useState<null | "nickname" | "answer" | "length" | "app">(null);
   const [busy, setBusy] = useState<"upload" | "other" | null>(null);
@@ -123,7 +128,7 @@ export default function Me() {
       setNicknameText(shownName(data));
       setNote({ text: p.saved });
     } catch (e) {
-      setNote({ text: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, error: true });
+      setNote({ text: errorText(e, t), error: true });
     } finally {
       setBusy(null);
     }
@@ -154,7 +159,7 @@ export default function Me() {
     try {
       setLlm(await setAnswerPreferences(answer));
     } catch (e) {
-      setNote({ text: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, error: true });
+      setNote({ text: errorText(e, t), error: true });
     }
   }
 
@@ -164,7 +169,7 @@ export default function Me() {
     Alert.alert(m.editPhoto, undefined, [
       { text: m.changePhoto, onPress: pickPhoto },
       { text: m.removePhoto, style: "destructive", onPress: () => run("other", resetAvatar) },
-      { text: t.kb.form.cancel, style: "cancel" },
+      { text: t.ui.cancel, style: "cancel" },
     ]);
   }
 
@@ -173,11 +178,11 @@ export default function Me() {
   const toggle = (key: NonNullable<typeof open>) => setOpen(open === key ? null : key);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 40 }}>
-        <PageHeader eyebrow={user?.phone_last4 ? m.signedInWith.phone : m.signedInWith.other} title={m.title} greet={m.hi(name)} />
+      <Screen tab keyboard>
+        <TabHeader title={m.title} />
 
-        <IndexCard style={{ marginTop: 28 }}>
+        {/* 头像和名字放在淡紫方块里 */}
+        <Tile color="lilac" padding={18} style={{ marginTop: 18 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
             {/* 头像可以点: 右下角一个小相机表示能换; 点了弹出 换照片 / 移除 / 取消 */}
             <Pressable
@@ -196,24 +201,36 @@ export default function Me() {
                   width: 26,
                   height: 26,
                   borderRadius: 13,
-                  backgroundColor: ui.ink,
+                  backgroundColor: ui.fill,
                   borderWidth: 2.5,
                   borderColor: ui.card,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                {busy === "upload" ? <ActivityIndicator size="small" color="#fff" style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color="#fff" />}
+                {busy === "upload" ? <ActivityIndicator size="small" color={ui.onFill} style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color={ui.onFill} />}
               </View>
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="body" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
-              {user?.phone_last4 ? <T variant="small" style={{ marginTop: 2 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : null}
+              {user?.phone_last4 ? <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 2, fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 2 }}>{m.signedIn}</T>}
             </View>
           </View>
-        </IndexCard>
+          <View style={{ position: "absolute", top: 16, right: 18 }} pointerEvents="none">
+            <Sparkle color="butter" size={15} />
+          </View>
+        </Tile>
 
-        <IndexCard style={{ marginTop: 14 }} padding={0}>
+        <View style={{ marginTop: 12, flexDirection: "row", gap: 12 }}>
+          <Tile color="butter" padding={16} style={{ flex: 1 }} onPress={() => router.push("/model")}>
+            <TileFigure value={free?.available ? freeLeft(free) : "–"} unit={free?.available ? ` / ${free.limit}` : undefined} label={m.freeTile} />
+          </Tile>
+          <Tile color="mint" padding={16} style={{ flex: 1 }} onPress={() => router.navigate("/library")}>
+            <TileFigure value={libraries ?? "–"} label={m.librariesTile} />
+          </Tile>
+        </View>
+
+        <View style={{ ...listCard, marginTop: 12 }}>
           <View style={{ paddingHorizontal: 16 }}>
             <Row label={m.nickname} value={profile ? shownName(profile) : ""} open={open === "nickname"} onPress={() => toggle("nickname")}>
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -237,15 +254,12 @@ export default function Me() {
             {/* 模型和用量: 单独一页 (app/model.tsx). 右边写现在用的是什么: 一直用自己的 key 就写 key, 否则写免费回答还剩几次 */}
             <Row
               label={m.modelUsage}
-              value={
-                !llm || !free
-                  ? ""
-                  : llm.credential && (llm.prefer_own_key || !free.available)
-                    ? `${m.ownKeyShort} · ${llm.credential.model}`
-                    : free.available
-                      ? m.freeLeft(Math.max(free.limit - free.used, 0), free.limit)
-                      : m.freeOff
-              }
+              value={(() => {
+                // 和网页提问框的 ⓘ 同一条规则 (@askfolio/core/quota)
+                if (!llm) return "";
+                const q = quotaSummary(llm);
+                return q.kind === "own" ? `${m.ownKeyShort} · ${q.model}` : q.kind === "free" ? m.freeLeft(q.left, q.limit) : m.freeOff;
+              })()}
               onPress={() => router.push("/model")}
               navigate
             />
@@ -275,14 +289,13 @@ export default function Me() {
               />
             </Row>
           </View>
-        </IndexCard>
+        </View>
 
         {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: 12, textAlign: "center" }}>{note.text}</T>}
 
         <View style={{ marginTop: 18, alignItems: "center" }}>
           <Button variant="plain" label={m.signOut} onPress={signOut} />
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </Screen>
   );
 }

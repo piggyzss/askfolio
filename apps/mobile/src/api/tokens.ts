@@ -72,6 +72,6 @@ export function createTokenKeeper(store: Store, refresh: (refreshToken: string) 
 export type TokenKeeper = ReturnType<typeof createTokenKeeper>;
 
 /** 刷新令牌已经不能用了 (不是网络问题): 要重新登录 */
-export function isSessionGone(e: unknown): boolean {
+function isSessionGone(e: unknown): boolean {
   return isApiError(e, ErrorCode.SESSION_EXPIRED);
 }

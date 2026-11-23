@@ -5,9 +5,10 @@ import json
 import pytest
 from app.errors import LearnGenerationError
 from app.learn.state import Passage
-from app.learn.tutor import LLMTutor, locate, parse_json, shuffle_choices
+from app.learn.tutor import locate, shuffle_choices
 from app.llm import Completion
-from tests.conftest import FakeLLM
+from app.llm.structured import parse_json
+from tests.learn_fakes import tutor_for
 
 PASSAGE: Passage = {
     "section_id": "d1:0",
@@ -15,20 +16,9 @@ PASSAGE: Passage = {
     "document_title": "react.md",
     "section_state": "new",
     "text": "Hooks let you use state in function components.\nCustom hooks start with use.",
+    "doc_id": "d1",
+    "char_start": 0,
 }
-
-
-def tutor_for(reply: object, *, split: int = 7):
-    """假模型: 把 reply (JSON) 切成几段流式吐出; 记下每次的用量"""
-    text = reply if isinstance(reply, str) else json.dumps(reply)
-    chunks = [text[i : i + split] for i in range(0, len(text), split)]
-    llm = FakeLLM(chunks)
-    usage: list[Completion] = []
-
-    async def on_usage(c: Completion) -> None:
-        usage.append(c)
-
-    return LLMTutor(llm, on_usage), llm, usage
 
 
 QUICK = {
@@ -141,12 +131,10 @@ def test_locate_tolerates_whitespace_and_falls_back() -> None:
 
 def test_locate_converts_the_quote_to_a_position_in_the_document() -> None:
     # 这段原文从文档的第 100 个字开始: 出处的位置 = 100 + 在这段里的位置
-    placed: Passage = {**PASSAGE, "doc_id": "d1", "char_start": 100}
+    placed: Passage = {**PASSAGE, "char_start": 100}
     found = locate(placed, "Custom hooks start with use.")
     at = PASSAGE["text"].index("Custom")
     assert (found["doc_id"], found["char_start"], found["char_end"]) == ("d1", 100 + at, 100 + at + 28)
-    # 不知道这段原文在哪 (还没切节的文档): 不给位置
-    assert "char_start" not in locate(PASSAGE, "Custom hooks start with use.")
 
 
 def test_shuffled_choices_are_stable_and_keep_the_answer() -> None:

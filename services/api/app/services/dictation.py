@@ -12,8 +12,8 @@ from typing import Any
 
 from app.config import get_settings
 from app.db import Database
-from app.learn.tutor import ask_json
 from app.llm import LLMGateway
+from app.llm.structured import ask_json
 from app.logs import LogEvent, log_event
 from app.services import learn as learn_service
 from app.services import llm_access

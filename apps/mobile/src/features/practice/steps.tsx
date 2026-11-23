@@ -1,7 +1,8 @@
 /**
  * 三种题型 (和网页 features/learn/components 的 choice-step / explain-step / card-step 同一套流程):
  *   选择题       选一个 → 检查 → 后端判 → 对 / 不对 + 讲解 + 原文 → 下一题 (正确答案交了才知道)
- *   用自己的话讲 写一段 (或者点麦克风说, 见 ui/mic.tsx) → 后端批改: 讲全了 → 讲解; 漏了要点 → 讲到了什么, 漏了什么 + 追问一次 → 讲解
+ *   用自己的话讲 写一段 (或者点麦克风说, 见 ui/mic.tsx) → 后端批改: 讲全了 → 讲解; 漏了要点 → Folio 的气泡里写
+ *                讲到了什么, 漏了什么 + 追问一次 → 讲解 (批改是对话: 你的回答 + Folio 点评)
  *   闪卡         点卡片翻面 (背面随题给) → 自己说记得怎么样 → 下一张 (没有批改要看)
  * 每交一次, 后端返回这一轮的新状态: feedback 是刚交的这道题的批改, question 是下一题.
  * 先显示批改, 用户点「下一题」才换.
@@ -10,13 +11,15 @@
 import type { LearnFollowUp, LearnQuestion, LearnRound } from "@askfolio/core/api";
 import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, Text as Text2, TextInput, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 import { Art, folio } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, shadow, ui } from "@/theme";
+import { font, ui, alpha, shadow } from "@/theme";
+import { Mine, ResultMark, Say, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
-import { CitedText, Explanation, Footer, Mark, PromptText, QuestionCard, SlowHint, SourceQuote } from "./parts";
+import { T } from "@/ui/text";
+import { CitedText, Explanation, Footer, PromptText, QuestionCard, SlowHint, SourceQuote } from "./parts";
 
 /** 交一次答案: 返回这一轮的新状态; 出错返回 null (错误由做题页显示) */
 export type Send = (answer: string, followUp?: boolean) => Promise<LearnRound | null>;
@@ -24,11 +27,11 @@ export type Send = (answer: string, followUp?: boolean) => Promise<LearnRound | 
 type StepProps = { eyebrow: string; question: LearnQuestion; last: boolean; send: Send; advance: (next: LearnRound) => void };
 
 const INPUT = {
-  minHeight: 120,
+  minHeight: 110,
   padding: 14,
-  borderRadius: 14,
+  borderRadius: 16,
   borderWidth: 1,
-  borderColor: ui.line,
+  borderColor: ui.lineStrong,
   backgroundColor: ui.card,
   fontSize: 15,
   lineHeight: 22,
@@ -64,9 +67,8 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
           const isAnswer = i === answer;
           const isPicked = i === picked;
           const checked = Boolean(feedback);
-          // 判过之后: 正确答案绿色; 选错的那个变灰划掉; 没判: 选中的墨色边框
-          const border = checked ? (isAnswer ? ui.ok : ui.line) : isPicked ? ui.ink : ui.line;
-          const bg = checked && isAnswer ? "#effaf4" : ui.card;
+          // 没判: 统一的选中样式 (selectable); 判过之后: 正确答案薄荷绿底 + 绿边, 其余白底浅灰边
+          const look = checked ? { backgroundColor: isAnswer ? tint("mint", 0.25) : ui.card, borderWidth: 1.5, borderColor: isAnswer ? ui.ok : ui.line } : selectable(isPicked);
           return (
             <Pressable
               key={i}
@@ -74,24 +76,24 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
               accessibilityState={{ selected: isPicked, disabled: checked }}
               disabled={checked || busy}
               onPress={() => setPicked(i)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, borderWidth: isPicked && !checked ? 1.5 : 1, borderColor: border, backgroundColor: bg }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 22, ...look }}
             >
               <View
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 13,
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: checked && isAnswer ? ui.ok : !checked && isPicked ? ui.ink : ui.paper,
+                  backgroundColor: checked && isAnswer ? ui.ok : !checked && isPicked ? ui.brand : ui.paper,
                   borderWidth: (checked && isAnswer) || (!checked && isPicked) ? 0 : 1,
                   borderColor: ui.line,
                 }}
               >
                 {checked && isAnswer ? (
-                  <Feather name="check" size={14} color="#fff" />
+                  <Feather name="check" size={14} color={ui.onFill} />
                 ) : (
-                  <T2 color={!checked && isPicked ? "#fff" : ui.graphite}>{String.fromCharCode(65 + i)}</T2>
+                  <T variant="small" color={!checked && isPicked ? ui.onFill : ui.graphite}>{String.fromCharCode(65 + i)}</T>
                 )}
               </View>
               <CitedText text={c} color={checked && !isAnswer ? ui.soft : ui.ink} />
@@ -100,7 +102,14 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
         })}
       </View>
       {feedback && result ? (
-        <Explanation right={feedback.right} lead={feedback.right ? t.choice.right : t.choice.wrong} feedback={feedback} last={last} onNext={() => advance(result)} />
+        <Explanation
+          right={feedback.right}
+          lead={feedback.right ? t.choice.right : t.choice.wrong}
+          feedback={feedback}
+          last={last}
+          onNext={() => advance(result)}
+          answer={picked !== null ? `${String.fromCharCode(65 + picked)} · ${(question.choices ?? [])[picked]}` : undefined}
+        />
       ) : (
         <Footer>
           <Button variant="plain" label={t.round.skip} height={40} disabled={busy} onPress={() => submit("", true)} />
@@ -149,20 +158,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
       {!started ? (
         <>
           <View style={{ marginTop: 18 }}>
-            <TextInput
-              value={answer}
-              onChangeText={setAnswer}
-              multiline
-              placeholder={t.placeholder}
-              placeholderTextColor={ui.soft}
-              accessibilityLabel={t.answerLabel}
-              editable={!busy}
-              style={[INPUT, speechAvailable && { paddingBottom: 52 }]}
-            />
-            {/* 语音作答: 系统识别, 字填进输入框, 能改了再交 */}
-            <View style={{ position: "absolute", right: 10, bottom: 10 }}>
-              <MicButton value={answer} onChange={setAnswer} disabled={busy} label={t.speak} prompt={question.prompt} polish={polish} />
-            </View>
+            <AnswerInput value={answer} onChange={setAnswer} busy={busy} placeholder={t.placeholder} label={t.answerLabel} prompt={question.prompt} polish={polish} />
           </View>
           <Footer>
             <Button variant="plain" label={t.notSure} height={40} disabled={busy} onPress={() => submit("", false, true)} />
@@ -171,46 +167,53 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
           <SlowHint active={busy} />
         </>
       ) : (
-        <View style={{ marginTop: 18, gap: 12 }}>
-          {covered ? (
-            <Row right label={t.covered}>
-              <CitedText text={covered} size={14} />
-            </Row>
-          ) : null}
-          {missing ? (
-            <Row right={false} label={t.missing}>
-              <CitedText text={missing} size={14} />
-            </Row>
-          ) : null}
+        <View style={{ marginTop: 20, gap: 16 }}>
           {feedback && result ? (
-            <Explanation right={feedback.right} lead={feedback.right ? t.gotIt : t.missingPiece} feedback={feedback} last={last} onNext={() => advance(result)} />
+            <Explanation
+              right={feedback.right}
+              lead={feedback.right ? t.gotIt : t.missingPiece}
+              feedback={feedback}
+              last={last}
+              onNext={() => advance(result)}
+              answer={feedback.answer || undefined}
+            />
           ) : followUp ? (
-            <View style={{ padding: 14, borderRadius: 14, backgroundColor: ui.tab.lilac }}>
-              <T2 color={ui.brand} mono>{t.followUp}</T2>
-              <View style={{ marginTop: 6 }}>
-                <CitedText text={followUp.question} />
-              </View>
-              <View style={{ marginTop: 10 }}>
-                <TextInput
-                  value={reply}
-                  onChangeText={setReply}
-                  multiline
-                  placeholder={t.followUpPlaceholder}
-                  placeholderTextColor={ui.soft}
-                  accessibilityLabel={t.followUpLabel}
-                  editable={!busy}
-                  style={[INPUT, { minHeight: 80 }, speechAvailable && { paddingBottom: 52 }]}
-                />
-                <View style={{ position: "absolute", right: 10, bottom: 10 }}>
-                  <MicButton value={reply} onChange={setReply} disabled={busy} label={t.speak} prompt={followUp.question} polish={polish} />
+            <>
+              {answer.trim() ? <Mine>{answer}</Mine> : null}
+              <Say on="card">
+                {covered ? (
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <ResultMark right />
+                    <View style={{ flex: 1 }}>
+                      <T variant="small" color={ui.graphite}>{t.covered}</T>
+                      <CitedText text={covered} size={14} />
+                    </View>
+                  </View>
+                ) : null}
+                {missing ? (
+                  <View style={{ flexDirection: "row", gap: 8, marginTop: covered ? 10 : 0 }}>
+                    <ResultMark right={false} />
+                    <View style={{ flex: 1 }}>
+                      <T variant="small" color={ui.graphite}>{t.missing}</T>
+                      <CitedText text={missing} size={14} />
+                    </View>
+                  </View>
+                ) : null}
+                {/* 追问: 气泡里一块淡紫 (和网页的 Follow-up 一样) */}
+                <View style={{ marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: ui.brandWash }}>
+                  <T variant="eyebrow" color={ui.brand}>{t.followUp}</T>
+                  <View style={{ marginTop: 4 }}>
+                    <CitedText text={followUp.question} size={14} />
+                  </View>
                 </View>
-              </View>
+              </Say>
+              <AnswerInput value={reply} onChange={setReply} busy={busy} placeholder={t.followUpPlaceholder} label={t.followUpLabel} prompt={followUp.question} polish={polish} minHeight={80} />
               <Footer>
                 <Button variant="plain" label={t.skipFollowUp} height={40} disabled={busy} onPress={() => submit("", true)} />
-                <Button label={t.answer} height={44} busy={busy} disabled={!reply.trim() || busy} onPress={() => submit(reply, true)} />
+                <Button label={t.answer} height={48} busy={busy} disabled={!reply.trim() || busy} onPress={() => submit(reply, true)} />
               </Footer>
-              <SlowHint active={busy} onTint />
-            </View>
+              <SlowHint active={busy} />
+            </>
           ) : null}
         </View>
       )}
@@ -220,9 +223,9 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
 
 // 自评的三个按钮: 记不得 / 差一点 / 记得 (Folio 的三种表情)
 const RATINGS = [
-  { mood: "sad", knew: false },
-  { mood: "happy", knew: false },
-  { mood: "wow", knew: true },
+  { mood: "sad", knew: false, color: "peach" },
+  { mood: "happy", knew: false, color: "butter" },
+  { mood: "wow", knew: true, color: "mint" },
 ] as const;
 
 export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "last">) {
@@ -241,26 +244,26 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={flipped ? t.showQuestion : t.showAnswer} onPress={() => setFlipped(!flipped)}>
         {flipped ? (
-          // 背面: 白卡 (和页面的卡片同一种), 后面也露出两张浅紫的
-          <View style={{ marginTop: 26 }}>
-            <View style={{ position: "absolute", inset: 0, borderRadius: 22, backgroundColor: ui.deck.back, transform: [{ translateY: -20 }, { rotate: "3.5deg" }, { scale: 0.92 }] }} />
-            <View style={{ position: "absolute", inset: 0, borderRadius: 22, backgroundColor: ui.deck.middle, transform: [{ translateY: -10 }, { rotate: "-2.5deg" }, { scale: 0.96 }] }} />
-            <View style={{ minHeight: 200, borderRadius: 22, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, padding: 20, boxShadow: shadow.card }}>
-              <T2 mono color={ui.graphite}>{t.answer}</T2>
-              <View style={{ marginTop: 10 }}>
-                <CitedText text={question.back ?? ""} size={17} />
+          // 背面: 白卡, 后面垫两张往两边斜着散开的彩色卡 (和网页闪卡一样)
+          <View style={{ marginTop: 24 }}>
+            <View style={{ position: "absolute", inset: 0, borderRadius: 32, backgroundColor: tint("lilac", 0.45), transform: [{ rotate: "-6deg" }, { scale: 0.96 }] }} />
+            <View style={{ position: "absolute", inset: 0, borderRadius: 32, backgroundColor: tint("sky", 0.55), transform: [{ rotate: "4deg" }, { scale: 0.96 }] }} />
+            <View style={{ minHeight: 220, borderRadius: 32, backgroundColor: ui.card, padding: 22, boxShadow: shadow.lifted }}>
+              <T variant="eyebrow" color={ui.graphite}>{t.answer}</T>
+              <View style={{ marginTop: 12 }}>
+                <CitedText text={question.back ?? ""} size={19} />
               </View>
               <View style={{ marginTop: "auto", paddingTop: 14 }}>
-                <T2 color={ui.soft}>{t.seeQuestion}</T2>
+                <T variant="small" color={ui.soft}>{t.seeQuestion}</T>
               </View>
             </View>
           </View>
         ) : (
-          <QuestionCard eyebrow={eyebrow} minHeight={200}>
+          <QuestionCard eyebrow={eyebrow} minHeight={220}>
             <PromptText>{question.prompt}</PromptText>
             <View style={{ marginTop: 18, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Feather name="rotate-cw" size={13} color="rgba(255,255,255,0.75)" />
-              <T2 color="rgba(255,255,255,0.75)">{t.tapToSee}</T2>
+              <Feather name="rotate-cw" size={13} color={alpha(ui.onFill, 0.75)} />
+              <T variant="small" color={alpha(ui.onFill, 0.75)}>{t.tapToSee}</T>
             </View>
           </QuestionCard>
         )}
@@ -273,7 +276,7 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
               <SourceQuote key={s.name + i} index={i + 1} source={s} />
             ))}
           </View>
-          <T2 color={ui.graphite} style={{ marginTop: 18, textAlign: "center" }}>{t.howWell}</T2>
+          <T variant="small" color={ui.graphite} style={{ marginTop: 18, textAlign: "center" }}>{t.howWell}</T>
           <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
             {RATINGS.map((r) => (
               <Pressable
@@ -281,10 +284,10 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => rate(r.knew)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
+                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, borderRadius: 22, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
               >
-                <Art name={folio("lilac", r.mood)} width={26} />
-                <T2 color={ui.ink}>{t.ratings[r.mood]}</T2>
+                <Art name={folio("lilac", r.mood)} width={30} />
+                <T variant="small" color={ui.ink}>{t.ratings[r.mood]}</T>
               </Pressable>
             ))}
           </View>
@@ -292,31 +295,49 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
       ) : (
         <Footer>
           <Button variant="plain" label={t.skip} height={40} disabled={busy} onPress={() => rate(false)} />
-          <T2 color={ui.soft} style={{ flex: 1, textAlign: "right" }}>{t.thinkFirst}</T2>
+          <T variant="small" color={ui.soft} style={{ flex: 1, textAlign: "right" }}>{t.thinkFirst}</T>
         </Footer>
       )}
     </>
   );
 }
 
-/** 讲到了 / 漏了 的一行: 小圆标 + 一行小字标题 + 内容 */
-function Row({ right, label, children }: { right: boolean; label: string; children: React.ReactNode }) {
+/** 作答的输入框 + 右下角的麦克风 (语音作答: 系统识别, 字填进输入框, 能改了再交). 用自己的话讲和回答追问共用 */
+function AnswerInput({
+  value,
+  onChange,
+  busy,
+  placeholder,
+  label,
+  prompt,
+  polish,
+  minHeight,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  busy: boolean;
+  placeholder: string;
+  label: string;
+  prompt: string;
+  polish?: (text: string) => Promise<string>;
+  minHeight?: number;
+}) {
+  const t = useT().learn.explain;
   return (
-    <View style={{ flexDirection: "row", gap: 10, padding: 14, borderRadius: 14, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line }}>
-      <Mark right={right} />
-      <View style={{ flex: 1 }}>
-        <T2 color={ui.graphite}>{label}</T2>
-        <View style={{ marginTop: 4 }}>{children}</View>
+    <View>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        multiline
+        placeholder={placeholder}
+        placeholderTextColor={ui.soft}
+        accessibilityLabel={label}
+        editable={!busy}
+        style={[INPUT, minHeight ? { minHeight } : null, speechAvailable && { paddingBottom: 52 }]}
+      />
+      <View style={{ position: "absolute", right: 10, bottom: 10 }}>
+        <MicButton value={value} onChange={onChange} disabled={busy} label={t.speak} prompt={prompt} polish={polish} />
       </View>
     </View>
-  );
-}
-
-/** 小字 (13px); mono = 等宽大写 */
-function T2({ children, color, mono, style }: { children: React.ReactNode; color?: string; mono?: boolean; style?: object }) {
-  return (
-    <Text2 style={[{ fontSize: mono ? 10.5 : 13, lineHeight: mono ? 15 : 18, fontFamily: mono ? font.mono : font.regular, color: color ?? ui.graphite, letterSpacing: mono ? 0.9 : 0, textTransform: mono ? "uppercase" : "none" }, style]}>
-      {children}
-    </Text2>
   );
 }

@@ -63,7 +63,7 @@ test("GitHub sign-in happens in the system browser and comes back to the window"
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByText("Finish signing in in your browser.")).toBeVisible();
 
-  // App 打开了系统浏览器, 去 /desktop/sign-in, 带着本机端口和 state
+  // App 打开了系统浏览器, 去 /desktop/sign-in, 带着本机端口、state 和 PKCE 的 code_challenge
   await expect.poll(async () => (await opened()).length).toBe(1);
   const start = new URL((await opened())[0]);
   expect(start.pathname).toBe("/desktop/sign-in");
@@ -75,14 +75,16 @@ test("GitHub sign-in happens in the system browser and comes back to the window"
   const tab = await context.newPage();
   const port = start.searchParams.get("port")!;
   const state = start.searchParams.get("state")!;
-  await tab.goto(`${WEB}/desktop/handoff?port=${port}&state=${state}`);
+  const challenge = start.searchParams.get("code_challenge")!;
+  expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  await tab.goto(`${WEB}/desktop/handoff?${new URLSearchParams({ port, state, code_challenge: challenge })}`);
   await expect(tab.getByText("Signed in. You can go back to Askfolio.")).toBeVisible();
   await browser.close();
 
-  // 桌面窗口自己登录了: 桌面布局, 左边是知识库列表, 顶栏里是自己
+  // 桌面窗口自己登录了: 桌面布局, 左边是知识库列表 (没登录看不到).
+  // 不查名字: 用户资料来自后端, 而 e2e 用户的名字只写在测试签的会话里, 后端里没有
   const sidebar = page.getByRole("navigation", { name: "Knowledge bases" });
   await expect(sidebar).toBeVisible();
-  await expect(page.getByText("E2E Tester").first()).toBeVisible();
   // ⌘K / Ctrl+K 把光标放进侧栏的搜索框 (刚登录完页面还在水合, 快捷键还没挂上: 重试到光标进去为止)
   const search = sidebar.getByRole("searchbox", { name: "Search knowledge bases" });
   await expect(async () => {

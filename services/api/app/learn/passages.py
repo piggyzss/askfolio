@@ -1,13 +1,12 @@
 """取要考的原文 (PassageSource 的真实现): 按章节取.
 
-一段原文 = 一节 (document_sections, 索引时切好的, 见 app/learn/sectioning.py):
+一段原文 = 一节 (document_sections, 索引时切好的, 见 app/services/sectioning.py):
   section_id     "文档 id:节的序号"
   section_title  节的标题
   text           规范文本里这一节的那一段 (超过 MAX_CHARS 只取开头)
   section_state  这个人这一节的掌握程度 (从作答记录算, app/learn/progress.py); 自动选题型看它
 
-还没切过节的文档 (Day 12 之前索引的, 还没跑 scripts/backfill_sections.py): 退回 "一个父块当一节",
-section_id 是 "文档 id:p父块序号" (多一个 p, 和节的序号区分开).
+文档在变成 Ready 之前就切好了节 (app/services/indexing.py), 所以能练的文档一定有节.
 
 范围:
   section   就这一节
@@ -24,19 +23,11 @@ from app.db import Database
 from app.errors import NothingToLearnError
 from app.learn.progress import Answer, SectionState, section_state
 from app.learn.state import Passage, Scope
-from app.rag.headers import headings
-from app.rag.sections import TITLE_CHARS
-from app.repositories import chunks, documents, learn_answers, learn_rounds, texts
+from app.repositories import documents, learn_answers, learn_rounds, texts
 from app.repositories import sections as section_repo
 
 MAX_PASSAGES = 10
 MAX_CHARS = 4000
-
-
-def section_title(text: str, seq: int) -> str:
-    """父块当一节时的标题: 里面的第一个 Markdown 标题 (代码块里的 # 注释不算), 没有就 "Part N"."""
-    found = headings(text)
-    return found[0].title[:TITLE_CHARS] if found else f"Part {seq + 1}"
 
 
 def spread(items: list[Any], n: int) -> list[Any]:
@@ -56,12 +47,12 @@ class SectionInfo:
 
 @dataclass
 class _Candidate:
-    """候选的一节. 节只带位置 (挑中了才去读文字); 退回父块时文字已经在手上."""
+    """候选的一节. 先只带位置 (挑中了才去读文字)."""
 
     doc_id: str
     section_id: str
     title: str
-    span: tuple[int, int] | None = None
+    span: tuple[int, int]
     text: str = ""
 
 
@@ -139,28 +130,24 @@ class DocumentPassages:
                 "document_title": names[c.doc_id],
                 "section_state": states.get(c.section_id, "new"),
                 "text": c.text[:MAX_CHARS],
+                # 节的文字 = 原文 [span) 去掉首尾空白 (_fill_texts 已把 span 收到一致):
+                # 出处在这段文字里的位置 + char_start = 在整份文档里的位置
+                "doc_id": c.doc_id,
+                "char_start": c.span[0],
             }
-            # 节的文字 = 原文 [span) 去掉首尾空白 (_fill_texts 已把 span 收到一致); 父块没有准确位置
-            if c.span:
-                passage |= {"doc_id": c.doc_id, "char_start": c.span[0]}
             passages.append(passage)
         if not passages:
             raise NothingToLearnError("no indexed text in this scope")
         return passages
 
     async def _candidates(self, kb_id: str, doc_id: str | None, part: str) -> list[_Candidate]:
-        """范围里的节 (只要标题和位置): 有节的文档用节, 还没切节的文档退回父块. 按文档, 顺序排."""
-        if part.startswith("p"):  # 指定了某个父块 (这份文档还没切节时的 section_id)
-            seq = int(part[1:]) if part[1:].isdigit() else -1
-            return self._from_parents(
-                await chunks.list_parents(self._db, kb_id, doc_id=doc_id, seq=seq)
-            )
+        """范围里的节 (只要标题和位置), 按文档, 顺序排. part 是节的序号 (空 = 范围里的所有节)."""
         if part and not part.isdecimal():
             return []
         rows = await section_repo.list_for(
             self._db, kb_id, doc_id=doc_id, seq=int(part) if part else None
         )
-        out = [
+        return [
             _Candidate(
                 doc_id=str(r["doc_id"]),
                 section_id=section_repo.make_section_id(r["doc_id"], r["seq"]),
@@ -169,33 +156,11 @@ class DocumentPassages:
             )
             for r in rows
         ]
-        if part:
-            return out  # 要的是某一节: 找到了就是它, 没找到就没有
-        # 退回父块: 只查还没有节的文档
-        have = {c.doc_id for c in out}
-        parents = await chunks.list_parents(self._db, kb_id, doc_id=doc_id, exclude_docs=have)
-        out += self._from_parents([p for p in parents if str(p["doc_id"]) not in have])
-        out.sort(key=lambda c: c.doc_id)  # 稳定排序: 同一文档内保持原来的顺序
-        return out
-
-    @staticmethod
-    def _from_parents(rows: list[dict[str, Any]]) -> list[_Candidate]:
-        return [
-            _Candidate(
-                doc_id=str(p["doc_id"]),
-                section_id=section_repo.make_section_id(p["doc_id"], f"p{p['seq']}"),
-                title=section_title(str(p["text"]), int(p["seq"])),
-                text=str(p["text"]),
-            )
-            for p in rows
-        ]
 
     async def _fill_texts(self, chosen: list[_Candidate]) -> None:
         """挑中的节才去读文字: 每份文档的规范文本只读一次."""
         full: dict[str, str] = {}
         for c in chosen:
-            if c.span is None:
-                continue
             if c.doc_id not in full:
                 parsed = await texts.get(self._db, c.doc_id)
                 full[c.doc_id] = parsed.text if parsed else ""

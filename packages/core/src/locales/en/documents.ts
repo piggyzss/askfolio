@@ -1,8 +1,10 @@
 /** 文档: 列表, 状态, 上传, 删除 / 重试, 文档抽屉 (查看器的外壳) */
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+import { plural, pluralWord } from "../../format";
 
 export const documents = {
+  /** 格式的人话名称 (列表小字, 文档抽屉元信息), 键是 @askfolio/core/formats 的 ext. Markdown / PDF / Word 是专有名词 */
+  fileTypes: { MD: "Markdown", TXT: "Plain text", PDF: "PDF", DOCX: "Word", FILE: "File" },
   /** 悬停在 "排队中 / 处理中" 的胶囊上 */
   statusHint: "Indexing runs in the background. Each file goes from Queued to Ready, usually in a few seconds.",
   /** 标题旁边跳动的小点后面的字 */
@@ -17,8 +19,8 @@ export const documents = {
   /** 页面头部的统计: 数字放大显示, 所以只给数字后面的词; readyOf 里 {ready} {total} 换成数字 */
   stats: {
     readyOf: "{ready} of {total} ready",
-    documentsWord: (n: number) => (n === 1 ? "document" : "documents"),
-    chunksWord: (n: number) => (n === 1 ? "chunk" : "chunks"),
+    documentsWord: (n: number) => pluralWord(n, "document"),
+    chunksWord: (n: number) => pluralWord(n, "chunk"),
   },
   /** 列表上方: 有文档 Ready 了, 还没去过 Ask (ask-nudge.tsx) */
   askNudge: {

@@ -54,7 +54,7 @@ def plan_modes(
 ) -> list[tuple[Passage, Mode]]:
     """一轮 n 道题各出自哪段原文、用什么题型. 原文不够 n 段就轮着用.
 
-    题型在出题前就定了, 一轮里不能换 (docs/ideas/learn-graph.md 第七节):
+    题型在出题前就定了, 一轮里不能换 (docs/ideas/done/learn-graph.md 第七节):
     设置里固定了某一种就全用它; 自动就按每段原文所在那一节的软状态选
     """
     if not passages:

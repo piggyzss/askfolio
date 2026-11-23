@@ -98,13 +98,3 @@ async def test_each_user_only_sees_their_own(client) -> None:
     await client.put("/me/profile/avatar", files=files, headers=as_user(ALICE))
     assert (await client.get("/me/profile/avatar", headers=as_user(BOB))).status_code == 404
     assert (await profile(client, BOB))["user"]["avatar"] is None
-
-
-async def test_leftover_preset_avatar_counts_as_none(client, db) -> None:
-    """库里留着的旧预设头像 (2026-11-19 删掉了) 不能让接口报错: 当作没设过."""
-    await oauth_login(client)
-    old = {"kind": "preset", "preset": "mint-wow"}
-    await db.users.update_one({"_id": ALICE}, {"$set": {"avatar": old}})
-    p = await profile(client)
-    assert p["user"]["avatar"]["kind"] == "url"
-    assert p["custom_avatar"] is False

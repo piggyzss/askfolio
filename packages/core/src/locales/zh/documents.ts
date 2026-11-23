@@ -1,6 +1,7 @@
 import type { Dictionary } from "..";
 
 export const documents: Dictionary["documents"] = {
+  fileTypes: { MD: "Markdown", TXT: "纯文本", PDF: "PDF", DOCX: "Word", FILE: "文件" },
   statusHint: "索引在后台建立。每个文件从「排队中」到「已就绪」，一般只要几秒。",
   indexing: "正在建索引",
   columns: { name: "名称", status: "状态", type: "类型", size: "大小", added: "添加时间" },

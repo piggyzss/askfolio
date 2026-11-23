@@ -29,7 +29,7 @@
 | 1 | 认证与多租户隔离（user / workspace / kb） | Python 后端、权限、数据隔离 |
 | 2 | 文档管理 + 异步索引任务 | MongoDB 建模、索引、任务状态机、幂等重试 |
 | 3 | RAG 问答（流式 + 来源引用 + 拒答） | LLM 应用、检索质量、Prompt Injection 隔离 |
-| 4 | 工作流 / 任务中心（进度、重试、历史） | 编排、失败恢复、人工介入（第一个具体形态：[学习链路](docs/ideas/learning-loop.md)，最小版排在 Day 9–10） |
+| 4 | 工作流 / 任务中心（进度、重试、历史） | 编排、失败恢复、人工介入（第一个具体形态：[学习链路](docs/ideas/done/learning-loop.md)，最小版排在 Day 9–10） |
 | 5 | 评估与可观测（评测集、延迟、Token 成本） | 质量度量、成本控制 |
 | 6 | 增长埋点（PostHog 漏斗 + 一个 A/B 实验） | 用增方向加分项 |
 | 7 | Agent 工程 Harness（规则、Hooks、CI、案例） | JD 明确要求的 Claude Code 深度使用 |

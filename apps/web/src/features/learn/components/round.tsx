@@ -11,7 +11,7 @@
  * 状态都在后端: 刷新页面, 换标签, 明天回来, 都能从停下的地方接着做 (首页的 Continue).
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/icon-button";
@@ -20,7 +20,9 @@ import type { LearnRound } from "@/lib/api/client";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { answerAction, fixDictationAction, loadRoundAction } from "../actions";
 import { modeOfKind, type TypePreference } from "@askfolio/core/learn";
-import { type Scope, ScopeTile } from "./parts";
+import { ScopeTile } from "./parts";
+import type { Scope } from "../utils/scope";
+import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "./adaptive-parts";
 import { CardStep } from "./card-step";
 import { ChoiceStep } from "./choice-step";
 import { ExplainStep } from "./explain-step";
@@ -56,7 +58,7 @@ export function Round({
 
   const send: Send = async (answer, followUp = false) => {
     setError(null);
-    const result = await answerAction(round.id, { index: round.index, follow_up: followUp, answer });
+    const result = await answerAction(round.id, { index: round.index, follow_up: followUp, lesson: false, answer });
     if (result.ok) return result.data;
     if (result.error.code === ErrorCode.ROUND_ANSWER_CONFLICT) {
       // 这一步已经交过了 (连点两下, 另一个标签页): 刷新到后端现在等的那一步
@@ -76,38 +78,108 @@ export function Round({
     else setRound(next);
   };
 
-  const question = round.question;
-  if (!question) return null; // 做完了的一轮不会停在这里 (advance 已经去了收获)
-  const mode = modeOfKind[question.kind];
-  const number = round.index + 1;
-  const last = round.index === round.total - 1;
-  // 每道题上标出处: 混合练习标 "文档 · 章节", 练整份文档标章节; 练一节时不标 (头部已经写了)
-  const at = where(question.section_id);
-  const from = at && (scope.level === "section" ? undefined : scope.level === "document" ? at.section : `${at.doc} · ${at.section}`);
+  // 自适应: 交完答案下一步在后台准备 (模型在想下一题), 返回里 preparing=true.
+  // 用户读讲解的时候它在跑, 点「下一题」时多半已经好了; 还没好就每秒读一次, 好了就换上
+  const finish = useRef(onFinish);
+  finish.current = onFinish;
+  useEffect(() => {
+    if (!round.preparing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const poll = async () => {
+      const fresh = await loadRoundAction(round.id);
+      if (stopped) return;
+      if (fresh.ok && !fresh.data.preparing) {
+        if (fresh.data.status === "finished") finish.current(fresh.data);
+        else setRound(fresh.data);
+      } else timer = setTimeout(poll, 1000);
+    };
+    timer = setTimeout(poll, 400);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [round.id, round.preparing, round.index]);
 
-  return (
-    <div className="p-4 md:p-6">
+  const adaptive = round.mode === "adaptive";
+  const question = round.question;
+  const lesson = round.lesson;
+  const goalOf = (sectionId: string) => round.goals.find((g) => g.section_id === sectionId);
+
+  const header = (
+    <>
       <header className="flex items-center gap-3">
         <ScopeTile contentType={scope.contentType} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-medium text-ink">{scope.name}</p>
           {scope.detail && <p className="truncate text-sm text-graphite">{scope.detail}</p>}
         </div>
-        <Progress done={round.index} total={round.total} />
+        {!adaptive && <Progress done={round.index} total={round.total} />}
         <IconButton label={t.learn.round.end} onClick={onExit} className="-mr-1.5">
           <CloseIcon />
         </IconButton>
       </header>
+      {adaptive && <GoalsStrip goals={round.goals} current={(question ?? lesson)?.section_id} />}
+    </>
+  );
+
+  // 自适应: 下一步还在准备 / 讲解卡
+  if (round.preparing || lesson) {
+    return (
+      <div className="p-4 md:p-6">
+        {header}
+        <div className="mx-auto mt-5 max-w-2xl">
+          {lesson ? (
+            <>
+              <TutorNote note={round.note} />
+              <LessonStep
+                key={`lesson-${round.index}`}
+                lesson={lesson}
+                goal={goalOf(lesson.section_id)?.title ?? scope.name}
+                onAck={async () => {
+                  setError(null);
+                  const result = await answerAction(round.id, { index: round.index, follow_up: false, lesson: true, answer: "ok" });
+                  if (result.ok) advance(result.data);
+                  else setError(errorMessage(result.error, t));
+                }}
+              />
+            </>
+          ) : (
+            <PreparingNext />
+          )}
+          {error && <Alert className="mt-4">{error}</Alert>}
+        </div>
+      </div>
+    );
+  }
+
+  if (!question) return null; // 做完了的一轮不会停在这里 (advance 已经去了收获)
+  const mode = modeOfKind[question.kind];
+  const number = round.index + 1;
+  // 自适应的一轮题数不固定: 没有 "最后一题", 做完由后端决定
+  const last = !adaptive && round.index === round.total - 1;
+  // 每道题上标出处: 混合练习标 "文档 · 章节", 练整份文档标章节; 练一节时不标 (头部已经写了)
+  const at = where(question.section_id);
+  const from = at && (scope.level === "section" ? undefined : scope.level === "document" ? at.section : `${at.doc} · ${at.section}`);
+
+  return (
+    <div className="p-4 md:p-6">
+      {header}
 
       <div className="mx-auto mt-5 max-w-2xl">
-        <TypeRow
-          mode={mode}
-          auto={preference === "auto"}
-          note={preference === "auto" ? t.learn.round.reasons[mode] : t.learn.round.yourDefault}
-        />
+        {/* 自适应: Folio 说一句为什么出这道题 (题型由模型选, 不再写 "系统按掌握程度选的") */}
+        {adaptive ? (
+          <TutorNote note={round.note} />
+        ) : (
+          <TypeRow
+            mode={mode}
+            auto={preference === "auto"}
+            note={preference === "auto" ? t.learn.round.reasons[mode] : t.learn.round.yourDefault}
+          />
+        )}
 
         {/* key: 换题时重新挂载, 选项和输入框回到空的 (追问还是同一道题, 不换 key) */}
-        <div className="mt-5">
+        <div className={adaptive ? "" : "mt-5"}>
           {question.kind === "choice" ? (
             <ChoiceStep key={question.id} number={number} from={from} question={question} last={last} askAbout={askAbout} send={send} advance={advance} />
           ) : question.kind === "explain" ? (
@@ -125,7 +197,7 @@ export function Round({
               polish={(text) => fixDictationAction(round.id, text)}
             />
           ) : (
-            <CardStep key={question.id} number={number} total={round.total} label={from ?? scope.name} card={question} send={send} advance={advance} />
+            <CardStep key={question.id} number={number} total={adaptive ? undefined : round.total} label={from ?? scope.name} card={question} send={send} advance={advance} />
           )}
         </div>
 

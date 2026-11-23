@@ -13,14 +13,11 @@ from app.db import Database
 from app.errors import KnowledgeBaseNotFoundError
 from app.models import KnowledgeBase, KnowledgeBaseCreate, KnowledgeBaseUpdate
 from app.repositories import ask_history as history_repo
-from app.repositories import chunks as chunk_repo
 from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
 from app.repositories import learn_answers, learn_preferences, learn_reports, learn_rounds
-from app.repositories import sections as section_repo
-from app.repositories import suggestions as suggestion_repo
-from app.repositories import texts as text_repo
+from app.services.index_data import delete_index_data
 
 # require_readable / require_owned 的类型: 别的 service 按 "要哪种权限" 把其中一个传进来
 KbCheck = Callable[[Database, str, str], Awaitable[KnowledgeBase]]
@@ -67,7 +64,8 @@ async def update(
 
 
 async def delete(db: Database, owner_id: str, kb_id: str) -> None:
-    """软删除知识库, 并级联软删除它的文档, 原始文件, 索引任务, 问答历史, 硬删它的切块.
+    """软删除知识库, 并级联软删除它的文档, 原始文件, 索引任务, 问答历史;
+    硬删它的索引数据 (切块, 规范文本, 章节, 建议问题, 见 index_data.py) 和学习数据 (轮次, 作答, 题型偏好, 报告).
 
     没有事务, 所以**先删子数据, 最后删知识库本身**:
       崩在中途: 知识库还在, 还能看到, 用户再点一次删除即可 - 每一步都能重复执行.
@@ -78,10 +76,7 @@ async def delete(db: Database, owner_id: str, kb_id: str) -> None:
     doc_ids = await doc_repo.soft_delete_by_kb(db, kb_id)
     await doc_repo.soft_delete_blobs(db, doc_ids)
     await job_repo.soft_delete_by_docs(db, doc_ids)
-    await chunk_repo.delete_by_docs(db, doc_ids)
-    await text_repo.delete_by_docs(db, doc_ids)
-    await section_repo.delete_by_docs(db, doc_ids)
-    await suggestion_repo.delete_by_docs(db, doc_ids)
+    await delete_index_data(db, doc_ids)
     await learn_rounds.delete_for_kb(db, kb_id)
     await learn_answers.delete_for_kb(db, kb_id)
     await learn_preferences.delete_for_kb(db, kb_id)

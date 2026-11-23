@@ -19,7 +19,6 @@ import type { components } from "./api-types";
 import { ErrorCode } from "./error-codes";
 import { formatBytes } from "../format";
 import type { Dictionary } from "../locales";
-import { en } from "../locales/en";
 
 export { ErrorCode };
 // 一个错误: 失败响应去掉 data (总是 null) 的部分. SSE 的 error 事件也是这个形状
@@ -81,9 +80,8 @@ export function toErrorBody(json: unknown, status: number): ErrorBody {
  *   客户端组件:   const t = useT();        errorMessage(e, t)
  *   服务端 (组件, Server Action, Route Handler):  const t = await getT();  errorMessage(e, t)
  * 这个文件服务端和浏览器都会用, 不能自己调 useT() / getT(), 所以由调用方传进来.
- * 不传就是英文 (兼容还没改的调用方; 新代码都应该传).
  */
-export function errorMessage(error: Pick<ErrorBody, "code" | "details">, t: Pick<Dictionary, "errors"> = en): string {
+export function errorMessage(error: Pick<ErrorBody, "code" | "details">, t: Pick<Dictionary, "errors">): string {
   const m = t.errors.codes;
   // 后端比前端先部署, 带来了一个前端还不认识的错误码时, MESSAGES 里会查不到
   return (MESSAGES[error.code] ?? MESSAGES[ErrorCode.INTERNAL_ERROR])(error.details ?? {}, m);
@@ -141,6 +139,7 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.LEARN_ROUNDS_EXHAUSTED]: (_, m) => m.learnRoundsExhausted,
   [ErrorCode.LEARN_GENERATION_FAILED]: (_, m) => m.learnGenerationFailed,
   [ErrorCode.SECTION_NOT_FOUND]: (_, m) => m.sectionNotFound,
+  [ErrorCode.REPORT_NOT_FOUND]: (_, m) => m.reportNotFound,
   [ErrorCode.ROUND_CALL_LIMIT]: (_, m) => m.roundCallLimit,
 
   [ErrorCode.AVATAR_NOT_FOUND]: (_, m) => m.avatarNotFound,

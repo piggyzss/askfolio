@@ -12,7 +12,9 @@
 """
 
 import hashlib
+import re
 from pathlib import PurePath
+from urllib.parse import unquote
 
 from pymongo.errors import DuplicateKeyError
 
@@ -32,10 +34,9 @@ from app.repositories import documents as doc_repo
 from app.repositories import jobs as job_repo
 from app.repositories import knowledge_bases as kb_repo
 from app.repositories import learn_answers, learn_rounds
-from app.repositories import sections as section_repo
-from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
 from app.repositories.jobs import INDEX_JOB
+from app.services.index_data import delete_index_data
 from app.services.knowledge_bases import KbCheck, require_owned, require_readable
 
 # 支持哪些格式由 rag/parser 的 FORMATS 决定 (加格式只改那里): 按扩展名决定类型,
@@ -76,6 +77,24 @@ async def _owned_document(db: Database, user_id: str, doc_id: str) -> Document:
 
 
 # 核心逻辑: 上传
+_PERCENT = re.compile(r"%[0-9A-Fa-f]{2}")
+
+
+def readable_filename(name: str) -> str:
+    """有的客户端会把文件名编码后再传, 还原成能看懂的.
+
+    比如 iOS 选的中文文件名: 完整.md 传上来是 %E5%AE%8C%E6%95%B4.md.
+
+    只在名字里有 %XX 且整体能按 UTF-8 解开时才还原; 解不开 (本来就带 % 的普通名字) 就原样用.
+    """
+    if not _PERCENT.search(name):
+        return name
+    try:
+        return unquote(name, errors="strict")
+    except UnicodeDecodeError:
+        return name
+
+
 async def upload(
     db: Database,
     owner_id: str,
@@ -104,7 +123,7 @@ async def upload(
     await require_owned(db, owner_id, kb_id)
 
     # ----------- step2: 文件名, 类型, 大小校验 -----------
-    name = PurePath(filename).name.strip()[:255]  # 去掉客户端可能带上的路径
+    name = PurePath(readable_filename(filename)).name.strip()[:255]  # 去掉客户端可能带上的路径
     fmt = parser.by_extension(PurePath(name).suffix)
     if not name or fmt is None:
         raise UnsupportedFileTypeError(
@@ -254,10 +273,7 @@ async def delete_document(db: Database, owner_id: str, doc_id: str) -> None:
         return  # 并发删除: 另一个请求已经删掉了, 结果一样
     await doc_repo.soft_delete_blobs(db, [doc_id])
     await job_repo.soft_delete_by_docs(db, [doc_id])
-    await chunk_repo.delete_by_docs(db, [doc_id])
-    await text_repo.delete_by_docs(db, [doc_id])
-    await section_repo.delete_by_docs(db, [doc_id])
-    await suggestion_repo.delete_by_docs(db, [doc_id])
+    await delete_index_data(db, [doc_id])
     await learn_rounds.delete_for_docs(db, [doc_id])
     await learn_answers.delete_for_docs(db, [doc_id])
     await kb_repo.increment_document_count(db, document.kb_id, -1)

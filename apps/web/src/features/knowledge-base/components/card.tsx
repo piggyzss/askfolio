@@ -44,7 +44,7 @@ export function paletteOf(name: string, docs: number): Palette {
 
 export const TILE: Record<ArtColor, string> = {
   lilac: "bg-art-lilac/30",
-  butter: "bg-art-butter/40",
+  butter: "bg-cream",
   peach: "bg-art-peach/35",
   mint: "bg-art-mint/35",
   sky: "bg-art-sky/35",

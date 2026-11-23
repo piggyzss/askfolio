@@ -30,7 +30,8 @@ export function CardStep({
   advance,
 }: {
   number: number;
-  total: number;
+  /** 一轮一共几题; 自适应的一轮题数不固定, 不传 (只写第几张) */
+  total?: number;
   /** 卡片左上角的小字: 练的是什么 */
   label: string;
   /** 闪卡: prompt 是正面, back 是背面 (随题给: 自评, 没有对错可言) */
@@ -73,7 +74,7 @@ export function CardStep({
               <SparkleMark className="absolute top-6 right-8 w-4" />
               <SparkleMark color="sky" className="absolute top-12 right-5 w-2" />
               <span className="font-mono text-xs opacity-75">
-                {label} · {number} / {total}
+                {label} · {total ? `${number} / ${total}` : number}
               </span>
               <span className="relative my-auto pr-6 text-2xl leading-snug tracking-[-0.01em]">{card.prompt}</span>
               <span className="relative inline-flex items-center gap-1.5 self-start rounded-full bg-on-fill/15 px-3 py-1.5 text-sm">

@@ -2,6 +2,7 @@ import type { Dictionary } from "..";
 
 export const ui: Dictionary["ui"] = {
   cancel: "取消",
+  back: "返回",
   confirm: "确认",
   working: "处理中…",
   delete: "删除",

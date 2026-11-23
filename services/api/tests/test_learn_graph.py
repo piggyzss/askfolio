@@ -6,118 +6,17 @@
 存进 MongoDB 的那部分在 test_learn_api.py 测.
 """
 
-from collections.abc import Sequence
 
 import pytest
 from app.errors import LearnGenerationError, NothingToLearnError
 from app.learn import nodes
 from app.learn.graph import ROUND_LENGTH, build_round_graph, initial_state
-from app.learn.ports import ExplainGrade
-from app.learn.state import Mode, Passage, Preference, Question, Scope, SectionState, Verdict
-from app.llm import Completion
+from app.learn.state import Preference, Scope
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
+from tests.learn_fakes import FakeGrader, FakeSource, FakeWriter, passage
 
 SCOPE: Scope = {"level": "document", "kb_id": "kb1", "document_id": "doc1"}
-
-
-def passage(section_id: str, state: SectionState = "new") -> Passage:
-    return {
-        "section_id": section_id,
-        "section_title": f"Section {section_id}",
-        "document_title": "React handbook",
-        "section_state": state,
-        "text": f"Original text of section {section_id}.",
-    }
-
-
-class FakeSource:
-    def __init__(self, passages: list[Passage]) -> None:
-        self.passages = passages
-        self.scopes: list[Scope] = []
-
-    async def passages_for(self, scope: Scope) -> list[Passage]:
-        self.scopes.append(scope)
-        return self.passages
-
-
-KIND = {"quick": "choice", "explain": "explain", "cards": "card"}
-
-
-class FakeWriter:
-    """按计划出题: 题型照计划; 选择题的正确答案是下标 1. 记下收到的计划, 方便断言"""
-
-    def __init__(self, drop: int = 0) -> None:
-        self.plans: list[list[tuple[Passage, Mode]]] = []
-        self.drop = drop  # 故意少出几道, 测 "题数不对" 的情况
-
-    async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
-        self.plans.append(list(plan))
-        questions: list[Question] = [
-            {
-                "id": f"q{i}",
-                "kind": KIND[mode],  # type: ignore[typeddict-item]
-                "section_id": p["section_id"],
-                "prompt": f"Question {i} about {p['section_title']}",
-                "choices": ["A", "B", "C"] if mode == "quick" else None,
-                "answer": 1 if mode == "quick" else "point A; point B",
-                "explanation": "Because the text says so [1].",
-                "sources": [
-                    {"name": "handbook.md", "before": "", "highlight": p["text"], "after": ""}
-                ],
-                "takeaway": f"Takeaway {i}",
-            }
-            for i, (p, mode) in enumerate(plan)
-        ]
-        return questions[: len(questions) - self.drop]
-
-
-class FakeGrader:
-    """批改 "用自己的话讲": 按剧本依次给结论 (剧本用完就一直 right). 记下每次收到的回答"""
-
-    def __init__(self, verdicts: list[Verdict] | None = None) -> None:
-        self.verdicts = list(verdicts or [])
-        self.graded: list[str] = []
-        self.follow_ups = 0
-
-    async def grade_explanation(self, question, passages, answer) -> ExplainGrade:
-        self.graded.append(answer)
-        assert passages and passages[0]["section_id"] == question["section_id"]
-        verdict = self.verdicts.pop(0) if self.verdicts else "right"
-        missing = "" if verdict == "right" else "point B"
-        return ExplainGrade(verdict=verdict, covered="point A", missing=missing)
-
-    async def write_follow_up(self, question, passages, answer, missing) -> str:
-        self.follow_ups += 1
-        return f"What about {missing}?"
-
-
-class FakeTutor:
-    """出题 + 批改合在一个对象里 (接口测试的 Learning.tutor 要这样).
-
-    on_usage: 每次 "调模型" 前报一次用量, 和真的 LLMTutor 一样 (测调用次数上限, 退不退额度)
-    """
-
-    def __init__(self, writer: FakeWriter, grader: FakeGrader, on_usage=None) -> None:
-        self.writer, self.grader, self.on_usage = writer, grader, on_usage
-
-    async def _called(self) -> None:
-        if self.on_usage is not None:
-            await self.on_usage(
-                Completion(model="fake", stop_reason="end_turn", input_tokens=1, output_tokens=1)
-            )
-
-    async def write_batch(self, plan):
-        await self._called()
-        return await self.writer.write_batch(plan)
-
-    async def grade_explanation(self, *args):
-        await self._called()
-        return await self.grader.grade_explanation(*args)
-
-    async def write_follow_up(self, *args):
-        await self._called()
-        return await self.grader.write_follow_up(*args)
 
 
 def make_graph(source, writer, grader=None):

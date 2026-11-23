@@ -7,6 +7,7 @@
  * 新建成功时 action 直接 redirect 到新知识库, 不会回到这里; 设置成功时返回 ok, 由 onSuccess 关弹窗.
  */
 
+import { KB_DESCRIPTION_MAX, KB_NAME_MAX } from "@askfolio/core/kb-form";
 import { useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import { useT } from "@/components/layout/locale-provider";
@@ -60,7 +61,7 @@ export function KnowledgeBaseForm({
           name="name"
           defaultValue={defaults.name}
           placeholder={t.namePlaceholder}
-          maxLength={80}
+          maxLength={KB_NAME_MAX}
           autoComplete="off"
           data-autofocus
           aria-invalid={Boolean(state.fieldErrors?.name)}
@@ -72,7 +73,7 @@ export function KnowledgeBaseForm({
           name="description"
           defaultValue={defaults.description}
           placeholder={t.descriptionPlaceholder}
-          maxLength={500}
+          maxLength={KB_DESCRIPTION_MAX}
           rows={3}
           aria-invalid={Boolean(state.fieldErrors?.description)}
         />

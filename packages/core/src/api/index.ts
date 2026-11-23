@@ -9,6 +9,7 @@
 import type { components } from "./api-types";
 
 export type { components, paths } from "./api-types";
+export * from "./envelope";
 export * from "./errors";
 
 // 对外的类型直接取自生成的 schema, 页面代码不需要知道 api-types.ts 的存在
@@ -30,11 +31,11 @@ export type LearnRound = components["schemas"]["LearnRound"];
 export type LearnQuestion = components["schemas"]["LearnQuestion"];
 export type LearnFeedback = components["schemas"]["LearnFeedback"];
 export type LearnFollowUp = components["schemas"]["LearnFollowUp"];
+export type LearnGoal = components["schemas"]["LearnGoal"];
+export type LearnLesson = components["schemas"]["LearnLesson"];
 export type LearnRoundCreate = components["schemas"]["LearnRoundCreate"];
 export type LearnAnswer = components["schemas"]["LearnAnswer"];
 export type LearnReport = components["schemas"]["LearnReport"];
-export type LearnDictation = components["schemas"]["LearnDictation"];
-export type LearnReportSection = components["schemas"]["LearnReportSection"];
 export type LearnSource = components["schemas"]["LearnSource"];
 export type SignedInUser = components["schemas"]["SignedInUser"];
 export type TokenPair = components["schemas"]["TokenPair"];

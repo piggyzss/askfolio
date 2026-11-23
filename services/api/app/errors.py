@@ -68,6 +68,7 @@ class ErrorCode(IntEnum):
     # 06 学习
     ROUND_NOT_FOUND = 4040601
     SECTION_NOT_FOUND = 4040602
+    REPORT_NOT_FOUND = 4040603
     ROUND_ANSWER_CONFLICT = 4090601
     NOTHING_TO_LEARN = 4090602
     LEARN_ROUNDS_EXHAUSTED = 4290601
@@ -378,6 +379,12 @@ class SectionNotFoundError(NotFoundError):
     """这一节不存在 (文档删了, 或者重新切节以后序号变了)."""
 
     code = ErrorCode.SECTION_NOT_FOUND
+
+
+class ReportNotFoundError(NotFoundError):
+    """这份学习报告不存在, 或者不是你在这个知识库里的 (从报告开自适应的一轮时)."""
+
+    code = ErrorCode.REPORT_NOT_FOUND
 
 
 # - 个人资料 -

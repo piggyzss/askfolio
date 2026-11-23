@@ -1,52 +1,57 @@
 /**
- * 模型和用量: 从「我的」点进来. 和网页设置页的「Model & usage」同一套接口、同一套文案 (settings.*):
- *   免费回答   今天还剩几次 (大数字 + 进度条), 几小时后重置, 用的是哪个模型
- *   自己的模型 已存的 key (服务商, 模型, 尾号; 可以删) + 先用谁; 下面是填写 / 更换 key 的表单
- *   本月用量   免费回答和自己的 key 分开: 回答了几次, 用了多少 token
+ * 模型和用量: 从「我的」点进来.
+ * 和网页设置页的「Model & usage」同一套接口、同一套文案 (settings.*), 方块上的短文案在 mobile.model:
+ *   免费回答   奶油黄大方块: 今天还剩几次 (大数字 / 总数), 进度条 (还剩多少), 模型名胶囊, 几小时后重置; 右上角 Folio
+ *   本月用量   两块并排: 淡紫 = 免费回答, 天蓝 = 你的 key (回答了几次, 一共多少 token)
+ *   自己的模型 已存的 key 一行 (服务商小色块, 模型 · 尾号, 删除) + 「始终用我的 key」开关;
+ *              下面服务商是一排胶囊 (最轻, 名字不截断), 再下面模型 / key / 保存并验证
  * 保存 key 时后端会先用它真的请求一次, 通过了才存 (所以按钮叫「保存并验证」).
  * key 输入框用 secureTextEntry: 显示成圆点, 输入法也不会记住它.
  */
 
 import type { LlmSettings, UsageSummary } from "@askfolio/core/api";
-import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { formatCompact, hoursUntil } from "@askfolio/core/format";
+import { freeLeft } from "@askfolio/core/quota";
+import { ErrorCode, isApiError } from "@askfolio/core/api";
 import { Feather } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, Linking, Pressable, Text, TextInput, View } from "react-native";
 import { getLlmSettings, getUsage, removeCredential, saveCredential, setPreferOwnKey } from "@/api/client";
+import { errorText } from "@/api/error-text";
+import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { alpha, font, ui } from "@/theme";
+import { listCard, selectable, Tile, TileStat, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
-import { IndexCard } from "@/ui/paper";
 import { Rich, T } from "@/ui/text";
+import { Screen } from "@/ui/screen";
+import { RoundButton } from "@/ui/round-button";
 
 type ProviderId = LlmSettings["providers"][number]["id"];
+type Provider = LlmSettings["providers"][number];
 
-// 12345 → 12.3K: token 数动辄上万, 精确到个位没有意义 (和网页同一个写法)
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-const INPUT = { height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
+const INPUT = { height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+// 服务商的小色块: 名字的第一个字母, 颜色按顺序轮着用
+const MARK_COLORS = ["peach", "mint", "sky", "lilac", "butter"] as const;
+
+function ProviderMark({ provider, index, size = 22 }: { provider: Provider; index: number; size?: number }) {
   return (
-    <View style={{ marginTop: 30 }}>
-      <T variant="section" style={{ fontSize: 18 }}>{title}</T>
-      {description ? <T variant="small" style={{ marginTop: 3, lineHeight: 19 }}>{description}</T> : null}
-      <View style={{ marginTop: 12 }}>{children}</View>
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: tint(MARK_COLORS[index % MARK_COLORS.length], 0.45), alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size * 0.5, color: ui.ink }}>{provider.name.charAt(0).toUpperCase()}</Text>
     </View>
   );
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+/** 开关: 黑底白圆点 (开) / 浅灰底 (关) */
+function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={{ height: 34, paddingHorizontal: 13, borderRadius: 999, justifyContent: "center", backgroundColor: on ? ui.ink : ui.paper, borderWidth: 1, borderColor: on ? ui.ink : ui.line }}
-    >
-      <T variant="small" color={on ? "#fff" : ui.ink} style={{ fontSize: 13 }}>{label}</T>
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} hitSlop={8}>
+      <View style={{ width: 46, height: 28, borderRadius: 14, backgroundColor: on ? ui.fill : ui.track, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: ui.card }} />
+      </View>
     </Pressable>
   );
 }
@@ -54,9 +59,17 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 export default function ModelSettings() {
   const t = useT();
   const s = t.settings;
-  const insets = useSafeAreaInsets();
+  const m = t.mobile.model;
   const [llm, setLlm] = useState<LlmSettings | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
+  // 删除 key / 切换「始终用我的 key」失败时的一句话 (以前失败了什么都不显示)
+  const [note, setNote] = useState<string | null>(null);
+  const change = (action: () => Promise<LlmSettings>) => {
+    setNote(null);
+    action()
+      .then(setLlm)
+      .catch((e) => setNote(errorText(e, t)));
+  };
 
   const load = useCallback(() => {
     getLlmSettings().then(setLlm).catch(() => null);
@@ -66,125 +79,101 @@ export default function ModelSettings() {
 
   const free = llm?.free_turns;
   const cred = llm?.credential;
+  const left = free ? freeLeft(free) : 0;
 
   function confirmRemove() {
     Alert.alert(s.ownKey.removeTitle, s.ownKey.removeDescription, [
-      { text: t.kb.form.cancel, style: "cancel" },
-      { text: s.ownKey.removeKey, style: "destructive", onPress: () => removeCredential().then(setLlm).catch(() => null) },
+      { text: t.ui.cancel, style: "cancel" },
+      { text: s.ownKey.removeKey, style: "destructive", onPress: () => change(removeCredential) },
     ]);
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: insets.bottom + 40 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.mobile.phone.back}
-          onPress={() => router.back()}
-          style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line }}
-        >
-          <Feather name="chevron-left" size={20} color={ui.ink} />
-        </Pressable>
-        <T variant="display" style={{ marginTop: 22, fontSize: 32, lineHeight: 36 }}>{t.mobile.me.modelUsage}</T>
+      <Screen keyboard>
+        <RoundButton icon="chevron-left" label={t.ui.back} />
+        <T variant="display" style={{ marginTop: 18 }}>{t.mobile.me.modelUsage}</T>
 
-        {/* 免费回答 */}
-        <Section title={s.sections.free.title} description={s.sections.free.description}>
-          <IndexCard>
-            {!free ? null : !free.available ? (
-              <Rich text={s.freeTurns.unavailable} style={{ fontSize: 14, lineHeight: 20 }} />
+        {/* 免费回答: 奶油黄大方块 */}
+        {free && (
+          <Tile color="butter" padding={20} style={{ marginTop: 18 }}>
+            {!free.available ? (
+              <Rich text={s.freeTurns.unavailable} style={{ fontSize: 14, lineHeight: 21, paddingRight: 60 }} />
             ) : (
               <>
-                <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-                  <T variant="small" style={{ fontSize: 14 }}>
-                    <T variant="display" style={{ fontSize: 30, lineHeight: 34 }}>{Math.max(0, free.limit - free.used)}</T>
-                    {s.freeTurns.remaining(free.limit).after}
-                  </T>
-                  <T variant="eyebrow" style={{ fontSize: 10, textTransform: "none" }}>
-                    {s.freeTurns.resetsIn(Math.max(1, Math.ceil((Date.parse(free.resets_at) - Date.now()) / 3_600_000)))}
+                <TileStat label={m.today} value={left} unit={m.ofLimit(free.limit)} />
+                <View style={{ marginTop: 12, height: 9, borderRadius: 5, backgroundColor: alpha(ui.ink, 0.08) }}>
+                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: 5, backgroundColor: ui.fill }} />
+                </View>
+                <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: alpha(ui.card, 0.7) }}>
+                    <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: ui.ink }}>{free.model}</Text>
+                  </View>
+                  <T variant="small" color={alpha(ui.ink, 0.55)} style={{ fontSize: 12 }}>
+                    {s.freeTurns.resetsIn(hoursUntil(free.resets_at))}
                   </T>
                 </View>
-                <View style={{ marginTop: 12, height: 8, borderRadius: 4, backgroundColor: ui.paper, overflow: "hidden" }}>
-                  <View style={{ height: 8, borderRadius: 4, backgroundColor: ui.brand, width: `${free.limit > 0 ? Math.min(100, (free.used / free.limit) * 100) : 100}%` }} />
-                </View>
-                <T variant="small" style={{ marginTop: 10, fontSize: 12.5 }}>
-                  {s.freeTurns.answeredBy}
-                  <T variant="small" style={{ fontFamily: font.mono, fontSize: 12 }}>{free.model}</T>
-                </T>
               </>
             )}
-          </IndexCard>
-        </Section>
+            <View style={{ position: "absolute", top: 14, right: 16, transform: [{ rotate: "10deg" }] }} pointerEvents="none">
+              <Art name="folio_butter_happy" width={54} />
+            </View>
+          </Tile>
+        )}
+
+        {/* 本月用量: 两块并排 */}
+        {usage && (
+          <View style={{ marginTop: 12, flexDirection: "row", gap: 12 }}>
+            {([["lilac", m.monthFree, usage.free], ["sky", m.monthOwn, usage.own_key]] as const).map(([color, label, data]) => (
+              <Tile key={label} color={color} padding={16} style={{ flex: 1 }}>
+                <TileStat size="md" label={label} value={data.answers} unit={m.times} note={m.tokens(formatCompact(data.input_tokens + data.output_tokens))} />
+              </Tile>
+            ))}
+          </View>
+        )}
 
         {/* 自己的模型 */}
-        <Section title={s.sections.ownModel.title} description={s.sections.ownModel.description}>
-          {cred && llm && (
-            <IndexCard style={{ marginBottom: 12 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <T variant="body" style={{ fontFamily: font.medium }}>{llm.providers.find((p) => p.id === cred.provider)?.name ?? cred.provider}</T>
-                  <T variant="small" numberOfLines={1} style={{ marginTop: 2, fontFamily: font.mono, fontSize: 12 }}>
-                    {cred.model} · {s.ownKey.keyEnding(cred.key_last4)}
-                  </T>
-                </View>
-                <Button variant="plain" label={s.ownKey.removeKey} color={ui.danger} height={36} onPress={confirmRemove} />
-              </View>
-              <T variant="eyebrow" style={{ marginTop: 16 }}>{s.ownKey.preferenceLegend}</T>
-              <View style={{ marginTop: 8, gap: 8 }}>
-                {(["free", "own"] as const).map((key) => {
-                  const on = (key === "own") === llm.prefer_own_key;
-                  const option = s.ownKey.preferences[key];
-                  return (
-                    <Pressable
-                      key={key}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on }}
-                      onPress={() => !on && setPreferOwnKey(key === "own").then(setLlm).catch(() => null)}
-                      style={{ flexDirection: "row", gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? ui.ink : ui.line, backgroundColor: on ? ui.card : ui.paper }}
-                    >
-                      <View style={{ marginTop: 2, width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5.5 : 1.5, borderColor: on ? ui.ink : ui.off }} />
-                      <View style={{ flex: 1 }}>
-                        <T variant="body" style={{ fontFamily: font.medium, fontSize: 14.5 }}>{option.label}</T>
-                        <T variant="small" style={{ marginTop: 2 }}>{option.description}</T>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </IndexCard>
-          )}
-          {/* key: 存了新的 (updated_at 变了) 就重新挂载, 清空输入框 */}
-          {llm && <CredentialForm key={cred?.updated_at ?? "none"} settings={llm} onSaved={setLlm} />}
-        </Section>
+        <T variant="section" style={{ marginTop: 30 }}>{s.sections.ownModel.title}</T>
+        <T variant="small" style={{ marginTop: 4, fontSize: 13.5, lineHeight: 20 }}>{s.sections.ownModel.description}</T>
 
-        {/* 本月用量 */}
-        {usage && (
-          <Section title={s.sections.month.title} description={s.sections.month.description(usage.since)}>
-            <IndexCard>
-              <View style={{ flexDirection: "row", gap: 16 }}>
-                {([["free", usage.free], ["ownKey", usage.own_key]] as const).map(([key, data]) => (
-                  <View key={key} style={{ flex: 1 }}>
-                    <T variant="small">{s.usage[key]}</T>
-                    <T variant="small" style={{ marginTop: 6 }}>
-                      <T variant="display" style={{ fontSize: 28, lineHeight: 32 }}>{data.answers}</T> {s.usage.answers(data.answers)}
-                    </T>
-                    <T variant="small" style={{ marginTop: 6, fontFamily: font.mono, fontSize: 11.5 }}>
-                      {s.usage.tokens(compact.format(data.input_tokens), compact.format(data.output_tokens))}
-                    </T>
-                  </View>
-                ))}
+        {cred && llm && (
+          <View style={{ ...listCard, marginTop: 14, padding: 14, gap: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <ProviderMark provider={llm.providers.find((p) => p.id === cred.provider) ?? llm.providers[0]} index={Math.max(0, llm.providers.findIndex((p) => p.id === cred.provider))} size={40} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T variant="body" style={{ fontFamily: font.medium }}>{llm.providers.find((p) => p.id === cred.provider)?.name ?? cred.provider}</T>
+                <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 12, color: ui.graphite }}>
+                  {cred.model} · {s.ownKey.keyEnding(cred.key_last4)}
+                </Text>
               </View>
-            </IndexCard>
-          </Section>
+              <Pressable accessibilityRole="button" accessibilityLabel={s.ownKey.removeKey} onPress={confirmRemove} hitSlop={10}>
+                <Feather name="trash-2" size={17} color={ui.graphite} />
+              </Pressable>
+            </View>
+            <View style={{ height: 1, backgroundColor: ui.line }} />
+            {/* 先用谁: 开 = 始终用我的 key, 关 = 先用免费回答 */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <T variant="body" style={{ fontSize: 14.5 }}>{s.ownKey.preferences.own.label}</T>
+                <T variant="small" style={{ marginTop: 2, fontSize: 12, lineHeight: 17 }}>
+                  {llm.prefer_own_key ? s.ownKey.preferences.own.description : s.ownKey.preferences.free.description}
+                </T>
+              </View>
+              <Switch on={llm.prefer_own_key} label={s.ownKey.preferences.own.label} onPress={() => change(() => setPreferOwnKey(!llm.prefer_own_key))} />
+            </View>
+          </View>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        {note && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{note}</T>}
+        {/* key: 存了新的 (updated_at 变了) 就重新挂载, 清空输入框 */}
+        {llm && <CredentialForm key={cred?.updated_at ?? "none"} settings={llm} onSaved={setLlm} />}
+      </Screen>
   );
 }
 
-/** 填写 / 更换 key: 选服务商 → 模型 (可以手填, 下面一排常用的点一下填进去) → 粘贴 key → 保存并验证 */
+/** 填写 / 更换 key: 选服务商 (一排胶囊) → 模型 (一排常用的点一下, 也可以手填) → 粘贴 key → 保存并验证 */
 function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved: (s: LlmSettings) => void }) {
   const t = useT();
   const o = t.settings.ownKey;
+  const m = t.mobile.model;
   const { credential, providers } = settings;
   const [providerId, setProviderId] = useState<ProviderId>(credential?.provider ?? providers[0].id);
   const provider = providers.find((p) => p.id === providerId) ?? providers[0];
@@ -210,62 +199,90 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
     try {
       onSaved(await saveCredential({ provider: providerId, model: model.trim(), api_key: key.trim() || null }));
     } catch (e) {
-      setError(isApiError(e, ErrorCode.USER_LLM_REJECTED) ? o.keyRejected : isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed);
+      setError(isApiError(e, ErrorCode.USER_LLM_REJECTED) ? o.keyRejected : errorText(e, t));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <IndexCard>
-      <T variant="body" style={{ fontFamily: font.medium }}>{credential ? o.changeTitle : o.addTitle}</T>
-
-      <T variant="eyebrow" style={{ marginTop: 16 }}>{o.provider}</T>
-      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {providers.map((p) => (
-          <Chip key={p.id} label={p.name} on={p.id === providerId} onPress={() => pickProvider(p.id)} />
-        ))}
+    <View>
+      <T variant="small" color={ui.ink} style={{ marginTop: 22, marginBottom: 10, fontFamily: font.medium }}>{credential ? m.switchProvider : m.addProvider}</T>
+      {/* 服务商: 一排自动换行的胶囊, 前面一个小色块字母; 选中 = 淡紫底 + 紫边 + 勾 */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {providers.map((p, i) => {
+          const on = p.id === providerId;
+          return (
+            <Pressable
+              key={p.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              onPress={() => pickProvider(p.id)}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 7,
+                height: 40,
+                paddingLeft: 8,
+                paddingRight: 13,
+                borderRadius: 20,
+                ...selectable(on),
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <ProviderMark provider={p} index={i} />
+              <Text style={{ fontSize: 13.5, fontFamily: on ? font.medium : font.regular, color: ui.ink }}>{p.name}</Text>
+              {on && <Feather name="check" size={14} color={ui.brand} />}
+            </Pressable>
+          );
+        })}
       </View>
 
-      <T variant="eyebrow" style={{ marginTop: 16 }}>{o.model}</T>
-      <TextInput
-        value={model}
-        onChangeText={setModel}
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityLabel={o.model}
-        style={[INPUT, { marginTop: 8, fontFamily: font.mono, fontSize: 13.5 }]}
-      />
-      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {provider.models.map((m) => (
-          <Pressable key={m} onPress={() => setModel(m)} style={{ paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7, backgroundColor: model === m ? ui.tab.lilac : ui.paper }}>
-            <T variant="small" color={model === m ? ui.brand : ui.graphite} style={{ fontFamily: font.mono, fontSize: 11.5 }}>{m}</T>
-          </Pressable>
-        ))}
-      </View>
+      <View style={{ ...listCard, marginTop: 14, padding: 16 }}>
+        <T variant="small" style={{ fontSize: 12 }}>{o.model}</T>
+        <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+          {provider.models.map((name) => {
+            const on = model === name;
+            return (
+              <Pressable key={name} onPress={() => setModel(name)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, backgroundColor: on ? ui.fill : ui.paper }}>
+                <Text style={{ fontFamily: font.mono, fontSize: 12, color: on ? ui.onFill : ui.ink }}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {/* 不在常用里的模型: 手填 */}
+        <TextInput
+          value={model}
+          onChangeText={setModel}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={o.model}
+          style={[INPUT, { marginTop: 10, fontFamily: font.mono, fontSize: 13.5 }]}
+        />
 
-      <T variant="eyebrow" style={{ marginTop: 16 }}>{o.apiKey}</T>
-      <TextInput
-        value={key}
-        onChangeText={setKey}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType="none"
-        placeholder={keepsKey ? o.keepPlaceholder(credential.key_last4) : o.pastePlaceholder}
-        placeholderTextColor={ui.soft}
-        accessibilityLabel={o.apiKey}
-        style={[INPUT, { marginTop: 8 }]}
-      />
-      <T variant="small" style={{ marginTop: 8, lineHeight: 18 }}>
-        {o.keyHint}{" "}
-        <T variant="small" color={ui.brand} onPress={() => Linking.openURL(provider.key_url)}>{o.getKey}</T>
-      </T>
+        <T variant="small" style={{ marginTop: 16, fontSize: 12 }}>{o.apiKey}</T>
+        <TextInput
+          value={key}
+          onChangeText={setKey}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          textContentType="none"
+          placeholder={keepsKey ? o.keepPlaceholder(credential.key_last4) : o.pastePlaceholder}
+          placeholderTextColor={ui.soft}
+          accessibilityLabel={o.apiKey}
+          style={[INPUT, { marginTop: 8 }]}
+        />
+        <T variant="small" style={{ marginTop: 8, fontSize: 12, lineHeight: 18 }}>{o.keyHint}</T>
 
-      {error && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{error}</T>}
-      <View style={{ marginTop: 16, flexDirection: "row" }}>
-        <Button label={busy ? o.verifying : o.save} busy={busy} disabled={busy || (!keepsKey && !key.trim())} height={44} onPress={save} />
+        {error && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{error}</T>}
+        <View style={{ marginTop: 16 }}>
+          <Button label={busy ? o.verifying : o.save} busy={busy} disabled={busy || (!keepsKey && !key.trim())} height={50} onPress={save} />
+        </View>
+        <T variant="small" color={ui.brand} style={{ marginTop: 12, textAlign: "center", fontSize: 13 }} onPress={() => Linking.openURL(provider.key_url)}>
+          {o.getKey}
+        </T>
       </View>
-    </IndexCard>
+    </View>
   );
 }

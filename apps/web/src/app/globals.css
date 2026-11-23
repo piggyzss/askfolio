@@ -11,8 +11,8 @@
   /* 中性色: 浅色是带一点暖意的米白 (参考纸张), 不是冷灰 */
   --color-canvas: #f5f4f1; /* 页面底色 */
   --color-surface: #ffffff; /* 卡片, 输入框, 列表 */
-  --color-ink: #16151a; /* 标题, 强调文字 */
-  --color-graphite: #6e6c75; /* 正文, 说明文字 */
+  --color-ink: #2e2c45; /* 标题, 强调文字: 偏蓝紫的墨色 (纯黑太硬) */
+  --color-graphite: #74718c; /* 正文, 说明文字: 跟着 ink 往蓝紫偏 */
   --color-line: #e9e7e2; /* 边框, 分隔线 */
   --color-line-strong: #dad7d0; /* 输入框, 次按钮的边框 */
   /* 回答气泡: 白色面板上略深一点. 深色模式不能直接用 canvas (比面板还暗, 像一个洞), 要比面板亮一点 */
@@ -20,8 +20,9 @@
 
   /* 品牌色: 柔和的紫. 用在链接, 强调词, 焦点, 选中态 */
   --color-brand: #6a5ad6;
-  /* 主按钮的填充色: 浅色模式是墨黑胶囊, 深色模式是淡紫胶囊. 和品牌色分开, 因为两个模式下它不是同一个颜色 */
-  --color-primary: #16151a;
+  /* 主按钮的填充色: 浅色模式是墨黑胶囊, 深色模式是淡紫胶囊. 和品牌色分开, 因为两个模式下它不是同一个颜色.
+     浅色模式是带一丝冷调的黑 (和插画里 Folio 眼睛的 art-ink 同色), 不用文字的蓝紫墨: 大面积实心色会把色相放大, 按钮就发闷 */
+  --color-primary: #1d1b26;
   /* 任何实色填充 (primary / brand / danger / flashcard) 上的文字 */
   --color-on-fill: #ffffff;
   /* 桌面 App 的顶栏 (desktop-chrome.tsx): 一整条品牌紫; 上面的字和图标用 on-titlebar */
@@ -44,13 +45,16 @@
   --color-state-review: #c4501b;
   --color-state-star: #b37800;
   /* 金星胶囊: 很浅的柠檬黄底 + 明黄描边 (金色感在边框和字上) */
-  --color-state-star-wash: #fff4c2;
+  --color-state-star-wash: #f9e8b2;
   --color-state-star-line: #f5c842;
   --color-danger: #d93d44;
 
   /* 光晕色: 四种柔和的颜色混在一起 (奶油黄, 丁香紫, 蜜桃粉, 天空蓝), 只用于 aura / gradient-soft 两个装饰,
      不用于文字和控件 */
-  --color-butter: #fbe08a;
+  --color-butter: #f9e8b2;
+  /* 奶油黄: 所有「当底色 / 色块」用的黄 (黄色方块, 黄色图块, 答错的小图块, 金星胶囊底, 光晕里的黄).
+     插画里的黄 (art-butter: Folio, 星星) 保持鲜亮, 不用它. 三端一样: packages/tokens 里同名 cream */
+  --color-cream: #f9e8b2;
   --color-lilac: #cdbdf9;
   --color-peach: #fbc4b0;
   --color-sky: #bbd8f8;
@@ -433,6 +437,7 @@ html.desktop-app [data-desktop-flat] {
 
   /* 深色底上光晕要用更深, 更饱和的同色系, 否则会发灰发白 */
   --color-butter: #6b5a24;
+  --color-cream: #5a4e2f;
   --color-lilac: #4a3d96;
   --color-peach: #6e3a3f;
   --color-sky: #24476f;

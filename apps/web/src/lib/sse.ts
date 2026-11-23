@@ -15,24 +15,18 @@
  * 只有遇到空行 (\n\n) 才算一个事件完整了.
  */
 
-type SseEvent = { event: string; data: string };
+import { createSseParser, type SseEvent } from "@askfolio/core/sse";
 
-/** 第二段水管: 进来的是任意切开的文字, 出去的是一个个完整的事件. */
+/** 第二段水管: 进来的是任意切开的文字, 出去的是一个个完整的事件. 怎么切在 @askfolio/core/sse (和手机 App 共用) */
 class SseParserStream extends TransformStream<string, SseEvent> {
   constructor() {
-    let buffer = "";
+    const push = createSseParser();
     super({
       // 每来一块文字调用一次. enqueue 一次, 下游 reader.read() 就拿到一个事件
       transform(chunk, controller) {
-        buffer += chunk;
-        let end: number;
-        while ((end = buffer.indexOf("\n\n")) !== -1) {
-          const parsed = parseBlock(buffer.slice(0, end));
-          buffer = buffer.slice(end + 2);
-          if (parsed) controller.enqueue(parsed);
-        }
+        for (const event of push(chunk)) controller.enqueue(event);
       },
-      // 不写 flush: 流结束时 buffer 里剩下的是没有空行收尾的半个事件, 按规范丢弃
+      // 不写 flush: 流结束时剩下的是没有空行收尾的半个事件, 按规范丢弃
     });
   }
 }
@@ -49,14 +43,4 @@ export async function* readSse(body: ReadableStream<BufferSource>): AsyncGenerat
   } finally {
     reader.releaseLock();
   }
-}
-
-function parseBlock(block: string): SseEvent | null {
-  let event = "message";
-  const data: string[] = [];
-  for (const line of block.split("\n")) {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
-  }
-  return data.length ? { event, data: data.join("\n") } : null;
 }

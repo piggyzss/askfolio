@@ -428,17 +428,23 @@ class TokenPair(BaseModel):
     user: SignedInUser
 
 
-# - 学习 (一轮 10 道题, 见 app/routers/learn.py 和 docs/ideas/learn-graph.md) -
+# - 学习 (一轮 10 道题, 见 app/routers/learn.py 和 docs/ideas/done/learn-graph.md) -
 
 
 class LearnRoundCreate(BaseModel):
-    """开一轮: 练什么 (范围) + 题型设置. 范围是哪个知识库由路径决定."""
+    """开一轮: 练什么 (范围) + 题型设置. 范围是哪个知识库由路径决定.
 
-    level: Literal["section", "document", "mixed", "question"] = "mixed"
+    level=report: 自适应的一轮 (docs/ideas/done/adaptive-tutor.md), 目标取自 report_id 那份学习报告;
+    这一轮由模型决定下一步, 不看 preference. 练完自动生成一份新报告, 点评用 locale 写.
+    """
+
+    level: Literal["section", "document", "mixed", "question", "report"] = "mixed"
     document_id: str | None = None
     section_id: str | None = None
     question: str | None = Field(default=None, max_length=2000)  # Ask 带过来的一问
+    report_id: str | None = None
     preference: Literal["auto", "quick", "explain", "cards"] = "auto"
+    locale: Literal["en", "zh"] = "en"
 
 
 class LearnAnswer(BaseModel):
@@ -451,6 +457,8 @@ class LearnAnswer(BaseModel):
 
     index: int = Field(ge=0)
     follow_up: bool = False
+    # 自适应的一轮: 讲解卡上点 "懂了, 继续" 也走这里 (lesson=true, answer 随便填, 一般是 "ok")
+    lesson: bool = False
     answer: str = Field(max_length=4000)
 
 
@@ -541,7 +549,7 @@ class LearnUnfinished(BaseModel):
     """最近一轮没做完的 (首页的 Continue): 练的是什么, 答到第几题."""
 
     round_id: str
-    level: Literal["section", "document", "mixed", "question"]
+    level: Literal["section", "document", "mixed", "question", "report"]  # report: 自适应的一轮
     document_id: str | None
     section_id: str | None
     answered: int
@@ -649,6 +657,28 @@ class LearnReport(BaseModel):
     commentary: str | None  # 模型写的两三句点评; 没配模型 / 出错时为空, 报告照样有
 
 
+class LearnGoal(BaseModel):
+    """自适应的一轮的一个目标 (一节). status 由代码从这一轮的作答算:
+    practicing  还在练
+    known       练熟了 (连续答对 2 道, 而且正确率及格)
+    later       到了上限还没练熟, 下次再看"""
+
+    section_id: str
+    title: str
+    document_title: str
+    status: Literal["practicing", "known", "later"]
+    attempts: list[bool] = []  # 这一轮在这个目标上每道题的对错, 按先后 (目标条上的短条)
+    missed: str | None = None  # 学习报告里这一节最近答错的那道题
+
+
+class LearnLesson(BaseModel):
+    """讲解卡: 同一个目标连错两次时, 先用原文讲一讲 (带 [1] 出处), 用户点 "懂了" 再接着出题"""
+
+    section_id: str
+    text: str
+    sources: list[LearnSource]
+
+
 class LearnRound(BaseModel):
     """一轮的当前状态. 开一轮, 交答案, 刷新页面都返回它.
 
@@ -666,6 +696,13 @@ class LearnRound(BaseModel):
     follow_up: LearnFollowUp | None
     feedback: LearnFeedback | None
     summary: LearnSummary | None
+    # ---- 自适应的一轮 (mode=adaptive) 才有内容; 固定的一轮: goals 空, 其余 null / false
+    mode: Literal["fixed", "adaptive"] = "fixed"
+    goals: list[LearnGoal] = []
+    note: str | None = None  # 模型给的一句决策说明, 显示在题目 / 讲解卡上方
+    lesson: LearnLesson | None = None  # 不为空 = 正在等用户读完讲解卡 (交答案时带 lesson=true)
+    # 下一步还在后台准备 (模型在决定下一题): question 和 lesson 都是 null, 过一会儿再读这一轮
+    preparing: bool = False
 
 
 # - 响应外壳: 所有 JSON 响应 (成功和失败) 都是 {code, message, data, ...} 这一个形状 -

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Request, status
 
 from app.apple import AppleVerifier, JwksAppleVerifier
 from app.config import get_settings
-from app.deps import CurrentUserId, Db
+from app.deps import CurrentUserId, Db, Sms
 from app.errors import AppleSignInUnavailableError
 from app.models import (
     AppleSignIn,
@@ -35,7 +35,6 @@ from app.models import (
     error_response_doc,
     ok,
 )
-from app.routers.auth import Sms
 from app.services import auth
 from app.services import sessions as service
 

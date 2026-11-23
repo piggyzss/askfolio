@@ -26,7 +26,9 @@
 - **智能体**（Agent）：以 LLM 为决策核心、通过工具与外部环境交互的系统。
 它在循环中运行：模型根据当前信息决定下一步动作（调哪个工具、传什么参数），应用执行动作并把结果交回模型，直到模型判断任务完成。
 和工作流的区别在于执行路径由模型在运行时决定，而不是代码事先写好
-- **推理-行动循环**（ReAct，Reasoning + Acting）：2022 年论文提出的智能体模式。模型交替输出三样东西：**思考**（分析现状、决定下一步）、**动作**（调用某个工具）、**观察**（工具返回的结果，由应用填入），如此循环，直到给出最终回答。现在的工具调用接口就是这个模式的标准化实现：动作对应 `tool_calls`，观察对应 `ToolMessage`
+- **推理-行动循环**（ReAct，Reasoning + Acting）：2022 年论文提出的智能体模式。
+模型交替输出三样东西：**思考**（分析现状、决定下一步）、**动作**（调用某个工具）、**观察**（工具返回的结果，由应用填入），如此循环，直到给出最终回答。
+现在的工具调用接口就是这个模式的标准化实现：动作对应 `tool_calls`，观察对应 `ToolMessage`
 - **工作流**（Workflow）：执行路径由代码事先定好的系统。先做什么、后做什么、遇到什么情况走哪个分支，都写在代码里；模型只在某些步骤里完成具体任务（比如出题、批改），不决定流程怎么走
 
 **LangGraph 相关**
@@ -55,14 +57,31 @@
 
 LLM 做的事只有一件：根据输入，一个 token 一个 token 地预测，最后生成一段文本。由此带来两个根本局限：
 
-- **不能执行动作，无法与外部环境交互**：模型的输出只是文本。它能生成「已为你发送邮件」，但邮件并没有发出去；发邮件、订会议、查数据库这类会改变外部系统的操作，它都做不到。
+- **不能执行动作，无法与外部环境交互**：模型的输出只是文本，但无法执行动作。
+  它能生成「已为你发送邮件」，但邮件并没有发出去；发邮件、订会议、查数据库这类会改变外部系统的操作，它都做不到。
   同理，它也读不到外部的实时数据：它的知识全部存在训练好的参数里，叫**参数化知识**，停在**知识截止日期**，问今天的天气它只能猜。
-- **无状态**：每次调用模型接口都是独立的，模型本身不保存任何会话信息。聊天时它「记得」前面的对话，是因为应用每次都把完整的对话历史重新放进输入，也就是放进**上下文窗口**。
-  所以 LLM 应用里说的**记忆**，都是应用在模型外部保存、再按需放回上下文的数据。LangGraph 的官方文档把它分成两种：**短期记忆**，即同一个会话（线程）内的历史，由第八部分的存档器保存；**长期记忆**，即跨会话保留的信息（比如用户偏好），由单独的存储组件保存，本文不展开。
+- **无状态**：每次调用模型接口都是独立的，模型本身不保存任何会话信息。
+  聊天时它「记得」前面的对话，是因为应用每次都把完整的对话历史重新放进输入，也就是放进**上下文窗口**。
+  所以 LLM 应用里说的**记忆**，都是应用在模型外部保存、再按需放回上下文的数据。
+  LangGraph 的官方文档把它分成两种：
+  - **短期记忆**：即同一个会话（线程）内的历史，由第八部分的存档器保存；
+  - **长期记忆**：即跨会话保留的信息（比如用户偏好），由单独的存储组件保存，本文不展开。
 
-### 2. 解决办法：模型决定做什么，应用负责执行（工具调用）
+**这两个局限加在一起，单靠一次模型调用，有两类任务做不了：**
 
-既然模型只能生成文本，就让它**用文本表达要执行什么动作**，由应用去执行。这叫**工具调用**，分四步：
+1. **要和外部环境交互的任务**：包括两个方向。一是**写**，执行会改变外部系统的动作，比如发邮件、订会议、下单，模型只能写出「要做什么」，做不了；二是**读**，获取模型参数里没有的数据，比如今天的天气、实时库存、公司内部文档里的规定，模型只能猜，猜错了就是幻觉。
+2. **要根据中间结果一步步推进的任务**：比如「查一下北京和上海的天气，哪边暖和就帮我订那边的酒店」。要先查、看到结果、再决定订哪家。一次调用只有一次输出，模型看不到动作的结果，也就无法据此决定下一步；而因为它是无状态的，做到哪一步、拿到过什么结果，它自己也记不住。
+
+**智能体就是为了补上这些而出现的。** 思路是给模型配上两样它自己没有的东西：
+
+- **工具**：替模型执行动作、获取外部数据（解决第 1 类）；
+- **循环和状态**：由应用保存任务进行到哪、拿到过哪些结果，把每次动作的结果交回模型，让模型据此决定下一步，直到任务完成（解决第 2 类）。
+
+分工是：**模型负责决策，应用负责执行和记忆**。下面两节分别讲这两样东西怎么实现：工具调用（第 2 节），以及由此产生的循环（第 3 节的 3-1）。
+
+### 2. 解决办法：模型决定决策，应用负责执行（工具调用）
+
+智能体的第一块基础是工具调用。既然模型只能生成文本，就让它**用文本表达要执行什么动作**，由应用去执行。这叫**工具调用**，分四步：
 
 **① 程序把工具的说明随请求一起发给模型。** 说明是一段 JSON，写清工具叫什么、做什么、要什么参数。比如一个 Python 函数：
 
@@ -104,58 +123,167 @@ AIMessage(content="", tool_calls=[{"id": "call_1", "name": "get_weather", "args"
 
 真正查天气、发邮件的，始终是程序。
 
-### 3. 于是一次问答变成了循环
+### 3. 两种多步流程
 
-模型拿到工具结果后，可能还要再调别的工具（查完天气再查航班），事先不知道要调几次。于是：
+有了工具调用，一次问答就不再是「调一次模型」，而是好几步。
+实际中的多步流程有两种来源：一种是工具调用带来的循环，另一种是业务本身就分好几步。
+先分别看，再看它们有什么共同点。
 
-```js
-调模型 → 要用工具？──要──→ 执行工具 → 结果交回 → 调模型 → ……
-                    └─不要─→ 结束，最后一段文字就是回答
-```
+#### 3-1. 第一种：工具调用的循环
 
-而且因为模型是无状态的，**用户的问题、模型的每次请求、每个工具的结果**，都得由程序保管，每一轮整个重新发给模型。
+先把一个说法定下来：**消息列表**，就是程序替模型保管的对话记录。它是一个列表，每条消息标明是谁说的：用户、模型，还是工具的结果。模型不记得任何东西（无状态），所以程序每次调模型，都要把整个消息列表发过去。
 
-### 4. 不只是工具调用：业务本身就是多步的
-
-还有一类多步流程和「模型不能执行动作」无关，是**业务本来就这么长**。比如出题批改：
+看一个要用两次工具的问题：「明天去北京要带伞吗？顺便看看早上的航班。」
 
 ```js
-出一道题 → 等用户作答（可能是几分钟后的另一次请求）→ 批改
-        → 答漏了要点就追问一次 → 下一题 → …… → 做完写总结
+用户提问：「明天去北京要带伞吗？顺便看看早上的航班。」（记为消息 [1]）
+
+┌─ 第 1 次调模型，发过去：[1]
+│    模型回：请调用 get_weather(北京)（记为 [2]）
+│    程序：真的去查天气，得到「北京明天小雨」（记为 [3]）
+│
+├─ 第 2 次调模型，发过去：[1] [2] [3]
+│    模型回：请调用 search_flights(北京)（记为 [4]）
+│    程序：真的去查航班，得到「早上 7:30 有一班」（记为 [5]）
+│
+└─ 第 3 次调模型，发过去：[1] [2] [3] [4] [5]
+     模型回：要带伞。早上 7:30 有一班……（这次没有再要工具，记为 [6]）
+     程序：把 [6] 交给用户，结束
 ```
 
-模型只在「出题」「批改」这些步骤里干活，流程的先后是业务定死的。
+两点要看清：
 
-两类多步流程有三个共同点：
+- **调几次事先不知道。** 是模型看了上一次的结果，才决定还要不要调工具、调哪个。
+- **消息列表越来越长。** 每次都是从头整个发过去，因为模型不记得上一次。
 
-1. **有分支和循环**：下一步做什么，取决于上一步的结果。
-2. **步骤之间要传数据**：对话历史、做到第几题、每题的对错。模型是无状态的，这些只能由应用保存。
-3. **可能要停下来**：等人作答、等人确认。停的这段时间，服务器进程甚至可能重启。
+画成流程：
 
-### 5. 手写会遇到什么
+```js
+┌───▶ 调模型：把整个消息列表发过去
+│         │
+│         ▼
+│     模型要用工具吗？
+│         │
+│         ├── 不要 ──▶ 结束：模型这次写的就是回答
+│         │
+│         │ 要
+│         ▼
+│     程序执行工具
+│         │
+│         ▼
+│     把模型的请求和工具的结果追加进消息列表
+│         │
+└─────────┘
+```
 
-不用框架，工具调用的循环通常这样写：
+#### 3-2. 第二种：业务流程本身就分好几步
+
+还有一类多步流程和工具无关，是**业务本来就要分好几步**。比如「出题 → 作答 → 批改」：
+
+```js
+━━ 第 1 次请求：用户点「开始」━━━━━━━━━━━━━━━━
+   程序 → 模型：出 10 道题
+   程序 → 用户：第 1 题
+   （这次请求结束）
+
+          …… 用户想了 3 分钟 ……
+
+━━ 第 2 次请求：用户交答案 ━━━━━━━━━━━━━━━━━━
+   程序 → 模型：批改          → 模型说：漏了一个要点
+   程序 → 模型：写一道追问
+   程序 → 用户：追问
+   （这次请求结束）
+
+          …… 用户又想了 1 分钟，也可能第二天才回来 ……
+
+━━ 第 3 次请求：用户答追问 ━━━━━━━━━━━━━━━━━━
+   程序 → 模型：批改追问      → 模型说：答对了
+   程序 → 用户：第 2 题
+   （这次请求结束）
+
+          …… 一直到第 10 题，最后写总结
+```
+
+这里每一步做什么是业务定好的，模型只在「出题」「批改」「写追问」这几步里干活。和 3-1 最大的不同是：**一轮练习跨了很多次请求，中间要停下来等人**，可能几分钟，也可能第二天才回来。
+
+#### 3-3. 两种多步的共同点
+
+1. **有分支和循环**：下一步做什么，看上一步的结果。
+   - 3-1：模型还要不要工具、要哪个。
+   - 3-2：答案漏没漏要点、还有没有下一题。
+2. **步骤之间要传数据**：模型不记得，只能程序保存。
+   - 3-1：消息列表。
+   - 3-2：题目、做到第几题、每题对错。
+3. **可能要停下来等**：停的这段时间，服务器甚至可能重启。
+   - 3-1：执行发邮件、删数据这类危险的工具之前，先停下来等用户确认。
+   - 3-2：每道题都要等用户作答。
+
+第三条在 3-1 的天气例子里看不出来，因为查天气、查航班不需要谁同意；一旦工具会改变外部系统（发邮件、下单、删文件），通常就要在执行前停下来让人确认，这叫**人工参与**（第九部分）。
+
+这三个共同点，正是下一节手写时会遇到的三个难处。
+
+### 4. 不用框架，手写是什么样
+
+#### 4-1. 工具调用的循环：一个 `while` 就够
+
+`call_model`、`run_tools` 代表「调模型」「执行工具」这两个你自己写的函数：
 
 ```python
-messages = [用户问题]
+messages = [{"role": "user", "content": "明天去北京要带伞吗？顺便看看早上的航班。"}]
 while True:
-    reply = 调模型(messages)
-    messages.append(reply)
-    if not reply.tool_calls:
-        break
-    messages.extend(执行工具(reply.tool_calls))
+    reply = call_model(messages)        # 把整个消息列表发给模型
+    messages.append(reply)              # 模型这次回的也记进列表（下次要一起发）
+    if not reply.tool_calls:            # tool_calls：模型要求调用的工具；为空 = 不要工具了
+        break                           # reply 里的文字就是最终回答
+    results = run_tools(reply.tool_calls)  # 程序真的去执行，可能一次执行好几个
+    messages.extend(results)            # 结果也记进列表；extend = 把好几条一起加到末尾
 ```
 
-两三步时还清楚，流程一复杂就出问题：
+这一段没什么问题：整个过程在**一次请求**里跑完，`messages` 一直在内存里，不用存，也不用停。
 
-- **流程散在 `if` 和循环里**：想知道「批改之后可能去哪」，得读完整段代码。
-- **数据怎么传全靠约定**：哪个变量谁改、什么时候改，没有统一的地方。
-- **停不下来**：`while` 循环跑在一次函数调用里。要等用户几分钟后的下一次请求，就得自己把「做到哪一步、所有变量」存进数据库，下次读出来再拼回去。
-- **出错要从头来**：第 5 步出错，前 4 步（可能调了 4 次模型）白做了，除非自己记录每一步的结果。
+但只要加一条「发邮件之前等用户确认」，它就跑不下去了：`while` 循环停不下来等人，用户点「确认」是另一次请求，到那时这次请求早就结束了，内存里的 `messages` 也没了。这就变成了和 4-2 一样的问题。
 
-后两条最麻烦，也最容易写错。
+#### 4-2. 出题批改：跨请求，就得自己存档
 
-### 6. LangGraph 的做法
+每次请求结束，函数就返回了，内存里的东西都没了。下一次请求要接着做，只能把「做到哪一步」和所有数据存进数据库，下次再读出来：
+
+```python
+def start(user_id):                     # 第 1 次请求：用户点「开始」
+    state = {"step": "等作答", "index": 0, "questions": write_questions(), "results": []}
+    db.save(user_id, state)             # 不存的话，下一次请求就什么都不知道了
+    return state["questions"][0]
+
+def answer(user_id, text):              # 之后每次请求：用户交答案
+    state = db.load(user_id)            # 先把上次停在哪读回来
+    question = state["questions"][state["index"]]
+    if state["step"] == "等作答":
+        grade = grade_answer(question, text)
+        if grade.missing:               # 漏了要点：追问一次
+            state["step"] = "等追问"
+            state["follow_up"] = write_follow_up(question, grade.missing)
+            db.save(user_id, state)
+            return state["follow_up"]
+        state["results"].append(grade)
+    elif state["step"] == "等追问":
+        state["results"].append(grade_answer(question, text))
+    state["index"] += 1                 # 下一题
+    state["step"] = "等作答"
+    db.save(user_id, state)
+    return state["questions"][state["index"]]   # （做完 10 题写总结的分支还没写）
+```
+
+#### 4-3. 手写的问题
+
+上面这段才两步（批改 + 追问），3-3 的三个共同点已经各自变成了一个难处，第三个还带出了第四个：
+
+1. **控制流是隐式的**（对应「有分支和循环」）：流程藏在 `if` 分支里，每多一种场景就多一个分支，越来越难维护。
+2. **状态的修改没有统一的入口**（对应「步骤之间要传数据」）：`state` 里有哪些字段、哪个分支改了哪个、改完有没有 `save`，全靠写的人记着。漏一句 `db.save`，下次读回来的就是旧数据。
+3. **存档和恢复要自己写**（对应「可能要停下来等人」）：每一个等人的地方，都要手写一遍「存起来 → 下次读回来 → 按 `step` 跳到对的分支」。
+4. **出错要自己收拾**（3 带出来的）：`write_follow_up` 调模型失败了，这时 `state["step"]` 已经改成「等追问」，但还没 `save`。数据库里存的是改之前还是改之后？用户重试时停在哪？每个调模型的地方都要想一遍。
+
+前两条让代码难读、难改；后两条最麻烦，也最容易写出藏得很深的错误。
+
+### 5. LangGraph 的做法
 
 LangGraph 让你把流程写成一张**有向图**，再由它来运行：
 
@@ -166,15 +294,49 @@ LangGraph 让你把流程写成一张**有向图**，再由它来运行：
 | **边** | 这个节点做完，下一个去哪 | 箭头 |
 | **条件边** | 看当前状态决定去哪个节点 | 菱形（`if / else`） |
 
-对应上面手写的四个问题：
+对应 4-3 手写的四个问题：
 
-- 流程散 → **图**把「谁之后去哪」集中写在一处，还能画出来；
-- 数据靠约定 → **状态**是唯一的数据中心，节点只能通过返回值改它，合并规则写在状态的定义里；
-- 停不下来、出错从头来 → **存档器**每走一步就把状态存一份，可以停在任意一步、从最近的存档接着跑（第八、九部分）。
+1. 控制流是命令式的 if/else → **图**：
 
-LangGraph **不**负责：调哪个模型、提示词怎么写、工具怎么执行、怎么检索。这些写在节点函数里，用什么库都行。它只负责**编排**：按图决定执行顺序、合并状态、存档、暂停和恢复。
+手写：命令式，流程靠 `if` 分支串起来。每多一种场景就多一个分支，分支越多越难读、难改、难测。
 
-所以分清两件事：「模型不能执行动作、又是无状态的」解释的是**为什么会有多步流程**；LangGraph 解决的是**多步流程怎么管**。不用 LangGraph，一个 `while` 循环也能做工具调用，只是复杂了不好管。
+LangGraph：声明式，步骤和步骤之间的连接集中声明成一张图。每个节点只管自己这一步，按图执行由 LangGraph 负责。多一种场景，就是加一个节点、一条边，已有的不用动。
+
+2. 状态的修改没有统一的入口 → **状态**：
+
+手写：哪里都能直接改，规则也散落各处（追加或者覆盖）；改了什么、谁改的，都要自己加日志。
+
+LangGraph：
+- 节点不能直接改状态，只能返回「要改哪些字段」，由框架统一合并；
+- 修改的规则写在状态的定义里（合并函数），一个字段一条规则；
+- 每一步的修改都能看到（`stream` 的 updates、存档历史）。
+
+3. 存档和恢复要自己写 → **存档器**：
+
+手写：每个停下来的地方都要自己写三件事：
+  a. db.save 把状态存起来；
+  b. 下次请求时 db.load 读回来；
+  c. 根据 step 跳到对的分支，接着往下走。
+
+  停的地方越多，这样的代码越多，漏一处就出错。
+
+LangGraph：每走完一步，框架自动存一份。存的不光是数据，还有「下一步该执行哪个节点」。所以恢复时它自己知道从哪接着走。你只需要在要停的地方写一句 interrupt()，接着走时传 Command(resume=...)。
+
+4. 出错要自己收拾 → **存档器**（第八部分）：
+
+手写：数据库里的状态由你一句句 `db.save` 拼出来，中途出错就可能停在一半：`step` 改成了「等追问」，追问却没写出来；或者追问写出来了，`save` 却没执行。重试时程序不知道停在哪，可能把已经调过的模型再调一遍。
+
+LangGraph：
+- **一步要么完整生效，要么当作没发生**：节点不直接改状态，只返回改动；节点出错，这次的改动就不合并，存档还是上一步结束时的样子，不会出现「改了一半」。
+- **接着跑，不用从头来**：存档里记着「下一步该执行哪个节点」，修好问题后用同一个 `thread_id` 调 `invoke(None, config)`，就从出错的那一步重跑；前面做完的步骤不再执行，已经花钱调过的模型不会再调。
+- **并行时也一样**：同一步里几个节点并行，成功的那几个结果会先存下来（待写入），重跑时只跑失败的那个。
+
+要注意：重跑的单位是**整个节点**，出错的节点会从头再执行一遍。如果节点里在出错之前已经做了有副作用的事（扣额度、发消息），这件事会再做一次。所以有副作用的操作要么单独放一个节点，要么做成幂等（重复执行也没关系）。
+
+LangGraph 不负责：调哪个模型、提示词怎么写、工具怎么执行、怎么检索。这些写在节点函数里，用什么库都行。
+LangGraph 只负责**编排**：按图决定执行顺序、合并状态、存档、暂停和恢复。
+
+所以分清两件事：「模型不能执行动作、又是无状态的」解释的是**为什么会有多步流程**；LangGraph 解决的是**多步流程怎么管**。不用 LangGraph，一个 `while` 循环也能做工具调用，但是复杂了不好管。
 
 ---
 
@@ -190,36 +352,48 @@ from langgraph.graph import StateGraph, START, END
 # ① 定义状态：有哪些字段，每个字段怎么合并
 class State(TypedDict):
     n: int                                    # 没写合并函数：返回什么就覆盖成什么
-    log: Annotated[list[str], operator.add]   # 合并函数是 +：返回的列表拼在后面
+    # Annotated[类型, 附加信息]
+    log: Annotated[list[str], operator.add]   # 合并函数是 +：返回的列表拼在后面 
 
 # ② 写节点：参数是当前状态，返回要改的字段
-def inc(state: State):
-    return {"n": state["n"] + 1, "log": [f"inc{state['n']}"]}
+def increment(state: State):
+    return {"n": state["n"] + 1, "log": [f"increment{state['n']}"]}
 
-# ③ 写条件边的判断函数：返回下一个节点的名字
+# ③ 写条件边的判断函数：increment 这个节点每跑完一次，LangGraph 就调用它一次，问「下一步去哪」
 def route(state: State):
-    return "inc" if state["n"] < 3 else END
+    return "increment" if state["n"] < 3 else END # 类似ts中 state.n < 3 ? "increment" : END;
 
 # ④ 搭图
 graph = StateGraph(State)
-graph.add_node("inc", inc)                               # 注册节点：名字 + 函数
-graph.add_edge(START, "inc")                             # 入口：从 inc 开始
-graph.add_conditional_edges("inc", route, ["inc", END])  # inc 之后去哪，由 route 决定
+graph.add_node("increment", increment)                    # 注册节点：名字 + 函数
+graph.add_edge(START, "increment")                        # 入口：从 increment 开始
+graph.add_conditional_edges("increment", route, ["increment", END])  # increment 之后去哪，由 route 决定
+
+# START 和 END 是 LangGraph 提供的两个特殊节点,它们和普通节点有几点不同：
+# 1. 不用自己注册：普通节点要 add_node("increment", increment)，START 和 END 不用，也不对应任何函数，什么都不执行，只用来标记起点和终点。
+# 2. 只能出现在边的一头：
+#   - START 只能当起点：add_edge(START, "increment")，意思是「图从 increment 开始」。
+#   - END 只能当终点：add_edge("summarize", END)，或者让条件边的判断函数返回 END，意思是「走到这里就结束」。
+# 3. 其实就是两个字符串常量：值分别是 "__start__" 和 "__end__"。文档第六部分把图画出来时，你看到的 __start__ --> increment、increment -.-> __end__ 就是它们。
+
+# 注意：一张图必须从 START 连出至少一条边，否则 LangGraph 不知道从哪开始，编译时会报错。                                       
+
 
 # ⑤ 编译，运行
 app = graph.compile()
+# app.invoke(...) 就是运行这张图：给它一个初始状态，它从 START 开始一步步执行，走到 END 后返回最终状态
 print(app.invoke({"n": 0, "log": []}))
 ```
 
 输出：
 
 ```python
-{'n': 3, 'log': ['inc0', 'inc1', 'inc2']}
+{'n': 3, 'log': ['increment0', 'increment1', 'increment2']}
 ```
 
 看两个字段的区别：`n` 每次被**覆盖**，最后是 3；`log` 每次被**追加**，留下了三条。区别来自状态定义里的合并函数（第三部分）。
 
-`START`、`END` 是两个特殊的节点名：`START` 是入口，走到 `END` 就结束。条件边让 `inc` 可以回到自己，形成**循环**。
+`START`、`END` 是两个特殊的节点名：`START` 是入口，走到 `END` 就结束。条件边让 `increment` 可以回到自己，形成**循环**。
 
 所有 LangGraph 程序都是这个结构：
 
@@ -238,13 +412,14 @@ print(app.invoke({"n": 0, "log": []}))
 节点函数收到**完整的**状态，但只返回**要改的那几个字段**，由 LangGraph 合并：
 
 ```js
-状态：{n: 1, log: ["inc0"]}
-  → 节点 inc 返回 {n: 2, log: ["inc1"]}
-  → 合并：n 覆盖成 2；log 追加成 ["inc0", "inc1"]
-状态：{n: 2, log: ["inc0", "inc1"]}
+状态：{n: 1, log: ["increment0"]}
+  → 节点 increment 返回 {n: 2, log: ["increment1"]}
+  → 合并：n 覆盖成 2；log 追加成 ["increment0", "increment1"]
+状态：{n: 2, log: ["increment0", "increment1"]}
 ```
 
-没返回的字段保持不变。**节点不能直接改状态**（比如 `state["n"] = 5` 不会生效），唯一的途径是返回值。这样「谁改了什么」全都经过 LangGraph，它才能做合并、存档和回放。
+没返回的字段保持不变。**节点不能直接改状态**（比如 `state["n"] = 5` 不会生效），唯一的途径是返回值。
+-> **这样「谁改了什么」全都经过 LangGraph，它才能做合并、存档和回放。**
 
 ### 2. 合并函数：决定怎么合并
 
@@ -252,11 +427,6 @@ print(app.invoke({"n": 0, "log": []}))
 
 - **没写合并函数**：新值**覆盖**旧值。适合只关心最新值的字段：做到第几题、最新的作答。
 - **写了合并函数**：用 `Annotated[类型, 合并函数]` 声明。合并函数接收（旧值, 新值），返回合并后的值。`operator.add` 对列表就是 `旧 + 新`，即追加。适合要累积的字段：对话历史、每题的结果。
-
-两个 Python 写法：
-
-- **`TypedDict`**：给字典约定「有哪些键、每个键什么类型」，编辑器和类型检查器能据此查错。状态也可以用 Pydantic 模型或 dataclass 定义，`TypedDict` 最常见。
-- **`Annotated[类型, 附加信息]`**：Python 的类型注解，给类型附加一段信息。Python 自己不用这段信息，LangGraph 会读出来当合并函数。
 
 合并函数可以自己写。比如「按 id 去重的列表」，写一个 `def merge(old, new) -> list` 放进 `Annotated` 就行。
 
@@ -272,12 +442,32 @@ graph.add_edge(START, "a")   # a 返回 {"x": 1}
 graph.add_edge(START, "b")   # b 返回 {"x": 2}
 ```
 
-```text
-InvalidUpdateError: At key 'x': Can receive only one value per step.
-Use an Annotated key to handle multiple values.
-```
+报错`InvalidUpdateError: At key 'x': Can receive only one value per step. Use an Annotated key to handle multiple values.`
 
 写了合并函数，两个值就都能合并进去。所以合并函数不只是「方便追加」，它回答的是：**同一步里多个更新到达同一个字段时怎么办**。
+
+注意，只有**同一步里有两个以上的节点都写同一个字段**时才会冲突。
+第二部分的计数器每一步只有一个节点在跑，`n` 没写合并函数也完全没问题。
+
+所以不是每个字段都要写合并函数。覆盖是默认行为，也是最常用的。只有两种字段需要写：
+
+1. **要累积的**：对话历史、每题的结果，用追加。
+2. **可能被并行的节点同时写的**：要说清楚两个值怎么合。
+
+如果并行时也只想「留新的那个」，可以写一个直接返回新值的合并函数：
+
+```python
+def keep_new(old, new):
+    return new
+
+class S(TypedDict):
+    x: Annotated[int, keep_new]
+```
+
+这样不报错了，但两个值里留下哪一个，由框架内部的处理顺序决定，不由你控制，另一个被悄悄丢掉。LangGraph 默认报错，就是为了不让这种事悄悄发生。遇到并行写同一个字段，更好的做法有两种：
+
+- **让值能合起来**：追加成列表（两个都留）、取最大值（`max`）、合并字典（`lambda old, new: {**old, **new}`）。
+- **改设计，让每个字段只有一个节点写**：并行的节点各写各的字段，比如查天气的写 `weather`、查航班的写 `flights`，后面再由一个节点汇总。这是最干净的做法。
 
 ### 4. 对话历史专用的合并函数：`add_messages`
 
@@ -314,40 +504,95 @@ def 节点(state) -> dict:      # 读状态，返回要改的字段
 ```
 
 - 可以是普通函数，也可以是 `async def`（这时用 `await app.ainvoke(...)` 运行）。
-- 节点里做什么都行：调模型、执行工具、查数据库、纯计算。LangGraph 不关心。
+- 节点里做什么都行：调模型、执行工具、查数据库、纯计算 -> LangGraph 不关心。
 - **节点需要外部依赖时**（模型客户端、数据库），用 `functools.partial` 提前「装」进去，节点本身仍然只接收 `state`：
 
-  ```python
-  graph.add_node("grade", partial(grade, grader=真的批改器))
-  ```
+```python
+graph.add_node("grade", partial(grade, grader=真的批改器))
+```
 
-  测试时换成假的批改器，图的结构不用动。
+测试时换成假的批改器，图的结构不用动。
 
 ### 2. 普通边：做完一定去下一个
 
-```python
-graph.add_edge(START, "ask")       # 入口
-graph.add_edge("ask", "grade")     # ask 做完 → grade
-graph.add_edge("summarize", END)   # 出口
+这一小节和下一小节用同一张出题批改的图：
+
+```js
+START → ask（出题）→ grade（批改）──还有题──→ ask
+                                └──做完了──→ summarize（写总结）→ END
 ```
 
-旧教程里的 `set_entry_point("ask")` 和 `add_edge(START, "ask")` 是一个意思，现在一般写后者。没有任何出边的节点，执行完也就结束了，但写上 `→ END` 更清楚。
+去处只有一个的，用普通边：
+
+```python
+graph.add_edge(START, "ask")       # 入口：从 ask 开始
+graph.add_edge("ask", "grade")     # ask 做完 → grade
+...
+graph.add_edge("summarize", END)   # summarize 做完 → 结束
+```
+
+`grade` 做完有两个可能的去处，用下一小节的条件边。
+
+没有任何出边的节点，执行完也就结束了，但写上 `→ END` 更清楚。
 
 ### 3. 条件边：看状态决定去哪
 
 ```python
 def next_step(state) -> str:
-    return "ask" if state["index"] < 题数 else END
+    return "ask" if state["index"] < 题数 else "summarize"
 
-graph.add_conditional_edges("grade", next_step, ["ask", END])
+graph.add_conditional_edges("grade", next_step, ["ask", "summarize"])
 ```
 
-- 判断函数在 `grade` 执行完后运行，读**合并后的**状态，**返回下一个节点的名字**。
-- 第三个参数列出**所有可能的去处**。不写也能运行，但 LangGraph 画图时不知道这条边会通向哪里。
-- 第三个参数也可以是字典，把判断函数的返回值映射成节点名，比如 `{True: "tools", False: END}`。
+- 判断函数在 `grade` 执行完后运行，读合并后的**，返回下一个节点的名字。
 - 判断函数只「看」不「改」：它的返回值是去处，不是状态更新。
 
-### 4. 另一种写法：节点自己决定去哪（`Command`）
+#### 关于第三个参数的一点说明
+
+1. 第三个参数列出**所有可能的去处**。不写也能运行，但 LangGraph 画图时不知道这条边会通向哪里。
+2. 第三个参数可以是列表，也可以是字典，把判断函数的返回值映射成节点名
+```python
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+class State(TypedDict):
+    question: str
+    need_search: bool
+
+def think(state: State):
+    # 问题里提到天气，就需要去查
+    return {"need_search": "天气" in state["question"]}
+
+def has_search(state: State) -> bool:
+    # 判断函数返回 True / False，不是节点名
+    return state["need_search"]
+
+graph = StateGraph(State)
+graph.add_node("think", think)
+graph.add_node("search", lambda state: {})   # 假装去查天气
+graph.add_edge(START, "think")
+graph.add_conditional_edges(
+    "think",
+    has_search,
+    {True: "search", False: END},   # 返回值 → 节点名
+)
+graph.add_edge("search", END)
+```
+运行结果：
+- 问「北京天气怎么样」：has_search 返回 True，查字典得到 "search"，于是依次走 think → search。
+- 问「你好」：返回 False，查字典得到 END，只走了 think 就结束。
+
+和列表写法的区别：列表写法要求判断函数直接返回节点名；字典写法让判断函数返回任意值（这里是 True / False），再由字典把它翻译成节点名。
+
+字典写法适合两种情况：
+- 判断函数只关心「是不是」：返回布尔值更自然，读起来像一个问题，比如 has_search。
+- 想把判断逻辑和图的结构分开：节点改名时只改字典，判断函数不用动。LangGraph 自带的 tools_condition 也可以这样配合使用。
+
+总结：
+- 列表写法：判断函数自己决定去哪，直接返回节点名。第三个参数只是告诉 LangGraph「可能去的地方有这些」。
+- 字典写法：判断函数只给出一个判断结果（比如 True / False），不知道节点叫什么。「哪个结果去哪个节点」写在条件边的字典里。
+
+### 4. 另一种写法：节点自己决定去哪（`Command`）-- @shanshan 没看明白
 
 有时「改状态」和「决定去哪」是同一个判断，拆成节点 + 判断函数反而啰嗦。节点可以返回一个 `Command`，同时带上更新和去处：
 
@@ -391,10 +636,10 @@ LangGraph 的执行方式来自 Google 的大规模图计算系统 Pregel（底�
 
 | 步 | 这一步执行了 | 这一步结束时的状态 | 下一步要执行 |
 |---|---|---|---|
-| 0 | `START`（把输入写进状态） | `n=0, log=[]` | `inc` |
-| 1 | `inc` | `n=1, log=[inc0]` | `inc`（`route` 返回 `"inc"`） |
-| 2 | `inc` | `n=2, log=[inc0, inc1]` | `inc` |
-| 3 | `inc` | `n=3, log=[inc0, inc1, inc2]` | 无（`route` 返回 `END`） |
+| 0 | `START`（把输入写进状态） | `n=0, log=[]` | `increment` |
+| 1 | `increment` | `n=1, log=[increment0]` | `increment`（`route` 返回 `"increment"`） |
+| 2 | `increment` | `n=2, log=[increment0, increment1]` | `increment` |
+| 3 | `increment` | `n=3, log=[increment0, increment1, increment2]` | 无（`route` 返回 `END`） |
 
 每一步只有一个节点，看起来就是普通的顺序执行。区别出现在并行时。
 
@@ -405,9 +650,11 @@ class P(TypedDict):
     n: int
     seen: Annotated[list[str], operator.add]
 
-graph.add_node("a", lambda s: {"n": 10, "seen": [f"a saw n={s['n']}"]})
-graph.add_node("b", lambda s: {"seen": [f"b saw n={s['n']}"]})
-graph.add_node("c", lambda s: {"seen": [f"c saw n={s['n']}"]})
+# lambda state: {...}：一个匿名函数，参数 state 是 LangGraph 传进来的当前状态，返回要改的字段
+# f"a saw n={state['n']}"：拼字符串，花括号里换成变量的值 - 类似JS 的模板字符串：`a saw n=${state.n}`
+graph.add_node("a", lambda state: {"n": 10, "seen": [f"a saw n={state['n']}"]})
+graph.add_node("b", lambda state: {"seen": [f"b saw n={state['n']}"]})
+graph.add_node("c", lambda state: {"seen": [f"c saw n={state['n']}"]})
 graph.add_edge(START, "a")
 graph.add_edge(START, "b")         # a、b 都连在 START 后面 → 同一步执行
 graph.add_edge(["a", "b"], "c")    # a、b 都结束后才执行 c
@@ -415,9 +662,14 @@ graph.add_edge(["a", "b"], "c")    # a、b 都结束后才执行 c
 
 ```python
 {'n': 10, 'seen': ['a saw n=0', 'b saw n=0', 'c saw n=10']}
+
+# 图
+        ┌──→ a ──┐
+START ──┤        ├──→ c
+        └──→ b ──┘
 ```
 
-- `a` 把 `n` 改成 10，但同一步的 `b` 读到的还是 0：`a` 的改动在这一步结束时才合并。
+- 同一步里的节点互相看不到对方的改动：a 把 n 改成了 10，但同一步的 b 读到的还是 0。改动要等这一步结束时才统一合并。
 - `c` 在下一步执行，读到的是合并后的 10。
 - 如果 `a`、`b` 都返回 `n`，第 ③ 阶段就有两个值要合并进一个只能覆盖的字段——这就是第三部分那个 `InvalidUpdateError` 的来历。
 
@@ -449,9 +701,9 @@ for update in app.stream({"n": 0, "log": []}, stream_mode="updates"):
 ```
 
 ```python
-{'inc': {'n': 1, 'log': ['inc0']}}
-{'inc': {'n': 2, 'log': ['inc1']}}
-{'inc': {'n': 3, 'log': ['inc2']}}
+{'increment': {'n': 1, 'log': ['increment0']}}
+{'increment': {'n': 2, 'log': ['increment1']}}
+{'increment': {'n': 3, 'log': ['increment2']}}
 ```
 
 `stream_mode` 常用的几种：
@@ -470,9 +722,9 @@ print(app.get_graph().draw_mermaid())   # Mermaid 文本，贴进支持 Mermaid 
 
 ```text
 graph TD;
-	__start__ --> inc;
-	inc -.-> __end__;
-	inc -.-> inc;
+	__start__ --> increment;
+	increment -.-> __end__;
+	increment -.-> increment;
 ```
 
 另外还有 `draw_ascii()`（要先装 `grandalf`）和 `draw_png()`（要装 `pygraphviz`）。
@@ -485,7 +737,10 @@ graph TD;
 
 ### 1. 智能体：由模型决定下一步
 
-智能体是以 LLM 为决策核心、通过工具与外部环境交互的系统：模型根据当前信息决定下一步动作，应用执行动作、把结果交回模型，循环往复，直到模型判断任务完成。Anthropic 在《Building Effective Agents》里给的区分很清楚：**工作流是用事先写好的代码路径编排模型和工具；智能体是由模型在运行时自己决定流程和工具的使用。**
+智能体是以 LLM 为决策核心、通过工具与外部环境交互的系统：模型根据当前信息决定下一步动作，应用执行动作、把结果交回模型，循环往复，直到模型判断任务完成。
+Anthropic 在《Building Effective Agents》里给的区分很清楚：
+- **工作流是用事先写好的代码路径编排模型和工具**
+- **智能体是由模型在运行时自己决定流程和工具的使用**
 
 最经典的智能体模式是 **ReAct**（Yao 等人 2022 年的论文《ReAct: Synergizing Reasoning and Acting in Language Models》）。它让模型交替输出：
 
@@ -503,12 +758,12 @@ graph TD;
 
 ```js
             ┌──────────────┐
- 用户问题 →  │ llm（调模型） │── 最后一条回复里有 tool_calls 吗？
-            └──────────────┘        │有               │没有
-                   ↑                 ↓                  ↓
-                   │         ┌───────────────┐        END（最后一条消息就是回答）
+ 用户问题 →  │ llm（调模型）  │── 最后一条回复里有 tool_calls 吗？
+            └──────────────┘        │有                │没有
+                   ↑                ↓                  ↓
+                   │         ┌────────────────┐      END（最后一条消息就是回答）
                    └─────────│ tools（执行工具）│
-                             └───────────────┘
+                             └────────────────┘
             状态：messages（对话历史，用 add_messages 追加）
 ```
 
@@ -517,33 +772,76 @@ from langchain_core.tools import tool
 from langgraph.graph import StateGraph, MessagesState, START
 from langgraph.prebuilt import ToolNode, tools_condition
 
+# - @tool 是装饰器，它把这个函数包装成「工具」，并自动生成第一部分讲过的那份工具说明 JSON：
+#   - 函数名 get_weather 变成工具名；
+#   - 文档字符串 """查询一个城市今天的天气""" 变成工具描述，模型靠它判断什么时候该用；
+#   - 参数 city: str 变成参数格式。
 @tool
 def get_weather(city: str) -> str:
     """查询一个城市今天的天气"""
     return f"{city}：晴，22°C"
 
+# 准备模型
+# - 某个聊天模型：ChatOpenAI(model="gpt-4o")
+# - bind_tools([...]) ：以后每次调这个模型，都把这些工具的说明一起发过去。模型知道有这个工具，才可能回「请调用 get_weather」
 model = 某个聊天模型.bind_tools([get_weather])   # 以后每次调用都带上工具说明（第一部分 ① 的 JSON）
 
+# 第一个节点：调模型
+# - state["messages"] 是到目前为止的整个消息列表
+# - model.invoke(...) 把整个列表发给模型，拿回模型的一条回复（AIMessage）。这条回复可能是普通的回答，也可能带着 tool_calls（「请帮我调 get_weather，参数是北京」）
+# - 返回 {"messages": [这条回复]}：只交新的一条，由合并函数追加到历史后面
+# - MessagesState 是 LangGraph 现成的状态定义，里面只有一个 messages 字段，合并规则是 add_messages（追加）
 def llm(state: MessagesState):
     return {"messages": [model.invoke(state["messages"])]}   # 整个历史发给模型，只返回新的一条
 
+# 搭图
 graph = StateGraph(MessagesState)
-graph.add_node("llm", llm)
-graph.add_node("tools", ToolNode([get_weather]))
-graph.add_edge(START, "llm")
-graph.add_conditional_edges("llm", tools_condition)
-graph.add_edge("tools", "llm")                      # 工具结果交回模型
+graph.add_node("llm", llm)                            # 节点 llm：调模型
+graph.add_node("tools", ToolNode([get_weather]))      # 节点 tools：执行工具（现成的）
+graph.add_edge(START, "llm")                          # 一开始先调模型
+graph.add_conditional_edges("llm", tools_condition)   # 调完模型去哪：交给现成的判断函数
+graph.add_edge("tools", "llm")                        # 工具执行完，结果交回模型
 app = graph.compile()
 ```
 
 两个 LangGraph 自带的组件，替你写好了「执行工具」和「要不要执行」：
 
-- **`ToolNode`**：一个节点。读最后一条消息的 `tool_calls`，按名字找到函数、传入参数执行，把每个结果包成 `ToolMessage` 返回。`ToolMessage` 的 `tool_call_id` 和请求里的 `id` 对上，模型才知道哪个结果对应哪次请求。
-- **`tools_condition`**：一个判断函数。最后一条消息有 `tool_calls` 就返回 `"tools"`，否则返回 `END`。
+- **`ToolNode`**：一个节点。它看最后一条消息里的 `tool_calls`，按名字找到函数、传入参数并调用函数（如 get_weather("北京")），把结果包成一条 ToolMessage 追加进历史。
+`ToolMessage` 的 `tool_call_id` 和请求里的 `id` 对上，模型才知道哪个结果对应哪次请求。
+- **`tools_condition`**：一个条件边判断函数。
+```python
+def tools_condition(state):
+    return "tools" if state["messages"][-1].tool_calls else END
+```
 
-问「北京天气怎么样？」，跑完后状态里的消息依次是：
+问「北京天气怎么样？」，整个过程是这样（①–④ 是依次追加进状态的消息）：
 
-```text
+```js
+          ① HumanMessage：北京天气怎么样？
+                         │
+                         ▼
+                   ┌───────────┐
+       ┌──────────▶│    llm    │  把整个 messages 发给模型
+       │           └─────┬─────┘
+       │                 │  第 1 次回 ② AIMessage（tool_calls：get_weather 北京）
+       │                 │  第 2 次回 ④ AIMessage：北京今天晴，22°C。
+       │                 ▼
+       │          tools_condition
+       │          ┌──────┴────────────────┐
+       │   有 tool_calls             没有 tool_calls
+       │          ▼                       ▼
+       │    ┌───────────┐            ┌─────────┐
+       │    │   tools   │            │   END   │  最后一条 ④ 就是回答
+       │    └─────┬─────┘            └─────────┘
+       │          │  ③ ToolMessage：北京：晴，22°C
+       └──────────┘
+```
+
+沿着图走一遍：① 进 `llm` → 回 ②，有 `tool_calls`，走左边去 `tools` → 追加 ③，回到 `llm`（这次发过去的是 ①②③）→ 回 ④，没有 `tool_calls`，走右边结束。
+
+跑完后状态里的消息依次是：
+
+```js
 HumanMessage  '北京天气怎么样？'
 AIMessage     ''                    tool_calls=[get_weather(city='北京'), id='call_1']
 ToolMessage   '北京：晴，22°C'       tool_call_id='call_1'
@@ -575,6 +873,55 @@ START → ask（出题，等作答）→ grade（批改）──还有题──�
 | 风险 | 可能绕圈、多调模型、走偏 | 不灵活，新情况要改图 |
 
 经验是：**流程能写死就写成工作流**，只在真正需要模型判断的那一步交给模型。两种也可以混用：工作流的某个节点里放一个小智能体。
+
+### 4. 常用的模式、场景和产品
+
+ReAct 是最基础的智能体模式，但不是唯一的。下面只列用得多的，每种配一个典型场景和用到它的产品。产品的内部实现大多不公开，这里按官方公开的资料或界面上能直接看到的行为归类。
+
+#### 4-1. 智能体模式（路线由模型决定）
+
+- **ReAct（想一步、做一步）**：第 1 节讲的循环。
+  - 场景：客服助手查快递。先调「查订单」拿到单号，再调「查物流」，看到「派送中」后回答。调几个工具、按什么顺序，取决于每一步查到的结果。
+  - 产品：Claude Code、Cursor 的 Agent 模式。修 bug 时先读文件，再决定改哪，改完跑一下，看结果再决定下一步，过程在界面上看得到。ChatGPT、Claude 开着联网搜索时也是这样：搜一次觉得不够，换个词再搜。
+- **Plan-and-Execute（先计划，再执行）**：先让模型一次列出完整计划，再一步步执行，执行中发现不对再重新计划。比 ReAct 有条理，不容易绕圈；还能用强模型做计划、便宜模型执行。
+  - 场景：写竞品调研报告。先列「搜三家的定价 → 搜功能 → 整理对比表 → 写结论」，再按顺序做。
+  - 产品：Gemini 的 Deep Research，先给出研究计划，你可以修改，确认后才开始执行；Claude Code、Cursor 的计划模式，先出方案，批准了再动手。
+- **评估-优化（做完检查，不合格再改）**：一个负责做，一个负责检查（可以是测试、规则，也可以是另一个模型），把失败原因交回去，改到合格为止。也叫自我反思。
+  - 场景：AI 写代码。写完跑测试，没通过就把报错交回模型，改了再跑。
+  - 产品：Claude Code、Cursor、GitHub Copilot 的编程智能体。代码天生能被自动检查，所以这个模式在编程上用得最多。
+- **Supervisor（主管分派）**：一个主管智能体决定把任务交给哪个专职智能体，收回结果再决定下一步。每个专职智能体有自己的提示词和工具。
+  - 场景：「写一篇产品发布文章并配图」，主管先交给写作智能体出稿，再交给配图智能体，最后交给审校智能体。
+  - 产品：Claude 的 Research 功能。Anthropic 的工程博客《How we built our multi-agent research system》写过：一个主智能体先规划，再同时派出几个子智能体各查一个方向，最后汇总。Claude Code 的子智能体（subagent）也是这样。
+- **Handoff（直接交接）**：没有主管，智能体之间直接把对话交给更合适的那个。
+  - 场景：多部门客服。接待智能体听到「退款」就转给退款专员，听到技术问题就转给技术支持。
+  - 产品：OpenAI Agents SDK 把交接做成了内置功能，官方示例是航空公司客服（分诊智能体把对话交给订座、退票等智能体）。这是框架和示例，多部门客服是它主要的应用场景。
+
+LangGraph 里，多智能体也是一张图：每个智能体是一个节点（或一张子图），分派和交接就是边。官方有现成的 `langgraph-supervisor`、`langgraph-swarm`。
+
+#### 4-2. 工作流模式（路线由代码决定）
+
+Anthropic《Building Effective Agents》总结的几种常用工作流：
+
+- **提示链（一步接一步）**：一步的输出作为下一步的输入，中间可以加检查。
+  - 场景：写营销文案。先写大纲 → 再按大纲写正文 → 最后翻译；大纲不合格就不往下写。RAG 问答（检索 → 组装上下文 → 生成）也是一条固定的链。
+- **路由（先分类，再分流）**：先判断是哪一类，再交给对应的处理流程。
+  - 场景：客服工单。先判断是退款、投诉还是咨询，再分到不同流程；简单问题给便宜的小模型，难的给强模型。
+  - 产品：ChatGPT 自动选模型。OpenAI 发布 GPT-5 时公开说过，ChatGPT 里有一个路由器，简单问题交给快的模型，难的交给会深度思考的模型。
+- **并行（拆开同时做，或做几遍投票）**：
+  - 场景：内容审核。同一条评论同时检查「有没有广告」「有没有辱骂」「有没有泄露隐私」，最后汇总；或者让模型判断三次，两次以上说有问题才算，减少误判。
+- **编排者-执行者（拆任务、分头做、再汇总）**：一个模型把任务拆开，几个模型分头做，再合并。和 Plan-and-Execute 的区别是拆出来的子任务**并行**做。
+  - 场景：一个需求要改好几个文件。先判断改哪几个、各改什么，分给几个执行者各改一个，最后合并。
+
+#### 4-3. 怎么选
+
+- 先问**路线能不能事先写死**：能，就用工作流（提示链、路由、并行、编排者-执行者）。
+- 不能，用智能体：
+  - 默认用 **ReAct**；
+  - 步骤多、要有条理 → **Plan-and-Execute**；
+  - 结果能自动检查（跑测试、对标准）→ 加上**评估-优化**；
+  - 任务跨好几个专业 → 多智能体（**Supervisor** 或 **Handoff**）。
+
+从产品上也能看出规律：编程类产品几乎把智能体模式都用上了，因为代码能自动检查；调研类产品偏向「先计划」和「多个智能体分头查」；面向大量普通用户的功能（路由、问答）多数还是工作流，因为成本可控、结果稳定。
 
 ---
 
@@ -787,4 +1134,5 @@ LLM 只生成文本，不能执行动作；无状态
 - Pregel 论文：Malewicz et al., *Pregel: A System for Large-Scale Graph Processing*, SIGMOD 2010
 - ReAct 论文：Yao et al., *ReAct: Synergizing Reasoning and Acting in Language Models*, 2022，<https://arxiv.org/abs/2210.03629>
 - 智能体和工作流的区分：Anthropic, *Building Effective Agents*, 2024，<https://www.anthropic.com/engineering/building-effective-agents>
+- 多智能体调研系统：Anthropic 工程博客, *How we built our multi-agent research system*, 2025（anthropic.com/engineering）
 - 入门材料：李剑锋《万字长文！从 0 到 1 搭建基于 LangGraph 的 AI Agent》，机智流公众号，<https://mp.weixin.qq.com/s/sLayBRg01mql0NJL7LmlyQ>

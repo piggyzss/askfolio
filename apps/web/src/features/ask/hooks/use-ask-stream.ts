@@ -15,6 +15,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { readAskEvent, stopNote } from "@askfolio/core/sse";
 import { readSse } from "@/lib/sse";
 import { routes } from "@/lib/routes";
 import type { AnswerSource } from "@/lib/api/client";
@@ -31,23 +32,11 @@ const STALE_PAGE_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.KB_HAS_NO_DO
 const SETTINGS_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.FREE_TURNS_EXHAUSTED, ErrorCode.USER_LLM_REJECTED]);
 
 
-type EventPayload = { text?: string; stop_reason?: string; items?: AnswerSource[] };
-
-// 一个事件的 data 是 JSON. 解析失败 (被截断, 代理改坏了) 是服务端的问题, 和 "连不上服务器" 分开报
-function parseEvent(data: string): EventPayload | null {
-  try {
-    return JSON.parse(data) as EventPayload;
-  } catch {
-    return null;
-  }
-}
 
 export function useAskStream(kbId: string) {
   const router = useRouter();
   const dict = useT();
   const t = dict.ask.stream;
-  // done 事件里的 stop_reason: 除了正常结束, 另外两种要告诉用户
-  const stopNotes: Record<string, string> = { max_tokens: t.cutOff, refusal: t.refused };
   const [answer, setAnswer] = useState("");
   // 这次回答能引用的来源: 流的第一个事件 (sources). 回答里的 [n] 对应其中的 n
   const [sources, setSources] = useState<AnswerSource[]>([]);
@@ -108,19 +97,20 @@ export function useAskStream(kbId: string) {
       });
       if (!res.ok || !res.body) return fail(toErrorBody(await res.json().catch(() => null), res.status));
 
-      for await (const { event, data } of readSse(res.body)) {
-        const payload = parseEvent(data);
-        if (!payload) {
+      // 每个事件读成一件事 (@askfolio/core/sse, 和手机 App 共用).
+      // data 不是 JSON (被截断, 代理改坏了) 是服务端的问题, 和 "连不上服务器" 分开报
+      for await (const raw of readSse(res.body)) {
+        const e = readAskEvent(raw);
+        if (e?.kind === "unreadable") {
           controller.abort(); // 后面的也不可信了: 断开, 上游跟着停下
           return finish("error", t.unreadable);
         }
-        if (event === "sources") setSources(payload.items ?? []);
-        else if (event === "delta") {
-          pace?.delta(payload.text ?? "");
-          setAnswer((prev) => prev + (payload.text ?? ""));
-        }
-        else if (event === "done") return settle(stopNotes[payload.stop_reason ?? ""] ?? null);
-        else if (event === "error") return fail(toErrorBody(payload, res.status));
+        if (e?.kind === "sources") setSources(e.items);
+        else if (e?.kind === "delta") {
+          pace?.delta(e.text);
+          setAnswer((prev) => prev + e.text);
+        } else if (e?.kind === "done") return settle(stopNote(e.stopReason, t));
+        else if (e?.kind === "error") return fail(toErrorBody(e.body, res.status));
       }
       // 流结束了却没收到 done/error: 连接中途断了
       finish("error", t.dropped);

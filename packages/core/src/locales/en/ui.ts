@@ -1,6 +1,7 @@
 /** 基础组件里的固定文字 (弹窗按钮, 关闭, 复制...) 和页脚 */
 export const ui = {
   cancel: "Cancel",
+  back: "Back",
   confirm: "Confirm",
   working: "Working…",
   delete: "Delete",

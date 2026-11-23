@@ -1,4 +1,7 @@
 /** 设置页 (模型, API key, 回答偏好). 带 *星号* 的片段是强调 (components/ui/rich.tsx) */
+
+import { plural, pluralWord } from "../../format";
+
 export const settings = {
   back: "Back",
   title: "Settings",
@@ -33,7 +36,7 @@ export const settings = {
     unavailable: "Free answers aren't available on this server. *Add your own API key* below to ask questions.",
     // 剩余次数放大显示, 夹在 before 和 after 中间: "5 of 10 left today"
     remaining: (limit: number) => ({ before: "", after: ` of ${limit} left today` }),
-    resetsIn: (hours: number) => `Resets in ${hours.toLocaleString("en-US")} ${hours === 1 ? "hour" : "hours"}`,
+    resetsIn: (hours: number) => `Resets in ${plural(hours, "hour")}`,
     // 后面紧跟模型名 (等宽字体)
     answeredBy: "Answered by ",
   },
@@ -66,7 +69,7 @@ export const settings = {
     free: "Free answers",
     ownKey: "Your key",
     // 数字放大显示在前面, 这里只是后面的单词
-    answers: (n: number) => (n === 1 ? "answer" : "answers"),
+    answers: (n: number) => pluralWord(n, "answer"),
     tokens: (input: string, output: string) => `${input} in · ${output} out tokens`,
   },
   answerPrefs: {

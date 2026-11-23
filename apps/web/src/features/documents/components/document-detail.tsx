@@ -9,7 +9,7 @@
  */
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatusPill } from "@/components/ui/status-pill";
+import { StatusPill } from "./status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { formatBytes, formatDate } from "@askfolio/core/format";
@@ -24,7 +24,7 @@ export async function DocumentMeta({ doc }: { doc: Document }) {
     <>
       <StatusPill status={doc.status} />
       <span className="font-mono">
-        {fileTypeLabel(doc.content_type, locale)} · {formatBytes(doc.size_bytes)}
+        {fileTypeLabel(doc.content_type, t)} · {formatBytes(doc.size_bytes)}
         {doc.stats && ` · ${t.chars(doc.stats.chars)}`} · {t.added(formatDate(doc.created_at, locale))}
       </span>
       {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">{t.detail.indexingFailed(doc.error)}</p>}

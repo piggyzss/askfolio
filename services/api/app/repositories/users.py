@@ -36,9 +36,6 @@ from pymongo import ReturnDocument
 from app.db import Database
 
 COLLECTION = "users"
-# 以前用户设置单独存在这个集合里 (每人一份, _id 也是用户 id); 现在并进 users.
-# 见 migrate_user_settings
-LEGACY_SETTINGS = "user_settings"
 
 
 @dataclass(frozen=True)
@@ -56,10 +53,7 @@ class Profile:
 
 def to_profile(doc: dict[str, Any]) -> Profile:
     provider = {"kind": "url", "url": doc["image"]} if doc.get("image") else None
-    # 只认现在还有的两种 (upload / url). 库里留着的旧数据 (2026-11-19 删掉的
-    # Folio 预设头像 {kind: "preset"}) 当作没设过
-    own = doc.get("avatar")
-    avatar = (own if own and own.get("kind") in ("upload", "url") else None) or provider
+    avatar = doc.get("avatar") or provider
     return Profile(
         id=str(doc["_id"]),
         name=doc.get("nickname") or doc.get("name"),
@@ -149,22 +143,3 @@ async def set_avatar(
     await db[COLLECTION].update_one(
         {"_id": user_id}, {"$set": {"avatar": avatar, "updated_at": now}}
     )
-
-
-async def migrate_user_settings(db: Database) -> int:
-    """一次性迁移: 把旧的 user_settings 集合并进 users, 然后删掉旧集合. 返回搬了几个用户.
-
-    启动时调用, 可以重复执行: 旧集合不在了就什么都不做.
-    两边的 _id 都是用户 id, 所以就是把每份设置 $set 进同 _id 的用户文档.
-    没有用 renameCollection: 新代码可能已经往 users 里写过 (先部署, 后迁移的那几秒), 改名会冲突.
-    """
-    if LEGACY_SETTINGS not in await db.list_collection_names():
-        return 0
-    moved = 0
-    async for doc in db[LEGACY_SETTINGS].find():
-        user_id = doc.pop("_id")
-        if doc:
-            await db[COLLECTION].update_one({"_id": user_id}, {"$set": doc}, upsert=True)
-        moved += 1
-    await db.drop_collection(LEGACY_SETTINGS)
-    return moved

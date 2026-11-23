@@ -31,7 +31,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.db import Database, MongoDoc
-from app.repositories.soft_delete import deleted_fields, ensure_ttl_index
+from app.repositories.soft_delete import ALIVE, deleted_fields, ensure_ttl_index
 
 COLLECTION = "jobs"
 
@@ -100,6 +100,7 @@ async def enqueue(
                     "last_error": None,
                     "created_at": now,
                     "updated_at": now,
+                    "deleted": False,
                 }
             },
             # 按 (kind, doc_id) 查找, 找不到就新建一张, 找到了就什么都不改
@@ -136,9 +137,8 @@ async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -
                 # 机制三: 租约 (lease_until)
                 {"status": "running", "lease_until": {"$lt": now}},
             ],
-            # 文档被删除后, 它的任务也被软删除: 不再领取.
-            # 用 $ne True 而不是 deleted: False - 加软删除之前的老任务没有这个字段, 也要能被领
-            "deleted": {"$ne": True},
+            # 文档被删除后, 它的任务也被软删除: 不再领取
+            **ALIVE,
             "kind": {"$in": KNOWN_KINDS},
         },
         {
@@ -230,7 +230,7 @@ async def soft_delete_by_docs(db: Database, doc_ids: list[str]) -> None:
     if doc_ids:
         await db[COLLECTION].update_many(
             # 只标记还没标记过的: 已删除任务保持原来的 deleted_at, 保留期不会被重置
-            {"doc_id": {"$in": doc_ids}, "deleted": {"$ne": True}}, {"$set": deleted_fields()}
+            {"doc_id": {"$in": doc_ids}, **ALIVE}, {"$set": deleted_fields()}
         )
 
 

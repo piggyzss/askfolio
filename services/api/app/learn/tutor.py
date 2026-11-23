@@ -9,19 +9,16 @@
 我们在原文里找到它, 前后各取一段做上下文. 找不到 (模型改了几个字) 就只标这一句, 没有上下文.
 """
 
-import asyncio
-import json
 import random
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
-from app.errors import LearnGenerationError, LLMUnavailableError
+from app.errors import LearnGenerationError
 from app.learn import prompts
-from app.learn.ports import ExplainGrade
-from app.learn.state import Mode, Passage, Question, Source
-from app.llm import ChatMessage, Completion, GenerationOptions, LLMGateway, Step, TextDelta, timed
-
-UsageHook = Callable[[Completion], Awaitable[None]]
+from app.learn.ports import Decision, ExplainGrade, GoalView
+from app.learn.state import Lesson, Mode, Passage, Question, Source
+from app.llm import LLMGateway, Step
+from app.llm.structured import UsageHook, ask_json
 
 # 题型 (出题计划里的) → 题目的 kind (前端按它选组件)
 KIND: dict[Mode, str] = {"quick": "choice", "explain": "explain", "cards": "card"}
@@ -31,20 +28,8 @@ CONTEXT_CHARS = 120  # 出处里标亮那句前后各带多少字
 BATCH_TOKENS = 8000
 GRADE_TOKENS = 600
 FOLLOW_UP_TOKENS = 300
+DECIDE_TOKENS = 1500  # 一道题 (或一张讲解卡) + 一句说明
 _VERDICTS = {"right", "missing", "wrong"}
-
-# 每一步最多等多久 (秒), 从发请求到写完. 到时间就报 "模型这会儿忙" (LLMUnavailableError, 可以重试).
-# 为什么要有: SDK 的超时是 "两段数据之间最多等 60 秒", 还会自动重试 2 次 —— 服务商卡住时用户最坏要等 3 分钟
-# (故障演练, 2026-11-19). 时限按量到的耗时给足余量 (scripts/llm_costs.py): 批改平时 2 秒、慢的 6 秒;
-# 出一轮题 4–5 秒. 用户不在等的后台步骤 (切节, 建议问题) 不设.
-DEADLINES: dict[Step, float] = {
-    "grade": 20,
-    "follow_up": 20,
-    "dictation": 20,
-    "report": 30,
-    "questions": 60,
-}
-
 
 class LLMTutor:
     def __init__(self, gateway: LLMGateway, on_usage: UsageHook) -> None:
@@ -97,65 +82,50 @@ class LLMTutor:
         )
         return _text(data, "question")
 
+    # ------------------------------------------------------------------------- Coach
+
+    async def decide(self, goals: Sequence[GoalView], remaining: int, question_id: str) -> Decision:
+        """自适应的一轮: 决定下一步, 同时写好这道题 (或讲解卡), 一次调用.
+
+        这里只管格式 (缺字段, 题型不对, 引用的那句在原文里找不到 → LearnGenerationError);
+        规则 (能不能出闪卡, 能不能讲) 由 app/learn/adaptive.py 的 check 检查.
+        """
+        data = await self._ask(
+            "decide", prompts.COACH_SYSTEM, prompts.coach_message(goals, remaining), DECIDE_TOKENS
+        )
+        if not isinstance(data, dict):
+            raise LearnGenerationError("decision is not a JSON object")
+        section_id = _text(data, "section_id")
+        view = next((v for v in goals if v.goal["section_id"] == section_id), None)
+        if view is None:
+            raise LearnGenerationError(f"unknown section {section_id!r}")
+        passage = view.passage
+        note = _text(data, "note", required=False)
+        action = data.get("action")
+        if action == "teach":
+            lesson_data = data.get("lesson")
+            quote = _text(lesson_data, "quote")
+            _require_found(passage, quote)
+            lesson: Lesson = {
+                "section_id": section_id,
+                "text": _text(lesson_data, "text"),
+                "sources": [locate(passage, quote)],
+            }
+            return Decision(action="teach", section_id=section_id, note=note, lesson=lesson)
+        if action != "ask":
+            raise LearnGenerationError(f"bad action: {action!r}")
+        item = data.get("question")
+        mode = item.get("type") if isinstance(item, dict) else None
+        if mode not in KIND:
+            raise LearnGenerationError(f"bad question type: {mode!r}")
+        _require_found(passage, _text(item, "quote"))
+        question = _question(question_id, item, passage, mode)
+        return Decision(action="ask", section_id=section_id, note=note, question=question)
+
     # ------------------------------------------------------------------------- 调用 + 解析
 
     async def _ask(self, step: Step, system: str, message: str, max_tokens: int) -> Any:
         return await ask_json(self._gateway, self._on_usage, system, message, max_tokens, step=step)
-
-
-async def ask_json(
-    gateway: LLMGateway,
-    on_usage: UsageHook,
-    system: str,
-    message: str,
-    max_tokens: int,
-    *,
-    step: Step,
-) -> Any:
-    """调一次模型, 要一个 JSON 对象回来. 出题, 批改, 追问, 切节, 建议问题, 校对, 报告点评都走这里.
-
-    流式返回的文字拼起来 (不需要一个字一个字给用户看); 最后的 Completion 记一次用量
-    (带上 step 和耗时, 见 app/llm/timing.py); 被截断 (max_tokens) 的输出解析不了, 直接报错.
-    用户在等的步骤有总时限 (DEADLINES), 超时按 "模型这会儿忙" 报.
-    """
-    parts: list[str] = []
-    truncated = False
-    events = timed(
-        gateway.stream(
-            system=system,
-            messages=[ChatMessage(role="user", content=message)],
-            # 要稳定, 不要发散; 上限给够, 被截断的 JSON 解析不了
-            options=GenerationOptions(temperature=0.3, max_tokens=max_tokens),
-        ),
-        step,
-    )
-    deadline = DEADLINES.get(step)
-    try:
-        async with asyncio.timeout(deadline):  # None = 不限时
-            async for event in events:
-                if isinstance(event, TextDelta):
-                    parts.append(event.text)
-                elif isinstance(event, Completion):
-                    await on_usage(event)
-                    truncated = event.stop_reason == "max_tokens"
-    except TimeoutError as e:
-        raise LLMUnavailableError(f"{step} took longer than {deadline:.0f}s") from e
-    finally:
-        await events.aclose()
-    if truncated:
-        raise LearnGenerationError("model output was cut off")
-    return parse_json("".join(parts))
-
-
-def parse_json(text: str) -> Any:
-    """模型有时会把 JSON 包在 ```json ... ``` 里, 或者前后多说一句: 取第一个 { 到最后一个 }."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise LearnGenerationError("model reply has no JSON object")
-    try:
-        return json.loads(text[start : end + 1])
-    except json.JSONDecodeError as e:
-        raise LearnGenerationError(f"model reply is not valid JSON: {e}") from e
 
 
 def _text(data: Any, key: str, *, required: bool = True) -> str:
@@ -194,6 +164,13 @@ def _question(qid: str, item: Any, passage: Passage, mode: Mode) -> Question:
         "sources": [locate(passage, _text(item, "quote"))],
         "takeaway": _text(item, "takeaway"),
     }
+
+
+def _require_found(passage: Passage, quote: str) -> None:
+    """引用的那句必须在原文里: 找不到说明模型改写了原文, 出处就没法高亮, 这一步作废重来."""
+    plain_quote = _plain(quote)[0].strip()
+    if not plain_quote or plain_quote not in _plain(passage["text"])[0]:
+        raise LearnGenerationError("quote not found in the section text")
 
 
 def shuffle_choices(choices: list[str], answer: int, *, seed: str) -> tuple[list[str], int]:
@@ -247,8 +224,7 @@ def locate(passage: Passage, quote: str) -> Source:
         "highlight": text[start:end],
         "after": text[end : end + CONTEXT_CHARS],
     }
-    # 知道这段原文在文档里从哪开始, 就能换算出这一句在文档里的位置 (点出处时高亮)
-    if "doc_id" in passage and "char_start" in passage:
-        offset = passage["char_start"]
-        source |= {"doc_id": passage["doc_id"], "char_start": offset + start, "char_end": offset + end}
+    # 这段原文在文档里从 char_start 开始: 换算出这一句在文档里的位置 (点出处时高亮)
+    offset = passage["char_start"]
+    source |= {"doc_id": passage["doc_id"], "char_start": offset + start, "char_end": offset + end}
     return source

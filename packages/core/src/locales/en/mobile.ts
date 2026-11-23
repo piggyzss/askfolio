@@ -2,94 +2,93 @@
  * Mobile app only (apps/mobile): splash, welcome, the four tabs. Shared copy (sign-in methods, errors, Learn states,
  * Ask blockers and streams, knowledge base form, profile and answer settings) stays in its own file
  */
-import { plural } from "../../format";
+import { plural, pluralWord } from "../../format";
 
 export const mobile = {
-  splash: {
-    tagline: "Too much to read? Just ask.",
-    // The little cards around Folio (question and practice reuse welcome.demo)
-    answerLabel: "Answer",
-    source: "notes.md · Effects",
-    practiceLabel: "Practice",
-    steps: ["Upload", "Ask", "Practice"],
-  },
+  /** 开屏: Folio + 字标, 下面一句招呼 */
+  splash: { hello: "Hi, I'm Folio!", line: "Your own AI study buddy" },
+  /** 欢迎页 = 三页介绍 (上传 / 提问 / 练习), 之后是单独的登录页. 文案不带句号 */
   welcome: {
-    eyebrow: "Your AI knowledge base",
-    title: "Too much to read?",
-    // Second line of the title, in gray
-    titleSoft: "Just ask.",
-    sub: "Every answer cites its source. Every question comes from your documents.",
-    // The three overlapping demo cards: upload → ask → practice
-    demo: {
-      upload: "01 Upload",
-      file: "React notes.md",
-      ready: "12 sections ready",
-      ask: "02 Ask",
-      question: "When does it run?",
-      answer: "After the first render",
-      practice: "03 Practice",
-      quiz: "When does the cleanup run?",
-      right: "Before the next effect",
-      wrong: "Only on first render",
-    },
-    phone: "Continue with phone",
-    privacy: "We keep only what sign-in needs. Never your email.",
+    slides: [
+      { title: "Too many docs to study?", sub: "Hand them over, I can chew through anything" },
+      { title: "Ask me anything, anytime", sub: "Every answer cites its source, Folio never makes things up" },
+      { title: "Practice a little every day", sub: "The more you practice, the better I know you, with plans and questions made for you" },
+    ],
+    skip: "Skip",
+    start: "Get started",
   },
-  phone: { title: "Sign in with your phone", back: "Back" },
+  /** 登录页 (介绍页之后, 单独一页) */
+  login: {
+    sub: "Sign in, upload your first document, and you're all set",
+    phone: "Continue with phone",
+    privacy: "We keep only what sign-in needs. Never your email",
+  },
+  phone: {
+    title: "Sign in with your phone",
+    sub: "First time with this number? We'll set up your account",
+    sentTo: (phone: string) => `Code sent to ${phone}, valid for 5 minutes`,
+  },
+  /** Model & usage: short labels on the tiles; the rest reuses settings.* (same as web) */
+  model: {
+    today: "Free answers today",
+    ofLimit: (limit: number) => ` / ${limit}`,
+    monthFree: "This month · free",
+    monthOwn: "This month · your key",
+    times: "",
+    tokens: (n: string) => `${n} tokens`,
+    switchProvider: "Switch provider",
+    addProvider: "Pick a provider",
+  },
+  /** Source viewer */
+  source: {
+    cited: "The answer quotes this part",
+    jumpTo: (section: string) => `Source is in “${section}”`,
+    jumpBack: "Back to the source",
+  },
+  /** Generic message for errors that did not come from the backend (network down, local failure...) */
+  failed: "Something went wrong. Please try again",
   tabs: { learn: "Learn", ask: "Ask", library: "Library", me: "Me" },
   home: {
+    /** 彩色方块 */
+    askTile: { title: "Ask", sub: "Every answer cites its source" },
+    reportTile: "Study report · sections known",
+    librariesTile: (n: number) => pluralWord(n, "knowledge base"),
+    tryAsking: "Try asking",
     title: "Learn",
     greeting: { morning: "Good morning,", afternoon: "Good afternoon,", evening: "Good evening," },
-    // Second line of the greeting: how many sections are waiting
-    waiting: (review: number, fresh: number) =>
-      review === 1
-        ? "one section misses you."
-        : review > 1
-          ? `${review} sections miss you.`
-          : fresh > 0
-            ? `${plural(fresh, "section")} to start.`
-            : "you're all caught up.",
     continue: "Continue",
     start: "Start",
     // Eyebrow on the purple card
     continueEyebrow: (doc: string) => `Continue · ${doc}`,
     nextEyebrow: (doc: string) => `Next up · ${doc}`,
-    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
-    questions: (n: number) => `${n} questions`,
-    shelf: "Your shelf",
-    documents: (n: number) => (n === 1 ? "1 document" : `${n} documents`),
-    docMeta: (sections: number, known: number, review: number) =>
-      `${plural(sections, "section")} · ${review ? `${review} to review` : `${known} known`}`,
-    noLibraries: "Create a knowledge base and upload a file, then practice here.",
-    // Second line of the greeting when there is no knowledge base yet
-    firstTime: "let's add your first document.",
     createFirst: "New knowledge base",
     loadFailed: "Couldn't load. Pull down to try again.",
   },
   ask: {
     title: "Ask",
     greet: "Answers only from your documents.",
-    pick: "Knowledge base",
     placeholder: (kb: string) => `Ask about ${kb}…`,
     tryAsking: "Try asking",
-    sources: "Sources",
     copy: "Copy",
     copied: "Copied",
-    noLibraries: "Create a knowledge base and upload a file first. Then ask anything about it here.",
   },
   library: {
-    title: "Library",
-    eyebrow: (kbs: number, files: number) => `${kbs} knowledge ${kbs === 1 ? "base" : "bases"} · ${files} ${files === 1 ? "file" : "files"}`,
-    greet: "Everything you've given me to read.",
-    files: (n: number) => (n === 1 ? "1 file" : `${n} files`),
-    indexing: "indexing…",
-    empty: "No files yet",
+    /** 书架: 一个知识库 + 它的文档 */
+    shelf: "Shelf",
+    switchTo: "Switch knowledge base",
+    shelfMeta: (docs: number, known: number, total: number) => `${plural(docs, "document")} · ${known} of ${total} sections known`,
+    docsTitle: "Documents",
+    docMeta: (sections: number, review: number) => `${plural(sections, "section")}${review ? ` · ${review} to review` : ""}`,
+    upload: "Upload a file",
+    askIt: { title: "Ask it", sub: "Answers come only from these documents" },
+    report: (known: number, total: number) => `${known} of ${total} sections known`,
   },
   newLibrary: { close: "Close" },
   me: {
+    librariesTile: "knowledge bases",
+    freeTile: "free answers left today",
     title: "Me",
-    signedInWith: { phone: "Signed in with phone", other: "Signed in" },
-    hi: (name: string) => (name ? `Hi, ${name}.` : "Hi."),
+    signedIn: "Signed in",
     editPhoto: "Profile photo",
     changePhoto: "Choose a photo",
     removePhoto: "Remove",
@@ -110,8 +109,7 @@ export const mobile = {
     askNoFiles: { title: "This knowledge base is empty", body: "Upload a file and you can ask about it right away." },
     library: { title: "No knowledge bases yet", body: "A knowledge base is a folder of documents on one topic: a course, a project, a book." },
     files: { title: "No files yet", body: "Markdown, text, PDF or Word. Each file is split into sections you can ask about and practice." },
-    steps: ["Create a knowledge base", "Upload a file", "Ask or practice"],
+    steps: ["Create a knowledge base", "Upload your first file", "Start asking or practicing"],
     upload: "Upload file",
   },
-  soon: "Coming next",
 };

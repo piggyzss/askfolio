@@ -1,170 +1,139 @@
 /**
- * 学习 (首页, 设计稿 apps/mobile/design/learn.png):
- *   页面头部: 日期 → 「Learn」→ 灰色问候 (几节在等你复习), 右上角紫色 Folio
- *   一叠紫色题卡: 没做完的那一轮 (第几题) 或者下一节, 白色「Continue / Start」
- *   Your shelf: 每份文档一张索引卡 (小文档图标 + 名字 + 节数, 右边进度环, 下面每节一段的进度条)
- * 数据来自后端的 Learn 总览, 规则和网页同一套 (@askfolio/core/learn), 见 features/home/use-learn-home.ts.
- * 紫色题卡的「继续 / 开始」、点书架上的一份文档: 去做题 (app/practice.tsx).
+ * 学习 (首页, 理由见 docs/product/design-log.md):
+ *   头部: 统一的 TabHeader:「学习」+ 一行「晚上好，名字」, 右边知识库胶囊 (三页共用的当前知识库)
+ *   下面的紫色大方块、学习报告方块、可以问问, 都只看当前知识库; 蓝色方块是一共几个知识库
+ *   紫色大方块: 没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
+ *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 几个知识库
+ *   可以问问: 当前知识库的建议问题, 点了带进提问页
+ *   还没有任何文档 (上手阶段, features/onboarding.ts): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
+ * 数据来自四个标签页共用的知识库数据 (features/libraries/store.ts), 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
  */
 
-import { isKnown, ROUND_LENGTH } from "@askfolio/core/learn";
+import { ROUND_LENGTH } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { type LearnHome, useLearnHome } from "@/features/home/use-learn-home";
-import { useLocale, useT } from "@/i18n";
-import { font, shadow, ui } from "@/theme";
+import { View } from "react-native";
+import { Art } from "@/art/art";
+import { displayName, useSession } from "@/auth/session";
+import { type HomeHero, heroFor } from "@/features/home/home-model";
+import { useCurrentLibrary, useSuggestions } from "@/features/libraries/use-current";
+import { useT } from "@/i18n";
+import { ui, alpha } from "@/theme";
+import { Chip, Tile, TileFigure, TileText } from "@/ui/blocks";
 import { Button } from "@/ui/button";
-import { ART_COLORS, DocIcon, IndexCard, PageHeader, ProgressRing, Segments } from "@/ui/paper";
 import { EmptyState } from "@/ui/empty";
+import { LibraryPicker } from "@/ui/library-picker";
+import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
+import { Screen } from "@/ui/screen";
 
 function greetingKey(hour: number) {
   return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 }
 
-/** 日期那一行: 「Thursday · Nov 19, 2026」/「2026年11月19日 · 星期四」 */
-export function todayLine(locale: string) {
-  const now = new Date();
-  if (locale === "zh") return `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · ${now.toLocaleDateString("zh-CN", { weekday: "long" })}`;
-  return `${now.toLocaleDateString("en-US", { weekday: "long" })} · ${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
-}
-
-/** 一叠紫色题卡: 后面两张浅紫的往左右歪, 最前面一张品牌紫 */
-function Deck({ home }: { home: LearnHome }) {
+/** 紫色大方块: 没做完的那一轮, 或者下一节 */
+function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
   const t = useT();
   const h = t.mobile.home;
-  const u = home.unfinished;
-  const n = home.next;
-  if (!u && !n) return null;
-  // 接着做: 读那一轮; 下一节: 开一轮只练这一节
+  const u = hero.kind === "continue" ? hero : null;
+  const n = hero.kind === "next" ? hero : null;
+  // 从报告开的自适应的一轮: 标题写「按报告练习」, 题数不固定, 不写「第几 / 10」
+  const fromReport = u?.unfinished.level === "report";
+  const title = u ? (fromReport ? t.learn.scope.fromReport : (u.section?.title ?? u.doc?.title ?? u.library.kb.name)) : n!.section.title;
   const go = () =>
     u
       ? router.push({ pathname: "/practice", params: { round: u.unfinished.roundId, title } })
       : router.push({ pathname: "/practice", params: { kb: n!.library.kb.id, level: "section", doc: n!.doc.id, section: n!.section.id, title } });
-  const eyebrow = u ? h.continueEyebrow(u.doc?.title ?? u.library.kb.name) : h.nextEyebrow(n!.doc.title);
-  const title = u ? (u.section?.title ?? u.doc?.title ?? u.library.kb.name) : n!.section.title;
-  const answered = u ? u.unfinished.answered : 0;
+  const eyebrow = u
+    ? fromReport
+      ? h.continueEyebrow(u.library.kb.name)
+      : `${h.continueEyebrow(u.doc?.title ?? u.library.kb.name)} · ${u.unfinished.answered + 1} / ${ROUND_LENGTH}`
+    : h.nextEyebrow(n!.doc.title);
   return (
-    <View style={{ marginTop: 40, height: 214 }}>
-      <View style={{ position: "absolute", inset: 0, borderRadius: 22, backgroundColor: ui.deck.back, transform: [{ translateY: -30 }, { rotate: "4deg" }, { scale: 0.9 }] }} />
-      <View style={{ position: "absolute", inset: 0, borderRadius: 22, backgroundColor: ui.deck.middle, transform: [{ translateY: -16 }, { rotate: "-3.5deg" }, { scale: 0.95 }] }} />
-      <View
-        style={{
-          position: "absolute",
-          inset: 0,
-          borderRadius: 22,
-          backgroundColor: ui.deck.front,
-          padding: 20,
-          paddingBottom: 18,
-          transform: [{ rotate: "-1deg" }],
-          boxShadow: shadow.deck,
-        }}
-      >
-        <T variant="eyebrow" color="rgba(255,255,255,0.72)" numberOfLines={1}>{eyebrow}</T>
-        <T variant="title" color="#ffffff" numberOfLines={3} style={{ marginTop: 10 }}>{title}</T>
-        <View style={{ marginTop: "auto", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-          <View>
-            {u ? (
-              <View style={{ flexDirection: "row", gap: 4 }}>
-                {Array.from({ length: ROUND_LENGTH }, (_, i) => (
-                  <View key={i} style={{ width: 13, height: 4, borderRadius: 2, backgroundColor: i < answered ? "#ffffff" : "rgba(255,255,255,0.3)" }} />
-                ))}
-              </View>
-            ) : null}
-            <T variant="small" color="rgba(255,255,255,0.78)" style={{ marginTop: 7 }}>
-              {u ? h.questionOf(answered + 1, ROUND_LENGTH) : h.questions(ROUND_LENGTH)}
-            </T>
-          </View>
-          <Button
-            variant="light"
-            label={u ? h.continue : h.start}
-            height={44}
-            icon={<Feather name="arrow-right" size={16} color={ui.ink} />}
-            onPress={go}
-          />
-        </View>
+    <Tile color="lilac" height={196} padding={20}>
+      <T variant="eyebrow" color={alpha(ui.ink, 0.6)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
+        {eyebrow}
+      </T>
+      <View style={{ marginTop: 8, paddingRight: 130 }}>
+        <TileText title={title} big />
       </View>
-    </View>
+      <View style={{ position: "absolute", right: -18, bottom: -10 }} pointerEvents="none">
+        <Art name="learn" width={190} />
+      </View>
+      <View style={{ position: "absolute", left: 20, bottom: 20 }}>
+        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={15} color={ui.onFill} />} onPress={go} />
+      </View>
+    </Tile>
   );
 }
 
 export default function Learn() {
   const t = useT();
   const h = t.mobile.home;
-  const locale = useLocale();
-  const insets = useSafeAreaInsets();
-  const { data, error, refreshing, refresh } = useLearnHome();
-  const documents = data?.libraries.flatMap((l) => l.documents.map((doc) => ({ ...doc, kbId: l.kb.id }))) ?? [];
+  const session = useSession();
+  const { items, error, refreshing, refresh, current: currentData, step } = useCurrentLibrary();
+
+  const name = session.status === "signedIn" ? displayName(session.user, t.common.header.phoneUser) : "";
+  // 三页共用的当前知识库: 紫色大方块 / 报告方块 / 可以问问 都只看它
+  const current = currentData?.learn ?? null;
+  const hero = current ? heroFor(current) : null;
+  const suggestions = useSuggestions(current?.kb.id);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: ui.paper }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ui.brand} />}
-    >
-      <PageHeader
-        eyebrow={todayLine(locale)}
+    <Screen tab refreshing={refreshing} onRefresh={refresh}>
+      <TabHeader
         title={h.title}
-        greet={
-          data
-            ? `${h.greeting[greetingKey(new Date().getHours())]}\n${data.libraries.length ? h.waiting(data.counts.review, data.counts.fresh) : h.firstTime}`
-            : undefined
-        }
-        folioColor={data?.libraries.length === 0 ? undefined : "lilac"}
+        sub={`${h.greeting[greetingKey(new Date().getHours())]}${name}`.replace(/[,，]\s*$/, "")}
+        right={<LibraryPicker libraries={items ?? []} current={current?.kb ?? null} />}
       />
 
-      {error && !data && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{h.loadFailed}</T>}
+      {error && !items && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{h.loadFailed}</T>}
 
-      {data && data.libraries.length === 0 && (
+      {/* 上手阶段 (还没有任何文档) 才出引导: 没有知识库 → 新建; 有知识库没文件 → 去知识库页上传 */}
+      {step === 0 && (
         <EmptyState art="learn" title={t.mobile.empty.learn.title} body={t.mobile.empty.learn.body} action={h.createFirst} onAction={() => router.push("/new-library")} step={0} />
       )}
+      {step === 1 && (
+        <EmptyState art="upload" title={t.mobile.empty.files.title} body={t.mobile.empty.files.body} action={t.mobile.empty.upload} onAction={() => router.navigate("/library")} step={1} />
+      )}
 
-      {data && <Deck home={data} />}
-
-      {documents.length > 0 && (
-        <>
-          <View style={{ marginTop: 34, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-            <T variant="section">{h.shelf}</T>
-            <T variant="small" style={{ fontSize: 14 }}>{h.documents(documents.length)}</T>
+      {items && current && step === null && (
+        <View style={{ marginTop: 22, gap: 12 }}>
+          {hero && <Hero hero={hero} />}
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <Tile color="butter" height={176} padding={16} style={{ flex: 1 }} onPress={() => router.navigate("/ask")}>
+              <TileText title={h.askTile.title} sub={h.askTile.sub} />
+              <View style={{ position: "absolute", right: -12, bottom: -10 }} pointerEvents="none">
+                <Art name="ask" width={140} />
+              </View>
+            </Tile>
+            <View style={{ flex: 1, gap: 12 }}>
+              <Tile
+                color="mint"
+                height={82}
+                padding={15}
+                onPress={() => current && router.push({ pathname: "/report", params: { kb: current.kb.id, title: current.kb.name } })}
+              >
+                <TileFigure value={current?.known ?? 0} unit={` / ${current?.total ?? 0}`} label={h.reportTile} />
+              </Tile>
+              <Tile color="sky" height={82} padding={15} onPress={() => router.navigate("/library")}>
+                <TileFigure value={items?.length ?? 0} label={h.librariesTile(items?.length ?? 0)} />
+              </Tile>
+            </View>
           </View>
-          <View style={{ marginTop: 12, gap: 12 }}>
-            {documents.map((doc, i) => {
-              const color = ART_COLORS[i % ART_COLORS.length];
-              const states = doc.sections.map((s) => s.state);
-              const known = states.filter(isKnown).length;
-              const review = states.filter((s) => s === "review").length;
-              return (
-                // 点一份文档: 开一轮练整份文档 (每道题出自其中一节)
-                <Pressable
-                  key={doc.id}
-                  accessibilityRole="button"
-                  disabled={!states.length}
-                  onPress={() => router.push({ pathname: "/practice", params: { kb: doc.kbId, level: "document", doc: doc.id, title: doc.title } })}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-                >
-                <IndexCard tab={ui.tab[color]} padding={15}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <DocIcon color={ui.art[color]} width={34} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <T variant="body" numberOfLines={1} style={{ fontSize: 16, fontFamily: font.medium }}>{doc.title}</T>
-                      <T variant="small" style={{ marginTop: 2 }}>{h.docMeta(states.length, known, review)}</T>
-                    </View>
-                    <ProgressRing value={known} total={states.length} />
-                  </View>
-                  {states.length > 0 && (
-                    <View style={{ marginTop: 14 }}>
-                      <Segments states={states} />
-                    </View>
-                  )}
-                </IndexCard>
-                </Pressable>
-              );
-            })}
+        </View>
+      )}
+
+      {suggestions.length > 0 && (
+        <>
+          <T variant="heading" style={{ marginTop: 26, marginBottom: 12 }}>{h.tryAsking}</T>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {suggestions.map((q) => (
+              <Chip key={q} label={q} onPress={() => router.navigate({ pathname: "/ask", params: { ask: q } })} />
+            ))}
           </View>
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }

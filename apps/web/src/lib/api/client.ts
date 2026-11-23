@@ -24,7 +24,7 @@ import "server-only";
 import createClient from "openapi-fetch";
 import { getUserId } from "@/lib/auth/session";
 import type { components, LearnAnswer, LearnRoundCreate, paths } from "@askfolio/core/api";
-import { ApiError, ErrorCode, toErrorBody } from "@askfolio/core/api";
+import { ApiError, checked, ErrorCode, unwrap, unwrapEmpty } from "@askfolio/core/api";
 
 const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
@@ -70,6 +70,8 @@ export type {
   LearnAnswer,
   LearnFeedback,
   LearnFollowUp,
+  LearnGoal,
+  LearnLesson,
   LearnOverview,
   LearnQuestion,
   LearnReport,
@@ -86,44 +88,16 @@ type LlmCredentialInput = components["schemas"]["LlmCredentialSave"];
 type KnowledgeBaseInput = components["schemas"]["KnowledgeBaseCreate"];
 type KnowledgeBasePatch = components["schemas"]["KnowledgeBaseUpdate"];
 
-/**
- * openapi-fetch 不抛异常, 而是返回 { data, error, response }:
- * 4xx/5xx 时 error 有值, data 是 undefined.
- *
- * 这和原生 fetch 是同一个道理 - HTTP 500 不会 reject, 只有网络层失败才抛 -
- * 区别是现在类型系统会逼你处理 error: 不检查就拿 data, 类型是 `T | undefined`, 编译不过.
- * 这里统一检查一次, 把它变成 ApiError 抛出.
- *
- * 成功响应都包在外壳里 ({code: 0, message: "ok", data}, 见后端 models.py 的 Resp):
- * 外壳只在这里拆掉, 页面和组件拿到的直接是资源本身 (T), 不知道外壳的存在.
- */
-function unwrap<T>(result: { data?: { data: T }; error?: unknown; response: Response }, action: string): T {
-  return checked(result, action).data;
-}
-
-/** 只检查成功与否, 不拆外壳: 流式问答的响应体是 SSE 流, 不是 JSON 外壳. */
-function checked<T>(result: { data?: T; error?: unknown; response: Response }, action: string): T {
-  const { data, error, response } = result;
-  if (error !== undefined || data === undefined) throw toApiError(error, response, action);
-  return data;
-}
-
-/** 没有响应体的接口 (204 No Content): 只检查成功与否. */
-function unwrapEmpty(result: { error?: unknown; response: Response }, action: string): void {
-  if (!result.response.ok) throw toApiError(result.error, result.response, action);
-}
-
-/** message 前面加上是哪个操作, 只为了日志好读; 给用户看的文案由 errors.ts 按 code 决定. */
-function toApiError(error: unknown, response: Response, action: string): ApiError {
-  const body = toErrorBody(error, response.status);
-  return new ApiError(response.status, { ...body, message: `${action} failed: ${body.message}` });
-}
+// 拆外壳 + 把错误变成 ApiError: unwrap / checked / unwrapEmpty 在 @askfolio/core/api (envelope.ts, 和手机 App 共用).
+// openapi-fetch 不抛异常, 而是返回 { data, error, response }: 4xx/5xx 时 error 有值, data 是 undefined.
+// 这和原生 fetch 是同一个道理 - HTTP 500 不会 reject, 只有网络层失败才抛 -
+// 区别是类型系统会逼你处理 error: 不检查就拿 data, 类型是 `T | undefined`, 编译不过. 所以每个请求都过一道 unwrap.
 
 /**
  * 拉取当前用户的知识库列表.
  *
  * cache: "no-store" 表示每次请求都真去后端取. Next.js 15 的 fetch 默认就不缓存,
- * 但显式写出来更清楚. D9 讲缓存层次时会回来改这里, 看不同策略下页面行为怎么变.
+ * 但显式写出来更清楚: 知识库列表刚新建 / 删除完就要看到最新的.
  */
 export async function listKnowledgeBases() {
   return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading knowledge bases");
@@ -215,10 +189,10 @@ export async function retryDocument(docId: string) {
  * URL, 路径参数, 请求体照样有类型检查.
  *
  * signal: 浏览器断开 (关页面, 点 Stop) 时, route handler 会把这个信号 abort,
- * fetch 随之断开和 FastAPI 的连接 → FastAPI 取消生成器 → 关掉和 Anthropic 的连接.
+ * fetch 随之断开和 FastAPI 的连接 → FastAPI 取消生成器 → 关掉和模型服务商的连接.
  * 少了这一环, 用户走了, 模型还在后台一直生成, 一直计费.
  *
- * 错误 (404/422/502/503) 是在流开始之前返回的普通 JSON, unwrap 照常处理.
+ * 错误 (404/422/502/503) 是在流开始之前返回的普通 JSON, checked 照常把它变成 ApiError.
  */
 export async function askStream(kbId: string, question: string, signal: AbortSignal) {
   return checked(

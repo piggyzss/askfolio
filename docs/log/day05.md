@@ -225,7 +225,7 @@ def stream(self, *, system: str, messages: Sequence[ChatMessage]) -> AsyncGenera
 | 用户想用千问 / Gemini | 在设置页选「Qwen (Alibaba Cloud)」或「Google Gemini」，填 key 和模型名，点 Save & verify | `build_gateway` 查到这两家的协议是 `openai`，用 `OpenAICompatGateway` 配上各自的 `base_url` |
 | 平台的免费额度换成千问 / Gemini | 改三个环境变量：`ASKFOLIO_LLM_PROVIDER=qwen`、`ASKFOLIO_LLM_MODEL=qwen-plus`、`ASKFOLIO_LLM_API_KEY=...`，重启 | `get_llm()` 按配置建网关；只有 Claude 才加调优参数（`tuned`），别家不加 |
 
-旧的 `ASKFOLIO_ANTHROPIC_API_KEY` 仍然兼容：平台是 anthropic、又没设 `ASKFOLIO_LLM_API_KEY` 时才用它，已经部署的环境不会失效。
+平台的 key 只认 `ASKFOLIO_LLM_API_KEY`（最早叫 `ASKFOLIO_ANTHROPIC_API_KEY`，兼容了一段时间，2026-11-23 清理兼容代码时去掉了：已经部署的环境要把变量改名）。
 
 > 一开始平台这一侧是写死成 Claude 的（变量叫 `anthropic_api_key`，`get_llm()` 里写死 `"anthropic"`，用量记录里也写死服务商名）。
 > 后来做了一个小重构，把平台服务商也变成配置项，才变成上表的样子。

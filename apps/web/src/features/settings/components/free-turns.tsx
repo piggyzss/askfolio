@@ -3,6 +3,8 @@
  * 只读展示, Server Component.
  */
 
+import { hoursUntil } from "@askfolio/core/format";
+import { freeLeft } from "@askfolio/core/quota";
 import { Card } from "@/components/ui/card";
 import type { LlmSettings } from "@/lib/api/client";
 import { Rich } from "@/components/ui/rich";
@@ -20,11 +22,11 @@ export async function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] })
     );
   }
 
-  const left = Math.max(0, turns.limit - turns.used);
+  const left = freeLeft(turns);
   // 夹在 0-100%: 每日次数配成 0, 或调低次数后已用数超过上限时, 条也不会越界
   const usedPercent = turns.limit > 0 ? Math.min(100, (turns.used / turns.limit) * 100) : 100;
   // 页面每次请求都在服务端重新渲染, 所以这里取的就是 "现在"
-  const hours = Math.max(1, Math.ceil((Date.parse(turns.resets_at) - Date.now()) / 3_600_000));
+  const hours = hoursUntil(turns.resets_at);
   const remaining = t.remaining(turns.limit);
   return (
     <Card>

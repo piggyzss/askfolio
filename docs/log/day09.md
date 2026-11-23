@@ -1,6 +1,6 @@
 # Day 09 · 学习链路的产品形态：上传 → 提问 → 学习
 
-> 产品设计的完整记录见 [`docs/ideas/learning-loop.md`](../ideas/learning-loop.md)，这篇只交代今天定了什么。
+> 产品设计的完整记录见 [`docs/ideas/done/learning-loop.md`](../ideas/done/learning-loop.md)，这篇只交代今天定了什么。
 > 日期：2026-11-16 ｜ 新功能 ｜ 界面先行（假数据），LangGraph 还没开始
 > 开发内容：知识库页改成三个标签，Learn 标签的界面（假数据：文档 → 章节、四档软状态、三种题型），标签之间的跳转，首页向导改成四步
 > 学习重点：先把「用户怎么用」定下来，再决定图里要有哪些节点

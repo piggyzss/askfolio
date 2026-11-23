@@ -5,7 +5,7 @@
  * 只有需要浏览器能力的部分才拆成客户端组件: 提问框, 上传表单, 自动刷新, 主人的操作按钮.
  *
  * 主人和访客看到的不一样: 这里只取数, 再选一种布局 -
- *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/learning-loop.md);
+ *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/done/learning-loop.md);
  *          打开哪个标签见 lib/kb-tab.ts (?tab= → 上次停在的标签 → 空知识库 Documents, 否则 Ask);
  *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/components/kb-workspace.tsx)
  *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/components/read-only-documents.tsx)
@@ -24,7 +24,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
-import { VisibilityBadge } from "@/components/ui/badge";
+import { VisibilityBadge } from "@/components/knowledge-base/visibility-badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { getKnowledgeBase, getLlmSettings, listDocuments, listSuggestions } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
@@ -34,7 +34,7 @@ import { getLocale, getT } from "@/lib/i18n-server";
 import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 import { AskPanel } from "@/features/ask/components/ask-panel";
-import { quotaSummary } from "@/features/ask/utils/quota";
+import { quotaSummary } from "@askfolio/core/quota";
 import { AutoRefresh } from "@/features/documents/components/auto-refresh";
 import { DocumentDetail, DocumentDetailSkeleton, DocumentMeta } from "@/features/documents/components/document-detail";
 import { DocumentDrawer } from "@/features/documents/components/document-drawer";

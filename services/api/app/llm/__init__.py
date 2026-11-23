@@ -92,7 +92,7 @@ def get_llm() -> LLMGateway | None:
     测试里用 app.dependency_overrides[get_llm] 换成假实现.
     """
     s = get_settings()
-    key = s.platform_llm_key
+    key = s.llm_api_key
     if key is None:
         return None
     provider = s.platform_provider

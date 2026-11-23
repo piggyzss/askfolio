@@ -1,6 +1,6 @@
 """学习报告: 一个知识库学得怎么样, 用户手动点「生成」时出一份.
 
-(2026-11-19, 设计见 docs/ideas/learning-report.md)
+(2026-11-19, 设计见 docs/ideas/product/learning-report.md)
 
 数字全由程序算 (从总览的章节状态 + 作答记录 + 提问记录), 模型只根据这些数字写两三句点评:
 模型会编数字, 程序不会. 没配平台模型 / 模型出错时没有点评, 报告照样生成.
@@ -16,9 +16,8 @@ from typing import Any
 
 from app.config import get_settings
 from app.db import Database
-from app.learn.sources import fill_missing_positions
-from app.learn.tutor import ask_json
 from app.llm import LLMGateway
+from app.llm.structured import ask_json
 from app.logs import LogEvent, log_event
 from app.models import (
     LearnOverview,
@@ -28,6 +27,7 @@ from app.models import (
 )
 from app.repositories import ask_history, learn_answers, learn_reports
 from app.services import llm_access
+from app.services.knowledge_bases import require_readable
 from app.services.learn_overview import overview
 
 MAX_WEAK = 5
@@ -50,6 +50,7 @@ LANGUAGES = {"en": "in English", "zh": "in Simplified Chinese"}
 
 
 async def latest(db: Database, owner_id: str, kb_id: str) -> LearnReport | None:
+    await require_readable(db, owner_id, kb_id)
     doc = await learn_reports.latest(db, owner_id, kb_id)
     return _from_doc(doc) if doc else None
 
@@ -63,10 +64,6 @@ async def generate(
     previous = await learn_reports.latest(db, owner_id, kb_id)
 
     report = build(view, answers, questions, asked, previous)
-    # 早先的作答记录里, 出处还没有位置: 存之前补上, 报告里的出处才能点开原文 (原地补)
-    await fill_missing_positions(
-        db, ((w["section_id"], [w["source"]]) for w in report["weak"] if w.get("source"))
-    )
     report["commentary"] = await _commentary(db, owner_id, kb_id, gateway, report, locale)
 
     now = datetime.now(UTC)

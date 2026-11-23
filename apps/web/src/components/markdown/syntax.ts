@@ -4,6 +4,7 @@
  *   流式渲染时把 Markdown 切成顶层的块 (markdown.tsx 的 StreamingMarkdown)
  */
 
+import { CITE_MARK } from "@askfolio/core/citations";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -11,12 +12,11 @@ import { unified } from "unified";
 // Markdown 语法树的节点 (只用到这几个字段)
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] };
 
-const CITE_MARK = /\[(\d{1,2})\]/g;
 export const CITE_PREFIX = "#cite-";
 
 // 普通文字里的 [n] 换成一个指向 "#cite-n" 的链接节点, 每换一个调一次 onCite.
 // 代码 (code / inlineCode) 是别的节点类型, 不会进到这里; 已经是链接的文字也不再拆.
-// 渲染用的插件和 citedNumbers 共用这一条规则, 角标和来源列表不会对不上
+// 渲染用的插件和 citedNumbers 共用这一条规则 (CITE_MARK 在 @askfolio/core/citations, 和手机 App 同一条), 角标和来源列表不会对不上
 function linkCitations(node: MdNode, onCite?: (n: number) => void) {
   if (!node.children) return;
   node.children = node.children.flatMap((child): MdNode[] => {

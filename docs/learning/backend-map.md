@@ -206,7 +206,7 @@ ASKFOLIO_LLM_MODEL=qwen-plus
 ASKFOLIO_LLM_API_KEY=sk-...
 ```
 
-从 Claude 换成千问或 Gemini 不用改代码。旧的 `ASKFOLIO_ANTHROPIC_API_KEY` 仍然兼容。
+从 Claude 换成千问或 Gemini 不用改代码。
 
 ### 6.4 每次提问用谁的 key（`services/llm_access.py`）
 

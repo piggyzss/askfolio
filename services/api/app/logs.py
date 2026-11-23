@@ -104,6 +104,21 @@ class LogEvent(Enum):
         WARNING,
         "could not fix a dictated answer; the user got the raw transcript",
     )
+    LEARN_DECIDE_REJECTED = (
+        "L0604",
+        WARNING,
+        "the model's next step in an adaptive round was unusable; asking again or falling back",
+    )
+    LEARN_PREPARE_FAILED = (
+        "L0605",
+        WARNING,
+        "preparing the next step of an adaptive round failed; it will be retried",
+    )
+    LEARN_REPORT_FAILED = (
+        "L0606",
+        WARNING,
+        "could not write the new study report after an adaptive round; the round itself is saved",
+    )
     REPORT_COMMENT_FAILED = (
         "L0602",
         WARNING,

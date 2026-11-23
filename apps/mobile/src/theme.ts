@@ -1,43 +1,60 @@
 /**
- * 手机端的视觉基础: 「学习笔记本 + Folio」(2026-11-19 定稿, 规则见 .claude/skills/askfolio-ui-style/SKILL.md 的 12.5,
- * 设计稿在 apps/mobile/design/). 颜色值尽量来自 @askfolio/tokens (和网页 globals.css 一致, 有测试比对).
- *
- *   - 底色是暖白纸, 卡片是白底细边框的「索引卡」(左上角伸出一个小标签), 不用光晕和磨砂玻璃
- *   - 标题 Figtree 400 + 紧字距, 下面一行灰色副标题; 日期 / 概况用等宽小字
- *   - 一页只有一块彩色 (Learn 的紫色题卡); 其余强调用黑色胶囊按钮, 每页最多一个
+ * 手机端的视觉基础. 颜色全部来自 @askfolio/tokens (和网页 globals.css 一致, 有测试比对).
+ * 风格是「彩色方块 + Folio 陪你学」(src/ui/blocks.tsx), 规则见样式规范的 12.5.
  */
 
-import { colors, type Palette } from "@askfolio/tokens";
-import { useColorScheme } from "react-native";
-
-export function useColors(): Palette {
-  return useColorScheme() === "dark" ? colors.dark : colors.light;
-}
+import { colors } from "@askfolio/tokens";
 
 const L = colors.light;
 
+/** 两种颜色按比例混 (和 CSS 的 color-mix(in srgb, a p%, b) 一样): 网页的 brand-wash 就是这样混出来的 */
+export function mix(a: string, b: string, p: number) {
+  const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const [x, y] = [hex(a), hex(b)];
+  return "#" + x.map((v, k) => Math.round(v * p + y[k] * (1 - p)).toString(16).padStart(2, "0")).join("");
+}
+
+/** 一个颜色加透明度 (和网页的 text-ink/60 一样): alpha(ui.ink, 0.6) */
+export function alpha(color: string, a: number) {
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+/**
+ * 手机端用的颜色: 全部来自 @askfolio/tokens (和网页 globals.css 一致, 有测试比对).
+ * 只有 soft / off / track 三个是手机独有的灰 (网页用透明度做同样的事, React Native 里写成实色更省事).
+ */
 export const ui = {
-  paper: "#f5f4f1", // 页面底色
-  card: "#ffffff",
-  line: "#e9e7e2", // 卡片边框, 分隔线
-  ink: "#16151a", // 标题, 正文, 黑色按钮
-  graphite: "#6e6c75", // 说明
-  soft: "#a3a0aa", // 灰色副标题, 更淡的小字
-  off: "#c4c1c9", // 没选中的标签栏图标
-  track: "#e6e3dd", // 进度条没走到的部分
+  paper: L.canvas, // 页面底色 (暖白纸)
+  card: L.surface, // 卡片, 有对话的页面的底色
+  line: L.line, // 卡片边框, 分隔线
+  lineStrong: L.lineStrong, // 输入框边框, 虚线框
+  ink: L.ink, // 标题, 正文 (偏蓝紫的墨色)
+  fill: L.primary, // 实心的黑: 黑色按钮, 黑色胶囊, 开关, 进度条, 翻页圆点 (带一丝冷调的黑, 不用文字的墨色: 大面积会发闷)
+  graphite: L.graphite, // 说明
+  onFill: L.onFill, // 实色 (黑色按钮, 品牌紫, 题卡) 上的字
+  soft: "#a3a0aa", // 灰色副标题, 输入框里的提示字 (手机独有)
+  off: "#c4c1c9", // 没选中的标签栏图标 (手机独有)
+  track: "#e6e3dd", // 进度条没走到的部分 (手机独有)
   brand: L.brand,
+  brandWash: mix(L.brand, L.surface, 0.05), // 网页 bg-brand-wash: 选中的选项, 追问块
+  brandWashStrong: mix(L.brand, L.surface, 0.1), // 网页 bg-brand-wash-strong: 你的话 (对话气泡)
+  bubble: L.bubble, // Folio 的话 (对话气泡)
+  flashcard: L.flashcard, // 紫色题卡
+  cream: L.cream, // 奶油黄: 所有当底色 / 色块用的黄 (黄色方块, 答错的小图块)
   ok: L.ok,
+  warn: L.warn,
   danger: L.danger,
-  // Learn 的紫色题卡: 最前面一张品牌紫, 后面两张越来越浅
-  deck: { front: L.brand, middle: "#9d91ec", back: "#c9c1f6" },
-  // 提问卡 (欢迎页) 的便利贴黄
-  note: { bg: "#fff8d6", line: "#f3e7a8" },
-  // 索引卡左上角小标签 / 小文档的颜色: 插画色 (实心) 和兑白的浅色 (标签)
-  art: { lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral },
-  tab: { lilac: "#ece8fd", butter: "#fff1b8", peach: "#ffe9e1", mint: "#e1f6ea", sky: "#e3effd" },
-  // 每节的掌握度 (网页 Learn 同一套含义): 金 = 掌握, 绿 = 熟悉, 蓝 = 在学, 橙 = 待巩固, 灰 = 没开始
-  state: { star: "#f2c94c", familiar: "#86dcae", learning: "#94c3f5", review: "#ffb39a", new: "#e6e3dd" },
-  cite: { bg: "#ece8fd", fg: L.brand },
+  // 插画色 (实心): 方块按透明度叠在纸上用它 (blocks.tsx 的 tint), 黄色方块例外, 用奶油黄
+  art: { lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk },
+  // 每节的掌握度 (网页 Learn 同一套: 进度条用插画色): 金 = 掌握, 绿 = 熟悉, 蓝 = 在学, 橙 = 待巩固, 灰 = 没开始
+  state: { star: L.artButter, familiar: L.artMint, learning: L.artSky, review: L.artPeach, new: "#e6e3dd" }, // new 和 track 同一个灰
+  // 状态胶囊的字色 (网页 state-*)
+  stateText: { new: L.graphite, learning: L.stateLearning, review: L.stateReview, familiar: L.ok, star: L.stateStar },
+  // 字标的三个彩色字母 (网页 mark-*)
+  mark: { lilac: L.markLilac, butter: L.markButter, sky: L.markSky },
+  // 没上传照片时的默认头像 (ui/marks.tsx 的 DefaultAvatar, 和网页同一个)
+  avatar: { bg: L.avatarBg, paper: L.avatarPaper, fold: L.avatarFold, face: L.avatarFace },
 } as const;
 
 /** 和网页同一套字体: 英文和数字 Figtree, 等宽 Source Code Pro (expo-google-fonts 打包进 App); 中文落到系统字体 */
@@ -47,11 +64,21 @@ export const font = {
   mono: "SourceCodePro_500Medium",
 } as const;
 
-/** 柔和的投影 (React Native 0.76+ 的 boxShadow, iOS 和安卓都支持) */
+/**
+ * 投影 (React Native 0.76+ 的 boxShadow, iOS 和安卓都支持), 全部用墨色, 只分这几档:
+ *   hairline  白卡片 / 胶囊: 几乎看不出来, 只是让白色和纸色分开
+ *   button    浮在色块上的圆形按钮 (返回 / 关闭)
+ *   badge     小角标 (三步进度里做完的 Folio 小章)
+ *   composer  提问框
+ *   lifted    被抬起来的卡片 (三步进度里当前那一步, 题卡背面)
+ *   float     浮在页面上的黑色胶囊 (原文页底部「出处在某某这一节」)
+ */
 export const shadow = {
-  card: "0 16px 30px -20px rgba(30, 25, 50, 0.35)",
-  deck: "0 18px 34px -16px rgba(80, 60, 190, 0.55)",
-  float: "0 14px 30px -18px rgba(30, 25, 50, 0.3)",
+  hairline: "0 1px 3px rgba(22, 21, 26, 0.06)",
+  button: "0 4px 12px -6px rgba(22, 21, 26, 0.25)",
+  badge: "0 2px 6px rgba(22, 21, 26, 0.15)",
+  composer: "0 8px 24px -12px rgba(22, 21, 26, 0.18)",
+  lifted: "0 14px 22px -14px rgba(22, 21, 26, 0.45)",
+  float: "0 12px 24px -12px rgba(22, 21, 26, 0.5)",
 } as const;
 
-export { fonts, radius } from "@askfolio/tokens";

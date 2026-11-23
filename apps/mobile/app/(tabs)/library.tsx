@@ -1,86 +1,130 @@
 /**
- * 知识库 (设计稿 apps/mobile/design/library.png):
- *   页面头部: 几个知识库 · 几个文件 → 「Library」→ 灰色副标题, 右上角黄色 Folio
- *   每个知识库一张索引卡: 名字, 一句描述, 叠在一起的彩色小文档 (每份文档一个, 最多 4 个) + 文件数 (还在处理就写「处理中」), 右边 PRIVATE / PUBLIC
- *   点一张卡: 进这个知识库 (文档列表 + 上传, app/kb/[id].tsx)
- *   最下面虚线框「New knowledge base」(从底部滑上来新建, 见 app/new-library.tsx)
+ * 知识库标签: 书架 (理由见 docs/product/design-log.md). 一次看一个知识库:
+ *   头部: 统一的 TabHeader:「书架」+ 右边知识库胶囊 (三页共用的当前知识库, ui/library-picker.tsx);
+ *         只有书架的列表里多一个「新建知识库」
+ *   淡紫大方块: 知识库名, 几份文档 · 掌握几节, 每节一段的掌握度条, 右下角网页的文件夹插画; 点了进知识库详情
+ *   还在上手阶段 (一份文档都没有, src/features/onboarding.ts): 三步进度
+ *   文档: 每份一行 (文件小图块 + 名字 + 几节 / 处理状态 + 掌握状态); 刚上传的显示排队中 / 处理中, 每 2 秒刷新一次.
+ *         还没练过的文档不显示掌握状态 (写「未开始」和处理状态在同一个位置, 容易误会成文档没处理好)
+ *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面
+ * 数据来自四个标签页共用的知识库数据 (features/libraries/store.ts): 文档列表给处理状态, 学习总览给章节和掌握状态, 两份按文档 id 对上.
  */
 
-import { Feather } from "@expo/vector-icons";
+import { documentState } from "@askfolio/core/learn";
 import { router } from "expo-router";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLibraries } from "@/features/libraries/use-libraries";
+import { useState } from "react";
+import { View } from "react-native";
+import { Art, folder } from "@/art/art";
+import { errorText } from "@/api/error-text";
+import { pickAndUpload } from "@/features/libraries/upload";
+import { reloadLibraries } from "@/features/libraries/store";
+import { useCurrentLibrary, useProcessingPoll } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
-import { ART_COLORS, DocIcon, IndexCard, PageHeader } from "@/ui/paper";
-import { EmptyState } from "@/ui/empty";
+import { ui } from "@/theme";
+import { StatePill, Tile, TileText } from "@/ui/blocks";
+import { DocRow, StatusDot } from "@/ui/doc-row";
+import { EmptyState, Steps, UploadTile } from "@/ui/empty";
+import { LibraryPicker } from "@/ui/library-picker";
+import { Segments } from "@/ui/marks";
+import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
+import { Screen } from "@/ui/screen";
+
 
 export default function Library() {
   const t = useT();
   const l = t.mobile.library;
-  const insets = useSafeAreaInsets();
-  const { items, error, refreshing, refresh } = useLibraries({ withDocuments: true });
-  const files = items?.reduce((sum, i) => sum + i.kb.document_count, 0) ?? 0;
+  const libs = useCurrentLibrary();
+  const { items, current, step } = { ...libs, items: libs.items ?? [] };
+  const [uploading, setUploading] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const learned = current?.learn;
+  const sections = learned?.documents.flatMap((d) => d.sections) ?? [];
+  useProcessingPoll(current?.kb.id, current?.documents);
+
+  async function upload() {
+    if (!current) return;
+    setUploading(true);
+    setNote(null);
+    try {
+      // 传完重新取一遍: 学习、提问页也跟着看到新文档
+      if (await pickAndUpload(current.kb.id)) await reloadLibraries();
+    } catch (e) {
+      setNote(errorText(e, t));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: ui.paper }}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ui.brand} />}
-    >
-      <PageHeader eyebrow={items ? l.eyebrow(items.length, files) : " "} title={l.title} greet={l.greet} folioColor={items?.length === 0 ? undefined : "butter"} />
+    <Screen tab refreshing={libs.refreshing} onRefresh={libs.refresh}>
+      <TabHeader
+        title={l.shelf}
+        right={
+          <LibraryPicker
+            libraries={items}
+            current={current?.kb ?? null}
+            onCreate={() => router.push("/new-library")}
+          />
+        }
+      />
 
-      {error && !items && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{t.mobile.home.loadFailed}</T>}
+      {libs.error && !libs.items && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{t.mobile.home.loadFailed}</T>}
 
-      <View style={{ marginTop: items?.length === 0 ? 0 : 34, gap: 24 }}>
-        {items?.map(({ kb, documents }, i) => {
-          const color = ART_COLORS[i % ART_COLORS.length];
-          const indexing = documents.some((d) => d.status === "pending" || d.status === "processing");
-          return (
-            <Pressable key={kb.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/kb/[id]", params: { id: kb.id } })}>
-            <IndexCard tab={ui.tab[color]}>
-              <T variant="body" numberOfLines={1} style={{ fontSize: 17, fontFamily: font.medium, letterSpacing: -0.2 }}>{kb.name}</T>
-              {kb.description ? <T variant="small" numberOfLines={2} style={{ marginTop: 3, lineHeight: 19 }}>{kb.description}</T> : null}
-              <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center" }}>
-                {documents.length > 0 ? (
-                  <View style={{ flexDirection: "row", marginRight: 10 }}>
-                    {documents.slice(0, 4).map((d, j) => (
-                      <View key={d.id} style={{ marginLeft: j ? -8 : 0, transform: [{ rotate: `${[0, 6, -5, 4][j]}deg` }] }}>
-                        <DocIcon color={ui.art[ART_COLORS[(i + j) % ART_COLORS.length]]} width={24} lines={false} outline="#ffffff" />
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                <T variant="small">
-                  {documents.length ? l.files(kb.document_count) : l.empty}
-                  {indexing ? ` · ${l.indexing}` : ""}
-                </T>
-                <View style={{ marginLeft: "auto", paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: ui.paper }}>
-                  <T variant="eyebrow" style={{ fontSize: 10 }}>{kb.visibility === "public" ? t.kb.form.public.label : t.kb.form.private.label}</T>
-                </View>
+      {step === 0 && (
+        <EmptyState art="newFolder" title={t.mobile.empty.library.title} body={t.mobile.empty.library.body} action={t.kb.create.button} onAction={() => router.push("/new-library")} step={0} />
+      )}
+
+      {current && (
+        <>
+          <Tile color="lilac" height={170} padding={20} style={{ marginTop: 20 }} onPress={() => router.push({ pathname: "/kb/[id]", params: { id: current.kb.id } })}>
+            <View style={{ paddingRight: 120 }}>
+              <TileText title={current.kb.name} sub={l.shelfMeta(current.documents.length, learned?.known ?? 0, learned?.total ?? 0)} />
+            </View>
+            {sections.length > 0 && (
+              <View style={{ position: "absolute", left: 20, bottom: 20, width: 150 }}>
+                <Segments states={sections.map((s) => s.state)} height={7} />
               </View>
-            </IndexCard>
-            </Pressable>
-          );
-        })}
+            )}
+            <View style={{ position: "absolute", right: 16, bottom: 14 }} pointerEvents="none">
+              <Art name={folder("lilac", current.documents.length)} width={130} />
+            </View>
+          </Tile>
 
-        {items?.length === 0 && (
-          <EmptyState art="newFolder" title={t.mobile.empty.library.title} body={t.mobile.empty.library.body} action={t.kb.create.button} onAction={() => router.push("/new-library")} step={0} />
-        )}
+          {/* 上手阶段: 三步走到哪了 (刚新建完知识库跳过来, 在第 2 步) */}
+          {step === 1 && (
+            <View style={{ marginTop: 12 }}>
+              <Steps step={1} />
+            </View>
+          )}
 
-        {!!items?.length && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/new-library")}
-            style={({ pressed }) => ({ height: 62, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#d8d5ce", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Feather name="plus" size={16} color={ui.graphite} />
-            <T variant="body" color={ui.graphite} style={{ fontSize: 14.5 }}>{t.kb.create.button}</T>
-          </Pressable>
-        )}
-      </View>
-    </ScrollView>
+          {current.documents.length > 0 && (
+            <T variant="heading" style={{ marginTop: 26, marginBottom: 12 }}>{l.docsTitle}</T>
+          )}
+          <View style={{ gap: 10, marginTop: current.documents.length ? 0 : 12 }}>
+            {current.documents.map((d) => {
+              const doc = learned?.documents.find((x) => x.id === d.id);
+              const review = doc?.sections.filter((x) => x.state === "review").length ?? 0;
+              const state = doc?.sections.length ? documentState(doc) : null;
+              return (
+                <DocRow
+                  key={d.id}
+                  filename={d.filename}
+                  title={doc?.title ?? d.filename}
+                  meta={doc ? l.docMeta(doc.sections.length, review) : d.status === "failed" && d.error ? t.documents.detail.indexingFailed(d.error) : d.filename}
+                  // 处理好了显示掌握状态; 还没练过 (new) 不显示: 写「未开始」容易被看成文档没处理好
+                  right={d.status === "ready" && state ? state === "new" ? null : <StatePill state={state} /> : <StatusDot status={d.status} />}
+                  disabled={!doc?.sections.length}
+                  onPress={() => doc && router.push({ pathname: "/practice", params: { kb: current.kb.id, level: "document", doc: doc.id, title: doc.title } })}
+                />
+              );
+            })}
+            <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
+            {note && <T variant="small" color={ui.danger}>{note}</T>}
+          </View>
+        </>
+      )}
+
+    </Screen>
   );
 }

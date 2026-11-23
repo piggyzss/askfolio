@@ -1,4 +1,4 @@
-"""登录: GitHub / Google 换用户 id, 手机号验证码登录, 用户设置并进 users 集合.
+"""登录: GitHub / Google 换用户 id, 手机号验证码登录, 用户设置和资料存在同一份 users 记录里.
 
 短信用假的 (RecordingSms): 记下发了几条, 验证码固定 000000, 不调阿里云.
 """
@@ -8,7 +8,6 @@ from collections.abc import Iterator
 import pytest
 from app.errors import ErrorCode, PhoneSignInUnavailableError
 from app.main import app
-from app.repositories import users
 from app.sms import FakeSms, get_sms
 
 PHONE = "13800138000"
@@ -152,26 +151,6 @@ async def test_phone_sign_in_is_off_without_an_sms_service(client) -> None:
 
 
 # ----------------------------------------------------------------------------- users 集合
-
-
-async def test_old_user_settings_move_into_users(client, db) -> None:
-    await db.users.insert_one({"_id": "github:1", "name": "Ada"})
-    await db.user_settings.insert_many(
-        [
-            {"_id": "github:1", "prefer_own_key": True},
-            {"_id": "google:2", "answer": {"language": "zh", "length": "short"}},
-        ]
-    )
-    assert await users.migrate_user_settings(db) == 2
-    assert await db.users.find_one({"_id": "github:1"}) == {
-        "_id": "github:1",
-        "name": "Ada",
-        "prefer_own_key": True,
-    }
-    assert (await db.users.find_one({"_id": "google:2"}))["answer"]["language"] == "zh"
-    assert "user_settings" not in await db.list_collection_names()
-    # 再跑一次什么都不做
-    assert await users.migrate_user_settings(db) == 0
 
 
 async def test_settings_and_profile_share_one_document(client, db) -> None:

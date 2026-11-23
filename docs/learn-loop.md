@@ -1,9 +1,55 @@
 # 学习链路的后端：设计和实现
 
-> 写于 2026-11-17（Day 11 结束时）；Day 12 加了切节和评测（第七节 7.1、7.3，第十一节），Day 13 接上界面（第十二节）后更新。讲的是**现在代码里的样子**。动手前的设计稿在 [`ideas/learn-graph.md`](ideas/learn-graph.md)，产品形态在 [`ideas/learning-loop.md`](ideas/learning-loop.md)，LangGraph 的通用概念在 [`learning/langgraph-agent.md`](learning/langgraph-agent.md)。
+> 写于 2026-11-17（Day 11 结束时）；Day 12 加了切节和评测（第七节 7.1、7.3，第十一节），Day 13 接上界面（第十二节）后更新。讲的是**现在代码里的样子**。动手前的设计稿在 [`ideas/done/learn-graph.md`](ideas/done/learn-graph.md)，产品形态在 [`ideas/done/learning-loop.md`](ideas/done/learning-loop.md)，LangGraph 的通用概念在 [`learning/langgraph-agent.md`](learning/langgraph-agent.md)。
 > 代码都在 `services/api/` 下，下面的路径省略这个前缀。
 
 ---
+
+## 现状
+────────────────────────────────────────
+部分: 一轮练习（Learn）
+怎么跑的: 用 LangGraph 画成一张图（app/learn/graph.py）：准备 → 出题 → 等作答 → 批改 →（漏了就追问）→ 记录 → 下一题
+  / 总结。往哪走由 after_grade、after_record 这两个代码函数判断
+算哪种: 工作流，用了 LangGraph
+────────────────────────────────────────
+部分: 其他调模型的地方
+怎么跑的: 出题、批改、写追问、语音校对、报告点评、切节、建议问题，都是「发一次提示词，拿回一段 JSON」（ask_json）
+算哪种: 都不是，单次调用
+
+所以，项目里用了 LangGraph，但用它做的是工作流。之所以要用 LangGraph，不是为了让模型做决定，而是因为一轮练习要跨很多次请求，中间要停下来等用户作答（interrupt），还要在服务器重启后从存档接着做（存档器）。手写的话，就是你刚才在文档第 5 节看到的那堆 db.save 和 if step == ...。
+
+graph.py 文件开头的注释也写了这一点：文档里那张 agent 图的循环是「模型驱动的」，而这张图的循环是「代码驱动的」（看题号决定）。两者用的是同一套积木：节点、边、条件边。
+
+第一个真正的 agent
+
+你另一个窗口正在做「自适应辅导」（docs/ideas/done/adaptive-tutor.md、app/learn/adaptive.py），排在 Day 20。它和现在一轮练习的区别正好在「谁决定下一步」：
+
+- 现在：开局一次出好 10 道题，之后按顺序做，答错了也不调整。
+- 自适应：每做完一道，模型看刚才的作答，决定下一步是出题、先讲一讲，还是结束；出题的话，再决定考哪一点、用什么题型。
+
+它是混合式的：
+- 模型决定：做什么。
+- 代码决定：这个点练熟了没有、什么时候必须收尾，并检查模型的决定合不合规则。
+
+这样模型有自主权，但关键数字和边界不交给它，和学习报告「数字由程序算，模型只写点评」是同一个原则。
+
+问答以后也可能改成 agent 式检索：模型自己决定要不要再搜一次、换个词搜。这已经记在 docs/ideas/6-branches/mcp.md 里，排在以后。
+
+
+
+1. 固定的一轮（原来的 Learn）：还是工作流，没有变。
+开局一次出好 10 道题，按顺序做，往哪走由 after_grade、after_record 这两个代码函数决定。
+
+2. 自适应的一轮（从报告进入）：工作流里嵌了一个智能体，是混合式。
+- 智能体的部分：只有 decide 这一个节点。每做完一道题，由模型在运行时决定下一步：出一道题（考哪个目标、哪一点、用什么题型），还是先讲一讲。这一轮具体走哪条路，事先不知道，所以这一步符合智能体的定义。
+- 工作流的部分：其余都是代码写死的：
+  - 停下等作答（interrupt）、批改、追问、记录，沿用原来的节点；
+  - 什么时候结束由代码判断（目标都练熟了、到 15 题、调模型的次数快到上限）；
+  - 模型的决定由代码检查，不合规则就重问，再不行由代码兜底。
+
+所以准确的说法是：自适应的一轮是「工作流 + 智能体决策节点」的混合式，不是一个完全自主的智能体。 模型能决定的范围很窄，只在两个动作里选，也决定不了什么时候结束。
+
+这正是 Anthropic 在《Building Effective Agents》里推荐的做法：外面用工作流兜住流程和边界，只把事先说不清的那一步交给模型。
 
 ## 一、一句话和一个例子
 
@@ -37,7 +83,8 @@
 接口层   app/routers/learn.py        三个接口；组装「这一轮要用到的外部东西」（Learning）
    │
    ▼
-领域层   app/services/learn.py       权限、用谁的 key、防重复提交、出错后怎么接着来、返回的形状
+领域层   app/services/learn.py       权限、用谁的 key、防重复提交、出错后怎么接着来
+         app/services/learn_view.py  状态 → 返回的形状（题目不带答案）
    │
    ├──► 图     app/learn/graph.py + nodes.py + state.py     流程本身：先做什么、再做什么、什么时候停
    │      │
@@ -277,7 +324,7 @@ claim:   update_one({_id, owner_id, $or: [{waiting: "3"}, {waiting: "busy", busy
 
 按范围取：一节 → 那一节；一份文档 → 它的各节；整个知识库 / Ask 带来的一问 → 知识库的全部节（「一问」以后改成按问题检索）。然后**从头到尾均匀挑 10 段**（不只考开头；不用随机数，同样的输入挑出同样的段）。已经删除的文档会被过滤掉。
 
-**还没切过节的文档**（切节上线前索引的，还没跑补算脚本）退回「一个父块当一节」：`section_id` 是 `"文档 id:p父块序号"`（多一个 `p`，和节的序号区分开），标题取父块里的第一个 Markdown 标题，没有就叫 `Part N`。
+文档在变成 Ready 之前就切好了节（索引的最后一步），所以能练的文档一定有节。
 
 ### 7.2 出题、批改、追问：`LLMTutor`
 
@@ -308,7 +355,7 @@ claim:   update_one({_id, owner_id, $or: [{waiting: "3"}, {waiting: "busy", busy
 
 ### 7.3 切节：文档索引时分好
 
-文件：`app/rag/sections.py`（纯函数）、`app/learn/sectioning.py`（调模型的部分）、`app/repositories/sections.py`（`document_sections` 集合）。
+文件：`app/rag/sections.py`（纯函数）、`app/services/sectioning.py`（调模型的部分）、`app/repositories/sections.py`（`document_sections` 集合）。
 
 一节 = 规范文本里连续的一段 `[char_start, char_end)`，所有节首尾相接、覆盖全文。链路 A（写入）在嵌入之后多了这一步：
 
@@ -325,7 +372,7 @@ claim:   update_one({_id, owner_id, $or: [{waiting: "3"}, {waiting: "busy", busy
 
 **不会让文档处理失败**：模型出任何错都退到均匀分。没标题的文档切节用平台的模型，用量记在文档主人名下。
 
-**派生数据**：重新索引就覆盖；删文档、删知识库时硬删。以前索引的文档用 `scripts/backfill_sections.py --apply` 补算（Day 8 之前的 md / txt 没存规范文本，脚本会现场解析并存下）。
+**派生数据**：重新索引就覆盖；删文档、删知识库时硬删。
 
 ---
 
@@ -430,7 +477,7 @@ else:                                     # 停在 follow_up / summarize：从�
 | `tests/test_learn_graph.py` | 图本身（内存存档器）：停在第一题、整轮跑完、出题只调一次、三种题型的批改、漏了要点追问一次、追问后还漏记错、每题最多追问一次、题型提前定好、图的形状 |
 | `tests/test_learn_api.py` | 接口（**真的 MongoDB 存档器**）：从开始到收获、追问流程、批改出错后重交、**换一个全新的存档器实例模拟重启后接着答**、重复提交、做完后不能再交、权限、每天免费轮数、出题失败不扣额度、没配模型 |
 | `tests/test_learn_tutor.py` | 调模型的那一层（假模型吐 JSON）：解析、校验、出处定位、选项打乱、截断、记用量、批改和追问的解析 |
-| `tests/test_learn_passages.py` | 取原文：按节取、没切节的文档退回父块、只要一节 / 一份文档、过滤已删除的文档和别的知识库、均匀挑 |
+| `tests/test_learn_passages.py` | 取原文：按节取、只要一节 / 一份文档（带上这一节在文档里的位置）、过滤已删除的文档和别的知识库、均匀挑 |
 | `tests/test_sections.py` | 切节：按标题分、短节合并、超过 12 节合并、段落位置、边界检查、均匀分；模型分、模型输出不对时退回均匀分、有标题和短文档不调模型；索引时存好、删除时删掉 |
 | `tests/test_learn_eval.py` | 评测里的纯函数：金标集每条都找得到原文、指标算得对 |
 
@@ -488,7 +535,7 @@ e2e 跑在本地开发服务器上，用真模型既花钱、结果又每次不�
 | 项 | 现状 | 计划 |
 |---|---|---|
 | 前端 | ✅ Day 13 接上了；2026-11-18 线上默认打开（去掉了开关） | — |
-| 章节 | ✅ Day 12 切好了；切节上线前的文档要跑补算脚本，不跑就退回父块 | — |
+| 章节 | ✅ Day 12 切好了 | — |
 | 各节掌握程度 | ✅ Day 13 从作答记录算 | 要不要做间隔复习（隔几天提醒） |
 | 「Ask 带来的一问」 | 和整个知识库一样取 | 按这个问题检索相关的块 |
 | 很长的一节 | 出题只看它的前 4000 字 | 需要时在一节里均匀取几段 |
@@ -496,8 +543,57 @@ e2e 跑在本地开发服务器上，用真模型既花钱、结果又每次不�
 | 题型设置 | 存在浏览器里（刷新回到「自动」） | 存进用户设置 |
 | 出题等待 | 第一题要等 5–6 秒 | 前端显示「正在根据你的文档出题」；嫌慢再改成流式、出完第一道先给 |
 | 出题质量 | ✅ 有评测了（见第十一节）；金标集只有 13 条，语料是项目自己的文档 | 用的人多了以后，把用户标「没帮助」的讲解补进评测集（harness 计划 H15） |
-| 建议问题 | Ask 里还是写死的通用句子 | 设计是和切节一起出（`ideas/learning-loop.md` 七点五），这次没做 |
+| 建议问题 | Ask 里还是写死的通用句子 | 设计是和切节一起出（`ideas/done/learning-loop.md` 七点五），这次没做 |
 | 收获 | 模板拼的 | 需要的话再让模型写 |
+
+---
+
+## 十二点六、自适应的一轮（Day 20）
+
+前面讲的一轮是**工作流**：开局一次出好 10 道题，之后按顺序做，先后和分支都由代码定。Day 20 加了第二种一轮：从学习报告进入，**每做完一道，由模型看刚才的作答决定下一步**（出什么题，还是先讲一讲）。这是项目里第一个真正的智能体。产品形态和取舍见 [`ideas/done/adaptive-tutor.md`](ideas/done/adaptive-tutor.md)。
+
+### 图：同一套节点，换掉「下一步做什么」
+
+```
+START → plan（代码：按目标取每一节的原文）
+      → decide ─┬─ ask    → wait_answer → grade ─┬─ 漏了要点 → follow_up → wait_answer
+                │                                └─ record → decide
+                ├─ teach  → wait_ack（等「懂了」）→ decide
+                └─ finish → summarize → END
+```
+
+- `wait_answer`、`grade`、`follow_up`、`record`、`summarize` 直接复用第三节的节点。区别只有两处：开局不是一次出 10 道，而是 `plan` 只取原文；`record` 之后不看题号，而是回到 `decide`。
+- `decide` 先由**代码**判断要不要收尾（目标都练熟了、题数到 15、模型调用快到上限），不收尾才问模型。模型回一个 JSON 动作：出题（同时把这道题写好）或讲一讲（同时把讲解写好）。决策和出题合成一次调用，每一步只等一次模型。
+- 模型的动作由代码检查（`adaptive.check`）：题必须出自还在练的目标；闪卡只给答对过一次的目标；讲一讲只能在同一目标连错两次之后，每个目标一次；引用的那句必须在原文里找得到。不合规则就再问一次，还不行由代码兜底：对第一个还在练的目标出一道快速检查。
+- 这里用 JSON 表达动作，没有用原生的工具调用：每一步正好一个动作、三选一，用 JSON 一样清楚；所有调模型的地方都走同一个 `ask_json`（解析、校验、超时、记用量都是现成的），用户自己的 key 可能是任意一家服务商。本质上还是 ReAct 的循环：模型给动作 → 图执行（出题、等作答、批改）→ 结果写进状态 → 模型再决定。
+
+### 什么算练熟：代码说了算
+
+一个目标（一节）在这一轮里**最近连续答对 2 道，并且这一轮在这一节的正确率到 60%**，就算练熟。正确率这一条是为了和章节的软状态一致：软状态按「最近一轮的正确率」算（第十二节），错、错、对、对虽然最后两道都对，正确率只有 50%，目录上会是「待巩固」，这时说「练熟了」就对不上。一个目标最多 6 道，到了还没练熟就是「下次再看」。
+
+练没练熟不存，每次从这一轮的作答记录算（`goal_status`），和软状态同一个思路。
+
+### 交答案仍然秒回：下一步在后台准备
+
+固定的一轮里下一题早就出好了，交答案时只需批改。自适应的一轮里下一题要现想（约 2–3 秒），如果放在交答案的请求里，选择题和闪卡原来秒回的提交也要等。做法：
+
+1. 交答案时 `ainvoke(Command(resume=答案), interrupt_before=["decide"])`：跑完批改、记录，在 `decide` 之前停下，马上返回批改。这时 `snapshot.next == ("decide",)`，返回里 `preparing=true`。
+2. 请求返回后，在同一个事件循环里起一个后台任务 `ainvoke(None)`：从 `decide` 接着跑，停在下一题 / 讲解卡 / 结束。索引卡的认领（`waiting=busy`）一直在它手上，跑完再写 `waiting`。
+3. 前端读讲解时它在跑；点「下一题」时还没好就每秒读一次这一轮。
+4. 后台失败了（模型超时）：`waiting` 退回 `prep`，5 秒内不重试（前端在轮询，不能一失败马上又调模型）；之后读状态时认领 `prep`（`claim_prepare`，原子操作，只有一个请求能认领）再启动一次。进程重启丢了任务也一样：认领过期后由读状态重新启动。
+5. 调用次数离上限只剩 3 次时，后台先 `aupdate_state` 写 `wrap_up=True`，`decide` 不再问模型，直接收尾。
+
+### 练完：先标成做完，再生成新报告
+
+后台跑到结束时，先把索引卡标成 `finished`，再生成一份新报告（和手动点「生成」一样）。顺序反过来的话，刚练的几节在新报告里全是「还在学」：软状态看的是「最近一轮做完没有」。这是 e2e 测出来的。
+
+收获页对自适应的一轮做了两处处理：同一个目标考了好几道，收获一句话去重；最后练熟了的目标，前面答错的题不再列进「值得再看」。
+
+### 接口和界面
+
+- 开一轮：`level=report` + `report_id`（还有 `locale`：新报告的点评用哪种语言）。目标从那份报告的「下一步」里取（最多 3 个），在扣额度之前取好：报告不存在是 404（`REPORT_NOT_FOUND`），没有可练的是 409。额度和固定的一轮一样算 1 轮，模型调用上限 50 次。
+- 一轮的返回多了 `mode`、`goals`（每个目标的状态和这一轮的对错）、`note`（模型的一句说明）、`lesson`（讲解卡）、`preparing`。讲解卡的「懂了」也走交答案的接口（`lesson=true`），等待的那一步记成 `3t`。
+- 网页：报告页「下一步」标题旁边的「按这份报告练一轮」→ Learn 标签 `?report=`；一轮里目标条代替题号进度，Folio 说一句代替题型那一行，淡紫讲解卡；收获页的主按钮换成「看更新后的报告」。手机端（2026-11-22 补上）：报告页「下一步」上面一个整宽的「按这份报告练一轮」，做题页同样是目标小卡条代替进度条、每题上面 Folio 说一句、淡紫讲解卡、「正在想下一题」，收获页主按钮「看更新后的报告」；学习首页的「继续」也能接着做这种一轮（`apps/mobile/src/features/practice/adaptive.tsx`）。
 
 ---
 
@@ -509,23 +605,24 @@ e2e 跑在本地开发服务器上，用真模型既花钱、结果又每次不�
 | `app/learn/ports.py` | 三个接口：`PassageSource`、`QuestionWriter`、`Grader`（合起来是 `Tutor`）；批改结果 `ExplainGrade` |
 | `app/learn/nodes.py` | 7 个节点 + 2 个条件边的判断函数 + 题型安排 `plan_modes` |
 | `app/learn/graph.py` | 搭图、编译（装上存档器）；`initial_state` |
+| `app/learn/adaptive.py` | 自适应的一轮（十二点六）：规则（`goal_status`、`should_finish`、`check`）、`plan` / `decide` / `wait_ack` 节点、搭图 |
 | `app/learn/checkpoint.py` | MongoDB 存档器：单独的同步客户端，启动时建、关闭时断 |
-| `app/learn/passages.py` | `DocumentPassages`：按章节取原文；没切节的文档退回父块 |
-| `app/learn/sectioning.py` | 切节：先按标题，没标题让模型分，出错退回均匀分 |
+| `app/learn/passages.py` | `DocumentPassages`：按章节取原文 |
+| `app/services/sectioning.py` | 切节：先按标题，没标题让模型分，出错退回均匀分 |
 | `app/rag/sections.py` | 切节的纯函数：按标题分、不变量检查、按段落均匀分 |
 | `app/repositories/sections.py` | `document_sections`：每份文档的节 |
-| `scripts/backfill_sections.py` | 给切节上线前索引的文档补切节 |
 | `eval/learn/` | 学习链路的评测：`run.py`（跑）、`metrics.py`（纯函数）、`grading.jsonl`（批改金标） |
 | `app/learn/tutor.py` | `LLMTutor`：调模型出题、批改、追问；JSON 解析和校验；出处定位；选项打乱 |
-| `app/learn/prompts.py` | 三份提示词 |
+| `app/learn/prompts.py` | 四份提示词：出题、批改、追问、自适应的决策（`COACH_SYSTEM`） |
 | `app/learn/progress.py` | 软状态的规则：从作答记录算 new / learning / familiar / star |
 | `app/learn/demo.py` | 演示版出题批改（只给开发环境的 e2e 用户） |
 | `app/services/learn_overview.py` | 总览和章节详情（不推进任何一轮） |
 | `app/repositories/learn_answers.py` | 作答记录：每答一题一条，按节查 |
 | `apps/web/src/features/learn/actions.ts` | 前端调后端的 Server Actions（不抛错，返回 `{ ok, data }`） |
 | `packages/core/src/learn/model.ts`（网页和手机 App 共用） | 前端的规则：Next up、自动选题型、状态的依据；`fromOverview` 把总览换成界面用的形状 |
-| `app/services/learn.py` | 开一轮 / 交答案 / 读一轮；`Learning`（一轮要用到的外部东西）；出错后接着来；状态 → 返回形状 |
+| `app/services/learn.py` | 开一轮 / 交答案 / 读一轮；`Learning`（一轮要用到的外部东西）；出错后接着来；自适应的一轮在后台准备下一步（`_prepare`） |
+| `app/services/learn_view.py` | 存档里的状态 → 给前端的一轮（交答案前去掉答案、讲解、出处；收获去重）；现在停在哪一步（防重复提交用） |
+| `apps/web/src/features/learn/components/adaptive-parts.tsx` | 自适应的一轮的界面：目标条、Folio 说一句、讲解卡、「正在想下一题」 |
 | `app/routers/learn.py` | 三个接口；组装真的 `Learning` |
 | `app/repositories/learn_rounds.py` | 索引卡：权限、用谁的 key、按「步」认领 |
-| `app/repositories/chunks.py` 的 `list_parents` | 没切节的文档退回父块时用 |
 | `app/services/llm_access.py` 的 `acquire_for_learning`、`lease_for_round` | 选 key、扣学习轮数；一轮里沿用同一方的 key |

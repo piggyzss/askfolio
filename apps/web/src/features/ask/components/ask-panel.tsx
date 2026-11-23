@@ -27,7 +27,7 @@ import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
-import type { Quota } from "../utils/quota";
+import type { Quota } from "@askfolio/core/quota";
 import { CitedSources } from "./citations";
 import { Composer } from "./composer";
 import { HistoryDrawer } from "./history-drawer";
@@ -258,7 +258,7 @@ export function AskPanel({
 }
 
 // 建议问题: 从文档里出的 (文档索引时生成, 检索验证过, 见 services/api/app/services/suggestions.py), 三个一组;
-// 还没有 (旧文档没补算, 没配模型) 时用通用的几组 (文案在 packages/core/src/locales 的 ask.suggestions). "More ideas" 在组之间换
+// 还没有 (没配模型, 或者模型出的题都没通过检索验证) 时用通用的几组 (文案在 packages/core/src/locales 的 ask.suggestions). "More ideas" 在组之间换
 function suggestionGroup(groups: string[][], n: number): string[] {
   return groups[n % groups.length];
 }

@@ -1,21 +1,28 @@
 /**
- * 新建知识库: 从知识库页 (或者还没有知识库时的学习 / 提问页) 滑上来. 名字, 描述, 谁能看见 (私有 / 公开).
- * 文案和校验规则和网页的新建弹窗共用 (kb.form / kb.create). 建好就回去, 列表会在回到那一页时重新取.
+ * 新建知识库: 从书架 (或者还没有知识库时的学习 / 提问页) 滑上来.
+ *   名字, 描述, 谁能看见 (私有 / 公开 两张卡片, 选中的淡紫底 + 紫色细边). 这里不传文件
+ *   (新建时只填信息, 建好以后知识库页有上传方块).
+ * 文案和校验规则和网页的新建弹窗共用 (kb.form / kb.create).
+ * 建好了: 跳到知识库标签并选中这个新知识库 (书架记住的那个), 那里有三步进度和上传方块.
  */
 
-import { errorMessage, isApiError } from "@askfolio/core/api";
+import { validateKnowledgeBase } from "@askfolio/core/kb-form";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
 import { createKnowledgeBase } from "@/api/client";
+import { errorText } from "@/api/error-text";
+import { setCurrentLibrary } from "@/features/libraries/current";
+import { reloadLibraries } from "@/features/libraries/store";
 import { useT } from "@/i18n";
 import { font, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
-import { IndexCard } from "@/ui/paper";
+import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
+import { Screen } from "@/ui/screen";
+import { RoundButton } from "@/ui/round-button";
 
 type Visibility = "private" | "public";
 
@@ -23,7 +30,6 @@ export default function NewLibrary() {
   const t = useT();
   const f = t.kb.form;
   const v = t.kb.validation;
-  const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("private");
@@ -32,71 +38,59 @@ export default function NewLibrary() {
 
   async function submit() {
     const trimmed = name.trim();
-    if (!trimmed) return setError(v.nameRequired);
-    if (trimmed.length > 80) return setError(v.nameTooLong);
-    if (description.length > 500) return setError(v.descriptionTooLong);
+    // 和网页同一套校验 (@askfolio/core/kb-form); 手机上一次只显示一句
+    const invalid = validateKnowledgeBase({ name, description }, v);
+    if (invalid.name || invalid.description) return setError(invalid.name ?? invalid.description ?? null);
     setBusy(true);
     setError(null);
     try {
-      await createKnowledgeBase({ name: trimmed, description: description.trim(), visibility });
+      const kb = await createKnowledgeBase({ name: trimmed, description: description.trim(), visibility });
+      setCurrentLibrary(kb.id);
+      reloadLibraries(); // 学习、提问、书架都看到新的知识库
       router.back();
+      router.navigate("/library");
     } catch (e) {
-      setError(isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed);
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: insets.bottom + 24 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.mobile.newLibrary.close}
-          onPress={() => router.back()}
-          style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line }}
-        >
-          <Feather name="chevron-down" size={22} color={ui.ink} />
-        </Pressable>
-        <T variant="display" style={{ marginTop: 24, fontSize: 30, lineHeight: 34 }}>{t.kb.create.title}</T>
+      <Screen keyboard>
+        <RoundButton icon="chevron-down" label={t.mobile.newLibrary.close} />
+        <T variant="display" style={{ marginTop: 24 }}>{t.kb.create.title}</T>
         <T variant="small" style={{ marginTop: 8, fontSize: 14, lineHeight: 20 }}>{t.kb.create.description}</T>
 
-        <IndexCard style={{ marginTop: 28 }}>
-          <T variant="eyebrow">{f.name}</T>
-          <View style={{ marginTop: 8 }}>
-            <Field value={name} onChangeText={setName} placeholder={f.namePlaceholder} accessibilityLabel={f.name} autoFocus />
-          </View>
-          <T variant="eyebrow" style={{ marginTop: 18 }}>{f.description}</T>
-          <View style={{ marginTop: 8 }}>
-            <Field value={description} onChangeText={setDescription} placeholder={f.descriptionPlaceholder} accessibilityLabel={f.description} />
-          </View>
-          <T variant="eyebrow" style={{ marginTop: 18 }}>{f.visibility}</T>
-          <View style={{ marginTop: 8, gap: 8 }}>
-            {(["private", "public"] as const).map((option) => {
-              const on = visibility === option;
-              return (
-                <Pressable
-                  key={option}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setVisibility(option)}
-                  style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: on ? ui.ink : ui.line, backgroundColor: on ? ui.card : ui.paper }}
-                >
-                  <View style={{ marginTop: 2, width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5.5 : 1.5, borderColor: on ? ui.ink : ui.off }} />
-                  <View style={{ flex: 1 }}>
-                    <T variant="body" style={{ fontFamily: font.medium }}>{f[option].label}</T>
-                    <T variant="small" style={{ marginTop: 2 }}>{f[option].description}</T>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          {error && <T variant="small" color={ui.danger} style={{ marginTop: 12 }}>{error}</T>}
-          <View style={{ marginTop: 18 }}>
-            <Button label={busy ? t.kb.create.pending : t.kb.create.submit} busy={busy} onPress={submit} />
-          </View>
-        </IndexCard>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        <T variant="small" style={{ marginTop: 28, marginBottom: 8, color: ui.ink }}>{f.name}</T>
+        <Field value={name} onChangeText={setName} placeholder={f.namePlaceholder} accessibilityLabel={f.name} autoFocus />
+        <T variant="small" style={{ marginTop: 16, marginBottom: 8, color: ui.ink }}>{f.description}</T>
+        <Field value={description} onChangeText={setDescription} placeholder={f.descriptionPlaceholder} accessibilityLabel={f.description} />
+        <T variant="small" style={{ marginTop: 16, marginBottom: 8, color: ui.ink }}>{f.visibility}</T>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          {(["private", "public"] as const).map((option) => {
+            const on = visibility === option;
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => setVisibility(option)}
+                style={{ flex: 1, padding: 14, borderRadius: 22, ...selectable(on) }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Feather name={option === "private" ? "lock" : "globe"} size={14} color={ui.ink} />
+                  <T variant="body" style={{ fontFamily: font.medium }}>{f[option].label}</T>
+                </View>
+                <T variant="small" numberOfLines={3} style={{ marginTop: 4, fontSize: 12 }}>{f[option].description}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+        {error && <T variant="small" color={ui.danger} style={{ marginTop: 12 }}>{error}</T>}
+        <View style={{ marginTop: 24 }}>
+          <Button label={busy ? t.kb.create.pending : t.kb.create.submit} busy={busy} height={52} onPress={submit} />
+        </View>
+      </Screen>
   );
 }

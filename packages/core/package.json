@@ -7,15 +7,21 @@
   "exports": {
     "./api": "./src/api/index.ts",
     "./api/openapi.json": "./src/api/openapi.json",
+    "./citations": "./src/citations.ts",
     "./format": "./src/format.ts",
+    "./formats": "./src/formats.ts",
     "./i18n": "./src/i18n.ts",
+    "./kb-form": "./src/kb-form.ts",
     "./learn": "./src/learn/model.ts",
     "./locales": "./src/locales/index.ts",
     "./locales/en": "./src/locales/en/index.ts",
     "./locales/zh": "./src/locales/zh/index.ts",
     "./offsets": "./src/offsets.ts",
     "./phone": "./src/phone.ts",
-    "./speech": "./src/speech.ts"
+    "./quota": "./src/quota.ts",
+    "./speech": "./src/speech.ts",
+    "./sse": "./src/sse.ts",
+    "./user": "./src/user.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

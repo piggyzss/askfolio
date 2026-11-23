@@ -657,6 +657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/app-codes/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem App Sign In Code */
+        post: operations["redeem_app_sign_in_code_auth_app_codes_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/phone/code": {
         parameters: {
             query?: never;
@@ -1154,6 +1171,11 @@ export interface components {
              * @default false
              */
             follow_up: boolean;
+            /**
+             * Lesson
+             * @default false
+             */
+            lesson: boolean;
             /** Answer */
             answer: string;
         };
@@ -1213,6 +1235,45 @@ export interface components {
             covered: string;
             /** Missing */
             missing: string;
+        };
+        /**
+         * LearnGoal
+         * @description 自适应的一轮的一个目标 (一节). status 由代码从这一轮的作答算:
+         *     practicing  还在练
+         *     known       练熟了 (连续答对 2 道, 而且正确率及格)
+         *     later       到了上限还没练熟, 下次再看
+         */
+        LearnGoal: {
+            /** Section Id */
+            section_id: string;
+            /** Title */
+            title: string;
+            /** Document Title */
+            document_title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "practicing" | "known" | "later";
+            /**
+             * Attempts
+             * @default []
+             */
+            attempts: boolean[];
+            /** Missed */
+            missed?: string | null;
+        };
+        /**
+         * LearnLesson
+         * @description 讲解卡: 同一个目标连错两次时, 先用原文讲一讲 (带 [1] 出处), 用户点 "懂了" 再接着出题
+         */
+        LearnLesson: {
+            /** Section Id */
+            section_id: string;
+            /** Text */
+            text: string;
+            /** Sources */
+            sources: components["schemas"]["LearnSource"][];
         };
         /**
          * LearnOverview
@@ -1455,10 +1516,32 @@ export interface components {
             follow_up: components["schemas"]["LearnFollowUp"] | null;
             feedback: components["schemas"]["LearnFeedback"] | null;
             summary: components["schemas"]["LearnSummary"] | null;
+            /**
+             * Mode
+             * @default fixed
+             * @enum {string}
+             */
+            mode: "fixed" | "adaptive";
+            /**
+             * Goals
+             * @default []
+             */
+            goals: components["schemas"]["LearnGoal"][];
+            /** Note */
+            note?: string | null;
+            lesson?: components["schemas"]["LearnLesson"] | null;
+            /**
+             * Preparing
+             * @default false
+             */
+            preparing: boolean;
         };
         /**
          * LearnRoundCreate
          * @description 开一轮: 练什么 (范围) + 题型设置. 范围是哪个知识库由路径决定.
+         *
+         *     level=report: 自适应的一轮 (docs/ideas/done/adaptive-tutor.md), 目标取自 report_id 那份学习报告;
+         *     这一轮由模型决定下一步, 不看 preference. 练完自动生成一份新报告, 点评用 locale 写.
          */
         LearnRoundCreate: {
             /**
@@ -1466,19 +1549,27 @@ export interface components {
              * @default mixed
              * @enum {string}
              */
-            level: "section" | "document" | "mixed" | "question";
+            level: "section" | "document" | "mixed" | "question" | "report";
             /** Document Id */
             document_id?: string | null;
             /** Section Id */
             section_id?: string | null;
             /** Question */
             question?: string | null;
+            /** Report Id */
+            report_id?: string | null;
             /**
              * Preference
              * @default auto
              * @enum {string}
              */
             preference: "auto" | "quick" | "explain" | "cards";
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "zh";
         };
         /**
          * LearnSectionDetail
@@ -1552,7 +1643,7 @@ export interface components {
              * Level
              * @enum {string}
              */
-            level: "section" | "document" | "mixed" | "question";
+            level: "section" | "document" | "mixed" | "question" | "report";
             /** Document Id */
             document_id: string | null;
             /** Section Id */
@@ -2147,7 +2238,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040601 | 4040602 | 4090601 | 4090602 | 4290601 | 4290602 | 5020601 | 4040701 | 4130701 | 4150701;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040601 | 4040602 | 4040603 | 4090601 | 4090602 | 4290601 | 4290602 | 5020601 | 4040701 | 4130701 | 4150701;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -4776,6 +4867,59 @@ export interface operations {
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    redeem_app_sign_in_code_auth_app_codes_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeExchange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_SignedInUser_"];
+                };
+            };
+            /** @description 登录码不对, 用过了, 过期了, 或 code_verifier 对不上 */
             401: {
                 headers: {
                     [name: string]: unknown;

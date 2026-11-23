@@ -32,8 +32,7 @@ def _to_model(doc: MongoDoc) -> AskHistoryItem:
         status=doc["status"],
         model=doc["model"],
         created_at=doc["created_at"],
-        # 检索上线 (Day 6) 之前的记录没有这个字段
-        sources=[AnswerSource(**src) for src in doc.get("sources", [])],
+        sources=[AnswerSource(**src) for src in doc["sources"]],
     )
 
 

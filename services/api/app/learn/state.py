@@ -1,6 +1,6 @@
 """一轮学习的状态 (LangGraph 的 State): 所有节点共享的 "记事本".
 
-设计见 docs/ideas/learn-graph.md 第三节.
+设计见 docs/ideas/done/learn-graph.md 第三节.
 形状和前端 packages/core/src/learn/model.ts 的类型对应,
 接上前端时只换数据来源, 不用改界面.
 
@@ -26,7 +26,7 @@ Verdict = Literal["right", "wrong", "missing"]
 class Scope(TypedDict):
     """这一轮练什么: 一节 / 一份文档 / 整个知识库混合 / Ask 带过来的一问"""
 
-    level: Literal["section", "document", "mixed", "question"]
+    level: Literal["section", "document", "mixed", "question", "report"]  # report: 自适应的一轮
     kb_id: str
     document_id: NotRequired[str]
     section_id: NotRequired[str]
@@ -41,10 +41,9 @@ class Passage(TypedDict):
     document_title: str
     section_state: SectionState
     text: str
-    # 这段原文在文档规范文本里从第几个字开始 (出处换算成原文位置, 点开能在文档里高亮);
-    # 还没切节的文档退回父块时不知道准确位置, 没有这两项
-    doc_id: NotRequired[str]
-    char_start: NotRequired[int]
+    # 这段原文在文档规范文本里从第几个字开始 (出处换算成原文位置, 点开能在文档里高亮)
+    doc_id: str
+    char_start: int
 
 
 class Source(TypedDict):
@@ -95,11 +94,36 @@ class Summary(TypedDict):
     review: list[Question]
 
 
+class Goal(TypedDict):
+    """自适应的一轮的一个目标 = 一节 (开局时从学习报告里取, 见 app/learn/adaptive.py).
+    练没练熟不存: 每次从这一轮的作答记录算 (goal_status), 和章节的软状态同一个思路"""
+
+    section_id: str
+    title: str
+    document_title: str
+    state: SectionState  # 开局时这一节的软状态 (报告里的)
+    missed: NotRequired[str]  # 报告里这一节最近答错的那道题 (给模型和界面看)
+
+
+class Lesson(TypedDict):
+    """讲解卡: 同一个目标连错两次时, 模型可以先用原文讲一讲 (不算题, 不计对错)"""
+
+    section_id: str
+    text: str  # 三五句, 带 [1]
+    sources: list[Source]
+
+
+Action = Literal["ask", "teach", "finish"]
+
+
 class RoundState(TypedDict):
     # ---- 开始时就定下的 (调用图时传进来)
     scope: Scope
     preference: Preference
-    round_length: int
+    round_length: int  # 固定的一轮: 题数; 自适应: 题数上限
+    # 自适应的一轮 (docs/ideas/done/adaptive-tutor.md): 没有这个字段的是固定的一轮
+    mode: NotRequired[Literal["fixed", "adaptive"]]
+    goals: NotRequired[list[Goal]]
 
     # ---- 跑的过程中变化的 (节点写)
     passages: NotRequired[list[Passage]]
@@ -118,3 +142,10 @@ class RoundState(TypedDict):
     first_answer: NotRequired[str | None]  # 追问前的第一次回答 (批改追问时和第二次拼在一起看)
     results: Annotated[list[Result], operator.add]  # 每题一条, 只追加
     summary: NotRequired[Summary | None]
+
+    # ---- 自适应的一轮才有 (decide 节点写)
+    action: NotRequired[Action | None]  # 模型这一步的决定; finish 是代码判断的
+    note: NotRequired[str | None]  # 给用户看的一句决策说明 ("这个你已经稳了, 换到 ……")
+    lesson: NotRequired[Lesson | None]  # 正在显示的讲解卡 (等用户点 "懂了")
+    lessons: NotRequired[Annotated[list[Lesson], operator.add]]  # 讲过的, 每个目标最多一张
+    wrap_up: NotRequired[bool]  # 模型调用快到上限: 下一次决策直接收尾 (服务层写)

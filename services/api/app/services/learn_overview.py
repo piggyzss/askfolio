@@ -11,7 +11,6 @@ from pathlib import PurePath
 from app.db import Database
 from app.errors import SectionNotFoundError
 from app.learn.passages import DocumentPassages
-from app.learn.sources import fill_missing_positions
 from app.models import (
     LearnDocumentView,
     LearnOverview,
@@ -93,8 +92,6 @@ async def section_detail(
     if title is None:
         raise SectionNotFoundError(f"section {section_id} not found")
     past = await learn_answers.for_section(db, owner_id, kb_id, section_id)
-    # 早先的作答记录里, 出处还没有位置: 读的时候补上, 出处才能点开文档
-    await fill_missing_positions(db, ((section_id, r["sources"]) for r in past))
     return LearnSectionDetail(
         id=section_id,
         title=title,

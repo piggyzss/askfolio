@@ -86,8 +86,6 @@ class Settings(BaseSettings):
     llm_provider: str = "anthropic"
     llm_api_key: SecretStr | None = None
     llm_model: str = "claude-sonnet-5-5"
-    # 旧的变量名, 兼容已经部署的环境: 平台是 anthropic, 又没设 llm_api_key 时才用它
-    anthropic_api_key: SecretStr | None = None
     # 单次回答的输出上限. 设太低会把回答截断在半句话上; 成本主要靠下面的 effort 控制.
     llm_max_tokens: int = 16000
     # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
@@ -280,14 +278,7 @@ class Settings(BaseSettings):
         """embedding 用的 key: 单独配了就用它, 否则和平台 LLM 同一家时借用平台的 key."""
         if self.embedding_api_key is not None:
             return self.embedding_api_key
-        return self.platform_llm_key if self.embedding_provider == self.llm_provider else None
-
-    @property
-    def platform_llm_key(self) -> SecretStr | None:
-        """平台实际用的 key: 优先 llm_api_key, 平台是 anthropic 时兼容旧的 anthropic_api_key."""
-        if self.llm_api_key is not None:
-            return self.llm_api_key
-        return self.anthropic_api_key if self.llm_provider == "anthropic" else None
+        return self.llm_api_key if self.embedding_provider == self.llm_provider else None
 
     def is_demo_user(self, user_id: str) -> bool:
         """学习 / 建议问题用演示版 (不调模型, 结果固定) 的用户: 只在开发环境, 只给 e2e 测试用户."""

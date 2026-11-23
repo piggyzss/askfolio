@@ -1,4 +1,4 @@
-"""软删除的公共约定. 四个集合 (knowledge_bases, documents, document_blobs, jobs) 共用.
+"""软删除的公共约定. knowledge_bases, documents, document_blobs, jobs, ask_history 共用.
 
 删除不是真的删掉, 而是打两个标记:
   deleted: True        查询时用它排除已删除的数据

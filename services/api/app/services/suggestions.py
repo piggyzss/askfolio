@@ -1,6 +1,6 @@
 """Ask 的建议问题: 从真实的文档里出, 保证点了就能拿到带引用的回答.
 
-(设计见 docs/ideas/learning-loop.md 七点五.)
+(设计见 docs/ideas/done/learning-loop.md 七点五.)
 
 生成 (文档索引的最后一步, 切节之后):
   1. 给模型看文档的骨架 (每一节的标题 + 第一句), 不塞全文, 用文档自己的语言出 MAX_ASKED 道
@@ -17,13 +17,14 @@ from collections.abc import Sequence
 
 from app.config import get_settings
 from app.db import Database
-from app.learn.tutor import UsageHook, ask_json
 from app.llm import LLMGateway
+from app.llm.structured import UsageHook, ask_json
 from app.logs import LogEvent, log_event
 from app.models import AskSuggestion
 from app.rag.sections import SectionSpan, lead_sentence
 from app.repositories import suggestions as suggestion_repo
 from app.services import retriever
+from app.services.knowledge_bases import require_readable
 
 MAX_ASKED = 8
 MAX_KEPT = 6
@@ -94,8 +95,12 @@ async def generate(
         return []
 
 
-async def list_for_kb(db: Database, kb_id: str) -> list[AskSuggestion]:
-    """各文档轮流取一道, 新的文档在前: 第一组 3 道尽量来自 3 份不同的 (最新的) 文档."""
+async def list_for_kb(db: Database, user_id: str, kb_id: str) -> list[AskSuggestion]:
+    """各文档轮流取一道, 新的文档在前: 第一组 3 道尽量来自 3 份不同的 (最新的) 文档.
+
+    能读这个知识库就能看 (自己的, 或别人公开的).
+    """
+    await require_readable(db, user_id, kb_id)
     rows = await suggestion_repo.list_for_kb(db, kb_id)
     queues = [(str(r["_id"]), list(r["questions"])) for r in rows]
     out: list[AskSuggestion] = []

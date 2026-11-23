@@ -1,8 +1,8 @@
-"""取要考的原文 (DocumentPassages): 按章节取; 还没切节的文档退回 "一个父块当一节"."""
+"""取要考的原文 (DocumentPassages): 按章节取."""
 
 import pytest
 from app.errors import NothingToLearnError
-from app.learn.passages import MAX_PASSAGES, DocumentPassages, section_title, spread
+from app.learn.passages import MAX_PASSAGES, DocumentPassages, spread
 from bson import ObjectId
 
 
@@ -35,12 +35,6 @@ async def add_sections(db, kb_id: str, doc_id: str, parts: list[tuple[str, str]]
         pos += len(body)
 
 
-async def add_parents(db, kb_id: str, doc_id: str, texts: list[str]) -> None:
-    await db.parent_chunks.insert_many(
-        [{"doc_id": doc_id, "kb_id": kb_id, "seq": i, "text": t} for i, t in enumerate(texts)]
-    )
-
-
 async def test_sections_are_the_passages(db) -> None:
     a = await add_doc(db, "kb1", "react.md")
     await add_sections(
@@ -55,31 +49,14 @@ async def test_sections_are_the_passages(db) -> None:
     assert passages[0]["document_title"] == "react.md"
 
 
-async def test_documents_without_sections_fall_back_to_parent_chunks(db) -> None:
-    a = await add_doc(db, "kb1", "new.md")
-    await add_sections(db, "kb1", a, [("Only", "only section\n")])
-    await add_parents(db, "kb1", a, ["ignored: this doc has sections"])
-    old = await add_doc(db, "kb1", "old.md")
-    await add_parents(db, "kb1", old, ["# Intro\nHello", "Body text"])
-
-    passages = await DocumentPassages(db).passages_for({"level": "mixed", "kb_id": "kb1"})
-    by_doc = {p["section_id"]: p["section_title"] for p in passages}
-    assert by_doc == {f"{a}:0": "Only", f"{old}:p0": "Intro", f"{old}:p1": "Part 2"}
-
-
-async def test_one_section_or_one_parent(db) -> None:
+async def test_one_section_or_one_document(db) -> None:
     a = await add_doc(db, "kb1", "a.md")
     await add_sections(db, "kb1", a, [("One", "one\n"), ("Two", "two\n")])
-    old = await add_doc(db, "kb1", "old.md")
-    await add_parents(db, "kb1", old, ["first", "second"])
     source = DocumentPassages(db)
 
     one = await source.passages_for({"level": "section", "kb_id": "kb1", "section_id": f"{a}:1"})
     assert [p["text"] for p in one] == ["two"]
-    parent = await source.passages_for(
-        {"level": "section", "kb_id": "kb1", "section_id": f"{old}:p1"}
-    )
-    assert [p["text"] for p in parent] == ["second"]
+    assert (one[0]["doc_id"], one[0]["char_start"]) == (a, 4)  # 第二节从第 4 个字开始
     doc = await source.passages_for({"level": "document", "kb_id": "kb1", "document_id": a})
     assert [p["section_title"] for p in doc] == ["One", "Two"]
 
@@ -106,8 +83,3 @@ def test_spread_picks_evenly_from_start_to_end() -> None:
     picked = [x["i"] for x in spread(items, MAX_PASSAGES)]
     assert len(picked) == MAX_PASSAGES
     assert picked[0] == 0 and picked[-1] >= 20  # 不只取开头
-
-
-def test_section_title() -> None:
-    assert section_title("text\n## Custom hooks ##\nmore", 0) == "Custom hooks"
-    assert section_title("no heading", 2) == "Part 3"

@@ -45,7 +45,6 @@ from app.models import (
 )
 from app.services import ask as ask_service
 from app.services import suggestions
-from app.services.knowledge_bases import require_readable
 
 router = APIRouter(tags=["ask"])
 
@@ -179,5 +178,4 @@ async def list_suggestions(
 
     能读这个知识库就能看.
     """
-    await require_readable(db, user_id, kb_id)
-    return ok(await suggestions.list_for_kb(db, kb_id))
+    return ok(await suggestions.list_for_kb(db, user_id, kb_id))

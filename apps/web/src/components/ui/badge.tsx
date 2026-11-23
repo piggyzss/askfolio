@@ -1,10 +1,4 @@
-"use client";
-
-import { GlobeIcon, LockIcon } from "./icons";
-import { useT } from "@/components/layout/locale-provider";
-import type { Visibility } from "@/lib/api/client";
-
-// 小标签, 前面可带图标; 不表示状态 (状态用 StatusPill)
+// 小标签, 前面可带图标; 不表示状态 (状态用 Pill)
 export function Badge({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium text-graphite">
@@ -20,17 +14,6 @@ export function CountBadge({ children }: { children: React.ReactNode }) {
     <span className="inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--color-brand)_22%,var(--color-surface))] px-2 text-xs leading-none font-medium text-brand tabular-nums">
       {children}
     </span>
-  );
-}
-
-// 知识库的可见性标签
-// 客户端组件 (文案要 useT()), 服务端组件里照样能直接渲染
-export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
-  const t = useT().ui.visibility;
-  return visibility === "public" ? (
-    <Badge icon={<GlobeIcon />}>{t.public}</Badge>
-  ) : (
-    <Badge icon={<LockIcon />}>{t.private}</Badge>
   );
 }
 

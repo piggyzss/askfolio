@@ -6,15 +6,19 @@
       recorded: 3,                        ← 已经有几条作答写进了 learn_answers (每交一题补写新的)
       llm_source: "platform" | "user",
       llm_calls: 7,                       ← 这一轮调了几次模型 (每轮有上限, 防止反复失败白调)
+      mode: "fixed" | "adaptive",         ← 自适应的一轮 (adaptive-tutor.md); 老的轮次没有 = fixed
+      locale: "en" | "zh",                ← 自适应的一轮练完自动生成新报告, 点评用这个语言写
       status: "in_progress" | "finished",
-      waiting: "3" | "3f" | "busy" | null,
+      waiting: "3" | "3f" | "3t" | "prep" | "busy" | null,
       busy_until: …,                      ← waiting 是 busy 时: 这次认领到什么时候过期
+      retry_at: …,                        ← waiting 是 prep 时: 上次后台准备失败了, 这之后才再试
       created_at, updated_at }
 
 一轮的完整状态 (题目, 作答记录) 在存档器里 (app/learn/checkpoint.py), 这里只是一张 "索引卡":
   - 权限: 存档器按 thread_id 存取, 不知道是谁的. 每个请求先在这里确认 "这一轮是你的"
   - 用谁的 key: 开一轮时选定 (扣一次额度), 后面的批改, 追问接着用同一方的, 不再扣
-  - 防重复提交: waiting 是正在等的那一步 ("3" = 第 3 题, "3f" = 第 3 题的追问).
+  - 防重复提交: waiting 是正在等的那一步 ("3" = 第 3 题, "3f" = 第 3 题的追问,
+    "3t" = 第 3 题之前的讲解卡; "prep" = 自适应的一轮里, 下一步要在后台准备, 还没人在准备).
     交答案时带条件地把它改成 "busy" (认领), 只有一个请求能认领成功, 见 claim.
     认领带过期时间: 进程在处理中途重启了, 过期后可以重新认领, 这一轮不会永远卡在 busy
   - 30 天没动自动删掉 (和存档的过期时间一样, TTL 索引)
@@ -30,9 +34,13 @@ COLLECTION = "learn_rounds"
 BUSY = "busy"
 # 认领一步之后多久没完成就算过期: 一步最慢是出追问 + 批改, 两次模型调用, 留足余量
 CLAIM_SECONDS = 120
+PREP = "prep"
+RETRY_SECONDS = 5  # 后台准备下一步失败后, 隔多久才再试 (前端在轮询: 不能一失败马上又调模型)
 
 
-def step_key(index: int, follow_up: bool) -> str:
+def step_key(index: int, follow_up: bool, lesson: bool = False) -> str:
+    if lesson:
+        return f"{index}t"
     return f"{index}f" if follow_up else str(index)
 
 
@@ -48,6 +56,8 @@ async def create(
     llm_calls: int,
     waiting: str | None,
     now: datetime,
+    mode: str = "fixed",
+    locale: str = "en",
 ) -> None:
     await db[COLLECTION].insert_one(
         {
@@ -59,6 +69,8 @@ async def create(
             "recorded": 0,
             "llm_source": llm_source,
             "llm_calls": llm_calls,
+            "mode": mode,
+            "locale": locale,
             "status": "in_progress",
             "waiting": waiting,
             "created_at": now,
@@ -94,6 +106,41 @@ async def claim(db: Database, owner_id: str, round_id: str, step: str, now: date
         },
     )
     return result.modified_count == 1
+
+
+async def claim_prepare(db: Database, round_id: str, now: datetime) -> bool:
+    """认领 "在后台准备下一步": 正在等后台准备 (prep, 而且过了重试时间), 或者上一次认领已经过期.
+    和 claim 一样是一个原子操作: 同时来的几次读状态, 只有一个会启动后台准备."""
+    result = await db[COLLECTION].update_one(
+        {
+            "_id": round_id,
+            "$or": [
+                {"waiting": PREP, "retry_at": {"$exists": False}},
+                {"waiting": PREP, "retry_at": {"$lt": now}},
+                {"waiting": BUSY, "busy_until": {"$lt": now}},
+            ],
+        },
+        {
+            "$set": {
+                "waiting": BUSY,
+                "busy_until": now + timedelta(seconds=CLAIM_SECONDS),
+                "updated_at": now,
+            },
+            "$unset": {"retry_at": ""},
+        },
+    )
+    return result.modified_count == 1
+
+
+async def retry_prepare_later(db: Database, round_id: str, now: datetime) -> None:
+    """后台准备失败: 退回 prep, RETRY_SECONDS 之后才允许再认领."""
+    await db[COLLECTION].update_one(
+        {"_id": round_id, "waiting": BUSY},
+        {
+            "$set": {"waiting": PREP, "retry_at": now + timedelta(seconds=RETRY_SECONDS)},
+            "$unset": {"busy_until": ""},
+        },
+    )
 
 
 async def release(db: Database, round_id: str, waiting: str | None) -> None:

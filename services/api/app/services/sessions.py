@@ -104,15 +104,24 @@ async def create_sign_in_code(db: Database, user_id: str, code_challenge: str) -
     return code
 
 
-async def exchange_sign_in_code(db: Database, code: str, code_verifier: str) -> TokenPair:
-    _require_secret()
+async def redeem_sign_in_code(db: Database, code: str, code_verifier: str) -> SignedInUser:
+    """核对一次性登录码 + code_verifier, 返回这个码代表的用户. 码只能用一次 (核对失败也作废).
+
+    手机 App 换令牌 (exchange_sign_in_code) 和桌面 App 登录网页 (POST /auth/app-codes/redeem,
+    由网页服务端调, 它拿用户去写网页的会话) 都走这里: 两端是同一套一次性码.
+    """
     taken = await sign_in_codes.take(db, tokens.token_hash(code), datetime.now(UTC))
     if taken is None:
         raise SignInCodeInvalidError("sign-in code is wrong, used or expired")
     user_id, challenge = taken
     if not tokens.pkce_matches(code_verifier, challenge):
         raise SignInCodeInvalidError("code_verifier doesn't match")
-    return await _issue(db, await current_user(db, user_id))
+    return await current_user(db, user_id)
+
+
+async def exchange_sign_in_code(db: Database, code: str, code_verifier: str) -> TokenPair:
+    _require_secret()
+    return await _issue(db, await redeem_sign_in_code(db, code, code_verifier))
 
 
 async def sign_in_apple(

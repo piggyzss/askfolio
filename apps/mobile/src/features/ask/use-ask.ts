@@ -8,14 +8,13 @@
  */
 
 import { type AnswerSource, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { createSseParser, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { useEffect, useRef, useState } from "react";
 import { askStream } from "@/api/client";
 import { useT } from "@/i18n";
-import { createSseParser } from "./sse";
 
 export type AskPhase = "idle" | "streaming" | "done" | "error";
 
-type Payload = { text?: string; stop_reason?: string; items?: AnswerSource[] };
 
 export function useAsk(kbId: string | null) {
   const dict = useT();
@@ -58,7 +57,6 @@ export function useAsk(kbId: string | null) {
     setAnswer("");
     setSources([]);
     finish("streaming", null);
-    const stopNotes: Record<string, string> = { max_tokens: t.cutOff, refusal: t.refused };
 
     try {
       const res = await askStream(kbId, q, controller.signal);
@@ -69,18 +67,16 @@ export function useAsk(kbId: string | null) {
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-        for (const { event, data } of push(decoder.decode(value, { stream: true }))) {
-          let payload: Payload;
-          try {
-            payload = JSON.parse(data) as Payload;
-          } catch {
-            controller.abort();
+        for (const raw of push(decoder.decode(value, { stream: true }))) {
+          const e = readAskEvent(raw);
+          if (e?.kind === "unreadable") {
+            controller.abort(); // 后面的也不可信了: 断开, 上游跟着停下
             return finish("error", t.unreadable);
           }
-          if (event === "sources") setSources(payload.items ?? []);
-          else if (event === "delta") setAnswer((prev) => prev + (payload.text ?? ""));
-          else if (event === "done") return finish("done", stopNotes[payload.stop_reason ?? ""] ?? null);
-          else if (event === "error") return finish("error", errorMessage(toErrorBody(payload, res.status), dict));
+          if (e?.kind === "sources") setSources(e.items);
+          else if (e?.kind === "delta") setAnswer((prev) => prev + e.text);
+          else if (e?.kind === "done") return finish("done", stopNote(e.stopReason, t));
+          else if (e?.kind === "error") return finish("error", errorMessage(toErrorBody(e.body, res.status), dict));
         }
       }
       finish("error", t.dropped);

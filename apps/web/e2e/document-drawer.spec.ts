@@ -30,15 +30,6 @@ test("view a document in a drawer without leaving the page", async ({ page, requ
   await expect(page).toHaveURL(new RegExp(`/kb/${kbId}$`));
 });
 
-test("the old document address opens the drawer", async ({ page, request }) => {
-  const kbId = await createKnowledgeBase(request, "Old links");
-  const docId = await uploadDocument(request, kbId, "old.md", "Still works.");
-  await page.goto(`/kb/${kbId}/documents/${docId}`);
-
-  await expect(page).toHaveURL(new RegExp(`/kb/${kbId}\\?doc=${docId}$`));
-  await expect(page.getByRole("dialog", { name: "old.md" }).getByText("Still works.")).toBeVisible();
-});
-
 test("the knowledge base page opens on the right tab and remembers the last one", async ({ page, request }) => {
   const tabs = page.getByRole("navigation", { name: "Knowledge base sections" });
   const current = tabs.locator('[aria-current="page"]');

@@ -16,9 +16,10 @@ from fastapi import Depends, Header
 
 from app.config import get_settings
 from app.db import Database, get_db
-from app.errors import AccessTokenInvalidError, UnauthorizedError
+from app.errors import AccessTokenInvalidError, PhoneSignInUnavailableError, UnauthorizedError
 from app.llm import GatewayFactory, LLMGateway, get_gateway_factory, get_llm
 from app.services.sessions import signing_secret
+from app.sms import SmsVerifier, get_sms
 from app.tokens import read_access_token
 
 # 对应Express中step3: 自己拿数据库连接
@@ -84,6 +85,16 @@ CurrentUserId = Annotated[str, Depends(get_current_user_id)]
 # 平台的 LLM 网关 (没配平台 key 时是 None) 和 "用用户自己的 key 建网关" 的工厂. 测试里各自换成假实现
 PlatformLlm = Annotated[LLMGateway | None, Depends(get_llm)]
 UserLlmFactory = Annotated[GatewayFactory, Depends(get_gateway_factory)]
+
+
+def _require_sms(sms: Annotated[SmsVerifier | None, Depends(get_sms)]) -> SmsVerifier:
+    """手机号登录要用的短信服务; 没配就说 "手机号登录没开" (网页登录和手机 App 的令牌登录共用)."""
+    if sms is None:
+        raise PhoneSignInUnavailableError("phone sign-in is not configured")
+    return sms
+
+
+Sms = Annotated[SmsVerifier, Depends(_require_sms)]
 
 
 async def require_internal_key(

@@ -59,7 +59,7 @@ pnpm dev         # 编译后弹出桌面窗口，加载 http://localhost:3001
 - 在窗口里点 GitHub / Google 登录，会打开系统浏览器；在浏览器里登录完，窗口会自动登录。手机号登录直接在窗口里完成。
 - 想让窗口加载别的地址：`ASKFOLIO_URL=https://… pnpm dev`。
 - 打包：`pnpm dist`（输出在 `apps/desktop/release/`）。打包前把 `apps/desktop/package.json` 里的 `askfolio.url` 改成线上地址。
-- 设计和登录流程见 [`docs/ideas/multi-platform.md`](docs/ideas/multi-platform.md)。
+- 设计和登录流程见 [`docs/ideas/done/multi-platform.md`](docs/ideas/done/multi-platform.md)。
 - 如果提示找不到 Electron（重装依赖后偶尔会漏下载它的程序文件），在仓库根目录跑一次 `node node_modules/electron/install.js`。
 
 ## 看手机端（Expo，在自己的手机上）

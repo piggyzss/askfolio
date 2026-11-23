@@ -28,7 +28,6 @@ from datetime import UTC, datetime
 from app.config import get_settings
 from app.db import Database
 from app.errors import PermanentJobError, UnreadableContentError
-from app.learn.sectioning import split_document
 from app.llm import embeddings, get_llm
 from app.models import Document, IndexStats
 from app.rag.headers import headings, path_at, with_header
@@ -41,6 +40,8 @@ from app.repositories import suggestions as suggestion_repo
 from app.repositories import texts as text_repo
 from app.repositories.jobs import Job
 from app.services import llm_access, suggestions
+from app.services.index_data import delete_index_data
+from app.services.sectioning import split_document
 
 
 async def index_document(db: Database, job: Job) -> IndexStats:
@@ -102,10 +103,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
     #   写在删块之后         → 这里一定能看到文档已删除, 自己删掉
     # 两种交错都不会留下孤儿块 ("先写, 再检查" 不能反过来, 先检查再写会漏掉中间的删除)
     if await doc_repo.get(db, job.doc_id) is None:
-        await chunk_repo.delete_by_docs(db, [job.doc_id])
-        await text_repo.delete_by_docs(db, [job.doc_id])
-        await section_repo.delete_by_docs(db, [job.doc_id])
-        await suggestion_repo.delete_by_docs(db, [job.doc_id])
+        await delete_index_data(db, [job.doc_id])
         raise PermanentJobError("Document was deleted")
 
     return IndexStats(
@@ -116,7 +114,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
 
 
 async def index_sections(db: Database, document: Document, text: str) -> None:
-    """给一份文档切节, 出建议问题, 都存下来. 索引时和补算脚本 (scripts/backfill_sections.py) 都调它.
+    """给一份文档切节, 出建议问题, 都存下来 (索引的最后一步, 文档变成 Ready 之前).
 
     没有标题的文档切节要调一次平台的模型; 建议问题每份文档调一次 (都只看骨架, 很便宜),
     用量记在文档主人名下. 建议问题要用检索验证, 所以放在嵌入之后.

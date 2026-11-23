@@ -4,7 +4,7 @@
 // 客户端组件: 筛选 / 搜索 (browser.tsx) 本来就在浏览器里渲染它; 首页的 "公开知识库" 也直接用 (items 是普通数据, 能从服务端传过来)
 
 import { useLocale, useT } from "@/components/layout/locale-provider";
-import { VisibilityBadge } from "@/components/ui/badge";
+import { VisibilityBadge } from "@/components/knowledge-base/visibility-badge";
 import { CardGrid } from "@/components/ui/card";
 import type { KnowledgeBase } from "@/lib/api/client";
 import { formatDate } from "@askfolio/core/format";

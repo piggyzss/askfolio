@@ -3,12 +3,12 @@
  * 只读展示, Server Component. 只算写完的回答 - 中途停止的没有用量记录.
  */
 
+import { formatCompact } from "@askfolio/core/format";
 import { Card } from "@/components/ui/card";
 import type { UsageSummary } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
 
 // 12345 → 12.3K: token 数动辄上万, 精确到个位没有意义
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 export async function Usage({ usage }: { usage: UsageSummary }) {
   const t = (await getT()).settings.usage;
@@ -31,7 +31,7 @@ function Column({ title, data, t }: { title: string; data: UsageSummary["free"];
         {t.answers(data.answers)}
       </p>
       <p className="mt-2 font-mono text-xs text-graphite">
-        {t.tokens(compact.format(data.input_tokens), compact.format(data.output_tokens))}
+        {t.tokens(formatCompact(data.input_tokens), formatCompact(data.output_tokens))}
       </p>
     </div>
   );

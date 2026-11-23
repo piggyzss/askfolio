@@ -1,6 +1,6 @@
 /**
  * 根布局: 字体, 语言, 登录状态, 安全区; 然后按登录状态决定能进哪些页面.
- *   没登录: welcome (欢迎 / 登录), phone (手机号登录)
+ *   没登录: welcome (三页介绍), login (登录), phone (手机号登录)
  *   已登录: (tabs) 四个标签 —— 学习, 提问, 知识库, 我的; new-library (新建知识库, 从底部滑上来), kb/[id] (一个知识库: 文档 + 上传), source (看原文, 出处标亮), model (模型和用量), practice (做题, 从底部滑上来), report (学习报告)
  * Stack.Protected: guard 为 false 的那组页面进不去, 会被带到第一个能进的页面.
  *
@@ -48,6 +48,7 @@ function Routes() {
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="welcome" />
+        <Stack.Screen name="login" />
         <Stack.Screen name="phone" options={{ animation: "slide_from_bottom" }} />
       </Stack.Protected>
     </Stack>

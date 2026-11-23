@@ -16,7 +16,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { FileTileArt } from "@/components/illustrations/scenes";
 import { EyeIcon } from "@/components/ui/icons";
-import { StatusPill } from "@/components/ui/status-pill";
+import { StatusPill } from "./status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { Document } from "@/lib/api/client";
 import { fileType } from "@/lib/file-types";
@@ -150,7 +150,7 @@ function DocumentRow({
           )}
           {doc.status === "failed" && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
         </div>
-        <span className={`text-xs text-graphite ${COL.type}`}>{fileTypeLabel(doc.content_type, locale)}</span>
+        <span className={`text-xs text-graphite ${COL.type}`}>{fileTypeLabel(doc.content_type, t)}</span>
         <span className={`font-mono text-xs text-graphite ${COL.size}`}>{formatBytes(doc.size_bytes)}</span>
         <span className={`text-xs text-graphite ${COL.added}`}>{formatDate(doc.created_at, locale)}</span>
         <span className={`relative z-10 ${COL.actions}`}>
@@ -183,7 +183,7 @@ function DocumentRow({
           <p className="mt-0.5 text-xs text-danger">{doc.error}</p>
         ) : (
           <p className="mt-0.5 truncate text-xs text-graphite">
-            {fileTypeLabel(doc.content_type, locale)} · {formatBytes(doc.size_bytes)}
+            {fileTypeLabel(doc.content_type, t)} · {formatBytes(doc.size_bytes)}
             {doc.stats && <span className="hidden sm:inline"> · {t.chars(doc.stats.chars)}</span>} ·{" "}
             {formatDate(doc.created_at, locale)}
           </p>

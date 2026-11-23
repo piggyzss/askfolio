@@ -36,7 +36,7 @@
                       parent_chunks / child_chunks（派生数据，删除时硬删）
 
     纯函数   services/api/app/rag/                parser / splitter / composer：不碰数据库、不调模型，可以单独测试
-    编排     services/api/app/learn/              学习一轮的 LangGraph 图（讲解见 docs/learn-loop.md）：state（状态）/ ports（取原文、出题、批改的接口）/ nodes（节点）/ graph（搭图）/ checkpoint（MongoDB 存档器，单独的同步客户端）/ passages（按章节取原文，没切节的退回父块）/ sectioning（切节）/ tutor + prompts（调模型出题、批改、追问；出处定位并换算成文档里的位置）/ sources（读的时候给早先存下、没有位置的出处补位置）/ progress（软状态规则）/ demo（开发环境 e2e 用户的演示版出题批改）
+    编排     services/api/app/learn/              学习一轮的 LangGraph 图（讲解见 docs/learn-loop.md）：state（状态）/ ports（取原文、出题、批改的接口）/ nodes（节点）/ graph（搭图）/ checkpoint（MongoDB 存档器，单独的同步客户端）/ passages（按章节取原文）/ tutor + prompts（调模型出题、批改、追问；出处定位并换算成文档里的位置）/ progress（软状态规则）/ demo（开发环境 e2e 用户的演示版出题批改）/ adaptive（D20 从报告开的自适应的一轮：模型决定下一步，代码判断练熟和收尾）
 
  ⑥ 外部依赖 services/api/app/llm/                 LLM 网关：领域层通过它调模型，不直接用 SDK
 ```
@@ -113,7 +113,7 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 | 文件 | 看什么 |
 |---|---|
 | `services/api/app/errors.py` + `models.py` | 7 位错误码的编号规则；对外的数据形状（Pydantic → OpenAPI → TS 类型） |
-| `services/api/app/services/learn_report.py` + `repositories/learn_reports.py` | 学习报告：数字由程序从章节状态、作答记录、提问记录算出来，平台模型只写两三句点评；每次生成存一份快照，下一份和它比（设计见 `docs/ideas/learning-report.md`） |
+| `services/api/app/services/learn_report.py` + `repositories/learn_reports.py` | 学习报告：数字由程序从章节状态、作答记录、提问记录算出来，平台模型只写两三句点评；每次生成存一份快照，下一份和它比（设计见 `docs/ideas/product/learning-report.md`） |
 | `services/api/app/logs.py` | 运行日志：所有日志事件登记在 `LogEvent` 一张表里（编号 L + 模块 + 序号，级别跟着事件走），只通过 `log_event()` 打出去；给开发者排查用，用户看不到 |
 | `services/api/app/deps.py` | 依赖注入：身份、密钥、db 从哪来；`authenticate` 认两种调用方（Next.js 的密钥 + `X-User-Id`，手机 App 的 `Authorization: Bearer`） |
 | `services/api/app/repositories/soft_delete.py` | 软删除的四件事：`ALIVE` 过滤、部分唯一索引、worker 跳过、TTL 清理 |
@@ -132,7 +132,7 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 | `services/api/app/config.py` | 有哪些配置项；环境变量都以 `ASKFOLIO_` 开头 |
 | `services/api/app/db.py` | 连接与 `ObjectId` 解析 |
 | `services/api/app/routers/*.py` | 很薄，只做转发；查某个接口的 URL 和状态码 |
-| `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
+| `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；几个文件共用的小工具单独放：`ask_helpers.py`（建能提问的知识库、发一次提问、解析流式返回），`learn_fakes.py`（假的原文 / 出题 / 批改、假模型包成的 LLMTutor、存档器）；测试文件之间不互相导入；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
 | `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
 | `apps/web/src/features/documents/utils/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
@@ -146,7 +146,7 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 
 | 文件 | 原因 |
 |---|---|
-| `apps/web/src/lib/api/` 下的 `api-types.ts`、`openapi.json`、`error-codes.ts` | `pnpm gen:api` 自动生成，**不要手改** |
+| `packages/core/src/api/` 下的 `api-types.ts`、`openapi.json`、`error-codes.ts` | `pnpm gen:api` 自动生成，**不要手改** |
 | `uv.lock`、`pnpm-lock.yaml` | 依赖锁文件 |
 | `apps/web/src/app/globals.css` | 颜色和字体 token，规则见样式规范 |
 
@@ -162,6 +162,7 @@ services/api/app/
 │   ├── embeddings.py         ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
 │   ├── rerank.py             ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 │   ├── timing.py             ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
+│   ├── structured.py         ✅      ask_json()：调一次模型要一个 JSON 回来（出题、批改、切节、建议问题、校对、报告点评都走它）；用户在等的步骤有总时限（DEADLINES）
 │   ├── pricing.py            ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
 ├── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
 ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
@@ -177,14 +178,16 @@ services/api/app/
 ├── tokens.py                 ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
 ├── apple.py                  ✅ D15 通过 Apple 登录：用 Apple 的公钥验身份令牌（签名、aud、过期、nonce）
 ├── rag/sections.py           ✅ D12 切节（纯函数）：按标题分 / 检查不变量 / 按段落均匀分
-├── learn/sectioning.py       ✅ D12 切节的调模型部分：没标题的文档让模型按段落编号分，出错退回均匀分
+├── services/sectioning.py    ✅ D12 切节的调模型部分（索引时在后台任务里跑）：没标题的文档让模型按段落编号分，出错退回均匀分
+├── learn/adaptive.py         ✅ D20 自适应的一轮（从学习报告开）：每一步由模型决定出题 / 讲一讲，代码判断练熟、收尾、动作合不合规则；讲解见 docs/learn-loop.md 十二点六
 ├── sms.py                    ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）
 ├── routers/ask.py            ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
 ├── services/
 │   ├── ask.py                ✅ D6  校验 → 检索 → 选 key → LLM；系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）；先发 sources 再发回答
 │   ├── llm_access.py         ✅      每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
 │   ├── user_settings.py      ✅      保存 key 前先验证；只回传后 4 位
-│   ├── learn.py              ✅ D11 一轮的开始 / 作答 / 读取：权限、防重复提交、状态 → 返回形状（题目不带答案）
+│   ├── learn.py              ✅ D11 一轮的开始 / 作答 / 读取：权限、用谁的 key、防重复提交、出错后接着来
+│   ├── learn_view.py         ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
 │   ├── auth.py               ✅ D11 第三方账号 / 手机号 → 用户（找不到就建）；发验证码和核对的次数限制
 │   ├── knowledge_bases.py    ✅      权限入口 + 修改设置 + 级联软删除
 │   ├── indexing.py           ✅ D5  解析 → 切分 → 存块；返回统计，ready 由 worker 写
@@ -224,7 +227,6 @@ services/api/app/
                               ✅ D6  子块加 embedding；检索两种实现：本地在 Python 里算（vector_search=local），线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）
 
 services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没有依据、批改金标集（grading.jsonl）、追问泄露；uv run python -m eval.learn.run
-services/api/scripts/backfill_sections.py  ✅ D12 给切节上线前索引的文档补切节（--apply 才真的写）
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py
                                      运行：cd services/api && uv run python -m eval.run [--answers]；结果写到 report.md / baseline.json
@@ -241,7 +243,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   ├── history-drawer.tsx ✅     问答历史抽屉：最新的在最上，按天分组，每次打开现取最新一页，「Show earlier questions」往后接更早的
 │   │   ├── composer.tsx      ✅      提问框：输入框随内容长高、Enter 发送 / 输入法确认不发送、发送 / 停止键
 │   │   ├── blockers.tsx      ✅      能不能提问（没有文档 / 还在处理 / 都失败）和对应的文案
-│   │   └── citations.tsx     ✅ D6  回答里的 [n] → 角标；被引用的来源胶囊；点了打开文档抽屉并高亮原文那一段（?doc=&from=&to=）；数引用用 markdown.tsx 的 citedNumbers（和渲染同一条规则，代码里的 [n] 不算）
+│   │   └── citations.tsx     ✅ D6  回答里的 [n] → 角标；被引用的来源胶囊；点了打开文档抽屉并高亮原文那一段（?doc=&from=&to=）；数引用用 components/markdown/syntax.ts 的 citedNumbers（和渲染同一条规则，代码里的 [n] 不算）
 │   ├── hooks/
 │   │   ├── use-ask-stream.ts ✅ D6  流式请求的状态机；第一个事件 sources 存下来，给角标和来源用；新提问先中断上一次；回答结束后 router.refresh() 更新免费额度
 │   │   ├── use-typewriter.ts ✅      回答匀速打字：先攒一点再播，按平均来字速度匀速吐，把网络的忽快忽慢抹平
@@ -264,10 +266,11 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   ├── document-search.tsx ✅    窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   │   ├── retry-document-button.tsx ✅ 失败文档的重试图标（提交中转圈）
 │   │   ├── document-detail.tsx ✅    抽屉里的内容（服务端渲染）：原文 + Copy；切分结果不给用户看
+│   │   ├── status-pill.tsx   ✅      文档状态胶囊（排队 / 处理中 / 就绪 / 失败；进行中的圆点呼吸），样子是 components/ui/pill.tsx
 │   │   └── viewers/          ✅ D8  抽屉正文的查看器：每种格式一个（策略模式），index.ts 是登记表 viewerFor(格式)
-│   │                                markdown（md：Preview / Source）、docx（Original 用 docx-preview 渲染 / Source）、plain（txt）、
-│   │                                pdf（Original 浏览器自带阅读器 / Text，引用能查出第几页）；
-│   │                                text-view.tsx 是共用的吸顶栏、视图切换（Preview / Indexed）、带高亮的原文
+│   │                                每种格式都是同样两个视图：Preview（看文档的样子：渲染后的 Markdown、docx-preview 排版、浏览器自带的 PDF 阅读器）
+│   │                                和 Indexed（被索引的规范文本，引用的高亮只在这里；PDF 还能查出第几页）；
+│   │                                shell.tsx 是共用的外壳（吸顶栏、视图切换、复制），text-view.tsx 画带高亮的规范文本
 │   │                                「Open in new tab」：PDF 直接打开原文件，其他格式打开 app/(viewer)/documents/[docId]（同一套查看器，周围深色，没有站点顶栏）
 │   │                                查看器专用的逻辑（pages.ts）和类型跟着放在这里，不拆到 utils/
 │   └── utils/
@@ -282,44 +285,49 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 ├── home/components/          ✅      首页的演示卡片、「怎么用」
 └── learn/                    ✅ D13 学习链路的 Learn 标签，接着真接口（actions.ts → 后端 /knowledge-bases/{id}/learn…）；一轮由后端驱动，见 docs/learn-loop.md 第十二节
     ├── components/
-    │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；题型设置
+    │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层
+    │   ├── preparing.tsx     ✅      开一轮时的等待画面（后端出题要几秒）：插画 + 按经验时间亮起的三步
     │   ├── home.tsx          🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落的题型设置
     │   ├── doc-view.tsx      🚧      「学到哪了」：进度 + Next up + 按文档顺序编号的章节目录（带搜索）；悬停一行，编号变成开练的小三角
     │   ├── section-drawer.tsx 🚧     章节抽屉「掌握得怎样」：状态的依据、答过的题（点出处，文档抽屉盖在上面并高亮那一句）；只看，手机上底部才有 Practice
     │   ├── round.tsx         🚧      一次一道题；题型在一轮开始前定好（系统按掌握程度选、标 auto，或首页设置里固定一种），一轮里不能换；快速检查 / 用自己的话讲（追问一次）/ 闪卡
     │   ├── type-row.tsx      🚧      一轮里题目上方的一行：这一轮的题型 · auto · 为什么（只是说明，不能点）
+    │   ├── adaptive-parts.tsx ✅ D20 从学习报告开的自适应的一轮：目标条（代替题号进度）、Folio 说一句（模型为什么出这道题）、讲解卡、「正在想下一题」（后台准备时每秒读一次）
     │   ├── choice-step.tsx / explain-step.tsx / card-step.tsx  🚧  三种题型各一个文件；共用的题目块、讲解、底部按钮在 step-parts.tsx
-    │   ├── summary.tsx       🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done
-    │   └── parts.tsx         🚧      文档图块、软状态（五档）、细进度条、带角标的讲解、原文引用
+    │   ├── summary.tsx       🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done；自适应的一轮多一行目标结果，主按钮是「看更新后的报告」
+    │   ├── mic-button.tsx    ✅      语音作答的麦克风：浏览器自带的识别（Chrome / Safari），桌面 App 和不支持的浏览器里不出现
+    │   └── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用
+    ├── hooks/
+    │   └── use-learn-session.ts ✅   Learn 标签的状态和动作：现在在哪一层、总览、题型设置；开一轮 / 接着做 / 练一节 / 离开；地址带来的 ?quiz= / ?report= 也在这里开一轮
     └── utils/
-        └── model.ts          ✅      数据形状和规则（纯函数，有单元测试 model.test.ts）：软状态、Next up、没做完的一轮、进度一句话、状态的依据
+        ├── scope.ts          ✅      练习范围（Scope）：一节 / 一份文档 / 混合 / 报告怎么拼，接着做时的范围，收获页的「下一步」，一节出自哪
+        └── text.ts           ✅      章节编号、按钮文字（Continue · 2/10、Try again）、出处原文去掉 Markdown 符号（有单元测试）
+                                     软状态、Next up、没做完的一轮这些规则手机端也用，在 packages/core/src/learn/
 packages/core/src/locales/                    ✅      界面文案（网页和手机 App 共用）：en/（基准）和 zh/，按功能分文件；packages/core/src/i18n.ts 选语言，apps/web 的 lib/i18n-server.ts 的 getT() 给服务端用
 apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
-apps/web/src/app/(site)/kb/[id]/documents/[docId]/   ✅  旧的文档查看页地址，只做跳转（→ /kb/{id}?doc={docId}）
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action
-apps/web/src/app/desktop/                     ✅ D14 桌面端登录的交接（Route Handler）：sign-in（系统浏览器里发起 GitHub / Google 登录）→ handoff（签一次性凭证，跳回桌面 App 在本机开的端口）→ exchange（桌面窗口里用凭证登录）
-apps/web/src/app/(site)/kb/[id]/report/       ✅      学习报告页（桌面 App 里同一页）：最近一份 + 生成 / 重新生成；组件在 features/learn/components/report-*.tsx，Server Action 在 features/learn/report-actions.ts
-apps/web/src/components/ui/mic-button.tsx     ✅      语音作答的麦克风：浏览器自带的识别（Chrome / Safari），桌面 App 和不支持的浏览器里不出现
+apps/web/src/app/desktop/                     ✅ D14 桌面端登录的交接（Route Handler）：sign-in（系统浏览器里发起 GitHub / Google 登录）→ handoff（问后端要一次性登录码，和桌面 App 的 PKCE 绑定，跳回它在本机开的端口）→ exchange（桌面窗口里拿码 + verifier 去后端兑换出用户，写会话）
+apps/web/src/app/(site)/kb/[id]/report/       ✅      学习报告页（桌面 App 里同一页）：最近一份 + 生成 / 重新生成；「下一步」旁边的「按这份报告练一轮」（D20，去 Learn 标签 ?report=）；组件在 features/learn/components/report-*.tsx，生成报告的 Server Action 和 Learn 的其他动作一起在 features/learn/actions.ts
 apps/web/src/lib/auth/avatar.ts               ✅      后端的头像 → 会话里的一个字符串（图片地址 / /api/me/avatar?v=3 / 没有 = null）；components/ui/avatar.tsx 照它画，没有图片或加载失败画默认头像（浅灰圆底 + 浅紫色带表情的 Folio）
 apps/web/src/app/api/me/avatar/               ✅      转发自己上传的头像图片（浏览器不直接连后端）
-apps/web/src/lib/auth/desktop.ts              ✅ D14 一次性凭证的签发和校验（Web Crypto 的 HMAC，60 秒有效）、只允许跳回 127.0.0.1
+apps/web/src/lib/auth/desktop.ts              ✅ D14 桌面端登录交接的说明和检查：只允许跳回 127.0.0.1、code_challenge 的格式（和手机 App 同一套后端一次性码）
 apps/web/src/app/mobile/                      ✅ D15 手机 App 的 GitHub / Google 登录交接：sign-in（系统浏览器里发起登录）→ handoff（问后端要一次性登录码，跳回 askfolio://auth）
 apps/web/src/lib/auth/mobile.ts               ✅ D15 回跳地址只认 askfolio://（开发时多认 Expo Go 的 exp://）、code_challenge 的格式
 apps/web/src/app/tokens.test.ts               ✅ D15 globals.css 的颜色和 @askfolio/tokens 逐个比对，不一样就失败
 
 apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + 安卓），直接调后端；怎么跑见 apps/mobile/README.md
-├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流；
-│                                                   welcome.tsx（欢迎 / 登录）、phone.tsx（手机号）、new-library.tsx（新建知识库）、kb/[id].tsx（一个知识库：文档 + 上传）、source.tsx（看原文，出处标亮）、model.tsx（模型和用量）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
-│                                                   (tabs)/ 学习 · 提问（流式回答）· 知识库 · 我的（头像、昵称、回答语言和长度、界面语言、退出）
-├── design/                                         D17 定稿的设计稿截图（「学习笔记本 + Folio」，2026-11-19）
+├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流（已登录 → 学习；没登录 → 介绍或登录页）；
+│                                                   welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、kb/[id].tsx（一个知识库：方块 + 文档 + 上传）、source.tsx（看原文：引用的那几段框成淡紫卡片）、model.tsx（模型和用量）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
+│                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样）· 知识库（书架：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、退出）
+├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
-├── src/features/                                   splash（开屏）、home/（首页规则 home-model.ts + 测试、数据）、ask/（SSE 解析 + 测试、提问的状态机）、libraries/（知识库列表）、practice/（三种题型 + 共用零件）
+├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、ask/（SSE 解析 + 测试、提问的状态机、markdown.ts 回答排版 + 测试）、libraries/（store.ts 四个标签页共用的知识库数据：知识库 + 文档 + 学习总览，取一次大家用，上传 / 新建后 reloadLibraries；summary.ts 一个知识库的学习概况 + 测试；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库；names.ts 还原编码过的文件名）、source/（原文查看的排版规则 blocks.ts + 测试：切段落、引用框哪几段）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题）
 ├── src/api/client.ts                               调后端的唯一出口：带访问令牌，收到 4010502 续一次再重发
 ├── src/api/tokens.ts                               令牌管理：续期同一时间只有一个（single-flight）+ 单元测试
 ├── src/auth/                                       刷新令牌存系统安全存储；GitHub / Google（系统浏览器 + PKCE）；Apple
-└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / paper.tsx（页面头部、索引卡、小文档、进度条、进度环）/ tab-icons.tsx（标签栏图标）；
+└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 处理状态点）/ tab-header.tsx + library-picker.tsx（标签页头部和知识库切换）/ tab-icons.tsx（标签栏图标）；
                                                     颜色来自 @askfolio/tokens；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
 
 packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层，TypeScript 源码直接给 Next / Metro 编译（不依赖 React / Next / React Native）
@@ -333,10 +341,10 @@ apps/web/src/lib/desktop.ts                   ✅ D14 桌面 App 注入的 windo
 apps/web/src/lib/desktop-server.ts            ✅ D14 服务端从 User-Agent 认出桌面窗口（和平台），选桌面外壳
 apps/web/src/components/layout/desktop-chrome.tsx  ✅ D14 桌面外壳：紫色顶栏（能拖动窗口；语言、主题、设置、头像、退出）+ 侧栏框 + 自己滚动的白色工作区；app/(site)/layout.tsx 按平台选它或 SiteChrome
 apps/web/src/features/knowledge-base/components/desktop-nav.tsx  ✅ D14 侧栏：搜索框（输入即筛选，⌘K 聚焦）+ 知识库列表（文件夹插画两行）+ 底部新建角
-apps/desktop/                                 ✅ D14 桌面端（Electron 外壳，窗口里加载网页；设计见 docs/ideas/multi-platform.md）
+apps/desktop/                                 ✅ D14 桌面端（Electron 外壳，窗口里加载网页；设计见 docs/ideas/done/multi-platform.md）
 ├── src/main.ts                                      主进程：只开一个实例、站外链接交给系统浏览器、接收网页的登录请求
 ├── src/preload.ts                                   网页和桌面 App 之间的桥（contextBridge 只暴露 signIn）
-├── src/sign-in.ts                                   在 127.0.0.1 上临时开端口，打开系统浏览器登录，核对 state 后拿到一次性凭证
+├── src/sign-in.ts                                   在 127.0.0.1 上临时开端口，打开系统浏览器登录，生成 PKCE 的 verifier，核对 state 后拿到后端发的一次性登录码
 ├── src/window-state.ts                              记住窗口大小和位置
 ├── src/config.ts                                    加载哪个网址（package.json 的 askfolio.url，环境变量 ASKFOLIO_URL 可覆盖）
 └── e2e/                                             Playwright 启动真的 Electron：窗口、桌面桥、站外链接、整条登录交接
@@ -387,17 +395,21 @@ src/
 │   ├── learn/            学习链路（Learn 标签）
 │   └── home/             首页的演示卡片
 ├── components/        跨功能共享、有 JSX 的组件
-│   ├── ui/               基础组件，和业务无关
-│   ├── markdown/         Markdown 渲染（回答 + 文档预览共用）：markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
+│   ├── ui/               基础组件，和业务无关（只认样子，不认知识库、文档这些概念；比如状态胶囊 Pill 只管形状，颜色由用的地方给）
+│   ├── knowledge-base/   几个功能都用的知识库小零件：visibility-badge.tsx（锁 = 私有、地球 = 公开）
+│   ├── markdown/         Markdown 渲染和引用（回答 + 文档预览共用）：source-chip.tsx（来源文档胶囊：引用序号 + 文件名，问答、首页演示、Learn 收获页共用）、markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
 │   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）；kb-nav.tsx：知识库页换标签不回服务器（KbTabLink 跨标签链接，useTabActive 告诉面板自己是否正被看着）
 │   │                 locale-provider.tsx / locale-toggle.tsx：界面语言（中 / 英），cookie 记住选择，useT() 取文案
 │   └── auth/             登录弹窗、登录按钮
 └── lib/               没有 JSX 的通用逻辑
-    ├── api/              API 客户端、错误、页面取数；api-types / openapi / error-codes 是生成的
-    ├── auth/             Auth.js 配置、会话、跳转检查、登录 / 退出的 Server Action
+    ├── api/              API 客户端（client.ts）、页面取数（load-page.ts）；接口类型 / 错误码是生成的，在 packages/core/src/api/
+    ├── auth/             Auth.js 配置、会话、跳转检查、登录 / 退出的 Server Action；desktop.ts / mobile.ts 桌面和手机 App 的登录交接
     ├── routes.ts         站内所有路径
-    ├── format.ts
-    └── sse.ts
+    ├── sse.ts            流式回答的解析
+    ├── file-types.ts     文件格式 → 扩展名、图块颜色
+    ├── features.ts       功能开关；kb-tab.ts 知识库页的标签；theme.ts 主题；i18n-server.ts 服务端取文案
+    └── desktop.ts / desktop-server.ts  桌面 App 的桥的类型 / 从 User-Agent 认出桌面窗口
+    （日期、大小、单复数的格式化在 packages/core/src/format.ts）
 └── types/             跨 feature 共用的类型（只有类型声明，不放函数和常量）
 ```
 
@@ -515,7 +527,7 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
     - `embed(texts, patient=True)` → `_embed_batch`：分批调用 `embeddings.create`。被限流时等一等再算（后台任务不着急）。`normalize` 把每个向量缩放成长度 1，之后点积就等于余弦相似度。
     - `repositories/chunks.py` → `set_embeddings`：向量按子块的序号依次写回。
 13. `services/indexing.py` → `index_sections`（Learn 和 Ask 用，不影响检索）：
-    - `learn/sectioning.py` → `split_document`：整篇切成 5–12 节。有标题按标题分，不调模型；没标题用平台的模型分，模型用不了就均匀分。存进 `document_sections`。
+    - `services/sectioning.py` → `split_document`：整篇切成 5–12 节。有标题按标题分，不调模型；没标题用平台的模型分，模型用不了就均匀分。存进 `document_sections`。
     - `services/suggestions.py` → `generate`：用这几节做骨架让模型出建议问题，再用检索验证，存进 `document_suggestions`。失败不影响文档。
 14. 写完再查一次文档还在不在：用户可能在索引期间删了它。已经删了就把刚写的块、文本、节、建议问题都删掉，按永久错误结束。最后返回统计（字数、父块数、子块数）。`index_document` 自己**不写** ready。
 15. 回到 `services/worker.py` → `run_once`：先 `job_repo.mark_succeeded`（带围栏：确认这次领取还有效），成功了才 `doc_repo.set_status(..., "ready")`，附带统计。永久错误直接标成 `failed`；其他错误按 `backoff` 排下一次重试，次数用完也标成 `failed`。

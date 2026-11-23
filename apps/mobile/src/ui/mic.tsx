@@ -15,7 +15,7 @@ import { defaultSpeechLang, SPEECH_LANG_LABEL, SPEECH_LANG_NAME, type SpeechLang
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
 import { loadSetting, saveSetting } from "@/auth/storage";
 import { useLocale, useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { alpha, font, ui } from "@/theme";
 
 type SpeechModule = typeof import("expo-speech-recognition").ExpoSpeechRecognitionModule;
 
@@ -196,7 +196,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
             width: size,
             height: size,
             borderRadius: size / 2,
-            backgroundColor: "rgba(219,53,60,0.18)",
+            backgroundColor: alpha(ui.danger, 0.18),
             transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
           }}
         />
@@ -216,7 +216,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
         {polishing ? (
           <ActivityIndicator size="small" color={ui.graphite} />
         ) : (
-          <Feather name={live ? "square" : "mic"} size={live ? 13 : 16} color={live ? "#fff" : ui.ink} />
+          <Feather name={live ? "square" : "mic"} size={live ? 13 : 16} color={live ? ui.onFill : ui.ink} />
         )}
       </Animated.View>
     </Pressable>

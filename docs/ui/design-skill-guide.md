@@ -150,7 +150,7 @@ Askfolio 是一个工具型应用：清爽、精确、克制。
 ### 7. 组件约定：规范落到代码的哪里
 
 ```
-apps/web/src/components/ui/   Eyebrow · Hairline · Button · StatusPill · Card
+apps/web/src/components/ui/   Eyebrow · Hairline · Button · Pill · Card
 「页面里用原语，不手写同样的类名」
 ```
 

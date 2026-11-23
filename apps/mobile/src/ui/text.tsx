@@ -1,22 +1,25 @@
 /**
  * 文字. 和网页同一套字体 (Figtree, 中文落到系统字体), 字重只用 400 / 500; 强调换颜色不加粗.
- *   display  页面大标题 (模块名): 36px, 字距收紧
+ *   display  页面大标题 (学习 / 提问 / 模型和用量 / 这一轮的收获): 30px, 字距收紧
  *   greet    大标题下面那行灰色副标题
  *   title    卡片里的大字 (题目)
- *   section  区块标题 (Your shelf)
+ *   section  页面里大一点的区块标题 (你自己的模型, 学习报告的每一块): 18px 中粗
+ *   heading  页面里的小标题 (文档, 可以问问, 换一个知识库): 16px 中粗
+ * 页面里直接用这些预设, 不再各写一遍字号.
  *   body     正文; small 说明; eyebrow 等宽大写小字 (日期, 卡片上的 01 UPLOAD)
  */
 
 import { Text, type TextProps, type TextStyle } from "react-native";
 import { font, ui } from "@/theme";
 
-type Variant = "display" | "greet" | "title" | "section" | "body" | "small" | "eyebrow";
+type Variant = "display" | "greet" | "title" | "section" | "heading" | "body" | "small" | "eyebrow";
 
 const SIZES: Record<Variant, TextStyle> = {
-  display: { fontSize: 36, lineHeight: 40, fontFamily: font.regular, letterSpacing: -1.4 },
+  display: { fontSize: 30, lineHeight: 36, fontFamily: font.regular, letterSpacing: -1 },
   greet: { fontSize: 18, lineHeight: 24, fontFamily: font.regular, letterSpacing: -0.2 },
   title: { fontSize: 21, lineHeight: 27, fontFamily: font.regular, letterSpacing: -0.4 },
-  section: { fontSize: 20, lineHeight: 26, fontFamily: font.medium, letterSpacing: -0.2 },
+  section: { fontSize: 18, lineHeight: 24, fontFamily: font.medium, letterSpacing: -0.2 },
+  heading: { fontSize: 16, lineHeight: 22, fontFamily: font.medium },
   body: { fontSize: 15, lineHeight: 22, fontFamily: font.regular },
   small: { fontSize: 13, lineHeight: 18, fontFamily: font.regular },
   eyebrow: { fontSize: 11, lineHeight: 15, fontFamily: font.mono, letterSpacing: 0.9, textTransform: "uppercase" },
@@ -27,6 +30,7 @@ const DEFAULT_COLOR: Record<Variant, string> = {
   greet: ui.soft,
   title: ui.ink,
   section: ui.ink,
+  heading: ui.ink,
   body: ui.ink,
   small: ui.graphite,
   eyebrow: ui.graphite,
@@ -57,8 +61,8 @@ export function Rich({ text, variant = "small", em = ui.ink, style }: { text: st
 export function Wordmark({ size = 20 }: { size?: number }) {
   return (
     <Text style={{ fontSize: size, fontFamily: font.medium, letterSpacing: -0.03 * size, color: ui.ink }}>
-      <Text style={{ color: "#7b68e0" }}>a</Text>sk<Text style={{ color: "#e0a422" }}>f</Text>oli
-      <Text style={{ color: "#4a90e2" }}>o</Text>
+      <Text style={{ color: ui.mark.lilac }}>a</Text>sk<Text style={{ color: ui.mark.butter }}>f</Text>oli
+      <Text style={{ color: ui.mark.sky }}>o</Text>
       <Text style={{ color: ui.brand }}>.</Text>
     </Text>
   );

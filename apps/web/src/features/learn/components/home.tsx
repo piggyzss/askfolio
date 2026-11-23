@@ -18,34 +18,10 @@ import { Button, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronRightIcon, SparkleIcon } from "@/components/ui/icons";
 import type { Dictionary } from "@askfolio/core/locales";
 import { documentState, type LearnDocument, nextUp, ROUND_LENGTH, type SectionState, type TypePreference, type Unfinished, progressText } from "@askfolio/core/learn";
-import { againLabel, type Scope, StartLabel, StatePill, StateProgress } from "./parts";
+import { StartLabel, StatePill, StateProgress } from "./parts";
+import { mixedScope, type Scope } from "../utils/scope";
+import { againLabel } from "../utils/text";
 import { QuestionTypes } from "./question-types";
-
-/** 一节的练习范围 */
-export function sectionScope(doc: LearnDocument, sectionId: string): Scope {
-  const section = doc.sections.find((s) => s.id === sectionId) ?? doc.sections[0];
-  return {
-    level: "section",
-    name: section.title,
-    detail: doc.title,
-    contentType: doc.contentType,
-    state: section.state,
-    documentId: doc.id,
-    sectionId: section.id,
-  };
-}
-
-/** 练整份文档的范围 */
-export const documentScope = (doc: LearnDocument, t: Dictionary["learn"]): Scope => ({
-  level: "document",
-  name: doc.title,
-  detail: t.scope.wholeDocument,
-  contentType: doc.contentType,
-  documentId: doc.id,
-});
-
-/** 混合练习的范围 (名字按当前语言) */
-export const mixedScope = (t: Dictionary["learn"]): Scope => ({ level: "mixed", name: t.scope.mixed, detail: t.scope.mixedDetail });
 
 export function LearnHome({
   documents,
@@ -141,11 +117,15 @@ function heroOf(documents: LearnDocument[], unfinished: Unfinished, t: Dictionar
   }
   // 没做完的一轮练的是整份文档 / 混合 / 一问: 没有 "哪一节", 直接回到那一轮
   if (unfinished && unfinished.level !== "section") {
-    const title = resumeDoc ? resumeDoc.title : unfinished.level === "question" ? t.scope.fromQuestion : t.scope.mixed;
+    const report = unfinished.level === "report";
+    const title = resumeDoc ? resumeDoc.title : unfinished.level === "question" ? t.scope.fromQuestion : report ? t.scope.fromReport : t.scope.mixed;
     return {
       eyebrow: t.home.unfinished(when(unfinished.when)),
       title,
-      detail: t.home.unfinishedDetail(resumeDoc ? t.scope.wholeDocument : t.scope.mixedDetail, unfinished.answered + 1, ROUND_LENGTH),
+      // 从报告开的一轮题数不固定, 不说 "共几题"
+      detail: report
+        ? t.home.unfinishedReportDetail(unfinished.answered + 1)
+        : t.home.unfinishedDetail(resumeDoc ? t.scope.wholeDocument : t.scope.mixedDetail, unfinished.answered + 1, ROUND_LENGTH),
       action: t.home.continue,
       practice: undefined,
       resume: true,
@@ -180,7 +160,7 @@ type CardColor = (typeof CARD_COLORS)[number];
 const BLOB: Record<CardColor, string> = {
   lilac: "bg-art-lilac/10",
   sky: "bg-art-sky/12",
-  butter: "bg-art-butter/15",
+  butter: "bg-cream/60",
   mint: "bg-art-mint/12",
 };
 // Folio 的表情跟着这份文档的状态: 没开始 → 平静, 在学 / 熟了 → 微笑, 金星 → 惊喜 (旁边一颗小金星)

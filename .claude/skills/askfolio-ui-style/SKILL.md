@@ -31,12 +31,12 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 |---|---|---|---|
 | `canvas` | `#F5F4F1` | `#131218` | 页面底色 |
 | `surface` | `#FFFFFF` | `#1C1B22` | 卡片、输入框、列表 |
-| `ink` | `#16151A` | `#F3F2F7` | 标题、强调短语 |
-| `graphite` | `#6E6C75` | `#9C99A8` | 正文、说明、元信息 |
+| `ink` | `#2E2C45` | `#F3F2F7` | 标题、强调短语、正文（浅色是偏蓝紫的墨色，不用纯黑：纯黑太硬） |
+| `graphite` | `#74718C` | `#9C99A8` | 正文、说明、元信息（跟着 ink 往蓝紫偏） |
 | `line` / `line-strong` | `#E9E7E2` / `#DAD7D0` | `#2A2931` / `#393742` | 边框、分隔线 / 输入框、次按钮边框 |
 | `bubble` | `#F5F4F1` | `#26252D` | 回答气泡：浅色比面板深一点，深色比面板亮一点（深色不能用 canvas，比面板暗像一个洞） |
 | `brand` | `#6A5AD6` | `#B3A7F7` | 品牌紫：强调词、Eyebrow、链接悬停、焦点、选中态 |
-| `primary` | `#16151A` | `#AB9FF2` | 主按钮、发送按钮的填充 |
+| `primary` | `#1D1B26` | `#AB9FF2` | 主按钮、发送按钮的填充。浅色是带一丝冷调的黑（和 Folio 眼睛 `art-ink` 同色），**不跟 ink 用同一个蓝紫墨**：大面积实心色会把色相放大，按钮发闷。手机端叫 `ui.fill`，黑色胶囊、开关、进度条、翻页圆点这些实心黑都用它 |
 | `flashcard` | `#8A7BE3` | `#A597F0` | 闪卡正面（比品牌紫浅一档的薰衣草紫），上面的字用 `on-fill` |
 | `state-learning` / `state-review` / `state-star` | `#2F6FB3` / `#C4501B` / `#B37800` | `#8CC0F5` / `#F59A6B` / `#F0C75E` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
 | `state-star-wash` / `state-star-line` | `#FFF4C2` / `#F5C842` | `#3A3115` / `#8F7224` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
@@ -44,6 +44,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `ok` / `warn` / `danger` | 深绿 / 琥珀 / 红 | 提亮的同色 | 只表达状态 |
 | `notice-error` / `-success` / `-info` / `-warning` | 红 / 绿 / 蓝 / 柠檬黄 | 提亮的同色 | 只给通知（`Toast`）用：比状态色亮，在页面角落一眼看到；蓝色不用品牌紫（紫色在全站是「能点 / 被选中」） |
 | `butter` `lilac` `peach` `sky` | 柔和浅色 | 深而饱和的同色 | **只给** `aura` / `gradient-soft` 两个装饰工具类用 |
+| `cream` | 奶油黄 `#f9e8b2` | `#5a4e2f` | **所有当底色 / 色块用的黄**（黄色图块、答错的小图块、金星胶囊底、手机的黄色方块）；插画里的黄用 `art-butter`，不用它 |
 
 - 半透明叠加用 token + 透明度：悬停 `hover:bg-ink/5`（两种模式下都是「稍微变深 / 变亮」）。
 - 遮罩层（弹窗背后）用 `backdrop:bg-black/40`，这是唯一允许的 `black`。
@@ -208,7 +209,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 屏幕阅读器：回答区域生成时 `aria-busy`，不逐字播报；旁边一个一直挂着的 `sr-only` `role="status"` 只播报状态变化（Answer ready. / 出错信息 / Stopped.）。
 - 补充说明放在外框下方 `mt-2.5 text-sm text-graphite`，左边缘和外框对齐。
 
-**状态胶囊**（`StatusPill`）：浅底 + 同色细边框 + 前置圆点，进行中的圆点呼吸。
+**状态胶囊**（`Pill`，`components/ui/pill.tsx`）：浅底 + 同色细边框 + 前置圆点（可换成小图标），进行中的圆点呼吸（`pulse`）。`Pill` 只管样子，颜色由用的地方给：文档状态是 `features/documents` 的 `StatusPill`，一节的掌握程度是 Learn 的 `StatePill`。
 
 | 状态 | 颜色 |
 |---|---|
@@ -313,7 +314,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `Tooltip` | 悬停提示（`components/ui/tooltip.tsx`，**全站唯一的提示气泡组件**，不在别处另写）：黑底白字（`bg-primary text-on-fill`，和首页 New 按钮同色；深色模式下是淡紫底深色字），`rounded-xl`、`shadow-composer`。`children` 是函数，拿到气泡 id 放到触发元素的 `aria-describedby`；`placement` 选 `bottom-start` / `bottom-end`（往离屏幕边缘远的方向展开），`wide` 是多行说明（`w-64`），不传是一行短提示；特殊位置用 `bubbleClassName`。**显示规则**：鼠标悬停，或键盘 Tab 到（`:focus-visible`）；**鼠标点击后不显示**（只认 `:focus-visible`，不用 focus-within）。上传按钮的格式说明、`InfoTip` 都用它。不用浏览器自带的 `title` 提示 |
 | `InfoTip` | 标题旁边的 ⓘ：悬停或键盘聚焦时弹出一小段说明（白底圆角气泡，`text-xs`，宽 `w-64`，在图标下方：默认桌面左对齐，手机右对齐 —— 往右会伸出屏幕，隐藏时也会撑出横向滚动）。纯 CSS 显示隐藏；**只放纯文字**，鼠标移开就消失，放链接点不到。目前用在提问框左下角（免费额度、用谁的模型） |
 | `Chip` | 可点的小胶囊（按钮）：点一下把值填进别处，如设置页的模型建议、提问的建议问题。传 `selected` 就是可选中的（带 `aria-pressed`，选中时淡品牌色高亮），不传就是普通按钮；`mono`（默认）用等宽字体，普通短句传 `mono={false}`。和 `Badge` / `Tag` 的区别：那两个只展示、不能点 |
-| `Badge` / `VisibilityBadge` / `CountBadge` | `Badge`：中性小胶囊（可带图标）。可见性：锁 = Private、地球 = Public。`CountBadge`：区块标题旁的数量，半浅的品牌紫底（品牌色混 22% 进 surface，不透明）+ 品牌色数字（`h-6 min-w-6 text-xs`，`tabular-nums`），看得到但不抢标题；不用实心（太显眼） |
+| `Badge` / `CountBadge` | `Badge`：中性小胶囊（可带图标）；知识库的可见性标签（锁 = Private、地球 = Public）是用它拼的 `VisibilityBadge`，在 `components/knowledge-base/`。`CountBadge`：区块标题旁的数量，半浅的品牌紫底（品牌色混 22% 进 surface，不透明）+ 品牌色数字（`h-6 min-w-6 text-xs`，`tabular-nums`），看得到但不抢标题；不用实心（太显眼） |
 | `Tag` | 等宽方角小标签：文件名、文件格式（`specs.md`、`MD`） |
 | `SectionHeader` | 区块标题：`title` + 旁边的 `badges`（数量）+ 下一行 `description`，右边 `actions`。首页列表和知识库页的 Documents 共用，**不手写 h2** |
 | `CardGrid` | 卡片网格（1 / 2 / 3 列），子元素是 `<li>` |
@@ -325,7 +326,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `EmptyState` | 空状态：白底虚线框；可选 `icon`、`title`、`action` |
 | `BackLink` | 返回上一级的文字链接（左箭头 + 文字，过长截断） |
 | `Eyebrow` | 等宽品牌色小标签 |
-| `StatusPill` | 文档状态胶囊 |
+| `Pill` | 状态胶囊的样子（文字色 + 底 + 边框由使用方给）；文档状态 `StatusPill`、掌握程度 `StatePill` 都用它 |
 
 出错和找不到：`src/app/(site)/error.tsx`（友好提示 + 重试；开发环境才显示错误原文，线上只显示错误编号）和 `src/app/not-found.tsx`。
 页面上就地显示的加载失败（比如首页列表）同样：用户只看到一句话，排查信息只在开发环境显示。
@@ -344,14 +345,14 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 文档：行末 `IconButton`，桌面上悬停整行才出现（`md:opacity-0 md:group-hover:opacity-100`），触屏设备一直显示。
 
 **文档区块**（知识库详情页）：
-- **知识库页的工作区布局**（主人）：**三个标签 Documents / Ask / Learn**（学习链路：上传 → 提问 → 学习，见 `docs/ideas/learning-loop.md`），**和设置页一样**：标签在上面，下面一块白色卡片放当前标签的内容。核心是**上传和提问框都在卡片的最上面**，第一屏一定看得到：
+- **知识库页的工作区布局**（主人）：**三个标签 Documents / Ask / Learn**（学习链路：上传 → 提问 → 学习，见 `docs/ideas/done/learning-loop.md`），**和设置页一样**：标签在上面，下面一块白色卡片放当前标签的内容。核心是**上传和提问框都在卡片的最上面**，第一屏一定看得到：
   - 页面头部用 `PageHeader compact`：不要小标签，标题小一号，描述 + 可见性 + 概况并成一行（概况和描述**同一种字体、同一个字号**（`text-[13px]` 灰色，比正文小一点，不用等宽字体）：`7 documents · 255 chunks · created Nov 6, 2026`（创建日期只写年月日，`formatCalendarDate`），有没就绪的时第一段是 `2 of 7 ready`、前面一个跳动的小点；**文档数、块数大一点**（`MetaFigure`：`text-sm tabular-nums`），颜色和周围一样，只靠字号强调；日期不强调；不显示总大小；文档数只在这里，不放在侧栏标题旁），右侧 Settings / Delete
   - **标签栏**（`features/knowledge-base/components/kb-tabs.tsx`，就是设置页的 `LinkTabs`，`mt-7`）：只有名字，不加编号、状态小字、箭头；有文档在处理时 Documents 旁边一个跳动的小点。`LinkTabs` 不加 `overflow-x-auto`：滚动容器会裁掉指着标签的引导气泡
   - **打开哪个标签**（`lib/kb-tab.ts`）：地址里的 `?tab=` → 上次停在的标签 → 第一次来：空知识库 Documents，有文档 Ask。上次的标签记在 cookie `askfolio-kb-tab`，**path 是这个知识库自己的地址**（`/kb/<id>`）：每个知识库各一份，只在打开它时才带上；服务端按它渲染（不闪）。标签栏在当前标签变了时写 cookie（点标签、打开带 `?tab=` 的链接都算）
   - **内容是一块普通白色卡片**（`panelClasses`，`mt-6`，宽屏最少 `lg:min-h-[max(32rem,calc(100dvh_-_18rem))]`，换标签时页面高度不跳）：**没有标题栏、没有渐变头部**（标签就是标题，不重复）；里面的面板不画自己的外框。卡片不能 `overflow-hidden`（会裁掉引导气泡）
   - **标签之间的连接**（链接都带参数，切过去的那个标签按参数做事）：Ask 回答下面（Copy 旁边，灰色小字 + `SparkleIcon`，悬停品牌色）「Quiz me on this」→ `?tab=learn&quiz=问题`，Learn 就这一问开一轮（主题名「From your question」）；Learn 讲解下面的「Ask about this」和收获页的「Ask about what you missed」→ `?tab=ask&ask=…`，填进 Ask 的提问框并聚焦，用户改一改再发。带过来的参数变了才生效（在渲染时比较，不用 effect）
   - Ask 有回答时，右上角 History 左边一个「New question」（ghost compact + `PlusIcon`）：收起当前一问一答（还在生成就先停下），建议问题回来；从 Learn 带问题过来（`?ask=`）时也会先收起之前的回答
-  - Ask 的建议问题后面一个「More ideas」（灰色小字 + `RetryIcon`），换一组；现在是三组通用的假数据，以后换成从真实文档出的题（见 `docs/ideas/learning-loop.md` 七点五）
+  - Ask 的建议问题后面一个「More ideas」（灰色小字 + `RetryIcon`），换一组；现在是三组通用的假数据，以后换成从真实文档出的题（见 `docs/ideas/done/learning-loop.md` 七点五）
   - **切标签不丢状态**：Ask 和 Learn 一直挂着，不是当前标签时只是隐藏（`hidden`），切回来时正在看的回答、答到一半的一轮都还在，回答还在生成时切走也不中断（隐藏时不跟着滚动）；Documents 是服务端渲染的列表，只在当前标签时渲染。三块显示时都播 `animate-tab-in`
   - **Learn 的空状态**：还没有就绪的文档时不显示主题，换成居中的 `LearnArt` + 标题 + 一句说明：没有文档 →「Learning starts with your documents」+ 墨黑「Upload a file」（去 Documents 标签）；文档还在处理 →「Almost ready to learn」，不放按钮
   - 加载占位（`PageSkeleton`）和这一页的版式一一对应：返回链接 → 标题 → 概况 → 三个标签 + 底线 → 一块白卡片（里面是搜索框和几行列表的细条占位，不画一整块灰色：大圆角的大灰块像个大椭圆）。`Skeleton` 默认胶囊圆角，调用方给了 `rounded-*` 时用调用方的
@@ -373,14 +374,14 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
     - 表格：外面一层 `rounded-xl border` 的横向滚动容器，行之间细线，表头 `bg-surface`
     - 链接：`textLinkClasses`，新标签页打开
     - 流式光标：CSS 伪元素 `.answer-caret`（globals.css）跟在最后一个段落 / 标题 / 列表项后面，不往 Markdown 里插字符。Thinking 也在回答气泡里。气泡下面的 `footer` 一行放说明（出错、被停止、时间、来源），和气泡左对齐
-  - 来源文档胶囊（`SourceChip`，`components/ui/source-chip.tsx`）：`rounded-full border-line bg-canvas font-mono text-xs`，前面品牌色序号 + 文件名（`1 embed-eval.md`）。传 `href` 是链接（点开文档抽屉），不传只展示（首页预览卡片）；文档已删除传 `deleted`：变灰、划线、点不开，悬停提示 "This document was deleted"
+  - 来源文档胶囊（`SourceChip`，`components/markdown/source-chip.tsx`）：`rounded-full border-line bg-canvas font-mono text-xs`，前面品牌色序号 + 文件名（`1 embed-eval.md`）。传 `href` 是链接（点开文档抽屉），不传只展示（首页预览卡片）；文档已删除传 `deleted`：变灰、划线、点不开，悬停提示 "This document was deleted"
   - 空知识库：Documents 标签下面直接是整块拖放区（代替搜索框和列表）；Ask 的提问框不可用，开场白说明原因
   - **没有分步引导气泡**（原来的 `Tour` 已删除）：每个标签的空状态自己说明下一步 —— Documents 是整块拖放区；Ask 和 Learn 没有文档时是插画 + 说明 + 墨黑「Upload a file」（去 Documents 标签）；有文档在后台处理时，Documents 标签名旁边一个跳动的品牌色小点（`size-1.5 animate-pulse`，在 Ask / Learn 里也看得到），Queued / Processing 胶囊悬停（或键盘聚焦）时弹出「Indexing runs in the background…」（服务端组件里直接用 `<Tooltip describe>` 包一个可聚焦的 `span`，`describe` 让它给这个元素补上 `aria-describedby`）
   - **Learn 标签**（`features/learn/`，每一层只回答一个问题，见 `docs/product/design-log.md`；学习单位是 文档 → 章节，一次一道题，不打分）：
     - 首页（`home.tsx`，「我现在该练什么」）：**只有一个主角**：顶上一块（`bg-brand-wash rounded-2xl`，左边 `LearnArt`），有没做完的一轮是「Unfinished · 2 days ago / 章节名 / 文档 · question 2 of 3」+ Continue，否则是 Next up + Start，都熟了是「All caught up」+ Practice（混合）。下面一行灰色下划线链接「or mix questions from all your documents」。「Your documents」两列卡片（和首页知识库卡片同一种手法）：右上角一块斜着的淡色色块（`art-*`，按顺序轮流 lilac / sky / butter / mint），色块上站着同色的 Folio（`FolioFaceArt`）。两样都调淡，不用粉彩原色（原色和白卡片不和谐）：色块 `art-*/10–15`，Folio 身体是 40% 粉彩色 + 60% 卡片底色、折角 65%（传 `bodyClass` / `foldClass`）。**表情跟着这份文档的状态**（New 平静 `calm` / Learning、Familiar 微笑 / Gold star 惊喜 + 一颗金色小星星），悬停卡片时往上跳一下，**表情不换，只动细节**：嘴巴放大一点（圆嘴、笑嘴放大 1.25 倍，一字嘴变长），眼睛略睁大，腮红变深（卡片带具名的 `group/folio`，`Folio` 里用 `group-hover/folio:`，别处普通的 `group` 不会牵动它）；左边标题（最多占 62% 宽）→ 状态胶囊 → 进度一句话 + › → 细进度条。**不写文档类型**（MD / PDF）：学的是内容，不是文件格式。标题右边一个齿轮 `IconButton`（Question types）→ 标准 `Dialog`（`icon` 头部）：四张选项卡片（图标块 + 一句说明，Automatic · recommended），选了立刻生效并关上。**开始之前没有任何题型选择**
     - 文档页（`doc-view.tsx`，「学到哪了」）：「‹ All documents」→ 文件图块 + 标题 + 进度一句话 + 右边文字链接「Practice whole document」→ 细进度条 → **Next up**（主按钮 Start；有没做完的一轮时是「Unfinished」+「Continue · 2 / 3」；都熟了是「You know this document well」）→「Sections」+ 搜索框 → 按文档顺序编号的目录（`divide-y`，方角行；编号、章节名、状态胶囊 `StatePill`、›）。**点一行打开章节抽屉（只看）；悬停这一行时开练**：整行 `bg-brand-wash`（不是灰色），章节名变 `text-brand`（和 Documents 列表一致），编号淡出换成品牌紫实心小三角（`PlayIcon`，只是标记，本身没有悬停效果、没有提示），行末展开墨黑实心小胶囊「Practice」（`h-7 bg-primary text-on-fill text-xs font-medium`，悬停 `bg-primary/85`，深色模式是淡紫；试过淡紫底：不醒目、不好读）（没做完的那一节「Continue · 2/3」），宽度 0 → 自身（grid `0fr → 1fr`，300ms），把状态胶囊往左挤。整行是铺满的底层按钮，Practice 叠在上面（兄弟元素，不嵌套）。手机上没有悬停：不显示三角和 Practice，开练在抽屉底部
     - 章节抽屉（`section-drawer.tsx`，「掌握得怎样」）：标准 `Drawer`，标题是章节名，meta 是等宽小字「Section 03 of 12 · 文档名」，头部只有关闭（不放上一节 / 下一节：章节抽屉是从目录点进来看一节的，看完关掉回目录）。内容：状态胶囊 + 一句依据 →「Your past questions · 3」（不放原文：要看原文从出处点进文档抽屉）：`Collapsible`（展开 / 收起有过渡），每行对 / 再看看的小图块 + 题目 + 日期 · 题型 + ⌄（展开后翻成 ⌃），展开是当时的讲解和原文引用（和题目左对齐，不缩进；出处能点，文档抽屉叠在上面并高亮那一句）；没有时一句「Nothing yet.」。**桌面上抽屉里没有 Practice**（抽屉是「看」，开练要换页面，放进来就成了先关抽屉再换页的两次跳转）；手机上抽屉铺满全屏，底部一条（`Drawer` 的 `footer` + `footerClassName="md:hidden"`）整宽主按钮 Practice this section / Continue · question 2
-    - 一轮里的题型（`type-row.tsx` 的 `TypeRow`）：题目上方一行带边框的说明（不能点）：品牌色题型图标 + 名字（`font-medium`）+ `auto` 小胶囊（系统选的才有）+ 一句灰色理由（Picked because this section is new / Your default, set on the Learn home）。**一轮里不能换题型**：题目在开始时一次出好（见 `docs/ideas/learn-graph.md`），想固定某种在首页的题型设置里改，下一轮生效。原来的「Change + 展开三张选项卡片」已去掉
+    - 一轮里的题型（`type-row.tsx` 的 `TypeRow`）：题目上方一行带边框的说明（不能点）：品牌色题型图标 + 名字（`font-medium`）+ `auto` 小胶囊（系统选的才有）+ 一句灰色理由（Picked because this section is new / Your default, set on the Learn home）。**一轮里不能换题型**：题目在开始时一次出好（见 `docs/ideas/done/learn-graph.md`），想固定某种在首页的题型设置里改，下一轮生效。原来的「Change + 展开三张选项卡片」已去掉
     - 混合练习时每道题的「Question n」后面跟着灰色小字出处「文档 · 章节」，练整份文档时只写章节；收获页最右边一个 ghost「Done」，回到进来的地方（首页或文档视图）
     - 一轮：顶上图块（文档的文件图块；混合 / 从 Ask 来时是淡紫星星）+ 范围名 + 小字「所在文档 · 题型」，右边几段短条进度 + `2 / 3`（只说第几题，不说对了几题）+ 关闭；内容 `max-w-2xl` 居中。题目在淡紫底块里（等宽小字 Question n）；选项是 `rounded-xl` 按钮（选中淡紫 + 实心紫字母；判后正确的绿色对勾，选错的划掉变灰，**不用红色**）；讲解前一个小图块（对 = 薄荷绿对勾，再看看 = 黄色 `RetryIcon`），正文带角标，下面直接引用原文那一句（左边品牌色竖线 + `mark` 高亮）；底部左「Ask about this →」右下一题
     - 闪卡：后面垫两张往两边斜着散开的卡（`bg-art-lilac/45` 左斜 6°、`bg-art-sky/55` 右斜 4°，露出边角），前面一张 `bg-flashcard`（薰衣草紫：比品牌紫浅一档，品牌紫整块铺开太重；深色模式单独一个值）+ `text-on-fill` 的大卡（`rounded-3xl h-72`，品牌色柔光投影），右下角一个 `opacity-10` 的大问号水印、右上两颗 `SparkleMark`，左上等宽小字「主题 · 1 / 3」，问题 `text-2xl` 左对齐，左下「Tap to flip」半透明胶囊（`bg-on-fill/15`）；点一下 3D 翻面（`perspective` + `transform-3d` + `rotate-y-180` + `backface-hidden`，500ms）到白底的答案；翻过来后下面是「From your documents」原文引用，再下面三个自评按钮（`FolioFaceArt` 的 sad / happy / wow + Still learning / Almost / Knew it，不用 emoji），只有 Knew it 算记住
@@ -432,20 +433,28 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 
 ## 12.5 手机端（apps/mobile）和网页不同的地方
 
-手机端和网页共用 token、文案、插画，视觉方向是「学习笔记本 + Folio」（2026-11-19 定稿，为什么见 `docs/product/design-log.md` 同一天）。
-定稿的设计稿：欢迎、Learn、Ask、Library、Me 五页（`apps/mobile/design/`）。
+手机端和网页共用 token、文案、插画。视觉方向是「**彩色方块 + Folio 陪你学**」（2026-11-20 定稿，取代 11-19 的「学习笔记本」；过程见 `docs/product/design-log.md` 同一天）。共用零件在 `apps/mobile/src/ui/blocks.tsx`。
 
-- **底色**：暖白纸 `#f5f4f1`，所有页面一样；不用磨砂玻璃。唯一的例外是**开屏**：网页 aura 的光晕（`ui/aura.tsx`，配方照搬），中间 Folio 后面一团会呼吸的白光 + 两圈往外扩散的白色细波纹（不要实线圈、不要多层圆盘），四周是缩小的提问气泡、回答卡、练习卡，下面字标 + 一句话 + 「Upload · Ask · Practice」。
-- **页面头部**（每个标签页一样）：等宽小字一行（日期带年份「2026年11月19日 · 星期四」，或概况；大写，字距 0.06em）→ 隔 14px → 模块名大标题（Figtree 400，36px，字距 -0.04em，墨色）→ 下面一行灰色副标题（18px，`#a3a0aa`，不要再大：大了显得笨）。英文标题不用衬线体（作者试过 Instrument Serif，不喜欢）。
-- **Folio**：网页原版插画，**每页只出现一次**，在页面头部右上角斜着探出来（约 64–78px，转 8–12 度）。颜色按页：Learn / 欢迎紫、Ask 蓝、Library 黄。Me 页不放（头像就在那儿）。
-- **卡片**：白底、1px `#e9e7e2` 边框、12px 圆角。**只有代表「一份文档 / 一个知识库」的卡片**（书架、知识库列表、知识库里的文档）才做成索引卡：左上角直角，伸出一个没有字的淡色小标签（58×13px，颜色就是这份文档 / 知识库的颜色），卡片之间留 24px；普通区块（回答、表单、设置、空状态）不加小标签——每块都加太多了（2026-11-19 同事的意见）。
-- **空状态**（`ui/empty.tsx`）：白卡里放网页原样的插画 + 标题 + 一句说明 + 三步清单（新建知识库 → 上传文件 → 提问或练习，做过的打勾、当前这步墨色）+ 这一步的按钮（前面带加号 / 上传箭头）；插画里有 Folio，这时页面头部不再放 Folio。试过去掉卡片、只留小插画 + 俏皮文案，作者觉得更丑。
-- **一页只有一块彩色**：Learn 的「接着练」是品牌紫实心题卡，后面露出两张往左右歪的浅紫卡；按钮是白色胶囊。其他强调用黑色胶囊按钮（每页最多一个）。
-- **掌握度**：分段进度条（每节一段：金 `#f2c94c` 掌握、绿 `#86dcae` 熟悉、蓝 `#94c3f5` 在学、橙 `#ffb39a` 待巩固、灰 未开始）+ 右边 36px 黑色进度环写「7/12」。
-- **标签栏**：实色底，只有图标，没有文字（文字给读屏）。图标是自己画的一套（`viewBox 0 0 32 32`，线宽 2.2，圆头圆角），每个图标一处品牌紫；选中墨色 + 紫，没选中整个浅灰 `#c4c1c9`（紫也变灰）。Learn = 一叠歪着的题卡，Ask = 闭合的圆气泡 + 外面一颗紫色小星，Library = 两本立着一本斜靠 + 紫书签，Me = 灰色线条的 Folio 脸 + 紫色笑。
-- **欢迎页**：上面三张微微交叠的卡（白：01 UPLOAD 文件名 + 已就绪；黄：02 ASK 黑色提问气泡 + 带出处的回答；紫：03 PRACTICE 选择题），各自往左右歪，不用连线；下面标题 + 黑色「Continue with phone」滑块 + 三个白色第三方登录按钮。
-- **头像**：只有「上传照片」和默认头像（浅灰圆底 + 浅紫色的 Folio，表情用浅一点的紫 `avatar-face`，不用黑），不提供 Folio 预设头像（网页同样）。
-- **插画**：用网页组件原样，不重画。`apps/mobile/scripts/gen-art.mjs` 把网页插画渲染成数据（`src/art/web-art.json`），`src/art/art.tsx` 照着画；网页插画改了跑 `pnpm gen:art`。
+- **底色**：普通页面是暖白纸 `#f5f4f1`；**有对话的页面（提问、做题）是白底**：浅灰的气泡要放在白底上才看得出来（和网页的白色面板一样）。
+- **彩色方块（`Tile`）**：骨架。插画色按透明度叠在纸上（紫 35%、黄 45%、绿 / 蓝 40%、蜜桃 38%，`tint()`），圆角 24–32，一块一件事，块里放网页的插画（`LearnArt`、`AskArt`、文件夹、上传）。方块上的字是墨色，说明是墨色 60%；大数字用等宽字体（`TileFigure`）。一页可以有几块不同颜色。
+- **首页**：Folio 小头像 + 问候 + 名字，右边放大镜（去提问）；紫色大方块「接着练 / 下一节」（黑色胶囊按钮，右下角 `LearnArt`）；黄色「提问」、绿色「学习报告 · 已掌握」、蓝色「几个知识库」；下面「可以问问」白色胶囊。
+- **书架（知识库标签）**：一次看一个知识库，右上角胶囊切换（底部弹出列表，选过的记在本机）；淡紫大方块（知识库名 + 掌握度条 + 文件夹插画，点了进详情）；文档是白色列表卡（`listCard`：白底、圆角 22、很淡的投影）+ 文件小图块（`FileTile`，网页 FileTileArt）+ 掌握状态胶囊；最下面虚线「上传文件」。
+- **做题**：题目在**紫色大题卡**上（`#8a7be3`，网页闪卡正面同一种，圆角 32，右下角很淡的大问号）；选项是圆角 22 的胶囊，选中淡紫底（`brand-wash`）+ 2px 品牌紫边，判完后正确答案薄荷绿。批改是一段**对话**（见下）。闪卡背面是白卡，后面垫两张斜放的淡紫、淡蓝卡；自评是三块彩色方块（蜜桃 / 黄 / 绿 + 三种表情的 Folio）。
+- **对话气泡和网页完全一致**（`Say` / `Mine`，照 `apps/web/src/features/ask/components/exchange.tsx`）：你的话靠右、淡紫 `#f0eefb`（`brand-wash-strong`）、右下角小圆角；Folio 的话靠左、浅灰 `#f5f4f1`（`bubble`）、左上角小圆角，前面 32px 淡紫圆底的 Folio 小头像；**都没有阴影、没有边框**。引用角标是品牌色小圆标（`CiteMark`），原文引用块左边一条品牌紫、被引用的那句高亮（`SourceQuote`）。试过黑色的「你的话」气泡，作者嫌丑。
+- **提问框**：和网页一样，圆角 16 的框 + 细边框 + 柔和投影，紫色圆形发送键；出字时变成淡紫底的停止键。
+- **开屏**：和介绍页同一套语言（平涂色块、冲出屏幕边缘的大图形，黄 / 蓝 / 紫），三张每次启动随机挑一张（`features/splash/splash.tsx`）：纸底加底部出血色块 / 整块淡紫加白卡 / 上色下纸加大 Folio。不用渐变柔光和水印。
+- **欢迎页**：三页介绍（上传 / 提问 / 练习），只讲功能。左右滑翻页，底部圆点 + 一个按钮（前两页「跳过」，最后一页「开始使用」，不放「继续」），都进**单独的登录页**（`app/login.tsx`：上半淡紫加大 Folio，下面字标、一句话、登录按钮）。上半屏是整块颜色（黄 / 蓝 / 紫）的**出血大图**（`features/welcome/intro-art.tsx`）：东西少、画得大、冲出屏幕边缘；Folio 和网页插画是同一个形象（小眼睛、粉红脸蛋、微笑），不要另画简化版。**这套大图只给介绍页用**，别的地方用网页那套插画（`pnpm gen:art`）。介绍页文案不带句号，标题一行。
+- **标签栏**：白底 + 一条细线，图标（自己画的一套，`ui/tab-icons.tsx`）下面一行 11px 小字；当前这一个墨色 + 一处品牌紫，其余浅灰。
+- **按钮**：主按钮还是墨黑胶囊，每块最多一个。
+- **插画**：用网页组件原样，不重画。`apps/mobile/scripts/gen-art.mjs` 把网页插画渲染成数据（`src/art/web-art.json`），`src/art/art.tsx` 照着画；网页插画改了跑 `pnpm gen:art`。要新的插画，先在 `scripts/art-entry.tsx` 里登记。
+- **上手引导**（`ui/empty.tsx` 的 `EmptyState` / `Steps`，规则在 `features/onboarding.ts`）：**只在还没有任何文档时出现**。淡紫大方块（插画 + 标题 + 说明）+ 三步进度（三张微微歪着的贴纸卡，固定奶油黄 / 天蓝 / 淡紫，当前这一步深一档、浮起来（黄色那张的「深」就是奶油黄，浅的再淡一些，不用插画黄），卡上是网页的小插画；做完的角上一个开心的 Folio 小章，没到的写等宽序号；不用对勾、不用深紫和绿色）+ 整宽黑色按钮。有了文档以后任何页面都不再出引导：空知识库只放奶油黄上传方块（`UploadTile`），提问页选中空知识库只给一行提示。新建知识库不上传，建好跳到知识库标签。
+- **标签页头部**（学习 / 提问 / 书架 / 我的）：一律用 `ui/tab-header.tsx`：左边大标题 + 下面一行小字（可选）+ 右边知识库胶囊（`ui/library-picker.tsx`，「我的」不放）。四页都是纸色底；不要在单个页面里另写头部或另写知识库切换。
+- **共用零件，不要在页面里另写**（2026-11-22 / 11-23 清理时定的）：一整页的外壳用 `ui/screen.tsx` 的 `Screen`（纸色底、可滚动、安全区、左右 20）；文字字号用 `ui/text.tsx` 的几档（display 30 / section 18 / heading 16 / body / small / eyebrow），不在页面里另写字号；「选中」用 `blocks.tsx` 的 `selectable(on)`；方块里的大数字用 `TileStat`（说明在上）或 `TileFigure`（说明在下）；文档列表的一行用 `ui/doc-row.tsx`；三个标签页取当前知识库用 `features/libraries/use-current.ts`；返回 / 关闭的圆形按钮用 `ui/round-button.tsx`；投影只用 `theme.ts` 的 `shadow` 几档（hairline / button / badge / composer / lifted / float），不写死；出错文案用 `api/error-text.ts` 的 `errorText()`；知识库和学习数据用 `features/libraries/store.ts`（不在页面里自己取知识库列表）；Folio 只用网页插画生成的那份（拼进大图用 `ArtGroup`，不另画）。
+- **当前知识库**：学习、提问、书架共用一个（`features/libraries/current.ts`），切换只在胶囊里做；只有书架的列表带「新建知识库」。
+- **Folio 的对话气泡**：`Say` 的 `on` 说明它放在什么底色上：纸色页面用白气泡（默认），白色页面（做题）用浅灰气泡。
+- **手机号登录**：顶部一截淡紫色块（和登录页同一套），号码是白色大胶囊（+86 | 号码 | 右边小黑胶囊「获取验证码」），验证码是 6 个格子（下面压着一个看不见的输入框）。
+- **模型和用量**：免费回答是奶油黄大方块（大数字 / 进度条 / 模型名胶囊），本月用量两块并排（淡紫 = 免费，天蓝 = 你的 key）；服务商是一排**胶囊**（小色块字母 + 名字，选中淡紫底 + 勾），不用大方块（太重）。
+- **原文查看**：段落排版，Markdown 标题变大、`#` 缩小变淡（不删：出处区间按原文算）；回答引用的区间碰到的几段**完整地**框进淡紫卡片（句子不被拆开），卡片里真正被引用的字再深一档；底部浮一条黑色胶囊「出处在某某这一节 ↑」。
 
 ## 13. 试过又放弃的方案（不要再往这些方向改）
 

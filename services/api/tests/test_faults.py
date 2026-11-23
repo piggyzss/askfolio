@@ -84,21 +84,21 @@ def test_refused_outside_development(monkeypatch) -> None:
 
 
 async def test_a_step_that_takes_too_long_is_reported_as_busy(faults, monkeypatch) -> None:
-    from app.learn import tutor
+    from app.llm import structured
 
     faults("grade=slow:1")
-    monkeypatch.setitem(tutor.DEADLINES, "grade", 0.05)
+    monkeypatch.setitem(structured.DEADLINES, "grade", 0.05)
 
     async def ignore(_: Completion) -> None:
         return None
 
     with pytest.raises(LLMUnavailableError, match="longer than"):
-        await tutor.ask_json(FakeLLM(["{}"]), ignore, "", "", 100, step="grade")
+        await structured.ask_json(FakeLLM(["{}"]), ignore, "", "", 100, step="grade")
 
 
 async def test_no_first_token_in_time_refunds_the_turn(client, db, use_llm, faults, monkeypatch):
     from app.services import ask as ask_service
-    from tests.test_ask import ask, make_ready_kb
+    from tests.ask_helpers import ask, make_ready_kb
     from tests.test_llm_settings import get_settings_json
 
     faults("ask=slow:1")

@@ -1,0 +1,41 @@
+/**
+ * 圆形图标按钮 (返回 / 关闭 / 收起), 所有页面共用:
+ *   tone="card"  白底 + 一点投影 (默认): 放在纸色页面或色块上
+ *   tone="paper" 纸色底, 没有投影: 放在白色页面上 (做题页)
+ * onPress 不传就是返回上一页.
+ */
+
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { Pressable, type ViewStyle } from "react-native";
+import { shadow, ui } from "@/theme";
+
+export function RoundButton({
+  icon,
+  label,
+  onPress = () => router.back(),
+  tone = "card",
+  style,
+}: {
+  icon: "chevron-left" | "chevron-down" | "x";
+  label: string;
+  onPress?: () => void;
+  tone?: "card" | "paper";
+  style?: ViewStyle;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [
+        { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 },
+        tone === "card" ? { backgroundColor: ui.card, boxShadow: shadow.button } : { backgroundColor: ui.paper },
+        style,
+      ]}
+    >
+      <Feather name={icon} size={icon === "x" ? 19 : 20} color={ui.ink} />
+    </Pressable>
+  );
+}

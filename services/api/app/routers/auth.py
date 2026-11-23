@@ -4,17 +4,18 @@
     POST /auth/oauth         GitHub / Google 授权成功 → 用户 id
     POST /auth/phone/code    给手机号发验证码
     POST /auth/phone/verify  核对验证码 → 用户 id
-    POST /auth/app-codes     手机 App 的 GitHub / Google 登录: 网页 (已登录) 替 App 要一次性登录码
+    POST /auth/app-codes     手机 / 桌面 App 的 GitHub / Google 登录: 网页 (已登录) 替 App 要一次性登录码
                              (要 X-User-Id: 是 "已经登录的这个人" 要码. 流程见 services/sessions.py)
+    POST /auth/app-codes/redeem  桌面 App 的窗口拿登录码 + code_verifier 来登录网页: 网页服务端来兑换,
+                             返回用户 (不发令牌: 桌面窗口里跑的是网页, 要的是网页的会话). 手机 App 换令牌走 /session/code
 """
 
-from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.deps import CurrentUserId, Db
-from app.errors import PhoneSignInUnavailableError
+from app.deps import CurrentUserId, Db, Sms
 from app.models import (
+    CodeExchange,
     OAuthSignIn,
     PhoneCodeRequest,
     PhoneCodeSent,
@@ -28,18 +29,10 @@ from app.models import (
 )
 from app.services import auth as service
 from app.services import sessions
-from app.sms import SmsVerifier, get_sms
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _require_sms(sms: Annotated[SmsVerifier | None, Depends(get_sms)]) -> SmsVerifier:
-    if sms is None:
-        raise PhoneSignInUnavailableError("phone sign-in is not configured")
-    return sms
-
-
-Sms = Annotated[SmsVerifier, Depends(_require_sms)]
 
 
 @router.post("/oauth")
@@ -86,3 +79,11 @@ async def create_app_sign_in_code(
 ) -> Resp[SignInCode]:
     code = await sessions.create_sign_in_code(db, user_id, payload.code_challenge)
     return ok(SignInCode(code=code))
+
+
+@router.post(
+    "/app-codes/redeem",
+    responses={401: error_response_doc("登录码不对, 用过了, 过期了, 或 code_verifier 对不上")},
+)
+async def redeem_app_sign_in_code(payload: CodeExchange, db: Db) -> Resp[SignedInUser]:
+    return ok(await sessions.redeem_sign_in_code(db, payload.code, payload.code_verifier))

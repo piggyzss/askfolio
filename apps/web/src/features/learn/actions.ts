@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Learn 的 Server Actions: 浏览器里的 Learn 标签通过它们调后端 (后端的 app/routers/learn.py).
+ * Learn 的 Server Actions: 浏览器里的 Learn 标签和学习报告页通过它们调后端 (后端的 app/routers/learn.py).
  * 浏览器不直接碰 FastAPI: 和别的功能一样经过 Next.js 服务端 (带上登录用户和服务间密钥).
  *
  * 不抛错, 返回 { ok, data } 或 { ok: false, error }: 学习里的失败大多是预期内的
@@ -9,9 +9,11 @@
  * 而不是冒泡到错误边界把整个页面换成错误页.
  */
 
+import { revalidatePath } from "next/cache";
 import {
   answerLearnRound,
   fixDictation,
+  generateReport,
   getLearnOverview,
   getLearnRound,
   getLearnSection,
@@ -24,8 +26,12 @@ import {
   startLearnRound,
 } from "@/lib/api/client";
 import { type ErrorBody, isApiError, toErrorBody } from "@askfolio/core/api";
+import { getLocale } from "@/lib/i18n-server";
+import { routes } from "@/lib/routes";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: Pick<ErrorBody, "code" | "details" | "retryable"> };
+// 失败时只带错误码和细节, 文案由浏览器按当前语言拼 (errorMessage)
+export type ActionError = Pick<ErrorBody, "code" | "details" | "retryable">;
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: ActionError };
 
 async function attempt<T>(run: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -68,4 +74,14 @@ export async function savePreferenceAction(
 export async function fixDictationAction(roundId: string, text: string): Promise<string> {
   const result = await attempt(() => fixDictation(roundId, text));
   return result.ok ? result.data.text : text;
+}
+
+/** 生成一份学习报告 (后端算数字, 平台模型写两三句点评, 存一份快照), 成功后刷新报告页 */
+export async function generateReportAction(kbId: string): Promise<ActionResult<null>> {
+  const result = await attempt(async () => {
+    await generateReport(kbId, await getLocale());
+    return null;
+  });
+  if (result.ok) revalidatePath(routes.knowledgeBaseReport(kbId));
+  return result;
 }

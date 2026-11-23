@@ -116,7 +116,16 @@ export function ReportView({ report }: { report: LearnReport }) {
       )}
 
       {report.next.length > 0 && (
-        <Section title={t.next}>
+        <Section
+          title={t.next}
+          // 自适应的一轮: 目标就是下面这几节 (后端从这份报告的 next 里取)
+          action={
+            <Link href={routes.knowledgeBaseTab(report.kb_id, "learn", { report: report.id })} className={buttonClasses("primary", "sm")}>
+              <SparkleIcon />
+              {t.practiceRound}
+            </Link>
+          }
+        >
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {report.next.map((n) => (
               <li key={n.section_id} className="flex items-center gap-3 px-5 py-3.5">
@@ -152,10 +161,13 @@ export function ReportView({ report }: { report: LearnReport }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-3 text-xl font-medium tracking-[-0.01em] text-ink">{title}</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-medium tracking-[-0.01em] text-ink">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );

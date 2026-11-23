@@ -167,11 +167,11 @@ async def soft_delete_by_kb(db: Database, kb_id: str) -> list[str]:
 async def soft_delete_blobs(db: Database, doc_ids: list[str]) -> None:
     """原始文件也只打标记: 保留期内数据还在, 需要时可以用脚本恢复; 到期由 TTL 索引清掉.
 
-    只标记还没标记过的 (deleted 不是 True): 已经删过的保持原来的 deleted_at, 保留期不会被重置.
+    只标记还没标记过的: 已经删过的保持原来的 deleted_at, 保留期不会被重置.
     """
     if doc_ids:
         await db[BLOBS].update_many(
-            {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, "deleted": {"$ne": True}},
+            {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, **ALIVE},
             {"$set": deleted_fields()},
         )
 

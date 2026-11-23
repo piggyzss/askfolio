@@ -4,35 +4,13 @@
 不需要 mock 任何 HTTP 请求.
 """
 
-import json
 
 import pytest
 from app.errors import ErrorCode, LLMRequestError, LLMUnavailableError
 from app.models import AnswerPreferences
 from app.services.ask import build_system_prompt
-from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, run_worker, upload
-
-
-def parse_sse(body: str) -> list[tuple[str, dict[str, object]]]:
-    events = []
-    for block in body.strip().split("\n\n"):
-        lines = dict(line.split(": ", 1) for line in block.splitlines())
-        events.append((lines["event"], json.loads(lines["data"])))
-    return events
-
-
-async def make_ready_kb(client, db, user: str = ALICE) -> str:
-    """有一份处理完成的文档, 可以提问."""
-    kb_id = await make_kb(client, user=user)
-    await upload(client, kb_id, "notes.md", b"# notes", user=user)
-    assert await run_worker(db)
-    return kb_id
-
-
-async def ask(client, kb_id: str, question: str = "hi", user: str = ALICE):
-    return await client.post(
-        f"/knowledge-bases/{kb_id}/ask", json={"question": question}, headers=as_user(user)
-    )
+from tests.ask_helpers import ask, make_ready_kb, parse_sse
+from tests.conftest import ALICE, BOB, FakeLLM, make_kb, run_worker, upload
 
 
 async def test_streams_deltas_then_done(client, db, use_llm):
@@ -131,7 +109,7 @@ async def test_kb_with_only_failed_documents_is_409_not_retryable(client, db, us
 async def test_not_configured_is_503(client, db, monkeypatch):
     from app.config import get_settings
 
-    monkeypatch.delenv("ASKFOLIO_ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ASKFOLIO_LLM_API_KEY", raising=False)
     get_settings.cache_clear()
     kb_id = await make_ready_kb(client, db)
 

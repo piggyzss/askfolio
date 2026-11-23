@@ -74,6 +74,14 @@ export function Art({ name, width, active }: { name: ArtName; width: number; act
   );
 }
 
+/**
+ * 同一份插画, 但不带外层的 <Svg>, 只画里面的零件: 拼进别的大图里用 (介绍页 / 开屏的 Folio), 坐标就是这份插画自己的 viewBox.
+ * Folio 只有网页插画这一份, 手机端都从它生成, 不另画.
+ */
+export function ArtGroup({ name }: { name: ArtName }) {
+  return <G>{ART[name][2].map((c, i) => render(c, i))}</G>;
+}
+
 export type FolioColor = "lilac" | "butter" | "peach" | "mint" | "sky";
 export type FolioMood = "happy" | "wow" | "calm" | "sad";
 export const folio = (color: FolioColor, mood: FolioMood) => `folio_${color}_${mood}` as ArtName;

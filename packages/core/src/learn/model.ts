@@ -1,7 +1,7 @@
 /**
  * Learn 的数据形状和规则 (纯函数): 章节的软状态, Next up, 自动选题型, 没做完的一轮, 状态的依据.
  * 数据来自后端 (GET /knowledge-bases/{id}/learn, 见 fromOverview); 规则有单元测试 (model.test.ts).
- * 产品上为什么这样定, 见 docs/ideas/learning-loop.md 和 docs/product/design-log.md;
+ * 产品上为什么这样定, 见 docs/ideas/done/learning-loop.md 和 docs/product/design-log.md;
  * 软状态本身由后端从作答记录算出来 (services/api/app/learn/progress.py), 这里只用它.
  */
 
@@ -24,7 +24,7 @@ export const isKnown = (state: SectionState) => state === "familiar" || state ==
 export const isDone = (state: SectionState) => state === "review" || isKnown(state);
 
 /**
- * 学习单位: 文档 → 章节 (见 docs/ideas/learning-loop.md 第三节).
+ * 学习单位: 文档 → 章节 (见 docs/ideas/done/learning-loop.md 第三节).
  * 章节: Markdown / Word 直接用前一两级标题; PDF / 纯文本没有标题时由模型切节起名 (对应原文的一段, 连续不重叠).
  * 每份文档 5–12 节; 太短的文档不分节, 整份算一节.
  */
@@ -75,7 +75,8 @@ export type TypePreference = "auto" | Mode;
  */
 export type Unfinished = {
   roundId: string;
-  level: "section" | "document" | "mixed" | "question";
+  /** report: 从学习报告开的自适应的一轮 (每一步由模型决定, 见 docs/ideas/done/adaptive-tutor.md) */
+  level: "section" | "document" | "mixed" | "question" | "report";
   docId: string | null;
   sectionId: string | null;
   answered: number;
@@ -88,7 +89,7 @@ export function unfinishedAt(unfinished: Unfinished, docId: string, sectionId: s
 }
 
 /**
- * 一份文档里 "下一节" (Next up 的规则, 简单两条, 见 docs/ideas/learning-loop.md):
+ * 一份文档里 "下一节" (Next up 的规则, 简单两条, 见 docs/ideas/done/learning-loop.md):
  *   1. 这份文档里有没做完的一轮 → 那一节 (Continue)
  *   2. 否则按文档顺序第一个还没熟的节 (New, Learning 或 Needs review)
  * 都熟了就没有 (undefined). 不看答对比例, 不看时间: 练薄弱处交给混合练习

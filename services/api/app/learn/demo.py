@@ -9,11 +9,14 @@
           用自己的话讲: 要点就是那一句        闪卡: 正面是节名, 背面是那一句
   批改    写了 20 个字以上算讲全了 (right); 少于 20 个字算漏了要点 (missing, 会追问一次)
   追问    固定一句 "What is the main point of this section?"
+  决策    (自适应的一轮) 第一个还在练的目标: 最近两道都错了、还没讲过 → 讲一讲 (讲那一句);
+          否则出一道快速检查 (同上).
+          说明固定是 "Practicing “<节名>”." / "A short explanation first."
 """
 
 from collections.abc import Sequence
 
-from app.learn.ports import ExplainGrade
+from app.learn.ports import Decision, ExplainGrade, GoalView
 from app.learn.state import Mode, Passage, Question
 from app.learn.tutor import KIND, locate, shuffle_choices
 from app.rag.sections import lead_sentence
@@ -64,3 +67,27 @@ class DemoTutor:
         self, question: Question, passages: Sequence[Passage], answer: str, missing: str
     ) -> str:
         return FOLLOW_UP
+
+    async def decide(self, goals: Sequence[GoalView], remaining: int, question_id: str) -> Decision:
+        view = next(v for v in goals if v.status == "practicing")
+        p = view.passage
+        last = [r for _, r in view.attempts][-2:]
+        if not view.taught and len(last) == 2 and not any(r["right"] for r in last):
+            point = lead_sentence(p["text"]) or p["text"].strip()[:160]
+            return Decision(
+                action="teach",
+                section_id=p["section_id"],
+                note="A short explanation first.",
+                lesson={
+                    "section_id": p["section_id"],
+                    "text": f"The key point: {point} [1]",
+                    "sources": [locate(p, point)],
+                },
+            )
+        [question] = await self.write_batch([(p, "quick")])
+        return Decision(
+            action="ask",
+            section_id=p["section_id"],
+            note=f"Practicing “{p['section_title']}”.",
+            question={**question, "id": question_id},
+        )

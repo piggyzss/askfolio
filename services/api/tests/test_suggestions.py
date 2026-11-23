@@ -7,7 +7,7 @@ from app.rag.sections import SectionSpan
 from app.services import retriever, suggestions
 from app.services.retriever import Context
 from tests.conftest import ALICE, BOB, as_user, make_kb, run_worker, upload
-from tests.test_learn_tutor import tutor_for
+from tests.learn_fakes import tutor_for
 
 TEXT = "## State\n\nState holds data. More.\n\n## Effects\n\nEffects run after render. More.\n"
 SPANS = [SectionSpan(0, "State", 0, 36), SectionSpan(1, "Effects", 36, len(TEXT))]

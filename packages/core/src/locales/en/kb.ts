@@ -1,4 +1,7 @@
 /** 知识库: 首页的列表, 新建 / 设置 / 删除, 知识库页的头部和标签 */
+
+import { plural, pluralWord } from "../../format";
+
 export const kb = {
   /** 首页 "Your knowledge bases" 区块 (features/knowledge-base/components/browser.tsx) */
   browser: {
@@ -17,7 +20,7 @@ export const kb = {
     },
   },
   /** 卡片底部 "3 documents": 数字单独放大, 这里只是数字后面的词 */
-  documentsWord: (n: number) => (n === 1 ? "document" : "documents"),
+  documentsWord: (n: number) => pluralWord(n, "document"),
   /** 还没有知识库时的示例想法 (features/knowledge-base/components/starter-grid.tsx), 顺序和那里的示例文件名对应 */
   starter: {
     badge: "Idea",
@@ -64,7 +67,7 @@ export const kb = {
     deleteLabel: "Delete knowledge base",
     deleteTitle: "Delete knowledge base",
     /** 删除确认: 前面是知识库名 (单独的小框), 这里是名字后面的半句 */
-    deleteWithDocuments: (n: number) => ` and its ${n.toLocaleString("en-US")} document${n === 1 ? "" : "s"} will be deleted.`,
+    deleteWithDocuments: (n: number) => ` and its ${plural(n, "document")} will be deleted.`,
     deleteEmpty: " will be deleted.",
   },
   /** 知识库页的标签 */

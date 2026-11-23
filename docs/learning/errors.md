@@ -9,7 +9,7 @@
 
 ## 第一部分 · 为什么要做
 
-起因：没配 `ASKFOLIO_ANTHROPIC_API_KEY` 时提问，页面提示「Q&A is unavailable right now. Try again in a moment.」——
+起因：没配 `ASKFOLIO_LLM_API_KEY` 时提问，页面提示「Q&A is unavailable right now. Try again in a moment.」——
 但没配 key 等多久都不会好。
 
 后端其实分得清：`LLMNotConfiguredError`（部署问题）和 `LLMUnavailableError`（限流、过载，稍后可能就好）。

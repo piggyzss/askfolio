@@ -16,6 +16,22 @@ async def test_upload_returns_pending_document(client):
     assert body["size_bytes"] == len(b"# hello")
 
 
+async def test_percent_encoded_filename_is_decoded(client):
+    # iOS 选的中文文件名有时被编码后才传上来: 存成能看懂的名字
+    kb_id = await make_kb(client)
+    r = await upload(client, kb_id, name="%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97.md")
+    assert r.status_code == 201
+    assert r.json()["data"]["filename"] == "完整指南.md"
+
+
+def test_readable_filename_keeps_names_that_only_look_encoded():
+    from app.services.documents import readable_filename
+
+    assert readable_filename("100%.md") == "100%.md"
+    assert readable_filename("bad%FF%FE.md") == "bad%FF%FE.md"  # 解不成 UTF-8: 原样
+    assert readable_filename("notes.md") == "notes.md"
+
+
 async def test_upload_increments_kb_document_count(client):
     kb_id = await make_kb(client)
     await upload(client, kb_id, "a.md", b"a")

@@ -63,6 +63,7 @@ export const errors = {
     learnRoundsExhausted: "You've used today's free practice rounds. They reset tomorrow, or add your own API key in Settings.",
     learnGenerationFailed: "Couldn't prepare this step. Please try again.",
     sectionNotFound: "This section isn't there anymore. The document may have been updated.",
+    reportNotFound: "That study report isn't there anymore. Generate a new one and try again.",
     roundCallLimit: "This round has hit its limit. Start a new round to keep practicing.",
     avatarNotFound: "No uploaded avatar.",
     avatarTooLarge: "That image is too large. Try a smaller one.",

@@ -4,7 +4,12 @@
  *
  *   出题中   开一轮时后端当场出题, 要几秒: Folio + 「正在出题」
  *   做题     头部: × · 练的是什么 · 进度短条 + 第几题; 下面是这一题 (三种题型见 features/practice/steps.tsx)
- *   收获     这一轮弄清楚了什么 (绿勾), 哪里值得再看看 (橙色, 带原文)
+ *   收获     这一轮弄清楚了什么 (绿勾), 哪里值得再看看 (黄色箭头, 带原文)
+ *
+ * 自适应的一轮 (从学习报告「按这份报告练一轮」进来, level=report): 每一步由模型决定 (features/practice/adaptive.tsx)
+ *   头部下面一排目标小卡 (代替进度条, 题数不固定); 每题上面 Folio 说一句为什么出这道题;
+ *   同一个目标连错两次先出讲解卡; 交完答案下一题在后台准备, 还没好就显示「正在想下一题」并每秒读一次;
+ *   收获里多一句「练熟了几个目标」, 主按钮换成「看新的学习报告」(练完后端已经生成了新报告).
  *
  * 和网页的 features/learn/components/round.tsx 同一套接口和规则:
  *   每交一次, 后端返回这一轮的新状态; 连点两下 (4090601) 时刷新到后端现在等的那一步.
@@ -12,22 +17,24 @@
  */
 
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
-import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { ErrorCode, isApiError } from "@askfolio/core/api";
 import { modeOfKind } from "@askfolio/core/learn";
-import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { answerRound, fixDictation, getLearnOverview, getRound, startRound } from "@/api/client";
+import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
+import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
-import { Mark, SourceQuote } from "@/features/practice/parts";
-import { useT } from "@/i18n";
+import { SourceQuote } from "@/features/practice/parts";
+import { ResultMark } from "@/ui/blocks";
+import { useLocale, useT } from "@/i18n";
 import { font, ui } from "@/theme";
 import { Button } from "@/ui/button";
-import { IndexCard } from "@/ui/paper";
 import { T } from "@/ui/text";
+import { RoundButton } from "@/ui/round-button";
 
 type Params = {
   round?: string;
@@ -36,11 +43,14 @@ type Params = {
   doc?: string;
   section?: string;
   q?: string;
+  /** 从学习报告开自适应的一轮: 报告 id (level=report) */
+  report?: string;
   title?: string;
 };
 
 export default function Practice() {
   const t = useT();
+  const locale = useLocale();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<Params>();
   const [round, setRound] = useState<LearnRound | null>(null);
@@ -64,53 +74,88 @@ export default function Practice() {
             document_id: p.doc ?? null,
             section_id: p.section ?? null,
             question: p.q ?? null,
+            report_id: p.report ?? null,
             preference: preference as LearnRoundCreate["preference"],
+            locale,
           }),
         );
       } catch (e) {
         // 网络断了也算能重试; 额度用完这类 (retryable=false) 重试也没用, 不给「再试一次」
-        setError({ message: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, retryable: isApiError(e) ? e.retryable : true });
+        setError({ message: errorText(e, t), retryable: isApiError(e) ? e.retryable : true });
       }
     })();
-  }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, t]);
+  }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, p.report, t, locale]);
+
+  // 自适应: 交完答案下一步在后台准备 (模型在想下一题), 返回里 preparing=true.
+  // 用户看批改的时候它在跑, 点「下一题」时多半已经好了; 还没好就每秒读一次, 好了就换上 (和网页一样)
+  const roundId = round?.id;
+  const preparing = round?.preparing ?? false;
+  const index = round?.index;
+  useEffect(() => {
+    if (!roundId || !preparing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const poll = async () => {
+      const fresh = await getRound(roundId).catch(() => null);
+      if (stopped) return;
+      if (fresh && !fresh.preparing) setRound(fresh);
+      else timer = setTimeout(poll, 1000);
+    };
+    timer = setTimeout(poll, 400);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [roundId, preparing, index]);
+
+  // 讲解卡的「懂了，继续」: 和交答案同一个接口, lesson=true
+  const ack = async () => {
+    if (!round) return;
+    setError(null);
+    try {
+      setRound(await answerRound(round.id, { index: round.index, follow_up: false, lesson: true, answer: "ok" }));
+    } catch (e) {
+      setError({ message: errorText(e, t), retryable: true });
+    }
+  };
 
   const send: Send = async (answer, followUp = false) => {
     if (!round) return null;
     setError(null);
     try {
-      return await answerRound(round.id, { index: round.index, follow_up: followUp, answer });
+      return await answerRound(round.id, { index: round.index, follow_up: followUp, lesson: false, answer });
     } catch (e) {
       if (isApiError(e, ErrorCode.ROUND_ANSWER_CONFLICT)) {
         // 这一步已经交过了 (连点两下, 另一台设备): 刷新到后端现在等的那一步
         const fresh = await getRound(round.id).catch(() => null);
         if (fresh) setRound(fresh);
       }
-      setError({ message: isApiError(e) ? errorMessage(e, t) : t.auth.errors.failed, retryable: true });
+      setError({ message: errorText(e, t), retryable: true });
       return null;
     }
   };
 
   const title = p.title ?? "";
   const finished = round?.status === "finished";
+  const adaptive = round?.mode === "adaptive" || p.level === "report";
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    // 白底: 批改是对话, 浅灰的气泡要放在白底上才看得出来 (和网页一样)
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.card }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* 头部: × · 练的是什么 · 进度 */}
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.learn.round.end}
-          onPress={() => router.back()}
-          style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line }}
-        >
-          <Feather name="x" size={19} color={ui.ink} />
-        </Pressable>
+        <RoundButton icon="x" label={t.learn.round.end} tone="paper" />
         <T variant="body" numberOfLines={1} style={{ flex: 1, fontFamily: font.medium }}>{title}</T>
-        {round && !finished ? <Progress done={round.index} total={round.total} /> : null}
+        {round && !finished && round.mode !== "adaptive" ? <Progress done={round.index} total={round.total} /> : null}
       </View>
+      {round && !finished && round.mode === "adaptive" && round.goals.length > 0 && (
+        <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
+          <GoalsStrip goals={round.goals} current={(round.question ?? round.lesson)?.section_id} />
+        </View>
+      )}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 40 }}>
-        {!round && !error && <Preparing scope={title} />}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
+        {!round && !error && <Preparing scope={title} adaptive={adaptive} />}
         {!round && error && (
           <Failed
             message={error.message}
@@ -120,7 +165,19 @@ export default function Practice() {
             } : undefined}
           />
         )}
-        {round && !finished && <Step round={round} send={send} setRound={setRound} />}
+        {round && !finished && round.preparing && <PreparingNext />}
+        {round && !finished && !round.preparing && round.lesson && (
+          <>
+            <TutorNote note={round.note} />
+            <LessonStep
+              key={`lesson-${round.index}`}
+              lesson={round.lesson}
+              goal={round.goals.find((g) => g.section_id === round.lesson?.section_id)?.title ?? title}
+              onAck={ack}
+            />
+          </>
+        )}
+        {round && !finished && !round.preparing && !round.lesson && <Step round={round} send={send} setRound={setRound} />}
         {round && finished && <Summary round={round} title={title} />}
         {round && error && <T variant="small" color={ui.danger} style={{ marginTop: 14 }}>{error.message}</T>}
       </ScrollView>
@@ -135,24 +192,25 @@ function Step({ round, send, setRound }: { round: LearnRound; send: Send; setRou
   if (!q) return null;
   const mode = modeOfKind[q.kind];
   const eyebrow = `${t.round.question(round.index + 1)} · ${t.modes[mode].label}`;
-  const last = round.index === round.total - 1;
+  const adaptive = round.mode === "adaptive";
+  // 自适应的一轮题数不固定: 没有「最后一题」, 做完由后端决定
+  const last = !adaptive && round.index === round.total - 1;
   // 看完批改去下一题 (做完了就是收获: status 变成 finished, 页面自己换)
   const advance = (next: LearnRound) => setRound(next);
-  if (q.kind === "choice") return <ChoiceStep key={q.id} eyebrow={eyebrow} question={q} last={last} send={send} advance={advance} />;
+  const note = adaptive ? <TutorNote note={round.note} /> : null;
+  if (q.kind === "choice") return <>{note}<ChoiceStep key={q.id} eyebrow={eyebrow} question={q} last={last} send={send} advance={advance} /></>;
   if (q.kind === "explain")
-    return <ExplainStep key={q.id} eyebrow={eyebrow} question={q} last={last} send={send} advance={advance} followUp={round.follow_up} onFollowUp={setRound} index={round.index} polish={(text) => fixDictation(round.id, text)} />;
-  return <CardStep key={q.id} eyebrow={eyebrow} question={q} send={send} advance={advance} />;
+    return <>{note}<ExplainStep key={q.id} eyebrow={eyebrow} question={q} last={last} send={send} advance={advance} followUp={round.follow_up} onFollowUp={setRound} index={round.index} polish={(text) => fixDictation(round.id, text)} /></>;
+  return <>{note}<CardStep key={q.id} eyebrow={eyebrow} question={q} send={send} advance={advance} /></>;
 }
 
-/** 进度: 短条 (做完的墨色, 当前这题品牌紫) + 2 / 10 */
+/** 进度: 一条圆头长条 (做到哪品牌紫) + 2/10 */
 function Progress({ done, total }: { done: number; total: number }) {
   const t = useT().learn.round;
   return (
-    <View accessibilityLabel={t.progress(done + 1, total)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <View style={{ flexDirection: "row", gap: 3 }}>
-        {Array.from({ length: total }, (_, i) => (
-          <View key={i} style={{ width: 8, height: 4, borderRadius: 2, backgroundColor: i < done ? ui.ink : i === done ? ui.brand : ui.track }} />
-        ))}
+    <View accessibilityLabel={t.progress(done + 1, total)} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <View style={{ width: 120, height: 8, borderRadius: 4, backgroundColor: ui.paper }}>
+        <View style={{ width: `${Math.round(((done + 1) / Math.max(total, 1)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: ui.brand }} />
       </View>
       <T variant="eyebrow" style={{ fontSize: 10.5 }}>{`${done + 1}/${total}`}</T>
     </View>
@@ -160,8 +218,10 @@ function Progress({ done, total }: { done: number; total: number }) {
 }
 
 /** 出题中: Folio 轻轻上下浮 + 一句「正在出题」 */
-function Preparing({ scope }: { scope: string }) {
+function Preparing({ scope, adaptive }: { scope: string; adaptive: boolean }) {
   const t = useT().learn.preparing;
+  // 从报告开的一轮: 「读你的学习报告，定几个目标，再出第一题」
+  const copy = adaptive ? { title: t.report.title, text: t.report.text } : { title: t.title, text: t.text(scope) };
   const bob = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const half = { duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: true };
@@ -174,8 +234,8 @@ function Preparing({ scope }: { scope: string }) {
       <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
         <Art name="learn" width={150} />
       </Animated.View>
-      <T variant="section" style={{ marginTop: 24, textAlign: "center" }}>{t.title}</T>
-      <T variant="small" style={{ marginTop: 6, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{t.text(scope)}</T>
+      <T variant="section" style={{ marginTop: 24, textAlign: "center" }}>{copy.title}</T>
+      <T variant="small" style={{ marginTop: 6, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{copy.text}</T>
     </View>
   );
 }
@@ -201,7 +261,7 @@ function Failed({ message, onRetry }: { message: string; onRetry?: () => void })
   );
 }
 
-/** 一轮结束: 这一轮的收获. 不是成绩单: 弄清楚的 (绿勾), 值得再看的 (橙色, 带原文) */
+/** 一轮结束: 这一轮的收获. 不是成绩单: 弄清楚的 (绿勾), 值得再看的 (黄色箭头, 带原文) */
 function Summary({ round, title }: { round: LearnRound; title: string }) {
   const t = useT().learn;
   const s = round.summary ?? { right: 0, total: 0, understood: [], review: [], section_state: null };
@@ -211,19 +271,28 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
         <Art name="learnWow" width={140} />
       </View>
       <T variant="eyebrow" style={{ marginTop: 18 }}>{t.summary.roundDone(title)}</T>
-      <T variant="display" style={{ marginTop: 8, fontSize: 30, lineHeight: 34 }}>{t.summary.title}</T>
+      <T variant="display" style={{ marginTop: 8 }}>{t.summary.title}</T>
+      {/* 自适应的一轮: 目标练熟了几个, 哪些下次再看 */}
+      {round.mode === "adaptive" && round.goals.length > 0 && (
+        <T variant="small" style={{ marginTop: 8, fontSize: 14, lineHeight: 20 }}>
+          <T variant="small" color={ui.ink} style={{ fontSize: 14 }}>{t.summary.goals(round.goals.filter((g) => g.status === "known").length, round.goals.length)}</T>
+          {round.goals.some((g) => g.status !== "known")
+            ? t.summary.goalsLater(round.goals.filter((g) => g.status !== "known").map((g) => g.title).join(" · "))
+            : null}
+        </T>
+      )}
 
-      <IndexCard style={{ marginTop: 20 }}>
+      <View style={{ marginTop: 20, padding: 16, borderRadius: 22, backgroundColor: ui.paper }}>
         <View style={{ gap: 14 }}>
           {s.understood.map((takeaway, i) => (
             <View key={`u${i}`} style={{ flexDirection: "row", gap: 10 }}>
-              <Mark right />
+              <ResultMark right />
               <T variant="body" style={{ flex: 1 }}>{takeaway}</T>
             </View>
           ))}
           {s.review.map((item, i) => (
             <View key={`r${i}`} style={{ flexDirection: "row", gap: 10 }}>
-              <Mark right={false} />
+              <ResultMark right={false} />
               <View style={{ flex: 1, gap: 8 }}>
                 <T variant="body">
                   <T variant="body" color={ui.graphite}>{t.summary.worthAnotherLook}</T>
@@ -236,10 +305,18 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
             </View>
           ))}
         </View>
-      </IndexCard>
+      </View>
 
-      <View style={{ marginTop: 22, flexDirection: "row" }}>
-        <Button label={t.summary.done} height={46} onPress={() => router.back()} />
+      <View style={{ marginTop: 22, flexDirection: "row", gap: 10 }}>
+        {/* 从报告开的一轮: 练完后端已经生成了新报告, 主按钮去看它 */}
+        {round.mode === "adaptive" ? (
+          <>
+            <Button label={t.summary.seeReport} height={46} onPress={() => router.replace({ pathname: "/report", params: { kb: round.kb_id } })} />
+            <Button variant="outline" label={t.summary.done} height={46} onPress={() => router.back()} />
+          </>
+        ) : (
+          <Button label={t.summary.done} height={46} onPress={() => router.back()} />
+        )}
       </View>
     </View>
   );

@@ -1,10 +1,14 @@
-"""学习接口: 开一轮, 交答案, 读一轮的当前状态.
+"""学习接口: 开一轮, 交答案, 读一轮的当前状态; 总览, 题型偏好, 学习报告, 语音作答的纠错.
 
     GET  /knowledge-bases/{kb_id}/learn          总览: 文档 → 节 (掌握程度), 没做完的一轮
     GET  /knowledge-bases/{kb_id}/learn/sections/{section_id}   一节: 状态 + 答过的题
-    POST /knowledge-bases/{kb_id}/learn/rounds   开一轮, 返回第 1 题
-    POST /learn/rounds/{round_id}/answer         交答案, 返回批改 + 下一题 / 追问 / 收获
-    GET  /learn/rounds/{round_id}                当前状态 (刷新页面, Continue)
+    PUT  /knowledge-bases/{kb_id}/learn/preference   这个知识库的题型偏好
+    POST /knowledge-bases/{kb_id}/learn/rounds   开一轮, 返回第 1 题 (level=report: 从学习报告开的自适应一轮)
+    POST /learn/rounds/{round_id}/answer         交答案, 返回批改 + 下一题 / 追问 / 讲解 / 收获
+    GET  /learn/rounds/{round_id}                当前状态 (刷新页面, Continue; 自适应时后台还在准备下一步也读这个)
+    POST /learn/rounds/{round_id}/dictation      语音作答说完后, 对照题目和原文改掉听错的字
+    POST /knowledge-bases/{kb_id}/learn/reports  生成一份学习报告
+    GET  /knowledge-bases/{kb_id}/learn/reports/latest   最近一份学习报告
 
 每个请求现搭一张图 (很快, 只是把节点和边登记一下), 装上存档器和 "取原文 / 出题批改" 的实现.
 """
@@ -36,7 +40,6 @@ from app.models import (
 )
 from app.services import dictation, learn_overview, learn_report
 from app.services import learn as service
-from app.services.knowledge_bases import require_readable
 
 router = APIRouter(tags=["learn"])
 
@@ -91,7 +94,7 @@ async def start_round(
     "/learn/rounds/{round_id}/answer",
     responses={
         **_ROUND_ERRORS,
-        409: error_response_doc("交的不是正在等的那一步 (details.index, details.follow_up)"),
+        409: error_response_doc("交的不是正在等的那一步 (details: index, follow_up; 自适应还有 lesson, preparing)"),
     },
 )
 async def answer(
@@ -163,7 +166,6 @@ async def create_report(
 )
 async def latest_report(kb_id: str, db: Db, user_id: CurrentUserId) -> Resp[LearnReport | None]:
     """最近一份学习报告; 还没生成过是 null."""
-    await require_readable(db, user_id, kb_id)
     return ok(await learn_report.latest(db, user_id, kb_id))
 
 

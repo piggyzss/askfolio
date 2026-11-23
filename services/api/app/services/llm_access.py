@@ -9,7 +9,7 @@
 
 额度按 "用户 + UTC 日期" 计, 不按会话: 按会话的话, 开一个新会话就绕过去了.
 
-学习 (acquire_for_learning) 是同样的四条规则, 只是额度单独算,
+学习 (acquire 传 purpose="learn") 是同样的四条规则, 只是额度单独算,
 按 "轮" 扣 (learn_free_rounds_per_day):
 一轮要调好几次模型, 和提问共用的话学一轮就把提问用光了. 一轮里后面的调用 (批改, 追问) 不再扣,
 用开这一轮时选定的那把 key 接着用 (lease_for_round).
@@ -18,10 +18,10 @@
 回答已经开始输出, 中途才失败的不退: 用户已经拿到了一部分回答, 服务商也已经按 token 计费了.
 """
 
-from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import cast
+from typing import Literal, cast
 
 from app.config import get_settings
 from app.crypto import decrypt
@@ -43,10 +43,13 @@ from app.llm import (
     StreamEvent,
 )
 from app.llm.providers import ProviderId
+from app.llm.structured import UsageHook
 from app.repositories import llm_usage as usage_repo
 from app.repositories import quota as quota_repo
 from app.repositories.llm_usage import Source
 from app.repositories.user_settings import UserSettings
+
+Purpose = Literal["ask", "learn"]
 
 
 @dataclass(frozen=True)
@@ -77,12 +80,9 @@ def next_reset(now: datetime) -> datetime:
     return datetime.combine(now.date() + timedelta(days=1), time.min, tzinfo=UTC)
 
 
-def quota_key(user_id: str, now: datetime) -> str:
-    return f"{user_id}:{now.date().isoformat()}"
-
-
-def platform_key(now: datetime) -> str:
-    return f"*:{now.date().isoformat()}"
+def quota_key(user_id: str, now: datetime, purpose: Purpose = "ask") -> str:
+    """今天这个用户的计数器 (user_id 传 "*" 就是全平台的). 提问和学习前缀不同, 各算各的."""
+    return f"{_QUOTAS[purpose].prefix}{user_id}:{now.date().isoformat()}"
 
 
 def own_key(stored: UserSettings) -> tuple[OwnKey | None, bool]:
@@ -108,6 +108,38 @@ def user_gateway(
     return _UserKeyGateway(factory(provider, model, api_key))
 
 
+@dataclass(frozen=True)
+class _Quota:
+    """一种免费额度: 计数器 key 的前缀, 每人每天几次, 全平台每天的上限, 用完了报什么错."""
+
+    prefix: str
+    what: str  # 写进错误信息: 哪种功能没配 / 用完了
+    per_user: Callable[[], int]
+    platform_cap: Callable[[], int | None]
+    exhausted: type[FreeTurnsExhaustedError] | type[LearnRoundsExhaustedError]
+
+
+# 提问按 "次" 扣, 学习按 "轮" 扣, 各算各的 (计数器 key 不同):
+# 一轮要调好几次模型, 共用的话学一轮就把提问用光了.
+# 上限每次现读设置 (测试里会改)
+_QUOTAS: dict[Purpose, _Quota] = {
+    "ask": _Quota(
+        "",
+        "Q&A",
+        lambda: get_settings().free_turns_per_day,
+        lambda: get_settings().platform_daily_turn_cap,
+        FreeTurnsExhaustedError,
+    ),
+    "learn": _Quota(
+        "learn:",
+        "learning",
+        lambda: get_settings().learn_free_rounds_per_day,
+        lambda: get_settings().platform_daily_learn_round_cap,
+        LearnRoundsExhaustedError,
+    ),
+}
+
+
 async def acquire(
     db: Database,
     platform: LLMGateway | None,
@@ -115,32 +147,35 @@ async def acquire(
     user_id: str,
     stored: UserSettings,
     now: datetime,
+    purpose: Purpose = "ask",
 ) -> Lease:
+    """按开头的四条规则选 key. purpose 决定扣哪种额度: 提问一次扣一次, 学习开一轮扣一次."""
     own, prefer_own = own_key(stored)
     if own and prefer_own:
         return _user_lease(factory, own)
 
+    quota = _QUOTAS[purpose]
     if platform is not None:
-        s = get_settings()
         charged = await _charge(
             db,
-            quota_key(user_id, now),
-            s.free_turns_per_day,
-            platform_key(now),
-            s.platform_daily_turn_cap,
+            quota_key(user_id, now, purpose),
+            quota.per_user(),
+            quota_key("*", now, purpose),
+            quota.platform_cap(),
             now,
         )
         if charged:
-            s = get_settings()
-            return Lease(platform, "platform", s.platform_provider, s.llm_model, charged)
+            return _platform_lease(platform, charged)
 
     if own:
         return _user_lease(factory, own)
     if platform is None:
-        raise LLMNotConfiguredError("Q&A is not configured on this server: no LLM API key")
-    limit = get_settings().free_turns_per_day
-    raise FreeTurnsExhaustedError(
-        f"free turns used up for today ({limit} per day)",
+        raise LLMNotConfiguredError(
+            f"{quota.what} is not configured on this server: no LLM API key"
+        )
+    limit = quota.per_user()
+    raise quota.exhausted(
+        f"free {quota.what} quota used up for today ({limit} per day)",
         details={"limit": limit, "resets_at": next_reset(now).isoformat()},
     )
 
@@ -148,43 +183,6 @@ async def acquire(
 async def refund(db: Database, lease: Lease) -> None:
     for key in lease.charged:
         await quota_repo.refund(db, key)
-
-
-async def acquire_for_learning(
-    db: Database,
-    platform: LLMGateway | None,
-    factory: GatewayFactory,
-    user_id: str,
-    stored: UserSettings,
-    now: datetime,
-) -> Lease:
-    """开一轮学习时选 key: 规则和 acquire 一样, 扣的是学习的额度 (一轮一次)."""
-    own, prefer_own = own_key(stored)
-    if own and prefer_own:
-        return _user_lease(factory, own)
-
-    s = get_settings()
-    if platform is not None:
-        day = now.date().isoformat()
-        charged = await _charge(
-            db,
-            f"learn:{user_id}:{day}",
-            s.learn_free_rounds_per_day,
-            f"learn:*:{day}",
-            s.platform_daily_learn_round_cap,
-            now,
-        )
-        if charged:
-            return Lease(platform, "platform", s.platform_provider, s.llm_model, charged)
-
-    if own:
-        return _user_lease(factory, own)
-    if platform is None:
-        raise LLMNotConfiguredError("learning is not configured on this server: no LLM API key")
-    raise LearnRoundsExhaustedError(
-        f"free learning rounds used up for today ({s.learn_free_rounds_per_day} per day)",
-        details={"limit": s.learn_free_rounds_per_day, "resets_at": next_reset(now).isoformat()},
-    )
 
 
 def lease_for_round(
@@ -197,8 +195,7 @@ def lease_for_round(
     if source == "platform":
         if platform is None:
             raise LLMNotConfiguredError("learning is not configured on this server: no LLM API key")
-        s = get_settings()
-        return Lease(platform, "platform", s.platform_provider, s.llm_model)
+        return _platform_lease(platform)
     own, _ = own_key(stored)
     if own is None:
         raise LLMNotConfiguredError("the API key this round started with has been removed")
@@ -221,6 +218,11 @@ async def _charge(
         await quota_repo.refund(db, mine)
         return ()
     return (mine, everyone)
+
+
+def _platform_lease(platform: LLMGateway, charged: tuple[str, ...] = ()) -> Lease:
+    s = get_settings()
+    return Lease(platform, "platform", s.platform_provider, s.llm_model, charged)
 
 
 def _user_lease(factory: GatewayFactory, own: OwnKey) -> Lease:
@@ -255,7 +257,7 @@ class _UserKeyGateway:
             await events.aclose()
 
 
-def platform_usage(db: Database, user_id: str, kb_id: str) -> Callable[[Completion], Awaitable[None]]:
+def platform_usage(db: Database, user_id: str, kb_id: str) -> UsageHook:
     """平台模型的「后台小调用」(切节, 建议问题, 校对, 报告点评) 的记账: 不扣用户的免费次数,
     但每次照样记一条进 llm_usage (记在这个用户名下), 统计成本时才不会漏掉这些钱.
     """

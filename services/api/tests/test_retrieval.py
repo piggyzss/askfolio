@@ -8,8 +8,8 @@ from app.errors import LLMUnavailableError
 from app.services import retriever
 from app.services.ask import SYSTEM_PROMPT
 from bson import ObjectId
+from tests.ask_helpers import ask, parse_sse
 from tests.conftest import ALICE, BOB, FakeEmbedder, FakeLLM, as_user, make_kb, run_worker, upload
-from tests.test_ask import ask, parse_sse
 
 DEPLOY = b"# Deploy\n\nDeploy the api to railway. Set the railway variables, then push to deploy."
 COOKING = b"# Pasta\n\nBoil water, add salt, cook the pasta for nine minutes, drain the pasta."

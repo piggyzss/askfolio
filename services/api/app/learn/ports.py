@@ -1,8 +1,9 @@
 """图要用到的两件外部的事, 写成接口 (Protocol): 节点只认接口, 不认具体实现.
 
-    PassageSource   取出要考的原文片段           真的实现: app/learn/passages.py (从父块里取)
+    PassageSource   取出要考的原文片段           真的实现: app/learn/passages.py (按章节取)
     QuestionWriter  按原文和题型, 一次出一批题     真的实现: app/learn/tutor.py (调 LLM 网关)
     Grader          批改 "用自己的话讲", 出追问     真的实现: 同上
+    Coach           自适应的一轮: 决定下一步        真的实现: 同上 (docs/ideas/done/adaptive-tutor.md)
 
 测试里换成假的实现, 不调模型也能把整张图跑通; 换实现时图不用改.
 和问答链路一样: 业务代码只认自己定义的类型, 不认 SDK.
@@ -12,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.learn.state import Mode, Passage, Question, Scope, Verdict
+from app.learn.state import Goal, Lesson, Mode, Passage, Question, Result, Scope, Verdict
 
 
 class PassageSource(Protocol):
@@ -28,7 +29,7 @@ class QuestionWriter(Protocol):
     async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
         """一次出一批题: plan 里每一项是 (出自哪段原文, 用什么题型), 返回同样多、同样顺序的题.
 
-        一次调用出完一整轮 (docs/ideas/learn-graph.md 第七节): 后面每道题都不用再等模型.
+        一次调用出完一整轮 (docs/ideas/done/learn-graph.md 第七节): 后面每道题都不用再等模型.
         """
         ...
 
@@ -61,5 +62,43 @@ class Grader(Protocol):
         ...
 
 
-class Tutor(QuestionWriter, Grader, Protocol):
-    """出题 + 批改 + 追问: 真的实现是一个类同时做这三件事 (app/learn/tutor.py 的 LLMTutor)."""
+@dataclass(frozen=True)
+class GoalView:
+    """决策时模型看到的一个目标: 目标本身, 这一轮在它上面的作答, 它的原文, 讲过没有"""
+
+    goal: Goal
+    status: str  # practicing / known / later (app/learn/adaptive.py 的 goal_status)
+    attempts: list[tuple[Question, Result]]
+    passage: Passage
+    taught: bool
+
+
+@dataclass(frozen=True)
+class Decision:
+    """模型的一步决定 (自适应的一轮).
+
+    action    ask: 出一道题 (question 有值); teach: 先讲一讲 (lesson 有值)
+    note      给用户看的一句说明, 显示在题目 / 讲解卡上方
+    规则 (题出自哪个目标, 能不能出闪卡, 能不能讲) 由 adaptive.py 的代码检查, 这里只管格式
+    """
+
+    action: str
+    section_id: str
+    note: str
+    question: Question | None = None
+    lesson: Lesson | None = None
+
+
+class Coach(Protocol):
+    async def decide(
+        self, goals: Sequence[GoalView], remaining: int, question_id: str
+    ) -> Decision:
+        """看目标和这一轮的作答, 决定下一步: 出题 (同时写好这道题) 还是先讲一讲.
+
+        remaining: 还能出几道题; question_id: 出题时这道题用的 id
+        """
+        ...
+
+
+class Tutor(QuestionWriter, Grader, Coach, Protocol):
+    """出题 + 批改 + 追问 + 决策: 真的实现是一个类同时做这几件事 (app/learn/tutor.py 的 LLMTutor)."""

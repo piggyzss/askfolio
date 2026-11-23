@@ -1,16 +1,16 @@
 """切节: 把一份文档的规范文本分成 5-12 节, 每节是原文里连续的一段. 纯函数, 不调模型.
 
-学习的单位是 "文档 → 章节" (docs/ideas/learning-loop.md 第三节).
+学习的单位是 "文档 → 章节" (docs/ideas/done/learning-loop.md 第三节).
 一节 = 原文的 [char_start, char_end), 所有节首尾相接, 覆盖全文:
 第 0 节从 0 开始, 每一节从上一节结束的地方开始, 最后一节到文本末尾.
 
 三种来源:
   headings  有 Markdown 标题 (md, 以及转成 Markdown 的 docx): 用前一两级标题, 不用模型, 完全准确
-  model     没有标题 (PDF, 纯文本): 模型按段落编号分节起名 (app/learn/sectioning.py), 这里检查结果
+  model     没有标题 (PDF, 纯文本): 模型按段落编号分节起名 (app/services/sectioning.py), 这里检查结果
   even      没有标题, 模型也用不了: 按段落均匀分, 标题取每节第一行
 很短的文档 (SHORT_DOC 以内) 不分节, 整份算一节.
 
-这个模块只做 "有标题时怎么分" 和 "怎么检查 / 怎么均匀分"; 调模型的部分在 app/learn/sectioning.py.
+这个模块只做 "有标题时怎么分" 和 "怎么检查 / 怎么均匀分"; 调模型的部分在 app/services/sectioning.py.
 """
 
 import math

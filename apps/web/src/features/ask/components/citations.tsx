@@ -10,10 +10,11 @@
 
 import Link from "next/link";
 import { citedNumbers } from "@/components/markdown/syntax";
-import { SourceChip } from "@/components/ui/source-chip";
+import { SourceChip } from "@/components/markdown/source-chip";
 import { useT } from "@/components/layout/locale-provider";
 import type { AnswerSource } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
+import { CITE_BADGE } from "@/components/markdown/cite-badge";
 
 const href = (kbId: string, s: AnswerSource) =>
   routes.document(kbId, s.doc_id, { from: s.char_start, to: s.char_end });
@@ -23,9 +24,7 @@ export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerS
   const t = useT().ask.citations;
   const source = sources.find((s) => s.n === n);
   if (!source) return <>[{n}]</>;
-  // 上标位置 (右上角): 用 relative 往上提, 而不是 vertical-align: super - 后者会把这一行撑高, 行距不齐
-  const shape =
-    "relative -top-[0.5em] ml-0.5 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-[3px] font-mono text-[9px] leading-none";
+  const shape = CITE_BADGE;
   if (source.deleted) {
     return (
       <span title={t.deleted} className={`${shape} bg-ink/[0.06] text-graphite/60`}>

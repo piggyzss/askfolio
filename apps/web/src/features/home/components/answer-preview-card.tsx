@@ -17,8 +17,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CITE_TEXT } from "@askfolio/core/citations";
 import { BookIcon, SparkleIcon } from "@/components/ui/icons";
-import { SourceChip } from "@/components/ui/source-chip";
+import { SourceChip } from "@/components/markdown/source-chip";
 import { TypingDots } from "@/components/ui/typing-dots";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 
@@ -29,12 +30,12 @@ type Scene = { kb: string; docs: number; question: string; answer: Segment[]; so
 // 回答是一段带标记的文字: *星号* 包住的是墨色强调, [1] 是引用角标; 这里拆成一段一段, 流式动画按段走
 function toSegments(answer: string): Segment[] {
   return answer
-    .split(/(\*[^*]+\*|\[\d+\])/)
+    .split(new RegExp(String.raw`(\*[^*]+\*|${CITE_TEXT})`))
     .filter(Boolean)
     .map((part) =>
       part.startsWith("*")
         ? { text: part.slice(1, -1), ink: true }
-        : /^\[\d+\]$/.test(part)
+        : new RegExp(`^${CITE_TEXT}$`).test(part)
           ? { cite: Number(part.slice(1, -1)) }
           : { text: part },
     );

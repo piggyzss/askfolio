@@ -1,8 +1,9 @@
 /**
- * 按钮一律胶囊. 高度 ≥ 44: 手指点的目标不小于 44 (苹果的人机界面指南).
- *   primary  黑色: 每页最多一个 (欢迎页的手机号登录, Me 的上传照片)
- *   light    白底墨字: 放在紫色题卡上的「Continue」
- *   outline  白底细边框: 次要操作, 第三方登录
+ * 按钮一律胶囊. 默认高 48; 主要操作给 52–54, 卡片里、一行里的小按钮可以 36–44
+ * (手指点的目标尽量不小于 44, 苹果的人机界面指南; 太小的用 hitSlop 补).
+ *   primary  黑色 (ui.fill): 每页最多一个最重要的操作 (手机号登录, 开始使用, 保存并验证)
+ *   light    白底墨字: 放在深色 / 彩色底上
+ *   outline  白底细边框: 次要操作 (跳过, 完成)
  *   plain    只有字: 退出登录这类低调的操作
  */
 
@@ -29,9 +30,9 @@ type Props = {
 };
 
 const LOOK = {
-  primary: { bg: ui.ink, fg: "#ffffff", border: ui.ink },
-  light: { bg: "#ffffff", fg: ui.ink, border: "#ffffff" },
-  outline: { bg: "#ffffff", fg: ui.ink, border: ui.line },
+  primary: { bg: ui.fill, fg: ui.onFill, border: ui.fill },
+  light: { bg: ui.onFill, fg: ui.ink, border: ui.onFill },
+  outline: { bg: ui.onFill, fg: ui.ink, border: ui.line },
   plain: { bg: "transparent", fg: ui.graphite, border: "transparent" },
 } as const;
 

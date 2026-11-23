@@ -113,3 +113,17 @@ export function plural(n: number, word: string): string {
 export function pluralWord(n: number, word: string): string {
   return n === 1 ? word : `${word}s`;
 }
+
+/**
+ * 大数缩写: 12345 → 12.3K. token 数动辄上万, 精确到个位没有意义. 两种语言都用 K / M
+ * (界面上写的是 "tokens", 中文的「1.2万」反而和旁边的英文单位不搭)
+ */
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+export function formatCompact(n: number): string {
+  return COMPACT.format(n);
+}
+
+/** 离某个时间还有几个小时 (向上取整, 至少 1): 「10 小时后重置」. now 是毫秒 (测试里可以传) */
+export function hoursUntil(iso: string, now: number = Date.now()): number {
+  return Math.max(1, Math.ceil((Date.parse(iso) - now) / 3_600_000));
+}

@@ -12,7 +12,7 @@
 
 import createClient from "openapi-fetch";
 import type { components, paths } from "@askfolio/core/api";
-import { ApiError, toErrorBody } from "@askfolio/core/api";
+import { unwrap } from "@askfolio/core/api";
 
 export type SignedInUser = components["schemas"]["SignedInUser"];
 
@@ -23,16 +23,14 @@ const client = createClient<paths>({
   headers: INTERNAL_API_KEY ? { "X-Internal-Key": INTERNAL_API_KEY } : {},
 });
 
-function unwrap<T>(result: { data?: { data: T }; error?: unknown; response: Response }): T {
-  if (result.error !== undefined || result.data === undefined) {
-    throw new ApiError(result.response.status, toErrorBody(result.error, result.response.status));
-  }
-  return result.data.data;
-}
-
 /** GitHub / Google 授权成功后: 换成我们的用户 (老用户的 id 还是 "github:12345" 这种). 不传邮箱. */
 export async function resolveOAuthUser(input: components["schemas"]["OAuthSignIn"]) {
   return unwrap(await client.POST("/auth/oauth", { body: input }));
+}
+
+/** 桌面 App 的窗口: 一次性登录码 + code_verifier 兑换出用户 (码只能用一次, 流程见 desktop.ts). */
+export async function redeemAppSignInCode(code: string, codeVerifier: string) {
+  return unwrap(await client.POST("/auth/app-codes/redeem", { body: { code, code_verifier: codeVerifier } }));
 }
 
 /** 给手机号发验证码, 返回多少秒后才能再发. */

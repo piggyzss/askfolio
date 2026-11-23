@@ -19,7 +19,7 @@ import { MODES } from "./parts";
 const OPTIONS: { value: TypePreference; tile: string; Icon: (p: { className?: string }) => React.ReactNode }[] = [
   { value: "auto", tile: "bg-brand/10 text-brand", Icon: SparkleIcon },
   { value: "quick", tile: "bg-art-lilac/30 text-ink", Icon: MODES.quick.Icon },
-  { value: "explain", tile: "bg-art-butter/40 text-ink", Icon: MODES.explain.Icon },
+  { value: "explain", tile: "bg-cream text-ink", Icon: MODES.explain.Icon },
   { value: "cards", tile: "bg-art-sky/35 text-ink", Icon: MODES.cards.Icon },
 ];
 

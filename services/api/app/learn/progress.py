@@ -1,6 +1,6 @@
 """章节的软状态: 从作答记录算出来, 不存.
 
-(docs/ideas/learn-graph.md 第七节第 4 条: 只存作答记录, 读的时候再算.)
+(docs/ideas/done/learn-graph.md 第七节第 4 条: 只存作答记录, 读的时候再算.)
 
 五档, 只看这一节最近的一轮 (和前端 packages/core/src/learn/model.ts 的说明一致):
     new       一次都没练过

@@ -1,7 +1,7 @@
 # Day 14 · 桌面端
 
 > 日期：2026-11-18 ｜ 新客户端 ｜ Electron 外壳 + 系统浏览器登录的交接
-> 开发内容：多端方案定下来（网页 Next.js、桌面 Electron、手机 Expo，三端共用逻辑层）；新建 `apps/desktop`（窗口里加载网页，外壳换成桌面布局：紫色顶栏 + 左侧知识库列表 + 工作区）；GitHub / Google 在系统浏览器里登录，用一次性凭证交回桌面窗口；网页加 `/desktop/*` 三个交接地址和一个「desktop」登录方式
+> 开发内容：多端方案定下来（网页 Next.js、桌面 Electron、手机 Expo，三端共用逻辑层）；新建 `apps/desktop`（窗口里加载网页，外壳换成桌面布局：紫色顶栏 + 左侧知识库列表 + 工作区）；GitHub / Google 在系统浏览器里登录，用后端发的一次性登录码交回桌面窗口（和手机 App 同一套）；网页加 `/desktop/*` 三个交接地址和一个「desktop」登录方式
 > 学习重点：桌面 App 为什么不能在窗口里做 OAuth；本机回环地址 + state 的交接；Electron 的安全边界（contextIsolation、sandbox、只暴露一个桥）
 
 ---
@@ -19,7 +19,7 @@
 
 ---
 
-## 第二部分 · 多端怎么选（详细见 `docs/ideas/multi-platform.md`）
+## 第二部分 · 多端怎么选（详细见 `docs/ideas/done/multi-platform.md`）
 
 | 端 | 选了 | 没选 | 理由 |
 |---|---|---|---|
@@ -42,12 +42,12 @@
 所以流程是：
 
 ```
-桌面 App：在 127.0.0.1 上临时开一个端口，生成随机 state
-        → 系统浏览器打开 /desktop/sign-in?provider=github&port=…&state=…
+桌面 App：在 127.0.0.1 上临时开一个端口，生成随机 state 和 code_verifier（留在本机）
+        → 系统浏览器打开 /desktop/sign-in?provider=github&port=…&state=…&code_challenge=…
 系统浏览器：GitHub 授权（整个 OAuth 都在这里走完）
-        → /desktop/handoff：已登录，签一个一次性凭证，跳回 http://127.0.0.1:端口/callback?code=…&state=…
-桌面 App：核对 state 是自己发出的 → 窗口打开 /desktop/exchange?code=…
-网页服务端：校验凭证 → 用「desktop」登录方式签发会话 cookie（写在桌面窗口里）
+        → /desktop/handoff：已登录，问后端要一个一次性登录码，跳回 http://127.0.0.1:端口/callback?code=…&state=…
+桌面 App：核对 state 是自己发出的 → 窗口打开 /desktop/exchange?code=…&verifier=…
+网页服务端：拿码 + verifier 去后端兑换出用户 → 用「desktop」登录方式签发会话 cookie（写在桌面窗口里）
 ```
 
 几个设计点：
@@ -56,10 +56,9 @@
 |---|---|
 | 整个 OAuth 在系统浏览器里走完，不是「窗口里开始、浏览器里结束」 | OAuth 防伪造用的 state / PKCE cookie 存在发起的那个浏览器里，回调必须回到同一个浏览器 |
 | 回环地址，不注册 `askfolio://` 协议 | RFC 8252 推荐；不用安装时注册协议，开发模式也能用，三个系统一样 |
-| handoff 只跳 `127.0.0.1` 的端口 | 否则它就成了「把凭证发到任意网站」的跳板 |
-| state 只认这一次自己生成的 | 防止别人把**他的**凭证塞给你的 App，让你不知不觉登录成他的账号 |
-| 凭证用 AUTH_SECRET 签名、60 秒过期，不存数据库 | 签名保证不能伪造；过期时间限制被截获后能用多久（凭证只在本机回环地址上传一次） |
-| 签名用 Web Crypto，不用 Node 的 `crypto` | Auth.js 的配置也会被打包进 middleware（Edge 运行环境），那里没有 Node 模块 |
+| handoff 只跳 `127.0.0.1` 的端口 | 否则它就成了「把登录码发到任意网站」的跳板 |
+| state 只认这一次自己生成的 | 防止别人把**他的**登录码塞给你的 App，让你不知不觉登录成他的账号 |
+| 登录码由后端发、只能用一次，和 PKCE 的 code_challenge 绑定 | 和手机 App 同一套（Day 15 的 `sign_in_codes`）；码被截走，没有桌面 App 留着的 verifier 也用不了。最初这里用的是网页自己签的凭证（AUTH_SECRET 签名、60 秒过期、不存数据库），60 秒内能重复用；2026-11-23 清理时统一成后端一次性码，两端一个协议 |
 
 手机号登录不涉及第三方页面，直接在窗口里完成，不走这套。
 
@@ -106,7 +105,7 @@
 
 ## 第六部分 · 测试
 
-- 网页 e2e（`apps/web/e2e/desktop.spec.ts`）：已登录的浏览器拿到凭证 → 另一个没登录的浏览器用凭证登录成功；凭证不对回登录页并提示；handoff 不跳本机以外的地址。
+- 网页 e2e（`apps/web/e2e/desktop.spec.ts`）：已登录的浏览器拿到一次性登录码 → 另一个没登录的浏览器用码 + verifier 登录成功，同一个码再用一次不行；码不对回登录页并提示；handoff 不跳本机以外的地址，没有 code_challenge 也不行。
 - 桌面 e2e（`apps/desktop/e2e/`，Playwright 启动真的 Electron）：没登录直接到登录页、桥里只有 `signIn`、网页里没有 `require`；站外链接交给系统浏览器、窗口不动；**整条登录交接**：点 GitHub → App 打开系统浏览器（测试里换成记录）→ 一个已登录的浏览器走 handoff → 跳回本机端口 → 桌面窗口自己登录了，显示桌面布局（侧栏）；⌘K 把光标放进侧栏搜索框，输入就筛选；底部新建角能打开新建弹窗。GitHub 授权页那一段点不了，用「已经登录的浏览器」代替。
 - 一个坑：刚登录完页面还在水合（React 还没把点击和键盘事件挂上），马上按 ⌘K 没反应。测试里用 `toPass()` 重试「按一下 → 光标进了搜索框」。
 - 另一个坑：Electron 的用户数据（含登录 cookie）在两次启动之间会保留，上一条测试登录成功后，下一条打开 `/login` 直接被跳回首页。每条测试开始前清空存储。

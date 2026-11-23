@@ -32,7 +32,7 @@ from app.errors import DomainError, ErrorCode
 from app.learn import checkpoint
 from app.logs import LogEvent, log_event
 from app.models import ErrorResponse, error_response_doc
-from app.repositories import ensure_all_indexes, users
+from app.repositories import ensure_all_indexes
 from app.routers import ask, auth, documents, knowledge_bases, learn, profile, sessions, settings
 from app.services import worker
 
@@ -54,8 +54,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     db = database.get_db()
     # 创建索引
     await ensure_all_indexes(db)
-    # 用户设置并进 users 集合 (接手机号登录时): 旧集合还在就搬过来, 搬完删掉; 之后每次启动什么都不做
-    await users.migrate_user_settings(db)
     # 学习链路的存档器: 另一个 (同步) 客户端, 见 app/learn/checkpoint.py
     await checkpoint.connect(settings.mongo_url, settings.db_name)
 

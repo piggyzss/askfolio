@@ -3,8 +3,8 @@
 from app.config import get_settings
 from app.models import AnswerPreferences, GenerationSettings
 from app.services.ask import SYSTEM_PROMPT, generation_options
+from tests.ask_helpers import ask, make_ready_kb
 from tests.conftest import ALICE, BOB, FakeLLM, as_user
-from tests.test_ask import ask, make_ready_kb
 
 H = as_user(ALICE)
 

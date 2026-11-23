@@ -5,8 +5,8 @@
 """
 
 from app.errors import ErrorCode, LLMRequestError
+from tests.ask_helpers import ask, make_ready_kb
 from tests.conftest import ALICE, BOB, FakeLLM, as_user
-from tests.test_ask import ask, make_ready_kb
 
 KEY = "sk-test-1234567890abcd"
 
@@ -329,21 +329,6 @@ def test_reasoning_models_do_not_receive_temperature():
 
     assert build_gateway("openai", "gpt-5", "sk-test")._send_temperature is False  # type: ignore[attr-defined]
     assert build_gateway("deepseek", "deepseek-chat", "sk-test")._send_temperature is True  # type: ignore[attr-defined]
-
-
-def test_old_anthropic_key_variable_still_works(monkeypatch):
-    from app.config import get_settings
-
-    monkeypatch.delenv("ASKFOLIO_LLM_API_KEY", raising=False)
-    monkeypatch.setenv("ASKFOLIO_ANTHROPIC_API_KEY", "sk-ant-old")
-    get_settings.cache_clear()
-    assert get_settings().platform_llm_key.get_secret_value() == "sk-ant-old"
-
-    # 换成别的服务商时, 旧的 anthropic key 不能被拿去用
-    monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "gemini")
-    get_settings.cache_clear()
-    assert get_settings().platform_llm_key is None
-    get_settings.cache_clear()
 
 
 async def test_usage_records_the_configured_platform_provider(client, db, use_llm, monkeypatch):

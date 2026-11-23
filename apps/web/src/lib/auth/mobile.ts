@@ -1,5 +1,5 @@
 /**
- * 手机 App 的 GitHub / Google 登录交接 (设计见 docs/ideas/multi-platform.md "手机端"):
+ * 手机 App 的 GitHub / Google 登录交接 (设计见 docs/ideas/done/multi-platform.md "手机端"):
  *
  *   App        生成随机的 code_verifier, 留在手机上; 算出 code_challenge = sha256(verifier)
  *              → 系统浏览器打开 /mobile/sign-in?provider=github&code_challenge=…&redirect_uri=askfolio://auth

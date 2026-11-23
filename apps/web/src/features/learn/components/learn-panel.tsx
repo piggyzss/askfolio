@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Learn 标签 (学习链路的第三步). 学习单位是 文档 → 章节 (见 docs/ideas/learning-loop.md 第三节).
+ * Learn 标签 (学习链路的第三步). 学习单位是 文档 → 章节 (见 docs/ideas/done/learning-loop.md 第三节).
  * 每一层只回答一个问题 (docs/product/design-log.md), 切换都在浏览器里:
  *   首页 (home.tsx)            我现在该练什么? → 一个主角 (Continue 或 Next up) + 文档列表 + 题型设置
  *   文档页 (doc-view.tsx)       这份文档我学到哪了? → 进度 + Next up + 章节目录
@@ -13,45 +13,31 @@
  * 数据都在后端 (docs/learn-loop.md): 打开标签时取总览 (文档 → 节 → 掌握程度, 没做完的一轮);
  * 一轮是一张 LangGraph 图, 状态存在存档器里, 刷新页面, 换标签, 明天回来都能接着做.
  * 一轮做完 / 退出时重新取总览: 各节的掌握程度, Continue 都跟着变.
+ *
+ * 这个文件只管 "现在显示哪一层"; 状态和动作 (取总览, 开一轮, 接着做...) 在 hooks/use-learn-session.ts,
+ * 练习范围怎么拼在 utils/scope.ts, 出题时的等待画面在 preparing.tsx.
  */
 
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LearnArt, PreparingArt } from "@/components/illustrations/scenes";
+import { useCallback, useState } from "react";
+import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
-import { Toast, type ToastTone } from "@/components/ui/toast";
 import { buttonClasses } from "@/components/ui/button";
-import { CheckIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TypingDots } from "@/components/ui/typing-dots";
-import type { LearnRound } from "@/lib/api/client";
-import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { Toast, type ToastTone } from "@/components/ui/toast";
 import { routes } from "@/lib/routes";
-import type { Dictionary } from "@askfolio/core/locales";
 import type { DocumentSummary } from "@/types/documents";
-import { type ActionResult, loadOverviewAction, loadRoundAction, savePreferenceAction, startRoundAction } from "../actions";
-import { fromOverview, isKnown, type LearnDocument, type TypePreference, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
+import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import type { ActionError } from "../actions";
+import { type Place, useLearnSession } from "../hooks/use-learn-session";
+import { nextAfter, resumeScope, whereOf } from "../utils/scope";
 import { DocView } from "./doc-view";
-import { documentScope, LearnHome, mixedScope, sectionScope } from "./home";
-import type { Scope } from "./parts";
+import { LearnHome } from "./home";
+import { Preparing } from "./preparing";
 import { Round } from "./round";
 import { SectionDrawer } from "./section-drawer";
 import { Summary } from "./summary";
-
-/** 首页 / 文档页 (section = 文档页上开着章节抽屉): 一轮结束或退出时回到这里 */
-type Place = { at: "home" } | { at: "doc"; docId: string } | { at: "section"; docId: string; sectionId: string };
-type View =
-  | Place
-  // 正在开一轮: 后端出 10 道题要几秒 (调模型)
-  | { at: "preparing"; scope: Scope; from: Place }
-  | { at: "round"; scope: Scope; round: LearnRound; from: Place }
-  | { at: "summary"; scope: Scope; round: LearnRound; from: Place };
-
-type Overview = { documents: LearnDocument[]; unfinished: Unfinished };
-
-type ActionError = Extract<ActionResult<unknown>, { ok: false }>["error"];
 
 /**
  * 操作失败 (开一轮, 接着做, 存题型) 用右上角的通知说, 不占面板: 面板上该显示什么还显示什么.
@@ -87,85 +73,10 @@ function LearnViews({
   documents: DocumentSummary;
   notify: (error: ActionError) => void;
 }) {
-  // 从 Ask 的 "Quiz me on this" 带过来的问题 (地址里的 ?quiz=): 就这一问开一轮. 在浏览器里读 (换标签不回服务器)
-  const params = useSearchParams();
-  const quiz = params.get("quiz") ?? undefined;
-  const dict = useT();
-  const t = dict.learn;
-  // 题型: 默认自动 (按章节的掌握程度安排); 首页角落可以改成总是某一种. 每个知识库各存一份 (后端), 总览里带回来
-  const [preference, setPreference] = useState<TypePreference>("auto");
-  const [view, setView] = useState<View>({ at: "home" });
-  const [overview, setOverview] = useState<Overview | null>(null);
-  // 总览取不到: 面板上没别的可显示, 就在面板上说
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const t = useT().learn;
+  const { view, setView, overview, preference, changePreference, loadError, reload, start, resume, practice, leave } = useLearnSession(kbId, summary.ready, notify);
   // "去问一问": 跳到 Ask 标签, 把要问的填进提问框 (?ask=)
   const askAbout = (text: string) => routes.knowledgeBaseTab(kbId, "ask", { ask: text });
-
-  const reload = useCallback(async () => {
-    const result = await loadOverviewAction(kbId);
-    if (result.ok) {
-      const next = fromOverview(result.data);
-      setOverview(next);
-      setPreference(next.preference);
-    }
-    else setLoadError(errorMessage(result.error, dict));
-  }, [kbId, dict]);
-
-  // 打开标签时取一次总览 (还没有处理好的文档时不用取)
-  useEffect(() => {
-    if (summary.ready > 0) void reload();
-  }, [reload, summary.ready]);
-
-  // 开一轮: 在点击里调后端 (不放进 effect: 开发模式下 effect 会跑两遍, 就开了两轮, 扣两次额度)
-  const start = async (scope: Scope, from: Place) => {
-    setView({ at: "preparing", scope, from });
-    const result = await startRoundAction(kbId, {
-      level: scope.level,
-      document_id: scope.documentId,
-      section_id: scope.sectionId,
-      question: scope.question,
-      preference,
-    });
-    if (result.ok) setView({ at: "round", scope, round: result.data, from });
-    else {
-      notify(result.error);
-      setView(from);
-    }
-  };
-
-  // 回到没做完的一轮: 读它现在的状态 (不推进)
-  const resume = async (scope: Scope, roundId: string, from: Place) => {
-    const result = await loadRoundAction(roundId);
-    if (result.ok) setView({ at: "round", scope, round: result.data, from });
-    else {
-      notify(result.error);
-      void reload(); // 可能已经过期 / 不在了: Continue 跟着更新
-    }
-  };
-
-  // 练一节: 没做完的那一轮就在这一节 → 接着做 (Continue), 否则新开一轮. 首页, 文档页, 章节抽屉都走这里
-  const practice = (doc: LearnDocument, sectionId: string, from: Place) => {
-    const scope = sectionScope(doc, sectionId);
-    const open = unfinishedAt(overview?.unfinished ?? null, doc.id, sectionId);
-    if (open) void resume(scope, open.roundId, from);
-    else void start(scope, from);
-  };
-
-  // 回到首页 / 文档页时重新取总览: 刚做完 (或做到一半) 的那一轮改变了掌握程度和 Continue
-  const leave = (to: Place) => {
-    setView(to);
-    void reload();
-  };
-
-  // 带过来的问题: 就这一问开一轮 (同一个问题只开一次)
-  const seenQuiz = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!quiz || quiz === seenQuiz.current || summary.ready === 0) return;
-    seenQuiz.current = quiz;
-    void start({ level: "question", name: t.scope.fromQuestion, detail: quiz, question: quiz }, { at: "home" });
-    // start 每次渲染都是新的函数; 只在带过来的问题变了时开一轮
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quiz, summary.ready]);
 
   // 章节从文档里来: 还没有就绪的文档时没东西可学, 先说清楚为什么, 给一个去 Documents 的入口
   if (summary.ready === 0) {
@@ -208,12 +119,13 @@ function LearnViews({
   }
 
   if (view.at === "summary") {
+    const next = nextAfter(overview?.documents ?? [], view.scope, t);
     return (
       <ViewIn key="summary">
         <Summary
           scope={view.scope}
           round={view.round}
-          next={nextAfter(overview?.documents ?? [], view.scope, (scope) => start(scope, view.from), t)}
+          next={next && { label: next.label, start: () => start(next.scope, view.from) }}
           askAbout={askAbout}
           onAgain={() => start(view.scope, view.from)}
           onDone={() => setView(view.from)}
@@ -235,10 +147,7 @@ function LearnViews({
           documents={overview.documents}
           unfinished={unfinished}
           preference={preference}
-          onPreferenceChange={(p) => {
-            setPreference(p); // 先改界面, 再存; 存失败时提示, 这一次照样按新的题型出
-            void savePreferenceAction(kbId, p).then((r) => !r.ok && notify(r.error));
-          }}
+          onPreferenceChange={changePreference}
           onStart={(scope) => start(scope, view)}
           onPractice={(doc, sectionId) => practice(doc, sectionId, view)}
           onOpen={(docId) => setView({ at: "doc", docId })}
@@ -282,105 +191,6 @@ function LearnViews({
  */
 function ViewIn({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-1 flex-col animate-view-in">{children}</div>;
-}
-
-/** 一节出自哪: "文档名 · 节名" (每道题上标出处) */
-function whereOf(documents: LearnDocument[], sectionId: string) {
-  for (const doc of documents) {
-    const section = doc.sections.find((s) => s.id === sectionId);
-    if (section) return { doc: doc.title, section: section.title };
-  }
-  return undefined;
-}
-
-/** 回到没做完的一轮时, 头部写什么 (练的是一节 / 整份文档 / 混合 / 一问) */
-function resumeScope(documents: LearnDocument[], unfinished: NonNullable<Unfinished>, t: Dictionary["learn"]): Scope {
-  const doc = documents.find((d) => d.id === unfinished.docId);
-  if (doc && unfinished.sectionId) return sectionScope(doc, unfinished.sectionId);
-  if (doc) return documentScope(doc, t);
-  if (unfinished.level === "question") return { level: "question", name: t.scope.fromQuestion };
-  return mixedScope(t);
-}
-
-/**
- * 收获页的 "下一步": 练的是某一节时, 推荐同一份文档里后面第一个还没熟的节; 其他情况推荐混合练习
- */
-function nextAfter(
-  documents: LearnDocument[],
-  scope: Scope,
-  start: (scope: Scope) => void,
-  t: Dictionary["learn"],
-): { label: string; start: () => void } | undefined {
-  const doc = documents.find((d) => d.id === scope.documentId);
-  if (doc && scope.sectionId) {
-    const at = doc.sections.findIndex((s) => s.id === scope.sectionId);
-    const next = doc.sections.slice(at + 1).find((s) => !isKnown(s.state));
-    if (next) return { label: t.summary.next(next.title), start: () => start(sectionScope(doc, next.id)) };
-  }
-  if (scope.level === "mixed") return undefined;
-  return { label: t.scope.mixed, start: () => start(mixedScope(t)) };
-}
-
-/**
- * 开一轮时插画演哪一场, 跟着题型设置: 闪卡 → 发牌, 快速检查 → 想题 (? → A → 对勾), 用自己的话讲 → 写题.
- * "自动" 时这一轮是什么题型要等后端出完题才知道, 统一用发牌
- */
-const PREPARING_SCENE = { auto: "dealing", cards: "dealing", quick: "thinking", explain: "writing" } as const satisfies Record<
-  TypePreference,
-  "writing" | "dealing" | "thinking"
->;
-
-/**
- * 开一轮时: 后端在出题 (调模型, 要 5–6 秒). 一张动画插画 + 横排的三步 (读这一节 → 出题 → 对照原文检查).
- * 出题本身没有进度可报, 三步按经验时间亮起 (每 2 秒一步), 最后一步停在那等结果.
- */
-function Preparing({ scope, preference }: { scope: Scope; preference: TypePreference }) {
-  const t = useT().learn;
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const steps = [t.preparing.steps.read, t.preparing.steps.write, t.preparing.steps.check];
-  const current = Math.min(steps.length - 1, Math.floor(seconds / 2));
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center" role="status" aria-live="polite">
-      <PreparingArt className="w-44" scene={PREPARING_SCENE[preference]} />
-      <p className="mt-4 text-lg text-ink">{t.preparing.title}</p>
-      <p className="mt-1.5 max-w-sm text-sm text-balance text-graphite">{t.preparing.text(scope.name)}</p>
-      <ol className="mt-6 flex w-full max-w-sm items-start">
-        {steps.map((step, i) => {
-          const done = i < current;
-          const now = i === current;
-          return (
-            <li key={step} className="relative flex flex-1 flex-col items-center gap-2">
-              {/* 和前一步之间的连线: 前一步做完了就变成绿色 */}
-              {i > 0 && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-3 right-[calc(50%+18px)] left-[calc(-50%+18px)] h-px transition-colors duration-300 ${i <= current ? "bg-ok/40" : "bg-line-strong"}`}
-                />
-              )}
-              <span
-                className={`grid size-6 place-items-center rounded-full text-[11px] transition-colors duration-300 ${done ? "bg-ok/15 text-ok" : now ? "bg-brand/12 text-brand" : "bg-line text-graphite/60"}`}
-              >
-                {done ? (
-                  <CheckIcon className="size-3.5" />
-                ) : now ? (
-                  <span className="flex items-center gap-[3px]" aria-hidden="true">
-                    <TypingDots className="size-[3px] bg-brand" />
-                  </span>
-                ) : (
-                  i + 1
-                )}
-              </span>
-              <span className={`text-xs transition-colors duration-300 ${now ? "text-ink" : done ? "text-graphite" : "text-graphite/60"}`}>{step}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
 }
 
 function OverviewSkeleton() {
