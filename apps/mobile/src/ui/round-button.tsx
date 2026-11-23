@@ -8,7 +8,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, type ViewStyle } from "react-native";
-import { shadow, ui } from "@/theme";
+import { radius, shadow, ui } from "@/theme";
 
 export function RoundButton({
   icon,
@@ -30,7 +30,7 @@ export function RoundButton({
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [
-        { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 },
+        { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 },
         tone === "card" ? { backgroundColor: ui.card, boxShadow: shadow.button } : { backgroundColor: ui.paper },
         style,
       ]}

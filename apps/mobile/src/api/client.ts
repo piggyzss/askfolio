@@ -169,6 +169,11 @@ export async function listSuggestions(kbId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/suggestions", { params: { path: { kb_id: kbId } } }));
 }
 
+/** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */
+export async function listAskHistory(kbId: string, before?: string) {
+  return unwrap(await api.GET("/knowledge-bases/{kb_id}/history", { params: { path: { kb_id: kbId }, query: { before, limit: 20 } } }));
+}
+
 /** 模型设置: 「我的」里显示免费回答还剩几次, 改回答语言 */
 export async function getLlmSettings() {
   return unwrap(await api.GET("/me/llm-settings"));

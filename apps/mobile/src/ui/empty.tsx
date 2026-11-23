@@ -11,7 +11,7 @@ import { Feather } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 import { Art, type ArtName } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui, alpha, shadow } from "@/theme";
+import { alpha, font, radius, shadow, ui } from "@/theme";
 import { Tile } from "./blocks";
 import { Button } from "./button";
 import { T } from "./text";
@@ -43,7 +43,7 @@ export function Steps({ step }: { step: number }) {
             style={{
               flex: 1,
               minHeight: 128,
-              borderRadius: 22,
+              borderRadius: radius.lg,
               padding: 10,
               alignItems: "center",
               justifyContent: "center",
@@ -66,11 +66,11 @@ export function Steps({ step }: { step: number }) {
             {/* 角标: 做完了盖一个开心的 Folio 小章, 还没做完写序号 */}
             <View style={{ position: "absolute", top: -8, right: -6 }}>
               {done ? (
-                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: ui.card, alignItems: "center", justifyContent: "center", transform: [{ rotate: "12deg" }], boxShadow: shadow.badge }}>
+                <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: ui.card, alignItems: "center", justifyContent: "center", transform: [{ rotate: "12deg" }], boxShadow: shadow.badge }}>
                   <Art name="folio_lilac_wow" width={20} />
                 </View>
               ) : (
-                <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: now ? ui.fill : ui.card, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ minWidth: 24, height: 24, borderRadius: radius.pill, paddingHorizontal: 6, backgroundColor: now ? ui.fill : ui.card, alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ fontSize: 11, fontFamily: font.mono, color: now ? ui.onFill : ui.graphite }}>{`0${i + 1}`}</Text>
                 </View>
               )}

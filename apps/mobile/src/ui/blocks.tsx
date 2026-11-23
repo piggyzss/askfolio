@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
 import { Art, type ArtName, type FolioColor } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui, alpha, shadow } from "@/theme";
+import { alpha, font, radius, shadow, ui } from "@/theme";
 import { T } from "./text";
 
 /** 插画色按透明度叠在纸上 (方块的底色): 和设计稿的 bg-art-lilac/35 一样 */
@@ -33,7 +33,6 @@ export function Tile({
   children,
   onPress,
   height,
-  radius = 28,
   padding = 18,
   style,
   accessibilityLabel,
@@ -42,12 +41,11 @@ export function Tile({
   children: ReactNode;
   onPress?: () => void;
   height?: number;
-  radius?: number;
   padding?: number;
   style?: ViewStyle;
   accessibilityLabel?: string;
 }) {
-  const box: ViewStyle = { height, borderRadius: radius, padding, overflow: "hidden", backgroundColor: tint(color, ALPHA[color]) };
+  const box: ViewStyle = { height, borderRadius: radius.xl, padding, overflow: "hidden", backgroundColor: tint(color, ALPHA[color]) };
   if (!onPress) return <View style={[box, style]}>{children}</View>;
   return (
     <Pressable
@@ -119,11 +117,11 @@ export function TileFigure({ value, unit, label }: { value: string | number; uni
 export function Say({ children, footer, on = "paper" }: { children: ReactNode; footer?: ReactNode; on?: "paper" | "card" }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 32, height: 32, borderRadius: radius.md, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
         <Art name="folioMark" width={14} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: 16, borderTopLeftRadius: 6, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: radius.xs, borderTopLeftRadius: radius.xs, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
           {children}
         </View>
         {footer ? <View style={{ marginTop: 10 }}>{footer}</View> : null}
@@ -141,7 +139,7 @@ export function SayText({ children }: { children: ReactNode }) {
 export function Mine({ children }: { children: ReactNode }) {
   return (
     <View style={{ alignItems: "flex-end" }}>
-      <View style={{ maxWidth: "85%", borderRadius: 16, borderBottomRightRadius: 6, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 10 }}>
+      <View style={{ maxWidth: "85%", borderRadius: radius.xs, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 10 }}>
         <Text style={{ fontSize: 15, lineHeight: 23, fontFamily: font.regular, color: ui.ink }}>{children}</Text>
       </View>
     </View>
@@ -158,7 +156,7 @@ export function CiteMark({ n }: { n: number }) {
 /** 对 / 再看看 (网页 ResultMark): 薄荷绿对勾 / 黄色箭头, 不用红色 */
 export function ResultMark({ right }: { right: boolean }) {
   return (
-    <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: right ? tint("mint", 0.35) : tint("butter", 0.4) }}>
+    <View style={{ width: 24, height: 24, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: right ? tint("mint", 0.35) : tint("butter", 0.4) }}>
       <Feather name={right ? "check" : "rotate-cw"} size={13} color={right ? ui.ok : ui.warn} />
     </View>
   );
@@ -170,8 +168,8 @@ export function StatePill({ state }: { state: SectionState }) {
   const t = useT().learn.states;
   const fg = STATE_FG[state];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: 8, paddingVertical: 3 }}>
-      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: fg }} />
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: 8, paddingVertical: 3 }}>
+      <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />
       <Text style={{ fontSize: 11.5, fontFamily: font.medium, color: fg }}>{t[state]}</Text>
     </View>
   );
@@ -184,7 +182,7 @@ export function Chip({ label, onPress, bordered = false }: { label: string; onPr
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        borderRadius: 999,
+        borderRadius: radius.pill,
         paddingHorizontal: 14,
         paddingVertical: 8,
         backgroundColor: ui.card,
@@ -218,4 +216,4 @@ export function selectable(on: boolean): ViewStyle {
   return { backgroundColor: on ? ui.brandWash : ui.card, borderWidth: 1.5, borderColor: on ? ui.brand : ui.line };
 }
 
-export const listCard: ViewStyle = { backgroundColor: ui.card, borderRadius: 22, boxShadow: shadow.hairline };
+export const listCard: ViewStyle = { backgroundColor: ui.card, borderRadius: radius.lg, boxShadow: shadow.hairline };

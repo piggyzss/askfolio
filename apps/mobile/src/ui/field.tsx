@@ -5,7 +5,7 @@
 
 import { type ReactNode, useState } from "react";
 import { Text, TextInput, type TextInputProps, View } from "react-native";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 
 export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?: string; trailing?: ReactNode }) {
   const [focused, setFocused] = useState(false);
@@ -15,7 +15,7 @@ export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?
         height: 52,
         flexDirection: "row",
         alignItems: "center",
-        borderRadius: 16,
+        borderRadius: radius.md,
         borderWidth: 1,
         borderColor: focused ? ui.brand : ui.line,
         backgroundColor: ui.paper,

@@ -25,7 +25,7 @@ import { errorText } from "@/api/error-text";
 import { displayName, useSession } from "@/auth/session";
 import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
-import { font, ui, alpha } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { listCard, Sparkle, Tile, TileFigure } from "@/ui/blocks";
@@ -78,7 +78,7 @@ function Choices<V extends string>({ options, value, onPick }: { options: { valu
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(o.value)}
-            style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
+            style={{ height: 36, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
           >
             <T variant="small" color={on ? ui.onFill : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
           </Pressable>
@@ -200,7 +200,7 @@ export default function Me() {
                   bottom: -2,
                   width: 26,
                   height: 26,
-                  borderRadius: 13,
+                  borderRadius: radius.pill,
                   backgroundColor: ui.fill,
                   borderWidth: 2.5,
                   borderColor: ui.card,
@@ -241,7 +241,7 @@ export default function Me() {
                   placeholderTextColor={ui.soft}
                   maxLength={40}
                   accessibilityLabel={m.nickname}
-                  style={{ flex: 1, height: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
+                  style={{ flex: 1, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
                 />
                 <Button
                   label={p.save}

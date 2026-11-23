@@ -13,7 +13,7 @@ import { Animated, Easing, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G, Rect } from "react-native-svg";
 import { Folio, INTRO_BG, Star } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, ui } from "@/theme";
+import { alpha, radius, ui } from "@/theme";
 import { T, Wordmark } from "@/ui/text";
 
 const A = ui.art;
@@ -88,7 +88,7 @@ function CardSplash({ width, height }: { width: number; height: number }) {
         </G>
         <Star x={54} y={90} r={18} c="#fff" rot={10} />
       </Svg>
-      <View style={{ borderRadius: 30, backgroundColor: ui.card, paddingVertical: 34, alignItems: "center", transform: [{ rotate: "-3deg" }] }}>
+      <View style={{ borderRadius: radius.xl, backgroundColor: ui.card, paddingVertical: 34, alignItems: "center", transform: [{ rotate: "-3deg" }] }}>
         <Logo size={60} />
         <Greeting />
       </View>

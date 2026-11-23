@@ -31,7 +31,7 @@ import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practic
 import { SourceQuote } from "@/features/practice/parts";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
@@ -209,8 +209,8 @@ function Progress({ done, total }: { done: number; total: number }) {
   const t = useT().learn.round;
   return (
     <View accessibilityLabel={t.progress(done + 1, total)} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View style={{ width: 120, height: 8, borderRadius: 4, backgroundColor: ui.paper }}>
-        <View style={{ width: `${Math.round(((done + 1) / Math.max(total, 1)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: ui.brand }} />
+      <View style={{ width: 120, height: 8, borderRadius: radius.pill, backgroundColor: ui.paper }}>
+        <View style={{ width: `${Math.round(((done + 1) / Math.max(total, 1)) * 100)}%`, height: 8, borderRadius: radius.pill, backgroundColor: ui.brand }} />
       </View>
       <T variant="eyebrow" style={{ fontSize: 10.5 }}>{`${done + 1}/${total}`}</T>
     </View>
@@ -282,7 +282,7 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
         </T>
       )}
 
-      <View style={{ marginTop: 20, padding: 16, borderRadius: 22, backgroundColor: ui.paper }}>
+      <View style={{ marginTop: 20, padding: 16, borderRadius: radius.md, backgroundColor: ui.paper }}>
         <View style={{ gap: 14 }}>
           {s.understood.map((takeaway, i) => (
             <View key={`u${i}`} style={{ flexDirection: "row", gap: 10 }}>

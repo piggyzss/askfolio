@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 import { listCard, Say, SayText, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
@@ -36,7 +36,7 @@ export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: s
               minWidth: 0,
               paddingHorizontal: 10,
               paddingVertical: 9,
-              borderRadius: 16,
+              borderRadius: radius.md,
               ...selectable(active),
             }}
           >
@@ -48,7 +48,7 @@ export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: s
               {g.attempts.length === 0 ? (
                 <T variant="small" style={{ fontSize: 10.5, lineHeight: 12 }}>{t.notStarted}</T>
               ) : (
-                g.attempts.map((right, i) => <View key={i} style={{ width: 12, height: 4, borderRadius: 2, backgroundColor: right ? ui.fill : ui.art.peach }} />)
+                g.attempts.map((right, i) => <View key={i} style={{ width: 12, height: 4, borderRadius: radius.pill, backgroundColor: right ? ui.fill : ui.art.peach }} />)
               )}
             </View>
           </View>
@@ -62,17 +62,17 @@ export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: s
 function GoalMark({ status }: { status: LearnGoal["status"] }) {
   if (status === "known")
     return (
-      <View style={{ width: 15, height: 15, borderRadius: 8, backgroundColor: tint("mint", 0.5), alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 15, height: 15, borderRadius: radius.pill, backgroundColor: tint("mint", 0.5), alignItems: "center", justifyContent: "center" }}>
         <Feather name="check" size={9} color={ui.ok} />
       </View>
     );
   if (status === "later")
     return (
-      <View style={{ width: 15, height: 15, borderRadius: 8, backgroundColor: ui.cream, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 15, height: 15, borderRadius: radius.pill, backgroundColor: ui.cream, alignItems: "center", justifyContent: "center" }}>
         <Feather name="rotate-ccw" size={8} color={ui.warn} />
       </View>
     );
-  return <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 1.5, borderColor: ui.lineStrong }} />;
+  return <View style={{ width: 15, height: 15, borderRadius: radius.pill, borderWidth: 1.5, borderColor: ui.lineStrong }} />;
 }
 
 /** Folio 说一句: 模型给的决策说明. 兜底出的题没有说明, 这时不显示 */
@@ -93,7 +93,7 @@ export function LessonStep({ lesson, goal, onAck }: { lesson: LearnLesson; goal:
   const [busy, setBusy] = useState(false);
   return (
     <View>
-      <View style={{ borderRadius: 24, backgroundColor: tint("lilac", 0.3), padding: 18 }}>
+      <View style={{ borderRadius: radius.xl, backgroundColor: tint("lilac", 0.3), padding: 18 }}>
         <T variant="eyebrow" color={ui.brand} style={{ textTransform: "none", fontFamily: font.mono }}>{t.lesson(goal)}</T>
         <View style={{ marginTop: 10 }}>
           <CitedText text={lesson.text} size={16} />
@@ -137,7 +137,7 @@ function Dots() {
           style={{
             width: 5,
             height: 5,
-            borderRadius: 3,
+            borderRadius: radius.xs,
             backgroundColor: ui.brand,
             opacity: v.interpolate({ inputRange: [i, i + 0.5, i + 1], outputRange: [0.35, 1, 0.35], extrapolate: "clamp" }),
             transform: [{ translateY: v.interpolate({ inputRange: [i, i + 0.5, i + 1], outputRange: [0, -3, 0], extrapolate: "clamp" }) }],
@@ -152,7 +152,7 @@ function Dots() {
 export function PreparingNext() {
   const t = useT().learn.adaptive;
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={t.preparing} style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 22, backgroundColor: ui.brandWash, paddingHorizontal: 18, paddingVertical: 16 }}>
+    <View accessibilityRole="progressbar" accessibilityLabel={t.preparing} style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.lg, backgroundColor: ui.brandWash, paddingHorizontal: 18, paddingVertical: 16 }}>
       <Art name="folio_lilac_happy" width={30} />
       <T variant="body" color={ui.graphite} style={{ flexShrink: 1 }}>{t.preparing}</T>
       <Dots />

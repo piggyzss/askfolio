@@ -17,7 +17,7 @@ import { saveSetting } from "@/auth/storage";
 import { LoginArt } from "@/features/welcome/intro-art";
 import { INTRO_SEEN_KEY } from "@/features/welcome/seen";
 import { useT } from "@/i18n";
-import { alpha, ui } from "@/theme";
+import { alpha, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { T, Wordmark } from "@/ui/text";
 
@@ -31,7 +31,7 @@ function SocialButton({ icon, color, label, busy, onPress }: { icon: "apple" | "
       style={({ pressed }) => ({
         flex: 1,
         height: 50,
-        borderRadius: 999,
+        borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: ui.card,

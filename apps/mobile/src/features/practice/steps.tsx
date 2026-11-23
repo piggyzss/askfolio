@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { Art, folio } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui, alpha, shadow } from "@/theme";
+import { alpha, font, radius, shadow, ui } from "@/theme";
 import { Mine, ResultMark, Say, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
@@ -29,7 +29,7 @@ type StepProps = { eyebrow: string; question: LearnQuestion; last: boolean; send
 const INPUT = {
   minHeight: 110,
   padding: 14,
-  borderRadius: 16,
+  borderRadius: radius.md,
   borderWidth: 1,
   borderColor: ui.lineStrong,
   backgroundColor: ui.card,
@@ -76,13 +76,13 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
               accessibilityState={{ selected: isPicked, disabled: checked }}
               disabled={checked || busy}
               onPress={() => setPicked(i)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 22, ...look }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14, borderRadius: radius.md, ...look }}
             >
               <View
                 style={{
                   width: 30,
                   height: 30,
-                  borderRadius: 15,
+                  borderRadius: radius.pill,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: checked && isAnswer ? ui.ok : !checked && isPicked ? ui.brand : ui.paper,
@@ -200,7 +200,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                   </View>
                 ) : null}
                 {/* 追问: 气泡里一块淡紫 (和网页的 Follow-up 一样) */}
-                <View style={{ marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: ui.brandWash }}>
+                <View style={{ marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: ui.brandWash }}>
                   <T variant="eyebrow" color={ui.brand}>{t.followUp}</T>
                   <View style={{ marginTop: 4 }}>
                     <CitedText text={followUp.question} size={14} />
@@ -246,9 +246,9 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
         {flipped ? (
           // 背面: 白卡, 后面垫两张往两边斜着散开的彩色卡 (和网页闪卡一样)
           <View style={{ marginTop: 24 }}>
-            <View style={{ position: "absolute", inset: 0, borderRadius: 32, backgroundColor: tint("lilac", 0.45), transform: [{ rotate: "-6deg" }, { scale: 0.96 }] }} />
-            <View style={{ position: "absolute", inset: 0, borderRadius: 32, backgroundColor: tint("sky", 0.55), transform: [{ rotate: "4deg" }, { scale: 0.96 }] }} />
-            <View style={{ minHeight: 220, borderRadius: 32, backgroundColor: ui.card, padding: 22, boxShadow: shadow.lifted }}>
+            <View style={{ position: "absolute", inset: 0, borderRadius: radius.xl, backgroundColor: tint("lilac", 0.45), transform: [{ rotate: "-6deg" }, { scale: 0.96 }] }} />
+            <View style={{ position: "absolute", inset: 0, borderRadius: radius.xl, backgroundColor: tint("sky", 0.55), transform: [{ rotate: "4deg" }, { scale: 0.96 }] }} />
+            <View style={{ minHeight: 220, borderRadius: radius.xl, backgroundColor: ui.card, padding: 22, boxShadow: shadow.lifted }}>
               <T variant="eyebrow" color={ui.graphite}>{t.answer}</T>
               <View style={{ marginTop: 12 }}>
                 <CitedText text={question.back ?? ""} size={19} />
@@ -284,7 +284,7 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => rate(r.knew)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, borderRadius: 22, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
+                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
               >
                 <Art name={folio("lilac", r.mood)} width={30} />
                 <T variant="small" color={ui.ink}>{t.ratings[r.mood]}</T>

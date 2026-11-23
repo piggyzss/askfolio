@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 
 type Props = {
   label?: string;
@@ -51,7 +51,7 @@ export function Button({ label, onPress, variant = "primary", icon, leading, bus
         flex: flex ? 1 : undefined,
         height,
         minWidth: height,
-        borderRadius: 999,
+        borderRadius: radius.pill,
         paddingHorizontal: label ? (leading ? 18 : 20) : 0,
         flexDirection: "row",
         alignItems: "center",

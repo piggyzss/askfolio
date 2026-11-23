@@ -20,7 +20,7 @@ import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { SourceQuote } from "@/features/practice/parts";
 import { useLocale, useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { listCard, Say, SayText, Tile, TileFigure, TileStat } from "@/ui/blocks";
 import { Segments } from "@/ui/marks";
@@ -143,7 +143,7 @@ function Body({ report }: { report: LearnReport }) {
           <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
             {ORDER.map((s) => (
               <View key={s} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: ui.state[s] }} />
+                <View style={{ width: 9, height: 9, borderRadius: radius.xs, backgroundColor: ui.state[s] }} />
                 <T variant="small">{t.learn.states[s]}</T>
                 <T variant="small" color={ui.ink} style={{ fontFamily: font.mono }}>{String(report.counts[s])}</T>
               </View>
@@ -180,7 +180,7 @@ function Body({ report }: { report: LearnReport }) {
         <Section title={r.strong}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {report.strong.map((s) => (
-              <View key={s.section_id} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: ui.cream, borderWidth: 1, borderColor: ui.state.star }}>
+              <View key={s.section_id} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: ui.cream, borderWidth: 1, borderColor: ui.state.star }}>
                 <T variant="small" color={ui.ink}>{s.title}</T>
               </View>
             ))}
@@ -202,7 +202,7 @@ function Body({ report }: { report: LearnReport }) {
           <View style={{ ...listCard, overflow: "hidden" }}>
             {report.next.map((n, i) => (
               <View key={n.section_id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderColor: ui.line }}>
-                <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: ui.state[n.state] }} />
+                <View style={{ width: 9, height: 9, borderRadius: radius.xs, backgroundColor: ui.state[n.state] }} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T variant="body" numberOfLines={1}>{n.title}</T>
                   <T variant="small" numberOfLines={1}>{n.doc_title}</T>

@@ -16,7 +16,7 @@ import { errorText } from "@/api/error-text";
 import { setCurrentLibrary } from "@/features/libraries/current";
 import { reloadLibraries } from "@/features/libraries/store";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { selectable } from "@/ui/blocks";
@@ -76,7 +76,7 @@ export default function NewLibrary() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 onPress={() => setVisibility(option)}
-                style={{ flex: 1, padding: 14, borderRadius: 22, ...selectable(on) }}
+                style={{ flex: 1, padding: 14, borderRadius: radius.lg, ...selectable(on) }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Feather name={option === "private" ? "lock" : "globe"} size={14} color={ui.ink} />

@@ -15,7 +15,7 @@ import { defaultSpeechLang, SPEECH_LANG_LABEL, SPEECH_LANG_NAME, type SpeechLang
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
 import { loadSetting, saveSetting } from "@/auth/storage";
 import { useLocale, useT } from "@/i18n";
-import { alpha, font, ui } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
 
 type SpeechModule = typeof import("expo-speech-recognition").ExpoSpeechRecognitionModule;
 
@@ -177,7 +177,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
         accessibilityLabel={t.speechLanguage(SPEECH_LANG_NAME[lang])}
         disabled={disabled || listening}
         onPress={switchLang}
-        style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, alignItems: "center", justifyContent: "center", opacity: disabled || listening ? 0.4 : 1 }}
+        style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: disabled || listening ? 0.4 : 1 }}
       >
         <Text style={{ fontSize: 12, fontFamily: font.mono, color: ui.graphite }}>{SPEECH_LANG_LABEL[lang]}</Text>
       </Pressable>
@@ -195,7 +195,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
             position: "absolute",
             width: size,
             height: size,
-            borderRadius: size / 2,
+            borderRadius: radius.pill,
             backgroundColor: alpha(ui.danger, 0.18),
             transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
           }}
@@ -205,7 +205,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
         style={{
           width: size,
           height: size,
-          borderRadius: size / 2,
+          borderRadius: radius.pill,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: live ? ui.danger : ui.paper,

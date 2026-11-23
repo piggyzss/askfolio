@@ -14,14 +14,14 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, ui, alpha } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
 import { CiteMark, Mine, ResultMark, Say, Sparkle } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 
 export function QuestionCard({ eyebrow, children, minHeight = 190 }: { eyebrow: string; children: ReactNode; minHeight?: number }) {
   return (
-    <View style={{ marginTop: 16, minHeight, borderRadius: 32, backgroundColor: ui.flashcard, padding: 22, overflow: "hidden" }}>
+    <View style={{ marginTop: 16, minHeight, borderRadius: radius.xl, backgroundColor: ui.flashcard, padding: 22, overflow: "hidden" }}>
       <Text aria-hidden style={{ position: "absolute", right: -6, bottom: -72, fontSize: 210, lineHeight: 230, color: ui.onFill, opacity: 0.1, fontFamily: font.medium }}>?</Text>
       <View style={{ position: "absolute", top: 20, right: 22 }}>
         <Sparkle color="butter" size={15} />
@@ -56,10 +56,10 @@ export function SourceQuote({ index, source }: { index: number; source: LearnSou
           params: { doc: source.doc_id!, from: String(source.char_start), to: String(source.char_end), n: String(index) },
         })
       }
-      style={({ pressed }) => ({ borderLeftWidth: 2, borderLeftColor: ui.brand, borderTopRightRadius: 12, borderBottomRightRadius: 12, backgroundColor: pressed ? ui.brandWashStrong : ui.paper, paddingHorizontal: 14, paddingVertical: 11 })}
+      style={({ pressed }) => ({ borderLeftWidth: 2, borderLeftColor: ui.brand, borderTopRightRadius: radius.sm, borderBottomRightRadius: radius.sm, backgroundColor: pressed ? ui.brandWashStrong : ui.paper, paddingHorizontal: 14, paddingVertical: 11 })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-        <View style={{ minWidth: 16, height: 16, borderRadius: 8, backgroundColor: alpha(ui.brand, 0.1), alignItems: "center", justifyContent: "center" }}>
+        <View style={{ minWidth: 16, height: 16, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, 0.1), alignItems: "center", justifyContent: "center" }}>
           <Text style={{ fontSize: 9.5, fontFamily: font.mono, color: ui.brand }}>{index}</Text>
         </View>
         <Feather name="file-text" size={13} color={ui.graphite} />
@@ -150,7 +150,7 @@ export function SlowHint({ active }: { active: boolean }) {
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: ui.brandWashStrong }}
+      style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: ui.brandWashStrong }}
     >
       <Art name="folio_lilac_calm" width={30} />
       <T variant="small" color={ui.ink} style={{ flex: 1, fontSize: 13.5, lineHeight: 19 }}>{t.slow}</T>

@@ -10,7 +10,7 @@ import type { SectionState } from "@askfolio/core/learn";
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import type { FolioColor } from "@/art/art";
-import { ui } from "@/theme";
+import { radius, ui } from "@/theme";
 
 export const ART_COLORS: FolioColor[] = ["lilac", "sky", "mint", "peach", "butter"];
 
@@ -31,7 +31,7 @@ export function Segments({ states, height = 6 }: { states: SectionState[]; heigh
   return (
     <View style={{ flexDirection: "row", gap: 3 }}>
       {states.map((s, i) => (
-        <View key={i} style={{ flex: 1, height, borderRadius: height / 2, backgroundColor: ui.state[s] }} />
+        <View key={i} style={{ flex: 1, height, borderRadius: radius.pill, backgroundColor: ui.state[s] }} />
       ))}
     </View>
   );
@@ -41,7 +41,7 @@ export function Segments({ states, height = 6 }: { states: SectionState[]; heigh
 export function DefaultAvatar({ size }: { size: number }) {
   const c = ui.avatar;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: radius.pill, backgroundColor: c.bg, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size * 0.46} height={size * 0.552} viewBox="0 0 40 48">
         <Path d={DOC} fill={c.paper} />
         <Path d={FOLD} fill={c.fold} />

@@ -71,6 +71,9 @@ export const mobile = {
     tryAsking: "Try asking",
     copy: "Copy",
     copied: "Copied",
+    /** 问答历史: 展开的一条收回去; 抽屉标题右边的一行 */
+    collapse: "Collapse",
+    historyMeta: (kb: string, count: string) => `${kb} · ${count}`,
   },
   library: {
     /** 书架: 一个知识库 + 它的文档 */

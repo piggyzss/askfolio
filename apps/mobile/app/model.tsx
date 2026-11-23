@@ -21,7 +21,7 @@ import { getLlmSettings, getUsage, removeCredential, saveCredential, setPreferOw
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, ui } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
 import { listCard, selectable, Tile, TileStat, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { Rich, T } from "@/ui/text";
@@ -32,14 +32,14 @@ type ProviderId = LlmSettings["providers"][number]["id"];
 type Provider = LlmSettings["providers"][number];
 
 
-const INPUT = { height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
+const INPUT = { height: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
 
 // 服务商的小色块: 名字的第一个字母, 颜色按顺序轮着用
 const MARK_COLORS = ["peach", "mint", "sky", "lilac", "butter"] as const;
 
 function ProviderMark({ provider, index, size = 22 }: { provider: Provider; index: number; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: tint(MARK_COLORS[index % MARK_COLORS.length], 0.45), alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: radius.sm, backgroundColor: tint(MARK_COLORS[index % MARK_COLORS.length], 0.45), alignItems: "center", justifyContent: "center" }}>
       <Text style={{ fontFamily: font.medium, fontSize: size * 0.5, color: ui.ink }}>{provider.name.charAt(0).toUpperCase()}</Text>
     </View>
   );
@@ -49,8 +49,8 @@ function ProviderMark({ provider, index, size = 22 }: { provider: Provider; inde
 function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} hitSlop={8}>
-      <View style={{ width: 46, height: 28, borderRadius: 14, backgroundColor: on ? ui.fill : ui.track, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: ui.card }} />
+      <View style={{ width: 46, height: 28, borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.track, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
+        <View style={{ width: 22, height: 22, borderRadius: radius.pill, backgroundColor: ui.card }} />
       </View>
     </Pressable>
   );
@@ -101,11 +101,11 @@ export default function ModelSettings() {
             ) : (
               <>
                 <TileStat label={m.today} value={left} unit={m.ofLimit(free.limit)} />
-                <View style={{ marginTop: 12, height: 9, borderRadius: 5, backgroundColor: alpha(ui.ink, 0.08) }}>
-                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: 5, backgroundColor: ui.fill }} />
+                <View style={{ marginTop: 12, height: 9, borderRadius: radius.pill, backgroundColor: alpha(ui.ink, 0.08) }}>
+                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: radius.pill, backgroundColor: ui.fill }} />
                 </View>
                 <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: alpha(ui.card, 0.7) }}>
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: alpha(ui.card, 0.7) }}>
                     <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: ui.ink }}>{free.model}</Text>
                   </View>
                   <T variant="small" color={alpha(ui.ink, 0.55)} style={{ fontSize: 12 }}>
@@ -225,7 +225,7 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
                 height: 40,
                 paddingLeft: 8,
                 paddingRight: 13,
-                borderRadius: 20,
+                borderRadius: radius.pill,
                 ...selectable(on),
                 opacity: pressed ? 0.8 : 1,
               })}
@@ -244,7 +244,7 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
           {provider.models.map((name) => {
             const on = model === name;
             return (
-              <Pressable key={name} onPress={() => setModel(name)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, backgroundColor: on ? ui.fill : ui.paper }}>
+              <Pressable key={name} onPress={() => setModel(name)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.paper }}>
                 <Text style={{ fontFamily: font.mono, fontSize: 12, color: on ? ui.onFill : ui.ink }}>{name}</Text>
               </Pressable>
             );

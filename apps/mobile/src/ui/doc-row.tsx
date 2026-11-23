@@ -7,7 +7,7 @@ import type { DocumentStatus } from "@askfolio/core/api";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { font, radius, ui } from "@/theme";
 import { FileTile, listCard } from "./blocks";
 import { T } from "./text";
 
@@ -18,7 +18,7 @@ export function StatusDot({ status }: { status: DocumentStatus }) {
   const t = useT();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: STATUS_COLOR[status] }} />
+      <View style={{ width: 6, height: 6, borderRadius: radius.xs, backgroundColor: STATUS_COLOR[status] }} />
       <T variant="small" color={STATUS_COLOR[status]} style={{ fontSize: 12 }}>{t.ui.status[status]}</T>
     </View>
   );

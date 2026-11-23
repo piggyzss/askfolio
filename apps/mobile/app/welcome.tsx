@@ -11,7 +11,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, useWindo
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IntroArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, ui } from "@/theme";
+import { alpha, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 
@@ -53,7 +53,7 @@ export default function Welcome() {
         {/* 翻页圆点: 当前页是一小段横条 */}
         <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 22 }}>
           {w.slides.map((s, i) => (
-            <View key={s.title} style={{ width: i === page ? 20 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? ui.fill : alpha(ui.ink, 0.15) }} />
+            <View key={s.title} style={{ width: i === page ? 20 : 7, height: 7, borderRadius: radius.pill, backgroundColor: i === page ? ui.fill : alpha(ui.ink, 0.15) }} />
           ))}
         </View>
         {page === LAST ? (

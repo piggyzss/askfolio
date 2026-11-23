@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getDocumentContent } from "@/api/client";
 import { type Block, citedSpan, sectionTitle, toBlocks } from "@/features/source/blocks";
 import { useT } from "@/i18n";
-import { alpha, font, ui, shadow } from "@/theme";
+import { alpha, font, radius, shadow, ui } from "@/theme";
 import { FileTile } from "@/ui/blocks";
 import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
@@ -111,11 +111,11 @@ export default function Source() {
                     toCard(false);
                   }
                 }}
-                style={{ marginTop: span[0] === 0 ? 0 : 14, borderRadius: 18, backgroundColor: ui.brandWashStrong, borderWidth: 1, borderColor: alpha(ui.brand, 0.25), padding: 14 }}
+                style={{ marginTop: span[0] === 0 ? 0 : 14, borderRadius: radius.md, backgroundColor: ui.brandWashStrong, borderWidth: 1, borderColor: alpha(ui.brand, 0.25), padding: 14 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   {params.n ? (
-                    <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: ui.brand, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ minWidth: 18, height: 18, borderRadius: radius.pill, paddingHorizontal: 4, backgroundColor: ui.brand, alignItems: "center", justifyContent: "center" }}>
                       <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: ui.onFill }}>{params.n}</Text>
                     </View>
                   ) : null}
@@ -143,7 +143,7 @@ export default function Source() {
             right: 20,
             bottom: insets.bottom + 20,
             height: 54,
-            borderRadius: 27,
+            borderRadius: radius.pill,
             backgroundColor: ui.fill,
             flexDirection: "row",
             alignItems: "center",
@@ -154,7 +154,7 @@ export default function Source() {
           })}
         >
           {params.n ? (
-            <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: ui.art.lilac, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ minWidth: 20, height: 20, borderRadius: radius.pill, paddingHorizontal: 4, backgroundColor: ui.art.lilac, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontFamily: font.mono, fontSize: 11, color: ui.ink }}>{params.n}</Text>
             </View>
           ) : null}

@@ -9,7 +9,7 @@ import type { SignedInUser } from "@askfolio/core/api";
 import { useEffect, useState } from "react";
 import { Image } from "react-native";
 import { uploadedAvatarSource } from "@/api/client";
-import { ui } from "@/theme";
+import { radius, ui } from "@/theme";
 import { DefaultAvatar } from "./marks";
 
 type Avatar = NonNullable<SignedInUser["avatar"]>;
@@ -26,7 +26,7 @@ export function UserAvatar({ avatar, size }: { avatar: Avatar | null | undefined
     <Image
       source={source}
       onError={() => setFailed(true)}
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: ui.brandWashStrong }}
+      style={{ width: size, height: size, borderRadius: radius.pill, backgroundColor: ui.brandWashStrong }}
     />
   );
 }

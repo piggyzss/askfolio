@@ -59,6 +59,8 @@ export const mobile: Dictionary["mobile"] = {
     tryAsking: "可以这样问",
     copy: "复制",
     copied: "已复制",
+    collapse: "收起",
+    historyMeta: (kb, count) => `${kb} · ${count}`,
   },
   library: {
     shelf: "书架",

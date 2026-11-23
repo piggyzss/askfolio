@@ -15,7 +15,7 @@ import { sendPhoneCode, signInWithPhone } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, font, ui } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
@@ -83,7 +83,7 @@ export default function Phone() {
           <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 6, fontSize: 14 }}>{m.sub}</T>
 
           {/* 号码: 白色大胶囊 */}
-          <View style={{ marginTop: 22, height: 58, borderRadius: 29, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 7 }}>
+          <View style={{ marginTop: 22, height: 58, borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 7 }}>
             <Text style={{ fontFamily: font.mono, fontSize: 15, color: ui.ink }}>{p.prefix}</Text>
             <View style={{ width: 1, height: 20, backgroundColor: ui.line, marginHorizontal: 12 }} />
             <TextInput
@@ -101,7 +101,7 @@ export default function Phone() {
               accessibilityRole="button"
               onPress={getCode}
               disabled={!canGetCode}
-              style={({ pressed }) => ({ height: 44, borderRadius: 22, paddingHorizontal: 14, justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? 0.8 : 1 })}
+              style={({ pressed }) => ({ height: 44, borderRadius: radius.pill, paddingHorizontal: 14, justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? 0.8 : 1 })}
             >
               <Text style={{ fontSize: 13, fontFamily: font.medium, color: canGetCode ? ui.onFill : ui.graphite }}>{wait > 0 ? p.resendIn(wait) : p.getCode}</Text>
             </Pressable>
@@ -119,7 +119,7 @@ export default function Phone() {
                     style={{
                       flex: 1,
                       height: 56,
-                      borderRadius: 16,
+                      borderRadius: radius.md,
                       ...selectable(now),
                       alignItems: "center",
                       justifyContent: "center",
