@@ -24,7 +24,6 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
-import { VisibilityBadge } from "@/components/knowledge-base/visibility-badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { getKnowledgeBase, getLlmSettings, listDocuments, listSuggestions } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
@@ -95,16 +94,13 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           title={kb.name}
           actions={owner && <KnowledgeBaseActions kb={kb} />}
           description={kb.description}
-          // 知识库的概况都在这一行: 可见性, 文档统计, 创建时间. 和前面的描述同一种字体, 字号 (13px 灰色),
+          // 知识库的概况都在这一行: 文档统计, 创建时间. 和前面的描述同一种字体, 字号 (13px 灰色),
           // 只有文档数, 块数大一点 (MetaFigure), 颜色不变; 日期不强调
           meta={
-            <>
-              <VisibilityBadge visibility={kb.visibility} />
-              <span className="flex flex-wrap items-baseline gap-x-1.5">
-                {!empty && <DocumentStats documents={docs.items} indexing={summary.inFlight} />}
-                <span>{t.kb.page.created(formatCalendarDate(kb.created_at, locale))}</span>
-              </span>
-            </>
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
+              {!empty && <DocumentStats documents={docs.items} indexing={summary.inFlight} />}
+              <span>{t.kb.page.created(formatCalendarDate(kb.created_at, locale))}</span>
+            </span>
           }
         />
 

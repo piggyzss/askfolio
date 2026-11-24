@@ -23,7 +23,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         id: kb.id,
         name: kb.name,
         docs: kb.document_count,
-        visibility: kb.visibility,
       }))
     : [];
   return (

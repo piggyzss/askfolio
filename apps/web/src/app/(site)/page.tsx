@@ -18,18 +18,15 @@
  */
 
 import { Alert } from "@/components/ui/alert";
-import { CountBadge } from "@/components/ui/badge";
-import { SectionHeader } from "@/components/ui/section-header";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { type KnowledgeBase, listKnowledgeBases, listPublicKnowledgeBases } from "@/lib/api/client";
+import { listKnowledgeBases } from "@/lib/api/client";
 import { getUserId } from "@/lib/auth/session";
 import { AnswerPreview } from "@/features/home/components/answer-preview";
 import { HowItWorks } from "@/features/home/components/how-it-works";
 import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";
-import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { NewKnowledgeBase } from "@/features/knowledge-base/components/new-knowledge-base";
 import { StarterGrid } from "@/features/knowledge-base/components/starter-grid";
 import { desktopPlatform } from "@/lib/desktop-server";
@@ -48,16 +45,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const t = await getT();
 
   let mine;
-  let others: KnowledgeBase[] = [];
   // 加载失败时的原始错误: 只在开发环境显示 (线上不把内部细节给用户看, 异常本身照常进服务端日志)
   let error: { detail: string } | null = null;
 
   if (signedIn) {
     try {
-      // 两个列表互不依赖, 并发取
-      const [own, pub] = await Promise.all([listKnowledgeBases(), listPublicKnowledgeBases()]);
-      mine = own;
-      others = pub.items;
+      mine = await listKnowledgeBases();
     } catch (e) {
       console.error(e);
       error = { detail: e instanceof Error ? e.message : String(e) };
@@ -102,7 +95,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {(!signedIn || mine?.total === 0) && <HowItWorks className="mt-16 md:mt-24" />}
 
       {/* 未登录不展示列表: 知识库是私有的, 公开的也要登录后才能看.
-          自己的知识库: 区块头右边是 All / Private / Public 筛选 + 搜索框 (features/knowledge-base/components/browser.tsx) */}
+          自己的知识库: 区块头右边是搜索框 (features/knowledge-base/components/browser.tsx) */}
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
           {error ? (
@@ -124,18 +117,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {others.length > 0 && (
-        <section className="mt-16">
-          <SectionHeader
-            title={t.home.publicSection.title}
-            badges={<CountBadge>{others.length}</CountBadge>}
-            description={t.home.publicSection.description}
-          />
-          <div className="mt-6">
-            <KnowledgeBaseGrid items={others} />
-          </div>
-        </section>
-      )}
+      {/* 以前这里还有「别人公开的知识库」: 「私有 / 公开」在界面上收起来了, 见 docs/product/design-log.md */}
     </>
   );
 }

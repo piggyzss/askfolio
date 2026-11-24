@@ -24,27 +24,30 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 
 ## 1. Token（唯一的颜色来源）
 
-定义在 `apps/web/src/app/globals.css`：`@theme` 里是浅色值，`.dark { … }` 里覆盖同名变量。
+**颜色三端只有一份：`packages/tokens/src/index.ts`**（每个颜色的值和用途都写在那里，下面这张表只列用途，不抄值）。手机 App 直接用；网页的 `apps/web/src/app/tokens.css` 由它生成（`@theme` 是浅色值，`.dark { … }` 覆盖同名变量），改完在 `apps/web` 跑 `pnpm gen:tokens`。**不要在 `globals.css` 或组件里写颜色值**（有测试拦）；要新颜色先加进 tokens，浅色、深色各一份。
 **组件里只能用这些 token**，禁止 Tailwind 默认色板（`zinc-*`、`gray-*` 等）和写死的十六进制颜色。
 
-| Token | 浅色 | 深色 | 用途 |
-|---|---|---|---|
-| `canvas` | `#F5F4F1` | `#131218` | 页面底色 |
-| `surface` | `#FFFFFF` | `#1C1B22` | 卡片、输入框、列表 |
-| `ink` | `#2E2C45` | `#F3F2F7` | 标题、强调短语、正文（浅色是偏蓝紫的墨色，不用纯黑：纯黑太硬） |
-| `graphite` | `#74718C` | `#9C99A8` | 正文、说明、元信息（跟着 ink 往蓝紫偏） |
-| `line` / `line-strong` | `#E9E7E2` / `#DAD7D0` | `#2A2931` / `#393742` | 边框、分隔线 / 输入框、次按钮边框 |
-| `bubble` | `#F5F4F1` | `#26252D` | 回答气泡：浅色比面板深一点，深色比面板亮一点（深色不能用 canvas，比面板暗像一个洞） |
-| `brand` | `#6A5AD6` | `#B3A7F7` | 品牌紫：强调词、Eyebrow、链接悬停、焦点、选中态 |
-| `primary` | `#1D1B26` | `#AB9FF2` | 主按钮、发送按钮的填充。浅色是带一丝冷调的黑（和 Folio 眼睛 `art-ink` 同色），**不跟 ink 用同一个蓝紫墨**：大面积实心色会把色相放大，按钮发闷。手机端叫 `ui.fill`，黑色胶囊、开关、进度条、翻页圆点这些实心黑都用它 |
-| `flashcard` | `#8A7BE3` | `#A597F0` | 闪卡正面（比品牌紫浅一档的薰衣草紫），上面的字用 `on-fill` |
-| `state-learning` / `state-review` / `state-star` | `#2F6FB3` / `#C4501B` / `#B37800` | `#8CC0F5` / `#F59A6B` / `#F0C75E` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
-| `state-star-wash` / `state-star-line` | `#FFF4C2` / `#F5C842` | `#3A3115` / `#8F7224` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
-| `on-fill` | `#FFFFFF` | `#15131C` | **任何实色填充**（primary / brand / danger）上的文字。不写 `text-white` |
-| `ok` / `warn` / `danger` | 深绿 / 琥珀 / 红 | 提亮的同色 | 只表达状态 |
-| `notice-error` / `-success` / `-info` / `-warning` | 红 / 绿 / 蓝 / 柠檬黄 | 提亮的同色 | 只给通知（`Toast`）用：比状态色亮，在页面角落一眼看到；蓝色不用品牌紫（紫色在全站是「能点 / 被选中」） |
-| `butter` `lilac` `peach` `sky` | 柔和浅色 | 深而饱和的同色 | **只给** `aura` / `gradient-soft` 两个装饰工具类用 |
-| `cream` | 奶油黄 `#f9e8b2` | `#5a4e2f` | **所有当底色 / 色块用的黄**（黄色图块、答错的小图块、金星胶囊底、手机的黄色方块）；插画里的黄用 `art-butter`，不用它 |
+| Token | 用途 |
+|---|---|
+| `canvas` | 页面底色 |
+| `surface` | 卡片、输入框、列表 |
+| `ink` | 标题、强调短语、正文（浅色是偏蓝紫的墨色，不用纯黑：纯黑太硬） |
+| `graphite` | 正文、说明、元信息（跟着 ink 往蓝紫偏） |
+| `line` / `line-strong` | 边框、分隔线 / 输入框、次按钮边框 |
+| `bubble` | 回答气泡：浅色比面板深一点，深色比面板亮一点（深色不能用 canvas，比面板暗像一个洞） |
+| `brand` | 品牌紫：强调词、Eyebrow、链接悬停、焦点、选中态 |
+| `primary` | 主按钮、发送按钮的填充。浅色是带一丝冷调的黑（和 Folio 眼睛 `art-ink` 同色），**不跟 ink 用同一个蓝紫墨**：大面积实心色会把色相放大，按钮发闷。手机端叫 `ui.fill`，黑色胶囊、开关、进度条、翻页圆点这些实心黑都用它 |
+| `flashcard` | 闪卡正面（比品牌紫浅一档的薰衣草紫），上面的字用 `on-fill` |
+| `state-learning` / `state-review` / `state-star` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
+| `state-star-wash` / `state-star-line` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
+| `on-fill` | **任何实色填充**（primary / brand / danger）上的文字。不写 `text-white` |
+| `ok` / `warn` / `danger` | 只表达状态 |
+| `notice-error` / `-success` / `-info` / `-warning` | 只给通知（`Toast`）用：比状态色亮，在页面角落一眼看到；蓝色不用品牌紫（紫色在全站是「能点 / 被选中」） |
+| `butter` `lilac` `peach` `sky` | **只给** `aura` / `gradient-soft` 两个装饰工具类用 |
+| `cream` | **所有当底色 / 色块用的黄**（黄色图块、答错的小图块、金星胶囊底、手机的黄色方块）；插画里的黄用 `art-butter`，不用它 |
+| `soft` / `off` / `track` | 更浅的提示字（输入框提示、次要小字）/ 没选中的图标（手机标签栏）/ 进度条和滑块没走到的那一段 |
+| `remove` | 删除这类「要小心」的操作：白底 + 这个颜色的细框（比 `danger` 柔和，删除不是报错） |
+| `progress-star` / `-familiar` / `-learning` / `-review` / `-new` | 掌握程度的进度条、分段条上每一档的颜色（金星 → 熟悉 → 在学 → 待巩固 → 没开始），网页和手机同一套 |
 
 - 半透明叠加用 token + 透明度：悬停 `hover:bg-ink/5`（两种模式下都是「稍微变深 / 变亮」）。
 - 遮罩层（弹窗背后）用 `backdrop:bg-black/40`，这是唯一允许的 `black`。
@@ -175,7 +178,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 文件类型徽章：`size-9 rounded-xl border border-line bg-canvas font-mono text-xs text-graphite uppercase` —— 中性色，颜色留给状态胶囊。
 - 句子里的文字链接 / 文字按钮（Retry、Open Settings、Get a key）：用 `textLinkClasses`（`button.tsx`），不手写下划线那串类名；灰色的次要入口（Learn 的「or mix questions…」「Practice whole document」「Ask about this section」）用 `mutedLinkClasses`。
 - 空状态：用 `EmptyState` 原语（白底虚线框，虚线只用在空状态和上传行）：`icon`（品牌色圆底）+ `title` + 一句说明，可选 `action`；区块头的数量为 0 时不显示。
-- 首页「Your knowledge bases」区块（`features/knowledge-base/components/browser.tsx`，客户端组件，数据由页面在服务端取好）：标题在左（不带数量），右边是 `Segmented`「All / Private / Public」按可见性筛选 + 搜索框（`sm:w-64`，聚焦时（或框里还有字时）变宽到 `w-96` 把筛选往左推，宽度过渡单独放在外层：450ms + `cubic-bezier(0.22,1,0.36,1)`，起步干脆、停得柔和；和文档列表的搜索框同一种外框，按名字和描述过滤），和标题垂直居中；窄屏另起一行。筛选和搜索都只在浏览器里过滤；切换筛选后卡片依次进场（`animate-card-in`：淡入 + 上浮 8px + 0.98 放大到原样，450ms 先快后慢，每张错开 45ms；刚打开页面和打字搜索时不播）；没有匹配时一句灰字；还没有知识库时不显示筛选和搜索。别人公开的知识库是下面单独的「Public knowledge bases」区块
+- 首页「Your knowledge bases」区块（`features/knowledge-base/components/browser.tsx`，客户端组件，数据由页面在服务端取好）：标题在左（不带数量），右边是搜索框（`sm:w-64`，聚焦时（或框里还有字时）变宽到 `w-96`，宽度过渡单独放在外层：450ms + `cubic-bezier(0.22,1,0.36,1)`，起步干脆、停得柔和；和文档列表的搜索框同一种外框，按名字和描述过滤），和标题垂直居中；窄屏另起一行。搜索只在浏览器里过滤；没有匹配时一句灰字；还没有知识库时不显示搜索。**「私有 / 公开」在界面上收起来了**（知识库一律私有，见 design-log 2026-11-23）：不放可见性筛选、可见性标签、「公开知识库」区块，表单里也没有这一项
 - **卡片网格为空时不放一个大空框**，而是在网格的位置直接放卡片（首页「Your knowledge bases」的 `StarterGrid`）：三张「示例想法」卡（点开新建弹窗并预填名称、描述）。不放「新建」卡 —— 首屏已有主按钮，空状态只提供不同的东西（现成的想法），不重复同一个入口；示例卡和知识库卡片是**同一个组件**（`KnowledgeBaseCard`）：右上角是 `Badge`（星形 + Idea）而不是可见性，左下角是示例文件名而不是文档数，不加图标块；尺寸和 `KnowledgeBaseCard` 一致，有内容之后网格不会跳。
 
 ---
@@ -245,7 +248,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - `scenes.tsx`：成品场景，由零件拼成：`UploadArt` `IndexArt` `AskArt` `LearnArt`（首页 How it works 四步：上传 → 索引 → 提问 → 学习）、`SignInArt`（登录）、`LostArt`（404）、`OopsArt`（出错）、`EmptyBoxArt`（访客看到的空知识库）、`LearnArt`（Learn 标签：Folio + 两张斜放的题卡 A / ? + 薄荷绿对勾气泡；收获页用 `mood="wow"`）、`FolioMark` / `SparkleMark`（单个元素，首页预览卡片四周的点缀）。
 
 规则：
-- 颜色只用 `art-*` token（globals.css）：粉彩色（lilac / butter / peach / coral / mint / sky）两种模式**不变**；`art-ink` 只画在粉彩色块上（眼睛、箭头）；纸用 `art-paper` / `art-rule`，跟着主题变。直接画在页面背景上的描线用 `ink`（否则深色模式看不见）。
+- 颜色只用 `art-*` token（packages/tokens）：粉彩色（lilac / butter / peach / coral / mint / sky）两种模式**不变**；`art-ink` 只画在粉彩色块上（眼睛、箭头）；纸用 `art-paper` / `art-rule`，跟着主题变。直接画在页面背景上的描线用 `ink`（否则深色模式看不见）。
 - 构图：一团很淡的圆形色块（Halo）把元素聚在一起，主体 1–2 个，周围 2–4 个星星 / 圆点。不加描边阴影、不用渐变。
 - 一律 `aria-hidden`，宽度由调用方的 `w-*` 决定。新场景先在 `parts.tsx` 里找零件，**不手写一套新画风**。
 - 放在哪：页面头部上方（登录、404、出错）、空状态（`EmptyState` 的 `art`）、首页。列表、表单、内容区里不放。
@@ -314,7 +317,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `Tooltip` | 悬停提示（`components/ui/tooltip.tsx`，**全站唯一的提示气泡组件**，不在别处另写）：黑底白字（`bg-primary text-on-fill`，和首页 New 按钮同色；深色模式下是淡紫底深色字），`rounded-xl`、`shadow-composer`。`children` 是函数，拿到气泡 id 放到触发元素的 `aria-describedby`；`placement` 选 `bottom-start` / `bottom-end`（往离屏幕边缘远的方向展开），`wide` 是多行说明（`w-64`），不传是一行短提示；特殊位置用 `bubbleClassName`。**显示规则**：鼠标悬停，或键盘 Tab 到（`:focus-visible`）；**鼠标点击后不显示**（只认 `:focus-visible`，不用 focus-within）。上传按钮的格式说明、`InfoTip` 都用它。不用浏览器自带的 `title` 提示 |
 | `InfoTip` | 标题旁边的 ⓘ：悬停或键盘聚焦时弹出一小段说明（白底圆角气泡，`text-xs`，宽 `w-64`，在图标下方：默认桌面左对齐，手机右对齐 —— 往右会伸出屏幕，隐藏时也会撑出横向滚动）。纯 CSS 显示隐藏；**只放纯文字**，鼠标移开就消失，放链接点不到。目前用在提问框左下角（免费额度、用谁的模型） |
 | `Chip` | 可点的小胶囊（按钮）：点一下把值填进别处，如设置页的模型建议、提问的建议问题。传 `selected` 就是可选中的（带 `aria-pressed`，选中时淡品牌色高亮），不传就是普通按钮；`mono`（默认）用等宽字体，普通短句传 `mono={false}`。和 `Badge` / `Tag` 的区别：那两个只展示、不能点 |
-| `Badge` / `CountBadge` | `Badge`：中性小胶囊（可带图标）；知识库的可见性标签（锁 = Private、地球 = Public）是用它拼的 `VisibilityBadge`，在 `components/knowledge-base/`。`CountBadge`：区块标题旁的数量，半浅的品牌紫底（品牌色混 22% 进 surface，不透明）+ 品牌色数字（`h-6 min-w-6 text-xs`，`tabular-nums`），看得到但不抢标题；不用实心（太显眼） |
+| `Badge` / `CountBadge` | `Badge`：中性小胶囊（可带图标），比如示例想法卡片上的「Idea」。`CountBadge`：区块标题旁的数量，半浅的品牌紫底（品牌色混 22% 进 surface，不透明）+ 品牌色数字（`h-6 min-w-6 text-xs`，`tabular-nums`），看得到但不抢标题；不用实心（太显眼） |
 | `Tag` | 等宽方角小标签：文件名、文件格式（`specs.md`、`MD`） |
 | `SectionHeader` | 区块标题：`title` + 旁边的 `badges`（数量）+ 下一行 `description`，右边 `actions`。首页列表和知识库页的 Documents 共用，**不手写 h2** |
 | `CardGrid` | 卡片网格（1 / 2 / 3 列），子元素是 `<li>` |
@@ -443,6 +446,11 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - **书架（知识库标签）**：一次看一个知识库，右上角胶囊切换（底部弹出列表，选过的记在本机）；淡紫大方块（知识库名 + 掌握度条 + 文件夹插画，点了进详情）；文档是白色列表卡（`listCard`：白底、圆角 `radius.lg`、很淡的投影）+ 文件小图块（`FileTile`，网页 FileTileArt）+ 掌握状态胶囊；最下面虚线「上传文件」。
 - **做题**：题目在**紫色大题卡**上（`#8a7be3`，网页闪卡正面同一种，圆角 `radius.xl`，右下角很淡的大问号）；选项是圆角 `radius.md` 的卡片，选中淡紫底（`brand-wash`）+ 2px 品牌紫边，判完后正确答案薄荷绿。批改是一段**对话**（见下）。闪卡背面是白卡，后面垫两张斜放的淡紫、淡蓝卡；自评是三块彩色方块（蜜桃 / 黄 / 绿 + 三种表情的 Folio）。
 - **对话气泡和网页完全一致**（`Say` / `Mine`，照 `apps/web/src/features/ask/components/exchange.tsx`）：你的话靠右、淡紫 `#f0eefb`（`brand-wash-strong`）、右下角小圆角；Folio 的话靠左、浅灰 `#f5f4f1`（`bubble`）、左上角小圆角，前面 32px 淡紫圆底的 Folio 小头像；**都没有阴影、没有边框**。引用角标是品牌色小圆标（`CiteMark`），原文引用块左边一条品牌紫、被引用的那句高亮（`SourceQuote`）。试过黑色的「你的话」气泡，作者嫌丑。
+- **深色模式**（见 design-log 2026-11-24）：打开 App 时按系统选浅色 / 深色（`theme.ts` 的 `scheme`，两套颜色都在 tokens）。深色是靛紫夜色（不是中性黑）。**彩色方块两种模式下是同一块明亮的粉彩**（`tint()` 混进浅色的纸，不叠在深色底上），**方块上的东西一律用浅色模式的颜色**：`Tile` 会自动给里面的 `T` / `Button` / `Art` 标上「在方块上」（`src/ui/on-tile.tsx`），它们自己换成 `onTile` 的颜色；页面里在方块上手写颜色时用 `onTile.ink` / `onTile.sub` / `onTile.fill`，**不要用 `ui.ink`**（深色下是浅色的字）。不是 `Tile` 但用 `tint()` 上色、里面有字或插画的块，自己包一层 `<OnTile>`。
+- **粉色不铺底**：粉色（`art-peach`，「待巩固」的颜色）只用在小面积的东西上（进度条的一段、编号小方块、状态胶囊、插画点缀），**不拿它当卡片或方块的底色**：铺大了发红、不清新。要提示「出问题了」用白卡 + Folio 的表情；按状态上色的大方块，碰到待巩固时改用淡紫。
+- **文档页**（`app/doc/[id].tsx`，书架上点一份文档进来；规则和文案和网页 doc-view 同一套）：淡紫头部（知识库名 · 几个章节、文档名、进度一句话、分段进度条、斜放的大文件图块）→ 奶油黄「下一节」（继续 / 开始 + 「练习整份文档」，右下角开心的 Folio）→ 章节目录一张白卡：**编号放进状态色的小方块**（没开始是纸色），名字 + 一行状态，分隔线从文字处开始。点一节从底部升起**章节详情**（`features/learn/section-sheet.tsx`）：淡紫头部（编号 / 总数 · 文档名 + 状态胶囊、章节名、一句依据）、答过的题一张白卡细线分隔、底部墨黑「练习这一节」。
+- **题型设置**（`features/learn/question-types.tsx`）：学习页紫色大方块右上角一个只有图标的小圆钮（滑杆），点开 `Sheet` 里四张选项卡片（自动推荐 / 快速检查 / 用自己的话讲 / 闪卡），选了立刻保存，从下一轮开始生效。
+- **知识库设置**：知识库页淡紫标题方块右上角两个并排的小圆钮（32px，半透明白底 + 墨色图标，**只有图标不写字**）：铅笔进设置页（`app/edit-library.tsx`，和新建同一张表单 `features/libraries/library-form.tsx`），垃圾桶删除整个知识库（同一个 `ConfirmSheet`，说清楚里面几个文档、问答历史和学习记录会一起删）。设置页里不放删除。
 - **删除和失败**（文档列表，书架和知识库详情共用 `features/libraries/doc-actions.tsx`）：列表平时只有图块、名字、小字，已就绪的右边什么都不放。**左滑一行**露出删除（`ui/swipe-row.tsx`）：和卡片同高、同圆角的**白底 + 灰调砖红细框**（`ui.remove` `#c4555d`，比报错用的 `danger` 柔和），不用大红色块；点了弹确认（`ui/confirm-sheet.tsx`：淡紫圆底插画 + 一句话 + 墨黑「删除」+ 灰字「先不删」，确认里也不用红色）。**处理失败的文档不进列表**，在列表上方单独一块蜜桃色提示（为难的 Folio + 一句人话说原因 + 墨黑「再试一次」+ 灰字「删掉它」）。不做批量删除（文档不多，不是高频操作）。
 - **问答历史**（`features/ask/history.tsx`）：提问页右上角时钟圆钮（知识库胶囊左边）打开 `Sheet`；按天分组，分隔线写完整日期（`formatDay`：2026年11月23日周一）；收起时每条一张白卡（问题 + 时间 + 回答第一行），点开就地变成提问时的两个气泡（`Mine` + `Say`）+ 出处胶囊 + 复制 / 就这个考考我 / 收起，一次只展开一条；最下面「显示更早的问题」。回答排版和出处胶囊和提问页共用 `features/ask/answer.tsx`。
 - **提问框**：和网页一样，圆角 `radius.lg` 的框 + 细边框 + 柔和投影，紫色圆形发送键；出字时变成淡紫底的停止键。
@@ -457,8 +465,8 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - **当前知识库**：学习、提问、书架共用一个（`features/libraries/current.ts`），切换只在胶囊里做；只有书架的列表带「新建知识库」。
 - **Folio 的对话气泡**：`Say` 的 `on` 说明它放在什么底色上：纸色页面用白气泡（默认），白色页面（做题）用浅灰气泡。
 - **手机号登录**：顶部一截淡紫色块（和登录页同一套），号码是白色大胶囊（+86 | 号码 | 右边小黑胶囊「获取验证码」），验证码是 6 个格子（下面压着一个看不见的输入框）。
-- **模型和用量**：免费回答是奶油黄大方块（大数字 / 进度条 / 模型名胶囊），本月用量两块并排（淡紫 = 免费，天蓝 = 你的 key）；服务商是一排**胶囊**（小色块字母 + 名字，选中淡紫底 + 勾），不用大方块（太重）。
-- **原文查看**：段落排版，Markdown 标题变大、`#` 缩小变淡（不删：出处区间按原文算）；回答引用的区间碰到的几段**完整地**框进淡紫卡片（句子不被拆开），卡片里真正被引用的字再深一档；底部浮一条黑色胶囊「出处在某某这一节 ↑」。
+- **模型和用量**：免费回答是奶油黄大方块（大数字 / 进度条 / 模型名胶囊），本月用量两块并排（淡紫 = 免费，天蓝 = 你的 key）；服务商是一排**胶囊**（小色块字母 + 名字，选中淡紫底 + 勾），不用大方块（太重）。最下面「模型参数」一张白卡：temperature 是**只能停在几个位置的滑块**（`ui/stop-slider.tsx`：模型默认 · 0 · 0.3 · 0.5 · 0.7 · 1 等距排开，拖的时候跳到最近的停点，松手才存；不装滑块原生库），回答长度上限是等宽的六格（默认 · 1K … 16K）。
+- **原文查看**：段落排版，Markdown 标题变大、`#` 缩小变淡（不删：出处区间按原文算）；回答引用的区间碰到的几段**完整地**框进淡紫卡片（句子不被拆开），卡片里真正被引用的字再深一档；底部浮一条黑色胶囊「出处在某某这一节 ↑」。正文按 Markdown 排版（`features/source/format.ts`）：列表换成圆点 / 数字，`**加粗**`、`` `代码` ``、引用、``` 代码块排成格式，记号不显示；每一小段记着在原文里的位置，所以去掉记号后出处高亮不错位。手机上暂时不支持打开原文件（PDF 的版面和图片看不到，只看文字）。
 
 ## 13. 试过又放弃的方案（不要再往这些方向改）
 

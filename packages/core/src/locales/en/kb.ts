@@ -7,17 +7,10 @@ export const kb = {
   browser: {
     title: "Your knowledge bases",
     emptyHint: "You don't have any yet. Not sure where to start? Pick an idea and we'll fill in the details.",
-    filterLabel: "Filter by visibility",
-    filters: { all: "All", private: "Private", public: "Public" },
     searchPlaceholder: "Search by name or description",
     searchLabel: "Search your knowledge bases",
     /** 搜索没有结果, query 是输入的字 */
     noMatch: (query: string) => `No knowledge bases match “${query}”.`,
-    /** 筛选 Private / Public 后一个都没有 */
-    noneOfKind: {
-      private: "You don't have any private knowledge bases.",
-      public: "You don't have any public knowledge bases.",
-    },
   },
   /** 卡片底部 "3 documents": 数字单独放大, 这里只是数字后面的词 */
   documentsWord: (n: number) => pluralWord(n, "document"),
@@ -36,9 +29,6 @@ export const kb = {
     namePlaceholder: "e.g. Product handbook",
     description: "Description",
     descriptionPlaceholder: "What's in here?",
-    visibility: "Visibility",
-    private: { label: "Private", description: "Only you can see this knowledge base and its documents." },
-    public: { label: "Public", description: "Anyone signed in can find it and read its documents. Only you can edit." },
     cancel: "Cancel",
   },
   /** 表单校验 (Server Action 返回, 显示在字段下面 / 表单底部) */

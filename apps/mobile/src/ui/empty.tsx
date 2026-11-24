@@ -15,6 +15,7 @@ import { alpha, font, radius, shadow, ui } from "@/theme";
 import { Tile } from "./blocks";
 import { Button } from "./button";
 import { T } from "./text";
+import { onTile } from "@/ui/on-tile";
 
 /**
  * 三步进度: 三张往不同方向微微歪着的贴纸卡.
@@ -103,7 +104,7 @@ export function EmptyState({
       <Tile color="lilac" padding={22} style={{ alignItems: "center" }}>
         <Art name={art} width={170} />
         <T variant="body" style={{ marginTop: 14, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, textAlign: "center" }}>{title}</T>
-        <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 6, fontSize: 14, lineHeight: 20, textAlign: "center", maxWidth: 290 }}>{body}</T>
+        <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 6, fontSize: 14, lineHeight: 20, textAlign: "center", maxWidth: 290 }}>{body}</T>
       </Tile>
       <Steps step={step} />
       {action && onAction ? (
@@ -130,7 +131,7 @@ export function UploadTile({ onPress, busy, big = false }: { onPress: () => void
         <Art name="upload" width={big ? 140 : 96} />
       </View>
       <T variant="body" style={{ marginTop: big ? 14 : 10, fontFamily: font.medium }}>{busy ? t.documents.upload.uploading : t.mobile.library.upload}</T>
-      <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 4, fontSize: 12 }}>{t.documents.upload.formats}</T>
+      <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 4, fontSize: 12 }}>{t.documents.upload.formats}</T>
     </Tile>
   );
 }

@@ -1,11 +1,17 @@
 /**
- * 手机端的视觉基础. 颜色全部来自 @askfolio/tokens (和网页 globals.css 一致, 有测试比对).
+ * 手机端的视觉基础. 颜色全部来自 @askfolio/tokens (三端只有那一份, 网页的 CSS 也由它生成); 这里只有手机自己的圆角、字体、阴影.
  * 风格是「彩色方块 + Folio 陪你学」(src/ui/blocks.tsx), 规则见样式规范的 12.5.
  */
 
 import { colors } from "@askfolio/tokens";
+import { Appearance } from "react-native";
 
-const L = colors.light;
+/**
+ * 浅色还是深色: 打开 App 时按系统的设置定下来 (两套颜色都在 @askfolio/tokens, 和网页的深色模式同一套值).
+ * 下面的 ui 是一个普通对象, 各页面直接读它; 打开 App 后再切换系统深色, 要下次打开才生效.
+ */
+export const scheme: "light" | "dark" = Appearance.getColorScheme() === "dark" ? "dark" : "light";
+const L = colors[scheme];
 
 /** 两种颜色按比例混 (和 CSS 的 color-mix(in srgb, a p%, b) 一样): 网页的 brand-wash 就是这样混出来的 */
 export function mix(a: string, b: string, p: number) {
@@ -21,7 +27,7 @@ export function alpha(color: string, a: number) {
 }
 
 /**
- * 手机端用的颜色: 全部来自 @askfolio/tokens (和网页 globals.css 一致, 有测试比对).
+ * 手机端用的颜色: 全部来自 @askfolio/tokens, 这里不写颜色值; 只有按比例混出来的 (brandWash) 在这里算.
  * 只有 soft / off / track 三个是手机独有的灰 (网页用透明度做同样的事, React Native 里写成实色更省事).
  */
 export const ui = {
@@ -33,9 +39,9 @@ export const ui = {
   fill: L.primary, // 实心的黑: 黑色按钮, 黑色胶囊, 开关, 进度条, 翻页圆点 (带一丝冷调的黑, 不用文字的墨色: 大面积会发闷)
   graphite: L.graphite, // 说明
   onFill: L.onFill, // 实色 (黑色按钮, 品牌紫, 题卡) 上的字
-  soft: "#a3a0aa", // 灰色副标题, 输入框里的提示字 (手机独有)
-  off: "#c4c1c9", // 没选中的标签栏图标 (手机独有)
-  track: "#e6e3dd", // 进度条没走到的部分 (手机独有)
+  soft: L.soft, // 灰色副标题, 输入框里的提示字
+  off: L.off, // 没选中的标签栏图标
+  track: L.track, // 进度条没走到的部分
   brand: L.brand,
   brandWash: mix(L.brand, L.surface, 0.05), // 网页 bg-brand-wash: 选中的选项, 追问块
   brandWashStrong: mix(L.brand, L.surface, 0.1), // 网页 bg-brand-wash-strong: 你的话 (对话气泡)
@@ -46,11 +52,12 @@ export const ui = {
   warn: L.warn,
   danger: L.danger,
   // 删除这类「要小心」的操作: 灰调砖红, 比 danger (报错的字) 柔和, 和淡紫 / 蜜桃 / 墨色放一起不跳. 只用在白底红框的删除上
-  remove: "#c4555d",
+  remove: L.remove,
   // 插画色 (实心): 方块按透明度叠在纸上用它 (blocks.tsx 的 tint), 黄色方块例外, 用奶油黄
-  art: { lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk },
+  // paper / rule: 插画里的「纸」和纸上的横线, 跟着主题变 (art.tsx 画的时候换掉)
+  art: { paper: L.artPaper, rule: L.artRule, lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk },
   // 每节的掌握度 (网页 Learn 同一套: 进度条用插画色): 金 = 掌握, 绿 = 熟悉, 蓝 = 在学, 橙 = 待巩固, 灰 = 没开始
-  state: { star: L.artButter, familiar: L.artMint, learning: L.artSky, review: L.artPeach, new: "#e6e3dd" }, // new 和 track 同一个灰
+  state: { star: L.progressStar, familiar: L.progressFamiliar, learning: L.progressLearning, review: L.progressReview, new: L.progressNew },
   // 状态胶囊的字色 (网页 state-*)
   stateText: { new: L.graphite, learning: L.stateLearning, review: L.stateReview, familiar: L.ok, star: L.stateStar },
   // 字标的三个彩色字母 (网页 mark-*)

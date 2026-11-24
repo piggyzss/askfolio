@@ -16,9 +16,10 @@ import { Text, View } from "react-native";
 import { Art } from "@/art/art";
 import { displayName, useSession } from "@/auth/session";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
+import { QuestionTypesButton } from "@/features/learn/question-types";
 import { useCurrentLibrary, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, font, ui } from "@/theme";
+import { alpha, font } from "@/theme";
 import { Chip, Tile, TileArrow, TileFigure, TileText } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty";
@@ -26,6 +27,7 @@ import { LibraryPicker } from "@/ui/library-picker";
 import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
+import { onTile } from "@/ui/on-tile";
 
 function greetingKey(hour: number) {
   return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
@@ -51,7 +53,7 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
     : h.nextEyebrow(n!.doc.title);
   return (
     <Tile color="lilac" height={196} padding={20}>
-      <T variant="eyebrow" color={alpha(ui.ink, 0.6)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
+      <T variant="eyebrow" color={alpha(onTile.ink, 0.6)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
         {eyebrow}
       </T>
       <View style={{ marginTop: 8, paddingRight: 130 }}>
@@ -61,7 +63,11 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
         <Art name="learn" width={190} />
       </View>
       <View style={{ position: "absolute", left: 20, bottom: 20 }}>
-        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={15} color={ui.onFill} />} onPress={go} />
+        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={15} color={onTile.onFill} />} onPress={go} />
+      </View>
+      {/* 右上角: 题型设置, 只有图标 (features/learn/question-types.tsx) */}
+      <View style={{ position: "absolute", top: 14, right: 14 }}>
+        <QuestionTypesButton kbId={hero.library.kb.id} preference={hero.library.preference} />
       </View>
     </Tile>
   );
@@ -116,9 +122,9 @@ export default function Learn() {
               >
                 {/* 标题在上 (说明这块是什么) + 右上角小箭头 (说明能点), 下面是掌握了几节 */}
                 <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{t.learn.report.open}</T>
-                <Text style={{ marginTop: 4, fontSize: 22, fontFamily: font.mono, color: ui.ink }}>
+                <Text style={{ marginTop: 4, fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
                   {current?.known ?? 0}
-                  <Text style={{ fontSize: 13, color: alpha(ui.ink, 0.5) }}>{h.reportUnit(current?.total ?? 0)}</Text>
+                  <Text style={{ fontSize: 13, color: alpha(onTile.ink, 0.5) }}>{h.reportUnit(current?.total ?? 0)}</Text>
                 </Text>
                 <TileArrow />
               </Tile>

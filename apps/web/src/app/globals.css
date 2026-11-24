@@ -1,99 +1,14 @@
 @import "tailwindcss";
+/* 颜色 (浅色 @theme / 深色 .dark): 由 packages/tokens 生成, 不要在这里写颜色值, 见 tokens.css 的开头 */
+@import "./tokens.css";
 
 /* 深色模式跟着 <html class="dark"> 走 (右上角的太阳 / 月亮切换), 不跟系统走:
    系统偏好只决定第一次打开时的默认值 (见 layout.tsx 里的内联脚本) */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* 设计 token: 组件里只能用这里定义的颜色, 规范见 .claude/skills/askfolio-ui-style/SKILL.md.
-   这里是浅色模式的值; 深色模式在下面的 .dark 里覆盖同名变量 -
-   组件只写 bg-surface / text-ink, 不写 dark: 变体, 换主题时自动跟着变 */
+/* 设计 token 里颜色以外的部分 (阴影, 动画): 颜色在 tokens.css (由 packages/tokens 生成). 规范见 .claude/skills/askfolio-ui-style/SKILL.md.
+   深色模式在下面的 .dark 里覆盖同名变量 - 组件只写 bg-surface / text-ink, 不写 dark: 变体, 换主题时自动跟着变 */
 @theme {
-  /* 中性色: 浅色是带一点暖意的米白 (参考纸张), 不是冷灰 */
-  --color-canvas: #f5f4f1; /* 页面底色 */
-  --color-surface: #ffffff; /* 卡片, 输入框, 列表 */
-  --color-ink: #2e2c45; /* 标题, 强调文字: 偏蓝紫的墨色 (纯黑太硬) */
-  --color-graphite: #74718c; /* 正文, 说明文字: 跟着 ink 往蓝紫偏 */
-  --color-line: #e9e7e2; /* 边框, 分隔线 */
-  --color-line-strong: #dad7d0; /* 输入框, 次按钮的边框 */
-  /* 回答气泡: 白色面板上略深一点. 深色模式不能直接用 canvas (比面板还暗, 像一个洞), 要比面板亮一点 */
-  --color-bubble: #f5f4f1;
-
-  /* 品牌色: 柔和的紫. 用在链接, 强调词, 焦点, 选中态 */
-  --color-brand: #6a5ad6;
-  /* 主按钮的填充色: 浅色模式是墨黑胶囊, 深色模式是淡紫胶囊. 和品牌色分开, 因为两个模式下它不是同一个颜色.
-     浅色模式是带一丝冷调的黑 (和插画里 Folio 眼睛的 art-ink 同色), 不用文字的蓝紫墨: 大面积实心色会把色相放大, 按钮就发闷 */
-  --color-primary: #1d1b26;
-  /* 任何实色填充 (primary / brand / danger / flashcard) 上的文字 */
-  --color-on-fill: #ffffff;
-  /* 桌面 App 的顶栏 (desktop-chrome.tsx): 一整条品牌紫; 上面的字和图标用 on-titlebar */
-  --color-titlebar: #6a5ad6;
-  --color-on-titlebar: #ffffff;
-  /* 闪卡正面: 比品牌紫浅一档的薰衣草紫 (品牌紫整块铺开太重), 上面的字用 on-fill */
-  --color-flashcard: #8a7be3;
-
-  /* 状态色 */
-  --color-ok: #1e8e5a;
-  --color-warn: #b7791f;
-  /* 通知 (Toast) 的四种颜色: 比状态色更亮, 在页面角落要一眼看到. info 是蓝色, 不用品牌紫 (紫色在全站是 "能点 / 被选中") */
-  --color-notice-error: #e5484d;
-  --color-notice-success: #2fa36b;
-  --color-notice-info: #3b82f6;
-  --color-notice-warning: #facc15;
-  /* Learn 的章节软状态里三档的文字色 (进度条用 art-sky / art-peach / art-butter): 正在学 = 天蓝, 待巩固 = 橙, 金星 = 金色.
-     不用品牌紫: 紫色在全站是 "能点 / 被选中" */
-  --color-state-learning: #2f6fb3;
-  --color-state-review: #c4501b;
-  --color-state-star: #b37800;
-  /* 金星胶囊: 很浅的柠檬黄底 + 明黄描边 (金色感在边框和字上) */
-  --color-state-star-wash: #f9e8b2;
-  --color-state-star-line: #f5c842;
-  --color-danger: #d93d44;
-
-  /* 光晕色: 四种柔和的颜色混在一起 (奶油黄, 丁香紫, 蜜桃粉, 天空蓝), 只用于 aura / gradient-soft 两个装饰,
-     不用于文字和控件 */
-  --color-butter: #f9e8b2;
-  /* 奶油黄: 所有「当底色 / 色块」用的黄 (黄色方块, 黄色图块, 答错的小图块, 金星胶囊底, 光晕里的黄).
-     插画里的黄 (art-butter: Folio, 星星) 保持鲜亮, 不用它. 三端一样: packages/tokens 里同名 cream */
-  --color-cream: #f9e8b2;
-  --color-lilac: #cdbdf9;
-  --color-peach: #fbc4b0;
-  --color-sky: #bbd8f8;
-
-  /* 插画色 (components/illustrations): 一组明快的粉彩, 两种模式下**不变** -
-     浅色底上像 Dafi 的柔和贴纸, 深色底上像 Phantom 的亮色图形. 只给插画用, 不用于文字和控件 */
-  --color-art-lilac: #ab9ff2;
-  --color-art-lilac-deep: #8a7be3;
-  --color-art-butter: #ffd966;
-  --color-art-peach: #ffb39a;
-  --color-art-coral: #ff8466;
-  --color-art-mint: #86dcae;
-  --color-art-sky: #94c3f5;
-  --color-art-ink: #1d1b26; /* 眼睛, 描线: 画在粉彩色块上, 两种模式都是深色 */
-  /* 插画里的 "纸" 和纸上的横线: 跟着主题变, 深色模式下纸是深灰 */
-  --color-art-paper: #ffffff;
-  --color-art-rule: #e6e2ee;
-  /* 默认头像 (没有照片时): 浅灰圆底上一个浅紫色的 Folio (折角文档 + 浅一点的紫色表情), 两种模式都一样 (不在 .dark 里覆盖) */
-  --color-avatar-bg: #e8e6e1;
-  --color-avatar-paper: #c9c1f6;
-  --color-avatar-fold: #b3a8ef;
-  --color-avatar-face: #7f73d9;
-  /* 文档原件的纸张 (Word 原件视图): 两种模式都是白的, 不在 .dark 里覆盖.
-     原件里的文字颜色是文档自己定的 (默认黑色), 纸跟着主题变黑就看不见了 - 和 PDF 阅读器一样, 原件就是白纸黑字.
-     纸上用到的颜色也都固定成浅色模式的值 (不能用 ink / line / brand: 它们在深色模式下变浅, 白纸上就看不见了) */
-  --color-page: #ffffff;
-  --color-page-ink: #16151a;
-  --color-page-line: #e9e7e2;
-  --color-page-link: #6a5ad6;
-  /* 单独看文档的页面 (app/(viewer)/) 周围的深色, 和上面的小字: 两种模式都一样 (像浏览器的 PDF 阅读器) */
-  --color-viewer-backdrop: #2a2930;
-  --color-viewer-text: #b9b6c4;
-
-  /* 字标 askfolio 里三个彩色字母 (紫, 黄, 蓝). 浅色底上粉彩太淡看不清, 所以浅色模式用深一档的同色,
-     深色模式直接用粉彩 (在 .dark 里覆盖) */
-  --color-mark-lilac: #7b68e0;
-  --color-mark-butter: #e0a422;
-  --color-mark-sky: #4a90e2;
-
   /* 阴影: 浅色模式下卡片轻轻浮在米白底上; 深色模式靠边框, 阴影几乎看不见 (在 .dark 里改掉) */
   --shadow-card: 0 1px 2px rgb(22 21 26 / 0.03), 0 10px 30px -16px rgb(22 21 26 / 0.12);
   /* 聊天输入框 (composer): 静止时一层极淡投影; 聚焦时 3px 极浅品牌色光晕 + 向下扩散的柔和投影 */
@@ -382,74 +297,14 @@ html.desktop-app [data-desktop-flat] {
   }
 }
 
-/* 代码高亮的颜色 (code-highlight.tsx 在 style 里用 var() 读): 关键字用品牌紫, 其余几种饱和度压低, 和全站的柔和配色一致.
-   不放进 @theme: Tailwind 只输出被某个工具类用到的 @theme 变量, 这几个没有对应的类名, 放进去会被删掉 */
-:root {
-  --color-code-keyword: #6a5ad6;
-  --color-code-string: #1f7a4f;
-  --color-code-function: #b4541c;
-  --color-code-number: #a76a12;
-  --color-code-type: #2f6db0;
-  --color-code-comment: #8f8c99;
-  --color-code-punctuation: #6e6c75;
-}
 
-/* 深色模式: 近黑带一点紫调的底, 卡片比底色亮一档, 主按钮换成淡紫.
+/* 深色模式里颜色以外的部分 (颜色的深色值在 tokens.css 的 .dark 里, 由 packages/tokens 生成).
    不放进 @layer: Tailwind 的 token 定义在 theme 层里, 不分层的规则优先级更高, 能覆盖它们 */
 .dark {
   color-scheme: dark; /* 滚动条, 原生控件也变深 */
 
-  --color-canvas: #131218;
-  --color-surface: #1c1b22;
-  --color-ink: #f3f2f7;
-  --color-graphite: #9c99a8;
-  --color-line: #2a2931;
-  --color-line-strong: #393742;
-  --color-bubble: #26252d;
-  --color-code-keyword: #b3a7f7;
-  --color-code-string: #79d4a3;
-  --color-code-function: #f2a774;
-  --color-code-number: #e7b65a;
-  --color-code-type: #82b6f2;
-  --color-code-comment: #7a778a;
-  --color-code-punctuation: #9c99a8;
-
-  --color-brand: #b3a7f7;
-  --color-primary: #ab9ff2;
-  --color-on-fill: #15131c;
-  /* 深色模式: 深一档的紫, 整条亮紫在暗背景上太刺眼 */
-  --color-titlebar: #3a2f78;
-  --color-on-titlebar: #f3f2f7;
-  --color-flashcard: #a597f0;
-
-  --color-ok: #4fc48e;
-  --color-warn: #e7b65a;
-  --color-notice-error: #f2777b;
-  --color-notice-success: #4cc38a;
-  --color-notice-info: #6ea8fe;
-  --color-notice-warning: #fde047;
-  --color-state-learning: #8cc0f5;
-  --color-state-review: #f59a6b;
-  --color-state-star: #f0c75e;
-  --color-state-star-wash: #3a3115;
-  --color-state-star-line: #8f7224;
-  --color-danger: #f0767c;
-
-  /* 深色底上光晕要用更深, 更饱和的同色系, 否则会发灰发白 */
-  --color-butter: #6b5a24;
-  --color-cream: #5a4e2f;
-  --color-lilac: #4a3d96;
-  --color-peach: #6e3a3f;
-  --color-sky: #24476f;
-
-  --color-mark-lilac: #ab9ff2;
-  --color-mark-butter: #ffd966;
-  --color-mark-sky: #94c3f5;
-
   --art-tint-light: 70%;
   --art-tint-mid: 84%;
-  --color-art-paper: #2c2a36;
-  --color-art-rule: #423f50;
 
   --shadow-card: 0 0 #0000;
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 0.3);

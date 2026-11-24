@@ -1,7 +1,7 @@
 /**
  * 知识库卡片: 首页 "你的知识库" "公开知识库", 以及还没有知识库时的 "示例想法" 都用这一个组件.
  * footer: 真实知识库是文档数, 示例想法是几个示例文件名.
- * badges: 图块下面的一排小标签 (可见性 / Idea); 以后的 tags 也放这里.
+ * badges: 图块下面的一排小标签 (示例想法的 Idea); 以后的 tags 也放这里. 不传就没有这一排.
  *
  * 配色见下面的 paletteOf: 有文档固定紫色, 空的知识库两种颜色搭配.
  *
@@ -52,7 +52,7 @@ export const TILE: Record<ArtColor, string> = {
 
 type Props = {
   title: string;
-  badges: React.ReactNode;
+  badges?: React.ReactNode;
   description?: string;
   footer: React.ReactNode;
   /** 底部右边的小字 (日期) */
@@ -83,7 +83,7 @@ export function KnowledgeBaseCard({ title, badges, description, footer, meta, do
             {description && <span className="mt-0.5 line-clamp-2 text-sm leading-5 text-graphite">{description}</span>}
           </span>
         </span>
-        <span className="relative mt-3.5 flex flex-wrap gap-1.5">{badges}</span>
+        {badges && <span className="relative mt-3.5 flex flex-wrap gap-1.5">{badges}</span>}
       </span>
 
       <span className="relative flex items-center gap-3 pt-3.5">

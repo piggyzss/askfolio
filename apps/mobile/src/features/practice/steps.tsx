@@ -20,6 +20,7 @@ import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
 import { T } from "@/ui/text";
 import { CitedText, Explanation, Footer, PromptText, QuestionCard, SlowHint, SourceQuote } from "./parts";
+import { OnTile, onTile } from "@/ui/on-tile";
 
 /** 交一次答案: 返回这一轮的新状态; 出错返回 null (错误由做题页显示) */
 export type Send = (answer: string, followUp?: boolean) => Promise<LearnRound | null>;
@@ -96,7 +97,8 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
                   <T variant="small" color={!checked && isPicked ? ui.onFill : ui.graphite}>{String.fromCharCode(65 + i)}</T>
                 )}
               </View>
-              <CitedText text={c} color={checked && !isAnswer ? ui.soft : ui.ink} />
+              {/* 判完后的正确答案是薄荷色的块 (两种模式一样的浅色), 字用浅色模式的墨色 */}
+              <CitedText text={c} color={checked && !isAnswer ? ui.soft : checked && isAnswer ? onTile.ink : ui.ink} />
             </Pressable>
           );
         })}
@@ -223,7 +225,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
 
 // 自评的三个按钮: 记不得 / 差一点 / 记得 (Folio 的三种表情)
 const RATINGS = [
-  { mood: "sad", knew: false, color: "peach" },
+  { mood: "sad", knew: false, color: "sky" }, // 不用粉色底的方块 (样式规范 12.5)
   { mood: "happy", knew: false, color: "butter" },
   { mood: "wow", knew: true, color: "mint" },
 ] as const;
@@ -286,8 +288,10 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
                 onPress={() => rate(r.knew)}
                 style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
               >
-                <Art name={folio("lilac", r.mood)} width={30} />
-                <T variant="small" color={ui.ink}>{t.ratings[r.mood]}</T>
+                <OnTile>
+                  <Art name={folio("lilac", r.mood)} width={30} />
+                  <T variant="small" color={onTile.ink}>{t.ratings[r.mood]}</T>
+                </OnTile>
               </Pressable>
             ))}
           </View>

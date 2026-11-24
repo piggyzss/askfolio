@@ -32,6 +32,7 @@ import { listCard, Sparkle, Tile, TileFigure } from "@/ui/blocks";
 import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
+import { onTile } from "@/ui/on-tile";
 
 const AVATAR_PX = 256;
 
@@ -201,19 +202,19 @@ export default function Me() {
                   width: 26,
                   height: 26,
                   borderRadius: radius.pill,
-                  backgroundColor: ui.fill,
+                  backgroundColor: onTile.fill,
                   borderWidth: 2.5,
-                  borderColor: ui.card,
+                  borderColor: onTile.card,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                {busy === "upload" ? <ActivityIndicator size="small" color={ui.onFill} style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color={ui.onFill} />}
+                {busy === "upload" ? <ActivityIndicator size="small" color={onTile.onFill} style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color={onTile.onFill} />}
               </View>
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="body" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
-              {user?.phone_last4 ? <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 2, fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 2 }}>{m.signedIn}</T>}
+              {user?.phone_last4 ? <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 2, fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 2 }}>{m.signedIn}</T>}
             </View>
           </View>
           <View style={{ position: "absolute", top: 16, right: 18 }} pointerEvents="none">

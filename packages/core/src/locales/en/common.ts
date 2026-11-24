@@ -19,8 +19,6 @@ export const common = {
     search: "Search knowledge bases",
     noMatch: "No knowledge base matches.",
     docs: (n: number) => (n === 1 ? "1 doc" : `${n} docs`),
-    private: "Private",
-    public: "Public",
     newHint: "Put your files in, then ask and practice.",
     welcomeTitle: "Start with a knowledge base",
     welcomeText: "Create one, upload your files, then ask and learn from them. Or start from an idea below.",

@@ -100,11 +100,12 @@ export function StatePill({ state }: { state: SectionState }) {
 export function StateProgress({ sections, className = "" }: { sections: Section[]; className?: string }) {
   const share = (state: SectionState) => (sections.filter((s) => s.state === state).length / sections.length) * 100;
   return (
-    <span aria-hidden="true" className={`h-1.5 overflow-hidden rounded-full bg-line ${className}`}>
-      <span className="h-full bg-art-butter" style={{ width: `${share("star")}%` }} />
-      <span className="h-full bg-art-mint" style={{ width: `${share("familiar")}%` }} />
-      <span className="h-full bg-art-peach" style={{ width: `${share("review")}%` }} />
-      <span className="h-full bg-art-sky" style={{ width: `${share("learning")}%` }} />
+    // 每一档的颜色是 tokens 的 progress-* (手机端的分段条同一套)
+    <span aria-hidden="true" className={`h-1.5 overflow-hidden rounded-full bg-progress-new ${className}`}>
+      <span className="h-full bg-progress-star" style={{ width: `${share("star")}%` }} />
+      <span className="h-full bg-progress-familiar" style={{ width: `${share("familiar")}%` }} />
+      <span className="h-full bg-progress-review" style={{ width: `${share("review")}%` }} />
+      <span className="h-full bg-progress-learning" style={{ width: `${share("learning")}%` }} />
     </span>
   );
 }

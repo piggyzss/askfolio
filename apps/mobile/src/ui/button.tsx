@@ -9,7 +9,8 @@
 
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { font, radius, ui } from "@/theme";
+import { alpha, font, radius, ui } from "@/theme";
+import { onTile, useOnTile } from "./on-tile";
 
 type Props = {
   label?: string;
@@ -36,8 +37,16 @@ const LOOK = {
   plain: { bg: "transparent", fg: ui.graphite, border: "transparent" },
 } as const;
 
+// 彩色方块上 (ui/on-tile.tsx): 主按钮是墨黑胶囊 (浅色模式的样子), 两种模式一样
+const ON_TILE_LOOK: Record<keyof typeof LOOK, { bg: string; fg: string; border: string }> = {
+  primary: { bg: onTile.fill, fg: onTile.onFill, border: onTile.fill },
+  light: { bg: onTile.card, fg: onTile.ink, border: onTile.card },
+  outline: { bg: onTile.card, fg: onTile.ink, border: alpha(onTile.ink, 0.12) },
+  plain: { bg: "transparent", fg: onTile.graphite, border: "transparent" },
+};
+
 export function Button({ label, onPress, variant = "primary", icon, leading, busy, disabled, height = 48, accessibilityLabel, flex, color }: Props) {
-  const look = LOOK[variant];
+  const look = (useOnTile() ? ON_TILE_LOOK : LOOK)[variant];
   const fg = color ?? look.fg;
   const off = disabled || busy;
   return (

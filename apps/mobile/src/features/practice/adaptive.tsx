@@ -18,6 +18,7 @@ import { listCard, Say, SayText, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 import { CitedText, SourceQuote } from "./parts";
+import { OnTile, onTile } from "@/ui/on-tile";
 
 /** 一排目标小卡: 正在练的那个淡紫底 + 紫边; 下面一格一格是这一轮在它上面的对错 (对 = 墨色, 错 = 橙色) */
 export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: string }) {
@@ -63,7 +64,7 @@ function GoalMark({ status }: { status: LearnGoal["status"] }) {
   if (status === "known")
     return (
       <View style={{ width: 15, height: 15, borderRadius: radius.pill, backgroundColor: tint("mint", 0.5), alignItems: "center", justifyContent: "center" }}>
-        <Feather name="check" size={9} color={ui.ok} />
+        <Feather name="check" size={9} color={onTile.ok} />
       </View>
     );
   if (status === "later")
@@ -94,10 +95,12 @@ export function LessonStep({ lesson, goal, onAck }: { lesson: LearnLesson; goal:
   return (
     <View>
       <View style={{ borderRadius: radius.xl, backgroundColor: tint("lilac", 0.3), padding: 18 }}>
-        <T variant="eyebrow" color={ui.brand} style={{ textTransform: "none", fontFamily: font.mono }}>{t.lesson(goal)}</T>
-        <View style={{ marginTop: 10 }}>
-          <CitedText text={lesson.text} size={16} />
-        </View>
+        <OnTile>
+          <T variant="eyebrow" color={onTile.brand} style={{ textTransform: "none", fontFamily: font.mono }}>{t.lesson(goal)}</T>
+          <View style={{ marginTop: 10 }}>
+            <CitedText text={lesson.text} size={16} />
+          </View>
+        </OnTile>
       </View>
       <View style={{ marginTop: 12, gap: 8 }}>
         {lesson.sources.map((s, i) => (

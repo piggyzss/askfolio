@@ -126,7 +126,8 @@ export default function Library() {
                       // 处理好了显示掌握状态; 还没练过 (new) 不显示: 写「未开始」容易被看成文档没处理好
                       right={d.status === "ready" && state ? state === "new" ? null : <StatePill state={state} /> : <StatusDot status={d.status} />}
                       disabled={!doc?.sections.length}
-                      onPress={() => doc && router.push({ pathname: "/practice", params: { kb: current.kb.id, level: "document", doc: doc.id, title: doc.title } })}
+                      // 先进文档页 (看每节学到哪, 挑一节练); 练整份在文档页上
+                      onPress={() => doc && router.push({ pathname: "/doc/[id]", params: { id: doc.id, kb: current.kb.id } })}
                     />
                   </SwipeRow>
                 );

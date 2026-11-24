@@ -24,7 +24,7 @@ import { routes } from "@/lib/routes";
 import { paletteOf, TILE } from "./card";
 import { NewKnowledgeBase } from "./new-knowledge-base";
 
-export type NavItem = { id: string; name: string; docs: number; visibility: "private" | "public" };
+export type NavItem = { id: string; name: string; docs: number };
 
 export function KnowledgeBaseSidebar({ items }: { items: NavItem[] }) {
   const t = useT().common.desktop;
@@ -72,7 +72,7 @@ export function KnowledgeBaseSidebar({ items }: { items: NavItem[] }) {
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-sm ${active ? "text-ink" : "text-ink/85"}`}>{kb.name}</span>
                   <span className="block truncate text-xs text-graphite">
-                    {t.docs(kb.docs)} · {kb.visibility === "public" ? t.public : t.private}
+                    {t.docs(kb.docs)}
                   </span>
                 </span>
               </Link>

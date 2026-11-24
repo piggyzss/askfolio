@@ -19,10 +19,6 @@ export const home: Dictionary["home"] = {
     title: "知识库列表没加载出来",
     body: "我们这边出了点问题。刷新页面再试一次。",
   },
-  publicSection: {
-    title: "公开知识库",
-    description: "别人分享出来的知识库。可以阅读，不能修改。",
-  },
   preview: {
     docs: (n: number) => `${n} 个文档`,
     scenes: [

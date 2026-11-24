@@ -28,6 +28,7 @@
 
 - 🟡 [学习报告 · 语音作答](product/learning-report.md)：第一版已做；「提交后批改慢」还在待优化
 - ⬜ [按样卷出题](product/exam-from-sample.md)：给一份样卷，按它的格式用自己的资料出一整套题
+- ⬜ [分享链接](product/share-link.md)：把一个知识库分享给指定的人（代替收起来的「公开」）
 
 ## 基础设施（`infra/`）
 

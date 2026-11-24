@@ -103,11 +103,6 @@ export async function listKnowledgeBases() {
   return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading knowledge bases");
 }
 
-/** 别人公开的知识库 (首页 "公开知识库" 列表). */
-export async function listPublicKnowledgeBases() {
-  return unwrap(await client.GET("/knowledge-bases/public", { cache: "no-store" }), "Loading public knowledge bases");
-}
-
 /** 创建知识库. 被 Server Action 调用. */
 export async function createKnowledgeBase(input: KnowledgeBaseInput) {
   return unwrap(await client.POST("/knowledge-bases", { body: input }), "Creating knowledge base");

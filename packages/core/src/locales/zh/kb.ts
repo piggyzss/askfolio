@@ -4,15 +4,9 @@ export const kb: Dictionary["kb"] = {
   browser: {
     title: "我的知识库",
     emptyHint: "你还没有知识库。不知道从哪开始？挑一个想法，我们帮你填好。",
-    filterLabel: "按可见范围筛选",
-    filters: { all: "全部", private: "私有", public: "公开" },
     searchPlaceholder: "搜索名称或描述",
     searchLabel: "搜索我的知识库",
     noMatch: (query: string) => `没有找到和「${query}」相关的知识库。`,
-    noneOfKind: {
-      private: "你还没有私有的知识库。",
-      public: "你还没有公开的知识库。",
-    },
   },
   documentsWord: () => "个文档",
   starter: {
@@ -28,9 +22,6 @@ export const kb: Dictionary["kb"] = {
     namePlaceholder: "比如：产品手册",
     description: "描述",
     descriptionPlaceholder: "里面放了什么？",
-    visibility: "可见范围",
-    private: { label: "私有", description: "只有你能看到这个知识库和里面的文档。" },
-    public: { label: "公开", description: "登录的人都能找到它、阅读里面的文档。只有你能修改。" },
     cancel: "取消",
   },
   validation: {

@@ -40,7 +40,9 @@ function Routes() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="new-library" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="edit-library" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="kb/[id]" />
+        <Stack.Screen name="doc/[id]" />
         <Stack.Screen name="source" />
         <Stack.Screen name="model" />
         <Stack.Screen name="report" />
@@ -65,7 +67,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <LocaleProvider>
         <SessionProvider>
-          <StatusBar style="dark" />
+          <StatusBar style="auto" />
           <Routes />
         </SessionProvider>
       </LocaleProvider>

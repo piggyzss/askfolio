@@ -11,6 +11,7 @@
 
 import { Text, type TextProps, type TextStyle } from "react-native";
 import { font, ui } from "@/theme";
+import { onTile, useOnTile } from "./on-tile";
 
 type Variant = "display" | "greet" | "title" | "section" | "heading" | "body" | "small" | "eyebrow";
 
@@ -36,8 +37,21 @@ const DEFAULT_COLOR: Record<Variant, string> = {
   eyebrow: ui.graphite,
 };
 
+// 彩色方块上 (ui/on-tile.tsx): 方块两种模式都是浅色的粉彩, 字用浅色模式的颜色
+const ON_TILE_COLOR: Record<Variant, string> = {
+  display: onTile.ink,
+  greet: onTile.soft,
+  title: onTile.ink,
+  section: onTile.ink,
+  heading: onTile.ink,
+  body: onTile.ink,
+  small: onTile.graphite,
+  eyebrow: onTile.graphite,
+};
+
 export function T({ variant = "body", color, style, ...rest }: TextProps & { variant?: Variant; color?: string }) {
-  return <Text style={[SIZES[variant], { color: color ?? DEFAULT_COLOR[variant] }, style]} {...rest} />;
+  const tile = useOnTile();
+  return <Text style={[SIZES[variant], { color: color ?? (tile ? ON_TILE_COLOR : DEFAULT_COLOR)[variant] }, style]} {...rest} />;
 }
 
 /** 文案里 *星号* 包住的词换颜色 (和网页的 Rich 同一个约定, 文案共用); 默认墨色 (灰色句子里的强调) */

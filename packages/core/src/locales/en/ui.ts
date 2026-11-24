@@ -12,10 +12,6 @@ export const ui = {
   copied: "Copied",
   loading: "Loading",
   optional: "Optional",
-  visibility: {
-    public: "Public",
-    private: "Private",
-  },
   // 文档状态 (StatusPill), 键和后端的 DocumentStatus 一致
   status: {
     pending: "Queued",

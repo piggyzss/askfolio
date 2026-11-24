@@ -21,10 +21,6 @@ export const home = {
     title: "Couldn't load your knowledge bases",
     body: "Something went wrong on our side. Refresh the page to try again.",
   },
-  publicSection: {
-    title: "Public knowledge bases",
-    description: "Shared by other people. You can read them, but not edit.",
-  },
   /**
    * 主视觉右边会动的问答卡片 (features/home/components/answer-preview-card.tsx), 每轮换一组.
    * answer 里: *星号* 包住的字是墨色强调, [1] [2] 是引用角标 (对应 sources 的第几个)

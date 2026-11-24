@@ -5,16 +5,25 @@
  */
 
 import type { KnowledgeBase, LearnOverview } from "@askfolio/core/api";
-import { documentState, fromOverview, isKnown, type LearnDocument, type SectionState, type Unfinished } from "@askfolio/core/learn";
+import { documentState, fromOverview, isKnown, type LearnDocument, type SectionState, type TypePreference, type Unfinished } from "@askfolio/core/learn";
 
-export type Library = { kb: KnowledgeBase; documents: LearnDocument[]; unfinished: Unfinished; known: number; total: number; state: SectionState };
+export type Library = {
+  kb: KnowledgeBase;
+  documents: LearnDocument[];
+  unfinished: Unfinished;
+  known: number;
+  total: number;
+  state: SectionState;
+  /** 题型设置 (自动 / 总是某一种), 每个知识库各一份 */
+  preference: TypePreference;
+};
 
 export function summarize(kb: KnowledgeBase, overview: LearnOverview): Library {
   // 没做完的一轮也包括从学习报告开的自适应的一轮
-  const { documents, unfinished } = fromOverview(overview);
+  const { documents, unfinished, preference } = fromOverview(overview);
   const sections = documents.flatMap((d) => d.sections);
   const known = sections.filter((s) => isKnown(s.state)).length;
   // 知识库这一层的状态: 和网页的文档状态同一条规则, 把所有节合成一份 "文档" 来算
   const state = sections.length ? documentState({ id: kb.id, title: kb.name, contentType: "", sections }) : "new";
-  return { kb, documents, unfinished, known, total: sections.length, state };
+  return { kb, documents, unfinished, known, total: sections.length, state, preference };
 }

@@ -13,10 +13,6 @@ export const ui: Dictionary["ui"] = {
   copied: "已复制",
   loading: "加载中",
   optional: "选填",
-  visibility: {
-    public: "公开",
-    private: "私有",
-  },
   status: {
     pending: "排队中",
     processing: "处理中",

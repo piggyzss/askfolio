@@ -1,7 +1,7 @@
 /**
  * 文档的删除和重试, 书架和知识库详情两页共用:
  *   useDocActions   左滑「删除」先弹确认 (ui/confirm-sheet.tsx), 确认后删掉并刷新这个知识库; 失败的文档「再试一次」
- *   FailedCard      处理失败的文档不放进列表里标红, 而是列表上方一块蜜桃色提示:
+ *   FailedCard      处理失败的文档不放进列表里标红, 而是列表上方一张白卡 (不用粉色底, 见样式规范 12.5):
  *                   为难的 Folio + 一句人话说原因 + 墨黑「再试一次」和灰字「删掉它」
  *
  * 失败原因: 后端存的是一句英文 (worker 的 PermanentJobError), 常见的两种翻成人话, 其他的原样附在文件名后面.
@@ -15,7 +15,7 @@ import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
 import { alpha, font, radius, ui } from "@/theme";
-import { tint } from "@/ui/blocks";
+import { listCard } from "@/ui/blocks";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { T } from "@/ui/text";
 import { reloadLibrary } from "./store";
@@ -86,7 +86,7 @@ function reason(doc: Document, f: ReturnType<typeof useT>["mobile"]["library"]["
 export function FailedCard({ doc, retrying, onRetry, onRemove }: { doc: Document; retrying: boolean; onRetry: () => void; onRemove: () => void }) {
   const f = useT().mobile.library.failed;
   return (
-    <View style={{ borderRadius: radius.xl, backgroundColor: tint("peach", 0.32), padding: 16, flexDirection: "row", gap: 14 }}>
+    <View style={{ ...listCard, padding: 16, flexDirection: "row", gap: 14 }}>
       <Art name="folio_peach_sad" width={46} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{f.title}</T>

@@ -24,7 +24,8 @@ export function parseKnowledgeBaseForm(
 ): { values: KnowledgeBaseFormValues } | { errors: KnowledgeBaseFormState } {
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
-  const visibility: Visibility = formData.get("visibility") === "public" ? "public" : "private";
+  // 「私有 / 公开」在界面上收起来了 (见 docs/product/design-log.md): 新建一律私有, 改设置也不会改成公开
+  const visibility: Visibility = "private";
 
   const fieldErrors = validateKnowledgeBase({ name, description }, messages);
 

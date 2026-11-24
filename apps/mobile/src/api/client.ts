@@ -141,6 +141,16 @@ export async function createKnowledgeBase(body: { name: string; description: str
   return unwrap(await api.POST("/knowledge-bases", { body }));
 }
 
+/** 改知识库的名字 / 描述 / 谁能看见 */
+export async function updateKnowledgeBase(kbId: string, body: { name: string; description: string; visibility: "private" | "public" }) {
+  return unwrap(await api.PATCH("/knowledge-bases/{kb_id}", { params: { path: { kb_id: kbId } }, body }));
+}
+
+/** 删除知识库: 里面的文档、问答历史、学习记录一起删 (后端 services/knowledge_bases.delete) */
+export async function deleteKnowledgeBase(kbId: string) {
+  unwrapEmpty(await api.DELETE("/knowledge-bases/{kb_id}", { params: { path: { kb_id: kbId } } }));
+}
+
 export async function listDocuments(kbId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/documents", { params: { path: { kb_id: kbId } } }));
 }
@@ -180,6 +190,16 @@ export async function retryDocument(docId: string) {
   return unwrap(await api.POST("/documents/{doc_id}/retry", { params: { path: { doc_id: docId } } }));
 }
 
+/** 一节的详情 (章节详情抽屉): 状态 + 这个人在这一节答过的题 */
+export async function getLearnSection(kbId: string, sectionId: string) {
+  return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn/sections/{section_id}", { params: { path: { kb_id: kbId, section_id: sectionId } } }));
+}
+
+/** 题型设置 (自动 / 总是某一种), 从下一轮开始生效 */
+export async function saveLearnPreference(kbId: string, preference: "auto" | "quick" | "explain" | "cards") {
+  return unwrap(await api.PUT("/knowledge-bases/{kb_id}/learn/preference", { params: { path: { kb_id: kbId } }, body: { preference } }));
+}
+
 /** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */
 export async function listAskHistory(kbId: string, before?: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/history", { params: { path: { kb_id: kbId }, query: { before, limit: 20 } } }));
@@ -192,6 +212,11 @@ export async function getLlmSettings() {
 
 export async function setAnswerPreferences(answer: AnswerPreferences) {
   return unwrap(await api.PATCH("/me/llm-settings", { body: { answer } }));
+}
+
+/** 生成参数 (temperature, 回答长度上限): 整组传, null = 用模型自己的默认值 */
+export async function setGeneration(generation: { temperature: number | null; max_output_tokens: number | null }) {
+  return unwrap(await api.PATCH("/me/llm-settings", { body: { generation } }));
 }
 
 /** 先用谁: false = 先用免费回答, 用完自动换成自己的 key; true = 一直用自己的 key */

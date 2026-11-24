@@ -9,20 +9,23 @@
  */
 
 import { formatOf, formatOfFilename } from "@askfolio/core/formats";
+import { colors } from "@askfolio/tokens";
 import type { SectionState } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
 import { Art, type ArtName, type FolioColor } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, ui } from "@/theme";
+import { alpha, font, mix, radius, shadow, ui } from "@/theme";
+import { OnTile, onTile } from "./on-tile";
 import { T } from "./text";
 
 /** 插画色按透明度叠在纸上 (方块的底色): 和设计稿的 bg-art-lilac/35 一样 */
 export function tint(color: FolioColor, a = 0.35) {
   // 黄色当底色时一律用奶油黄 (token cream): 插画黄叠透明度会偏绿偏脏
-  if (color === "butter") return ui.cream;
-  return alpha(ui.art[color], a);
+  if (color === "butter") return colors.light.cream;
+  // 混进浅色的纸里, 得到一块实色: 两种模式下同一块明亮的粉彩 (深色模式不叠在深色底上, 那样会发灰), 见 ui/on-tile.tsx
+  return mix(ui.art[color], onTile.paper, a);
 }
 
 /** 每种颜色在方块里的浓淡 (黄色本身浅, 要浓一点才看得出来) */
@@ -46,7 +49,8 @@ export function Tile({
   accessibilityLabel?: string;
 }) {
   const box: ViewStyle = { height, borderRadius: radius.xl, padding, overflow: "hidden", backgroundColor: tint(color, ALPHA[color]) };
-  if (!onPress) return <View style={[box, style]}>{children}</View>;
+  // 方块上的字、按钮、插画用浅色模式的颜色 (ui/on-tile.tsx)
+  if (!onPress) return <View style={[box, style]}><OnTile>{children}</OnTile></View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,7 +58,7 @@ export function Tile({
       onPress={onPress}
       style={({ pressed }) => [box, style, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
     >
-      {children}
+      <OnTile>{children}</OnTile>
     </Pressable>
   );
 }
@@ -62,8 +66,8 @@ export function Tile({
 /** 方块右上角的小圆箭头: 告诉人「这块能点进去」(数字为主的方块, 比如学习页的学习报告) */
 export function TileArrow() {
   return (
-    <View style={{ position: "absolute", top: 13, right: 13, width: 24, height: 24, borderRadius: radius.pill, backgroundColor: alpha(ui.card, 0.7), alignItems: "center", justifyContent: "center" }}>
-      <Feather name="arrow-up-right" size={13} color={ui.ink} />
+    <View style={{ position: "absolute", top: 13, right: 13, width: 24, height: 24, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, 0.7), alignItems: "center", justifyContent: "center" }}>
+      <Feather name="arrow-up-right" size={13} color={onTile.ink} />
     </View>
   );
 }
@@ -72,11 +76,11 @@ export function TileArrow() {
 export function TileText({ title, sub, big = false }: { title: string; sub?: string; big?: boolean }) {
   return (
     <View>
-      <T variant="body" numberOfLines={2} style={{ fontSize: big ? 26 : 17, lineHeight: big ? 31 : 22, fontFamily: big ? font.regular : font.medium, letterSpacing: big ? -0.6 : -0.2 }}>
+      <T variant="body" color={onTile.ink} numberOfLines={2} style={{ fontSize: big ? 26 : 17, lineHeight: big ? 31 : 22, fontFamily: big ? font.regular : font.medium, letterSpacing: big ? -0.6 : -0.2 }}>
         {title}
       </T>
       {sub ? (
-        <T variant="small" color={alpha(ui.ink, 0.6)} numberOfLines={2} style={{ marginTop: 2, fontSize: 12.5 }}>
+        <T variant="small" color={onTile.sub} numberOfLines={2} style={{ marginTop: 2, fontSize: 12.5 }}>
           {sub}
         </T>
       ) : null}
@@ -95,12 +99,12 @@ export function TileStat({ label, value, unit, note, size = "lg" }: { label: str
   const lg = size === "lg";
   return (
     <View>
-      <T variant="small" color={alpha(ui.ink, 0.6)} style={lg ? undefined : { fontSize: 12 }}>{label}</T>
-      <Text style={{ marginTop: lg ? 4 : 6, fontFamily: font.mono, fontSize: lg ? 46 : 26, lineHeight: lg ? 52 : 32, color: ui.ink }}>
+      <T variant="small" color={onTile.sub} style={lg ? undefined : { fontSize: 12 }}>{label}</T>
+      <Text style={{ marginTop: lg ? 4 : 6, fontFamily: font.mono, fontSize: lg ? 46 : 26, lineHeight: lg ? 52 : 32, color: onTile.ink }}>
         {value}
-        {unit ? <Text style={{ fontSize: lg ? 18 : 13, color: alpha(ui.ink, 0.5) }}>{unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: lg ? 18 : 13, color: alpha(onTile.ink, 0.5) }}>{unit}</Text> : null}
       </Text>
-      {note ? <T variant="small" color={alpha(ui.ink, 0.55)} style={{ fontSize: 12 }}>{note}</T> : null}
+      {note ? <T variant="small" color={alpha(onTile.ink, 0.55)} style={{ fontSize: 12 }}>{note}</T> : null}
     </View>
   );
 }
@@ -108,11 +112,11 @@ export function TileStat({ label, value, unit, note, size = "lg" }: { label: str
 export function TileFigure({ value, unit, label }: { value: string | number; unit?: string; label: string }) {
   return (
     <View>
-      <Text style={{ fontSize: 28, lineHeight: 30, fontFamily: font.mono, color: ui.ink, letterSpacing: -0.5 }}>
+      <Text style={{ fontSize: 28, lineHeight: 30, fontFamily: font.mono, color: onTile.ink, letterSpacing: -0.5 }}>
         {value}
-        {unit ? <Text style={{ fontSize: 14, color: alpha(ui.ink, 0.5) }}>{unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: 14, color: alpha(onTile.ink, 0.5) }}>{unit}</Text> : null}
       </Text>
-      <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 6, fontSize: 12 }}>{label}</T>
+      <T variant="small" color={onTile.sub} style={{ marginTop: 6, fontSize: 12 }}>{label}</T>
     </View>
   );
 }
@@ -127,7 +131,9 @@ export function Say({ children, footer, on = "paper" }: { children: ReactNode; f
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
       <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
-        <Art name="folioMark" width={14} />
+        <OnTile>
+          <Art name="folioMark" width={14} />
+        </OnTile>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: radius.md, borderTopLeftRadius: radius.xs, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -166,7 +172,8 @@ export function CiteMark({ n }: { n: number }) {
 export function ResultMark({ right }: { right: boolean }) {
   return (
     <View style={{ width: 24, height: 24, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: right ? tint("mint", 0.35) : tint("butter", 0.4) }}>
-      <Feather name={right ? "check" : "rotate-cw"} size={13} color={right ? ui.ok : ui.warn} />
+      {/* 小图块是浅色的粉彩 (两种模式一样), 图标用浅色模式的绿 / 琥珀 */}
+      <Feather name={right ? "check" : "rotate-cw"} size={13} color={right ? onTile.ok : onTile.warn} />
     </View>
   );
 }

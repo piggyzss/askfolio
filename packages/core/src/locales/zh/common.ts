@@ -18,8 +18,6 @@ export const common: Dictionary["common"] = {
     search: "搜索知识库",
     noMatch: "没有匹配的知识库。",
     docs: (n) => `${n} 份文档`,
-    private: "私有",
-    public: "公开",
     newHint: "把资料放进来，就能提问和练习。",
     welcomeTitle: "从一个知识库开始",
     welcomeText: "新建一个知识库，上传文件，然后提问、练习。也可以从下面的想法开始。",

@@ -91,7 +91,14 @@ export const mobile: Dictionary["mobile"] = {
       busy: "删除中…",
       keep: "先不删",
     },
+    /** 删除整个知识库 (标题方块右上角的垃圾桶) */
+    removeKb: {
+      title: (name) => `删除「${name}」？`,
+      body: (docs) => (docs ? `里面的 ${docs} 个文档、问答历史和学习记录都会一起删除` : "问答历史和学习记录也会一起删除"),
+    },
   },
+  /** 文档页 (书架上点一份文档): 头部那一行 */
+  doc: { eyebrow: (kb, sections) => `${kb} · ${sections} 个章节` },
   newLibrary: { close: "关闭" },
   me: {
     librariesTile: "个知识库",

@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "gen:api": "cd ../../services/api && uv run python -m scripts.export_openapi > ../../packages/core/src/api/openapi.json && uv run python -m scripts.export_error_codes > ../../packages/core/src/api/error-codes.ts && cd ../../apps/web && openapi-typescript ../../packages/core/src/api/openapi.json -o ../../packages/core/src/api/api-types.ts",
     "test:e2e": "playwright test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:tokens": "node ../../packages/tokens/scripts/gen-css.ts"
   },
   "dependencies": {
     "@askfolio/core": "workspace:*",

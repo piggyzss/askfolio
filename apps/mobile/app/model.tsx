@@ -17,7 +17,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, Text, TextInput, View } from "react-native";
-import { getLlmSettings, getUsage, removeCredential, saveCredential, setPreferOwnKey } from "@/api/client";
+import { getLlmSettings, getUsage, removeCredential, saveCredential, setGeneration, setPreferOwnKey } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
@@ -27,6 +27,8 @@ import { Button } from "@/ui/button";
 import { Rich, T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { RoundButton } from "@/ui/round-button";
+import { StopSlider } from "@/ui/stop-slider";
+import { onTile } from "@/ui/on-tile";
 
 type ProviderId = LlmSettings["providers"][number]["id"];
 type Provider = LlmSettings["providers"][number];
@@ -40,7 +42,7 @@ const MARK_COLORS = ["peach", "mint", "sky", "lilac", "butter"] as const;
 function ProviderMark({ provider, index, size = 22 }: { provider: Provider; index: number; size?: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: radius.sm, backgroundColor: tint(MARK_COLORS[index % MARK_COLORS.length], 0.45), alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ fontFamily: font.medium, fontSize: size * 0.5, color: ui.ink }}>{provider.name.charAt(0).toUpperCase()}</Text>
+      <Text style={{ fontFamily: font.medium, fontSize: size * 0.5, color: onTile.ink }}>{provider.name.charAt(0).toUpperCase()}</Text>
     </View>
   );
 }
@@ -101,14 +103,14 @@ export default function ModelSettings() {
             ) : (
               <>
                 <TileStat label={m.today} value={left} unit={m.ofLimit(free.limit)} />
-                <View style={{ marginTop: 12, height: 9, borderRadius: radius.pill, backgroundColor: alpha(ui.ink, 0.08) }}>
-                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: radius.pill, backgroundColor: ui.fill }} />
+                <View style={{ marginTop: 12, height: 9, borderRadius: radius.pill, backgroundColor: alpha(onTile.ink, 0.08) }}>
+                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: radius.pill, backgroundColor: onTile.fill }} />
                 </View>
                 <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: alpha(ui.card, 0.7) }}>
-                    <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: ui.ink }}>{free.model}</Text>
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, 0.7) }}>
+                    <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: onTile.ink }}>{free.model}</Text>
                   </View>
-                  <T variant="small" color={alpha(ui.ink, 0.55)} style={{ fontSize: 12 }}>
+                  <T variant="small" color={alpha(onTile.ink, 0.55)} style={{ fontSize: 12 }}>
                     {s.freeTurns.resetsIn(hoursUntil(free.resets_at))}
                   </T>
                 </View>
@@ -165,6 +167,9 @@ export default function ModelSettings() {
         {note && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{note}</T>}
         {/* key: 存了新的 (updated_at 变了) 就重新挂载, 清空输入框 */}
         {llm && <CredentialForm key={cred?.updated_at ?? "none"} settings={llm} onSaved={setLlm} />}
+
+        {/* 模型参数: temperature (只能停在几个位置的滑块) + 回答长度上限 (等宽的一排), 改了就存 */}
+        {llm && <Parameters settings={llm} onSaved={setLlm} />}
       </Screen>
   );
 }
@@ -283,6 +288,98 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
           {o.getKey}
         </T>
       </View>
+    </View>
+  );
+}
+
+// temperature 只能停在这几个位置 (null = 用模型自己的默认值); 回答长度上限的几档 (null = 模型默认, 单位 token)
+const TEMPERATURES = [null, 0, 0.3, 0.5, 0.7, 1] as const;
+const LENGTHS = [null, 1000, 2000, 4000, 8000, 16000] as const;
+
+/** 网页上 temperature 能调到 0.1 一格: 不在这几个位置时, 滑块显示最近的那一个 (不自动存, 动了才存) */
+function nearestTemperature(value: number | null): number | null {
+  if (value === null) return null;
+  return TEMPERATURES.slice(1).reduce((best, t) => (Math.abs(t! - value) < Math.abs(best! - value) ? t : best), 0) as number;
+}
+
+/**
+ * 模型参数 (和网页设置页的 Model parameters 同一个接口、同一套文案 settings.parameters): 免费回答和自己的 key 都生效.
+ *   temperature   只能停在「模型默认 · 0 · 0.3 · 0.5 · 0.7 · 1」(ui/stop-slider.tsx); 用到不支持它的模型时下面一行说明
+ *   回答长度上限   等宽的六格, 选中的淡紫底; 免费回答另有平台的上限, 写在说明里
+ * 改了立刻存 (整组传), 下面一行「保存中… / 已保存」.
+ */
+function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s: LlmSettings) => void }) {
+  const t = useT();
+  const p = t.settings.parameters;
+  const section = t.settings.sections.parameters;
+  const [gen, setGen] = useState({ temperature: settings.generation.temperature ?? null, max_output_tokens: settings.generation.max_output_tokens ?? null });
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const free = settings.free_turns;
+  const ignoredBy = [
+    ...(free.available && !free.supports_temperature ? [free.model] : []),
+    ...(settings.credential && !settings.credential.supports_temperature ? [settings.credential.model] : []),
+  ];
+
+  async function save(next: typeof gen) {
+    setGen(next);
+    setStatus("saving");
+    try {
+      onSaved(await setGeneration(next));
+      setStatus("saved");
+    } catch {
+      setStatus("failed");
+    }
+  }
+
+  return (
+    <View style={{ marginTop: 30 }}>
+      <T variant="section">{section.title}</T>
+      <T variant="small" style={{ marginTop: 4, fontSize: 13.5, lineHeight: 20 }}>{section.description}</T>
+      <View style={{ ...listCard, marginTop: 14, padding: 16 }}>
+        <T variant="body" style={{ fontFamily: font.medium }}>{p.temperature}</T>
+        <T variant="small" style={{ marginTop: 2, marginBottom: 14, fontSize: 12.5, lineHeight: 18 }}>{p.temperatureDescription}</T>
+        <StopSlider
+          label={p.temperature}
+          stops={TEMPERATURES.map((v) => ({ value: v, label: v === null ? p.modelDefault : String(v) }))}
+          value={nearestTemperature(gen.temperature)}
+          onChange={(temperature) => temperature !== nearestTemperature(gen.temperature) && save({ ...gen, temperature })}
+        />
+        {ignoredBy.length > 0 && (
+          <T variant="small" style={{ marginTop: 10, fontSize: 12, lineHeight: 17 }}>
+            <Text style={{ fontFamily: font.mono }}>{ignoredBy.join(", ")}</Text> {p.ignoresTemperature(ignoredBy.length)}
+          </T>
+        )}
+
+        <View style={{ height: 1, backgroundColor: ui.line, marginVertical: 16 }} />
+        <T variant="body" style={{ fontFamily: font.medium }}>{p.maxLength}</T>
+        <T variant="small" style={{ marginTop: 2, fontSize: 12.5, lineHeight: 18 }}>
+          {p.maxLengthDescription}
+          {free.available ? p.freeCap(free.max_output_tokens) : ""}
+        </T>
+        <View style={{ flexDirection: "row", gap: 6, marginTop: 12 }}>
+          {LENGTHS.map((v) => {
+            const on = gen.max_output_tokens === v;
+            return (
+              <Pressable
+                key={String(v)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => !on && save({ ...gen, max_output_tokens: v })}
+                style={{ flex: 1, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", ...selectable(on) }}
+              >
+                <Text style={{ fontFamily: v === null ? font.regular : font.mono, fontSize: 12.5, color: on ? ui.brand : ui.ink }}>
+                  {v === null ? p.defaultLength : `${v / 1000}K`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      {status !== "idle" && (
+        <T variant="small" color={status === "failed" ? ui.danger : alpha(ui.ink, 0.5)} style={{ marginTop: 10, fontSize: 12 }}>
+          {status === "saving" ? t.settings.saving : status === "saved" ? t.settings.saved : t.mobile.failed}
+        </T>
+      )}
     </View>
   );
 }

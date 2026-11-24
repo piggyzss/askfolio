@@ -261,7 +261,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   ├── panel-drop.tsx    ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
 │   │   ├── document-stats.tsx ✅     页面头部概况里的文档统计（7 documents · 255 chunks；有没就绪的是 2 of 7 ready），数字用 MetaFigure
 │   │   ├── documents-panel.tsx ✅    主人工作区 Documents 标签的内容：搜索框 + Upload file + 一行一个文档的列表（带表头；空知识库是拖放区）
-│   │   ├── read-only-documents.tsx ✅ 访客看公开知识库：只读的文档列表
+│   │   ├── read-only-documents.tsx ✅ 访客看公开知识库：只读的文档列表（「公开」在界面上收起来了，现在走不到，代码留给以后的分享链接）
 │   │   ├── document-drawer.tsx ✅    在知识库页上用抽屉查看文档（地址带 ?doc=<id>），不跳页
 │   │   ├── document-search.tsx ✅    窄版列表上方的搜索框（按文件名过滤，行仍由服务端渲染）
 │   │   ├── retry-document-button.tsx ✅ 失败文档的重试图标（提交中转圈）
@@ -315,20 +315,20 @@ apps/web/src/app/api/me/avatar/               ✅      转发自己上传的头�
 apps/web/src/lib/auth/desktop.ts              ✅ D14 桌面端登录交接的说明和检查：只允许跳回 127.0.0.1、code_challenge 的格式（和手机 App 同一套后端一次性码）
 apps/web/src/app/mobile/                      ✅ D15 手机 App 的 GitHub / Google 登录交接：sign-in（系统浏览器里发起登录）→ handoff（问后端要一次性登录码，跳回 askfolio://auth）
 apps/web/src/lib/auth/mobile.ts               ✅ D15 回跳地址只认 askfolio://（开发时多认 Expo Go 的 exp://）、code_challenge 的格式
-apps/web/src/app/tokens.test.ts               ✅ D15 globals.css 的颜色和 @askfolio/tokens 逐个比对，不一样就失败
+apps/web/src/app/tokens.css + tokens.test.ts  ✅      网页的颜色：由 @askfolio/tokens 生成（pnpm gen:tokens），globals.css 引入它、自己不写颜色值；测试检查生成的文件是不是最新的
 
 apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + 安卓），直接调后端；怎么跑见 apps/mobile/README.md
 ├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流（已登录 → 学习；没登录 → 介绍或登录页）；
-│                                                   welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、kb/[id].tsx（一个知识库：方块 + 文档 + 上传）、source.tsx（看原文：引用的那几段框成淡紫卡片）、model.tsx（模型和用量）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
+│                                                   welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、doc/[id].tsx（文档页：进度、下一节、章节目录，点一节看章节详情）、kb/[id].tsx（一个知识库：方块（右上角编辑 / 删除）+ 文档（左滑删除）+ 上传）、source.tsx（看原文：按 Markdown 排版，引用的那几段框成淡紫卡片）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
 │                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（书架：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、退出）
 ├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
-├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（doc-actions.tsx 文档的删除和重试 + 失败提示卡片，书架和知识库详情共用；store.ts 四个标签页共用的知识库数据：知识库 + 文档 + 学习总览，取一次大家用，上传 / 新建后 reloadLibraries；summary.ts 一个知识库的学习概况 + 测试；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库；names.ts 还原编码过的文件名）、source/（原文查看的排版规则 blocks.ts + 测试：切段落、引用框哪几段）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题）
+├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（section-sheet.tsx 章节详情抽屉、question-types.tsx 题型设置）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片，书架和知识库详情共用；store.ts 四个标签页共用的知识库数据：知识库 + 文档 + 学习总览，取一次大家用，上传 / 新建后 reloadLibraries；summary.ts 一个知识库的学习概况 + 测试；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、source/（原文查看：blocks.ts 切段落、引用框哪几段，format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题）
 ├── src/api/client.ts                               调后端的唯一出口：带访问令牌，收到 4010502 续一次再重发
 ├── src/api/tokens.ts                               令牌管理：续期同一时间只有一个（single-flight）+ 单元测试
 ├── src/auth/                                       刷新令牌存系统安全存储；GitHub / Google（系统浏览器 + PKCE）；Apple
-└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 处理状态点）/ tab-header.tsx + library-picker.tsx（标签页头部和知识库切换）/ sheet.tsx（底部抽屉，换知识库和问答历史共用）/ swipe-row.tsx（左滑露出删除）/ confirm-sheet.tsx（删除这类操作的确认）/ tab-icons.tsx（标签栏图标）；
-                                                    颜色来自 @askfolio/tokens，圆角只用 theme.ts 的 radius 几档；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
+└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 处理状态点）/ tab-header.tsx + library-picker.tsx（标签页头部和知识库切换）/ sheet.tsx（底部抽屉，换知识库和问答历史共用）/ on-tile.tsx（彩色方块上的颜色：方块两种模式都是浅色的粉彩，上面的字、按钮、插画用浅色模式的值）/ swipe-row.tsx（左滑露出删除）/ stop-slider.tsx（只能停在几个位置的滑块，模型参数的 temperature）/ confirm-sheet.tsx（删除这类操作的确认）/ tab-icons.tsx（标签栏图标）；
+                                                    颜色来自 @askfolio/tokens（打开时按系统选浅色 / 深色），圆角只用 theme.ts 的 radius 几档；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
 
 packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层，TypeScript 源码直接给 Next / Metro 编译（不依赖 React / Next / React Native）
 ├── src/api/                                        后端生成的类型（pnpm gen:api 写到这里）+ 常用数据形状 + ApiError / errorMessage（错误码 → 文案）
@@ -336,7 +336,7 @@ packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层
 ├── src/offsets.ts                                  后端的字符区间（Python 码点）→ JS 下标（网页高亮出处、手机看原文共用）+ 测试
 ├── src/format.ts                                   日期（固定东八区）、大小、单复数
 └── src/learn/model.ts                              Learn 的规则（软状态、Next up、状态的依据）+ model.test.ts
-packages/tokens/（@askfolio/tokens）          ✅ D15 颜色（浅色 / 深色）、圆角、字体的 TypeScript 版，给手机 App 用
+packages/tokens/（@askfolio/tokens）          ✅ D15 颜色（浅色 / 深色，每个颜色的用途写在旁边），三端只有这一份：手机直接用，网页的 CSS 由 src/css.ts 生成。圆角、阴影两端档位不同，各写各的
 apps/web/src/lib/desktop.ts                   ✅ D14 桌面 App 注入的 window.askfolioDesktop 的类型；登录按钮在桌面窗口里改走系统浏览器
 apps/web/src/lib/desktop-server.ts            ✅ D14 服务端从 User-Agent 认出桌面窗口（和平台），选桌面外壳
 apps/web/src/components/layout/desktop-chrome.tsx  ✅ D14 桌面外壳：紫色顶栏（能拖动窗口；语言、主题、设置、头像、退出）+ 侧栏框 + 自己滚动的白色工作区；app/(site)/layout.tsx 按平台选它或 SiteChrome
@@ -396,7 +396,6 @@ src/
 │   └── home/             首页的演示卡片
 ├── components/        跨功能共享、有 JSX 的组件
 │   ├── ui/               基础组件，和业务无关（只认样子，不认知识库、文档这些概念；比如状态胶囊 Pill 只管形状，颜色由用的地方给）
-│   ├── knowledge-base/   几个功能都用的知识库小零件：visibility-badge.tsx（锁 = 私有、地球 = 公开）
 │   ├── markdown/         Markdown 渲染和引用（回答 + 文档预览共用）：source-chip.tsx（来源文档胶囊：引用序号 + 文件名，问答、首页演示、Learn 收获页共用）、markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
 │   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）；kb-nav.tsx：知识库页换标签不回服务器（KbTabLink 跨标签链接，useTabActive 告诉面板自己是否正被看着）
 │   │                 locale-provider.tsx / locale-toggle.tsx：界面语言（中 / 英），cookie 记住选择，useT() 取文案

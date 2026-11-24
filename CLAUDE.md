@@ -15,7 +15,7 @@
 - `apps/web`：Next.js 15 App Router（前端 + 少量 Route Handler），开发服务器在 **:3001**
 - `apps/desktop`：Electron 桌面端，窗口里加载网页（界面和网页共用）
 - `apps/mobile`：Expo 手机 App（iOS + 安卓），直接调后端（访问令牌）；怎么在手机上跑见 `apps/mobile/README.md`
-- `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：设计变量（颜色和 `globals.css` 一致，有测试比对）
+- `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：颜色（浅色 / 深色）三端只有这一份：手机直接用，网页的 `tokens.css` 由它生成（改完跑 `pnpm gen:tokens`，没重新生成测试会失败）
 - 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
 - `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/`（想法，按层分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
@@ -31,6 +31,7 @@
 | 前端端到端测试（要 dev 服务器和 MongoDB 开着） | `apps/web` | `pnpm test:e2e`（单个：`pnpm exec playwright test e2e/learn.spec.ts`） |
 | 后端测试 / lint / 类型 | `services/api` | `uv run pytest` / `uv run ruff check <文件>` / `uv run mypy app` |
 | 后端接口变了，重新生成前端类型（写进 `packages/core/src/api/`） | `apps/web` | `pnpm gen:api` |
+| 改了颜色（`packages/tokens/src/index.ts`），重新生成网页的 `tokens.css` | `apps/web` | `pnpm gen:tokens` |
 | RAG 评测（`--answers` 会调模型，花钱） | `services/api` | `uv run python -m eval.run` |
 | 手机端：打包服务（扫码）/ 网页预览 / 类型检查 / 单元测试 | `apps/mobile` | `pnpm start` / `pnpm web` / `pnpm typecheck` / `pnpm test` |
 | 网页插画改了，同步到手机端 | `apps/mobile` | `pnpm gen:art`（改手机端界面前先读样式规范的「12.5 手机端」） |

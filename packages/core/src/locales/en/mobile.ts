@@ -107,7 +107,15 @@ export const mobile = {
       busy: "Deleting…",
       keep: "Keep it",
     },
+    /** 删除整个知识库 (标题方块右上角的垃圾桶) */
+    removeKb: {
+      title: (name: string) => `Delete "${name}"?`,
+      body: (docs: number) =>
+        docs ? `Its ${plural(docs, "document")}, Q&A history and practice records will all be deleted.` : "Its Q&A history and practice records will be deleted too.",
+    },
   },
+  /** 文档页 (书架上点一份文档): 头部那一行 */
+  doc: { eyebrow: (kb: string, sections: number) => `${kb} · ${plural(sections, "section")}` },
   newLibrary: { close: "Close" },
   me: {
     librariesTile: "knowledge bases",

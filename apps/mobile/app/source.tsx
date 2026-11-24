@@ -2,10 +2,12 @@
  * 看原文 (取舍见 docs/product/design-log.md):
  * 从回答的出处点过来 (带字符区间, 引用的那一段框出来并滚过去), 或者从知识库里点一份文档 (不带区间, 从头看).
  *   头部: 返回 + 文件小图块 + 文件名
- *   正文: 按段落排 (features/source/blocks.ts); Markdown 的标题行变大, 前面的 # 缩小变淡 (不删: 区间是按原文算的)
+ *   正文: 按段落排 (features/source/blocks.ts); Markdown 的标题行变大, 前面的 # 缩小变淡 (不删: 区间是按原文算的);
+ *         段落里的列表、引用、**加粗**、`代码`、``` 代码块排成格式, 记号不显示 (features/source/format.ts, 每段记着原文位置, 高亮不错位)
  *   引用: 区间碰到的那几段完整地框进一张淡紫卡片 (句子不被拆开), 上面一行「① 回答引用了这一段」,
  *         卡片里真正被引用的字再标深一点; 底部浮一条黑色胶囊「出处在某某这一节 ↑」, 点了滚回卡片
- * 显示的是规范文本 (索引用的那份), 不是渲染后的 Markdown / 原 PDF: 出处的区间只在这份文本上有意义 (和网页的 Indexed 视图一样).
+ * 显示的是规范文本 (索引用的那份): 出处的区间只在这份文本上有意义 (和网页的 Indexed 视图一样). Word 在后端转成了 Markdown, 也按 Markdown 排;
+ * PDF 只有文字, 看不到原来的版面和图片 (手机上暂时不支持打开原文件).
  * 区间按码点算 (后端是 Python), 截取前换成 JS 下标 (@askfolio/core/offsets), 不然 emoji 后面会整体错位.
  */
 
@@ -18,6 +20,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getDocumentContent } from "@/api/client";
 import { type Block, citedSpan, sectionTitle, toBlocks } from "@/features/source/blocks";
+import { formatBlock, type Run, splitByMark } from "@/features/source/format";
 import { useT } from "@/i18n";
 import { alpha, font, radius, shadow, ui } from "@/theme";
 import { FileTile } from "@/ui/blocks";
@@ -27,17 +30,41 @@ import { RoundButton } from "@/ui/round-button";
 const BODY = { fontSize: 15.5, lineHeight: 27, fontFamily: font.regular, color: alpha(ui.ink, 0.86) } as const;
 const MARK = alpha(ui.brand, 0.18); // 卡片里真正被引用的字: 比卡片底色深一档
 
-/** 一段正文; 落在 [a, b) 里的字标深一点 */
-function Paragraph({ text, block, a, b }: { text: string; block: Block; a: number; b: number }) {
-  const s = block.start, e = block.end;
-  const from = Math.max(s, Math.min(e, a));
-  const to = Math.max(s, Math.min(e, b));
-  return (
-    <Text style={BODY}>
-      {text.slice(s, from)}
-      {to > from ? <Text style={{ backgroundColor: MARK, color: ui.ink }}>{text.slice(from, to)}</Text> : null}
-      {text.slice(to, e)}
+/** 一段正文 (或代码块), 按 Markdown 排版 (features/source/format.ts); 落在 [a, b) 里的字标深一点 */
+function Paragraph({ text, block, a, b, markdown }: { text: string; block: Block; a: number; b: number; markdown: boolean }) {
+  const code = block.kind === "code";
+  const lines = formatBlock(text, block.start, block.end, markdown, code);
+  const runText = (run: Run, k: number) => (
+    <Text key={k} style={run.bold ? { fontFamily: font.medium, color: ui.ink } : run.code && !code ? { fontFamily: font.mono, fontSize: 13.5, backgroundColor: alpha(ui.ink, 0.06) } : undefined}>
+      {splitByMark(run, a, b).map((p, j) => (p.marked ? <Text key={j} style={{ backgroundColor: MARK, color: ui.ink }}>{p.text}</Text> : p.text))}
     </Text>
+  );
+  if (code) {
+    return (
+      <View style={{ borderRadius: radius.sm, backgroundColor: ui.paper, paddingVertical: 10, paddingHorizontal: 12 }}>
+        {lines.map((line, i) => (
+          <Text key={i} style={{ fontFamily: font.mono, fontSize: 13, lineHeight: 20, color: ui.ink }}>{line.runs.map(runText)}{line.runs[0].text ? null : " "}</Text>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      {lines.map((line, i) =>
+        line.kind === "bullet" || line.kind === "ordered" ? (
+          <View key={i} style={{ flexDirection: "row", gap: 8 }}>
+            <Text style={{ ...BODY, color: ui.graphite, minWidth: line.kind === "bullet" ? 10 : 18 }}>{line.marker}</Text>
+            <Text style={{ ...BODY, flex: 1 }}>{line.runs.map(runText)}</Text>
+          </View>
+        ) : line.kind === "quote" ? (
+          <View key={i} style={{ borderLeftWidth: 2, borderLeftColor: ui.lineStrong, paddingLeft: 12 }}>
+            <Text style={{ ...BODY, color: ui.graphite }}>{line.runs.map(runText)}</Text>
+          </View>
+        ) : (
+          <Text key={i} style={BODY}>{line.runs.map(runText)}</Text>
+        ),
+      )}
+    </View>
   );
 }
 
@@ -82,7 +109,7 @@ export default function Source() {
 
   const render = (block: Block, i: number) => (
     <View key={i} style={{ marginTop: i === 0 ? 0 : block.kind === "heading" ? 22 : 12 }}>
-      {block.kind === "heading" ? <Heading block={block} /> : <Paragraph text={text} block={block} a={a} b={b} />}
+      {block.kind === "heading" ? <Heading block={block} /> : <Paragraph text={text} block={block} a={a} b={b} markdown={doc?.text_format === "markdown"} />}
     </View>
   );
 

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 知识库表单: 名称, 描述, 可见性. "新建" 和 "设置" 两个弹窗共用, 只是 action 和默认值不同.
+ * 知识库表单: 名称, 描述. "新建" 和 "设置" 两个弹窗共用, 只是 action 和默认值不同.
+ * 「私有 / 公开」在界面上收起来了 (知识库一律私有, 见 docs/product/design-log.md); 后端的字段和权限还在.
  *
  * useActionState: 表单提交给 Server Action, Server Action 返回的状态 (字段错误, 成功) 回到这里显示.
  * 新建成功时 action 直接 redirect 到新知识库, 不会回到这里; 设置成功时返回 ok, 由 onSuccess 关弹窗.
@@ -13,9 +14,7 @@ import { useFormStatus } from "react-dom";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { DialogActions } from "@/components/ui/dialog";
-import { GlobeIcon, LockIcon } from "@/components/ui/icons";
 import { Field, FormError, Input, Textarea } from "@/components/ui/input";
-import { RadioCards } from "@/components/ui/radio-cards";
 import type { KnowledgeBaseFormState, KnowledgeBaseFormValues } from "../utils/form-schema";
 
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
@@ -44,11 +43,6 @@ export function KnowledgeBaseForm({
 }) {
   const [state, formAction] = useActionState(action, {});
   const t = useT().kb.form;
-  const visibilityOptions = [
-    { value: "private", ...t.private, icon: <LockIcon /> },
-    { value: "public", ...t.public, icon: <GlobeIcon /> },
-  ];
-
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state, onSuccess]);
@@ -78,7 +72,6 @@ export function KnowledgeBaseForm({
           aria-invalid={Boolean(state.fieldErrors?.description)}
         />
       </Field>
-      <RadioCards name="visibility" legend={t.visibility} options={visibilityOptions} defaultValue={defaults.visibility} />
 
       <FormError>{state.error}</FormError>
       <DialogActions>
