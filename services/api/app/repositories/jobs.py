@@ -135,6 +135,9 @@ async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -
             "$or": [
                 {"status": "queued", "run_after": {"$lte": now}},
                 # 机制三: 租约 (lease_until)
+                # lease_until（租约）就是防 worker 崩溃的：
+                # - 正常情况下，处理期间会定期续租（_run_with_heartbeat 里的心跳）
+                # - worker 崩了就没人续租，租约过期后，这个任务会被别的 worker（或者重启后的自己）重新领走，不会永远卡在 running
                 {"status": "running", "lease_until": {"$lt": now}},
             ],
             # 文档被删除后, 它的任务也被软删除: 不再领取
@@ -157,6 +160,7 @@ async def claim(db: Database, worker_id: str, lease: timedelta, now: datetime) -
 
 
 # 机制四: 围栏 (_finish)
+# 「围栏」是指：如果这个 worker 卡太久、租约已经过期、任务被别人领走了，它最后的写入会被拒绝，不会覆盖别人的结果。
 async def _finish(db: Database, job: Job, fields: MongoDoc) -> bool:
     """带围栏的状态更新. 返回 False 表示这次领取已经失效, 写入被丢弃.
 
@@ -184,7 +188,6 @@ async def schedule_retry(db: Database, job: Job, error: str, run_after: datetime
     return await _finish(
         db, job, {"status": "queued", "last_error": error, "run_after": run_after}
     )
-
 
 async def renew_lease(db: Database, job: Job, lease: timedelta) -> bool:
     """续租 (心跳): 任务还在跑, 把 lease_until 往后推. 返回 False 表示租约已经丢了.

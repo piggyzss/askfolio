@@ -1,11 +1,14 @@
 /**
  * 回答的样子, 提问页和问答历史共用:
  *   AnswerText   回答正文: 按 Markdown 排 (标题 / 列表 / 段落, 行内加粗、代码和出处角标), 规则在 markdown.ts
- *   SourceChips  气泡下面的出处小胶囊: 点了看原文 (那一段标亮); 文档被删了变灰、划掉、点不开
+ *   SourceChips  气泡下面的出处小胶囊 (淡紫小圆里的编号 + 文件图标 + 文件名, 不带扩展名): 点了看原文 (那一段标亮);
+ *                文档被删了变灰、划掉、点不开
+ *   ActionPill   气泡下面一排操作的小胶囊 (复制 / 考考我 / 换一个 / 收起): 白底细框, 考考我是淡紫底品牌色
  *   citedSources 回答里真正引用到的来源 (按编号)
  */
 
 import type { AnswerSource } from "@askfolio/core/api";
+import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
@@ -84,14 +87,44 @@ export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOp
             onOpen?.();
             router.push({ pathname: "/source", params: { doc: src.doc_id, from: String(src.char_start), to: String(src.char_end), n: String(src.n) } });
           }}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingHorizontal: 9, paddingVertical: 4, opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: 4, paddingRight: 11, opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
         >
-          <Text style={{ fontSize: 11, fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
-          <Text numberOfLines={1} style={{ maxWidth: 180, fontSize: 11.5, fontFamily: font.mono, color: ui.graphite, textDecorationLine: src.deleted ? "line-through" : "none" }}>
-            {src.deleted ? t.ask.citations.deleted : src.filename}
+          <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, 0.12), alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontSize: 10.5, fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
+          </View>
+          <Feather name="file-text" size={12} color={ui.graphite} />
+          <Text numberOfLines={1} style={{ maxWidth: 180, fontSize: 12.5, fontFamily: font.regular, color: src.deleted ? ui.graphite : ui.ink, textDecorationLine: src.deleted ? "line-through" : "none" }}>
+            {src.deleted ? t.ask.citations.deleted : src.filename.replace(/\.(md|markdown|txt|pdf|docx)$/i, "")}
           </Text>
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** 回答下面一排操作里的一个小胶囊. brand: 考考我 (淡紫底品牌色, 一排里最显眼的那个) */
+export function ActionPill({ icon, label, brand, onPress }: { icon: keyof typeof Feather.glyphMap; label: string; brand?: boolean; onPress: () => void }) {
+  const fg = brand ? ui.brand : ui.graphite;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+        height: 30,
+        paddingHorizontal: 11,
+        borderRadius: radius.pill,
+        backgroundColor: brand ? alpha(ui.brand, 0.1) : "transparent",
+        borderWidth: brand ? 0 : 1,
+        borderColor: ui.line,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Feather name={icon} size={12.5} color={fg} />
+      <Text style={{ fontSize: 12.5, fontFamily: font.medium, color: fg }}>{label}</Text>
+    </Pressable>
   );
 }

@@ -340,6 +340,7 @@ apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + �
 packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层，TypeScript 源码直接给 Next / Metro 编译（不依赖 React / Next / React Native）
 ├── src/api/                                        后端生成的类型（pnpm gen:api 写到这里）+ 常用数据形状 + ApiError / errorMessage（错误码 → 文案）
 ├── src/locales/、src/i18n.ts                       中英文案、选语言
+├── src/math.ts                                      回答里的 LaTeX 公式 → 普通文字（CO₂、→、²），网页和手机的回答排版都先过一遍（有单元测试）
 ├── src/offsets.ts                                  后端的字符区间（Python 码点）→ JS 下标（网页高亮出处、手机看原文共用）+ 测试
 ├── src/format.ts                                   日期（固定东八区）、大小、单复数
 └── src/learn/model.ts                              Learn 的规则（软状态、Next up、状态的依据）+ model.test.ts

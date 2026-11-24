@@ -15,12 +15,16 @@
  * 流式时 Markdown 经常是 "半截的" (比如代码块只出了开头那行 ```): 解析器会先按代码块显示,
  * 后面的字到了自然变完整, 不会报错或乱掉.
  *
+ * 公式: 回答里的 LaTeX ($…$ 这些) 先转成普通文字 (CO₂, →, ²), 规则在 @askfolio/core/math, 和手机同一条;
+ * 文档 Preview 不转 (那是用户自己的原文).
+ *
  * 引用角标: 传了 cite 时, 正文里的 [1] [2] 变成调用方给的元素 (回答里是可点的小角标).
  * 由一个小的 remark 插件做: 只改普通文字, 代码块和行内代码里的 [1] (比如 arr[1]) 原样保留.
  * 回答下面的来源列表用 citedNumbers (syntax.ts) 数引用, 和插件是同一条规则.
  */
 
 import { createContext, isValidElement, lazy, memo, Suspense, use } from "react";
+import { plainMath } from "@askfolio/core/math";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { textLinkClasses } from "@/components/ui/button";
@@ -146,7 +150,7 @@ export function Markdown({ text, variant = "answer", cite }: { text: string; var
   return (
     <CiteContext value={cite}>
       <ReactMarkdown remarkPlugins={cite ? CITE_PLUGINS : PLUGINS} components={BY_VARIANT[variant]}>
-        {text}
+        {variant === "answer" ? plainMath(text) : text}
       </ReactMarkdown>
     </CiteContext>
   );

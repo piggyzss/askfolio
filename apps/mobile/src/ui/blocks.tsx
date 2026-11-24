@@ -124,19 +124,33 @@ export function TileFigure({ value, unit, label }: { value: string | number; uni
 
 
 /**
- * Folio 的话 (照网页回答): 头像 + 气泡, footer 放在气泡下面 (出处).
- * on = 气泡放在什么底色上: 纸色页面 (学习 / 提问 / 报告, 默认) 用白气泡; 白色页面 (做题) 用浅灰气泡. 气泡要和底色分得开
+ * Folio 的话 (照网页回答): 头像 + 气泡, footer 放在气泡下面 (出处、操作).
+ * on = 气泡放在什么底色上: 纸色页面 (提问 / 报告 / 问答历史, 默认) 用白气泡 + 一圈细边框; 白色页面 (做题) 用浅灰气泡. 气泡要和底色分得开
+ * name: 气泡上面一行小字「Folio」(提问页用: 像对话里写着是谁在说)
+ * 气泡大圆角 (radius.xl), 靠头像的左上角是小尖角 (radius.xs)
  */
-export function Say({ children, footer, on = "paper" }: { children: ReactNode; footer?: ReactNode; on?: "paper" | "card" }) {
+export function Say({ children, footer, on = "paper", name }: { children: ReactNode; footer?: ReactNode; on?: "paper" | "card"; name?: string }) {
   return (
-    <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.25), alignItems: "center", justifyContent: "center" }}>
+    <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.3), alignItems: "center", justifyContent: "center" }}>
         <OnTile>
           <Art name="folioMark" width={14} />
         </OnTile>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: radius.md, borderTopLeftRadius: radius.xs, backgroundColor: on === "paper" ? ui.card : ui.bubble, paddingHorizontal: 16, paddingVertical: 12 }}>
+        {name ? <Text style={{ marginTop: 7, marginBottom: 6, fontSize: 12, fontFamily: font.medium, color: ui.graphite }}>{name}</Text> : null}
+        <View
+          style={{
+            alignSelf: "flex-start",
+            maxWidth: "100%",
+            borderRadius: radius.xl,
+            borderTopLeftRadius: radius.xs,
+            backgroundColor: on === "paper" ? ui.card : ui.bubble,
+            ...(on === "paper" ? { borderWidth: 1, borderColor: ui.line } : null),
+            paddingHorizontal: 16,
+            paddingVertical: 13,
+          }}
+        >
           {children}
         </View>
         {footer ? <View style={{ marginTop: 10 }}>{footer}</View> : null}
@@ -154,8 +168,8 @@ export function SayText({ children }: { children: ReactNode }) {
 export function Mine({ children }: { children: ReactNode }) {
   return (
     <View style={{ alignItems: "flex-end" }}>
-      <View style={{ maxWidth: "85%", borderRadius: radius.md, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 10 }}>
-        <Text style={{ fontSize: 15, lineHeight: 23, fontFamily: font.regular, color: ui.ink }}>{children}</Text>
+      <View style={{ maxWidth: "85%", borderRadius: radius.xl, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 11 }}>
+        <Text style={{ fontSize: 15, lineHeight: 22, fontFamily: font.regular, color: ui.ink }}>{children}</Text>
       </View>
     </View>
   );

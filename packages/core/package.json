@@ -16,6 +16,7 @@
     "./locales": "./src/locales/index.ts",
     "./locales/en": "./src/locales/en/index.ts",
     "./locales/zh": "./src/locales/zh/index.ts",
+    "./math": "./src/math.ts",
     "./offsets": "./src/offsets.ts",
     "./phone": "./src/phone.ts",
     "./quota": "./src/quota.ts",

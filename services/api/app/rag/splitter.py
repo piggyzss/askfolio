@@ -59,23 +59,33 @@ _BOUNDARIES = [
 
 Span = tuple[int, int]
 
-
+# 递归切分
 def _split(text: str, start: int, end: int, max_tokens: int, level: int = 0) -> list[Span]:
-    """把 [start, end) 切成首尾相接的若干段, 每段都不超过 max_tokens."""
+    """把 [start, end) 切成首尾相接的若干段, 然后估算token数, 确保每段都不超过 max_tokens."""
     if estimate_tokens(text[start:end]) <= max_tokens:
         return [(start, end)]
+
+    # 没有任何边界可用 (比如一长串没有空格的字符): 按字符硬切.
     if level == len(_BOUNDARIES):
-        # 没有任何边界可用 (比如一长串没有空格的字符): 按字符硬切.
         # 每个字符最多算 1 个 token, 所以 max_tokens 个字符一定不超
         return [(i, min(i + max_tokens, end)) for i in range(start, end, max_tokens)]
+    # 边界可用：按照 _BOUNDARIES 切分点优先级从高到低 排列. 在每个匹配的末尾切开 (分隔符留在前一段的末尾).
     cuts = [m.end() for m in _BOUNDARIES[level].finditer(text, start, end) if start < m.end() < end]
+
+    # 最前面的 span 是「要收集的东西」，后面两个 for 按书写顺序从外到内嵌套。等价于：
+    # result = []
+    # for s, e in pairwise([start, *cuts, end]):                 # 外层：每一小段
+    #     for span in _split(text, s, e, max_tokens, level + 1):   # 内层：这一小段继续切出来的每一块
+    #         result.append(span)
+    # return result
+
     return [
         span
-        for s, e in pairwise([start, *cuts, end])
-        for span in _split(text, s, e, max_tokens, level + 1)
+        for s, e in pairwise([start, *cuts, end])  # 相邻两个切口之间是一小段
+        for span in _split(text, s, e, max_tokens, level + 1)  # # 对这一小段，用下一级边界继续切 - 递归
     ]
 
-
+# 贪心合并
 def _pack(text: str, spans: list[Span], max_tokens: int) -> list[Span]:
     """相邻的小段按顺序往一个块里装, 装不下就开新块.
 
@@ -105,7 +115,7 @@ def _trim(text: str, start: int, end: int) -> Span:
 
 def _chunk_spans(text: str, start: int, end: int, max_tokens: int) -> list[Span]:
     spans = (
-        _trim(text, s, e) for s, e in _pack(text, _split(text, start, end, max_tokens), max_tokens)
+        _trim(text, s, e) for s, e in _pack(text, _split(text, start, end, max_tokens), max_tokens)  # 先递归切，再贪心合并
     )
     return [(s, e) for s, e in spans if s < e]  # 只有空白的段丢掉
 
@@ -126,6 +136,7 @@ def split(
 
     parents: list[ParentChunk] = []
     child_seq = 0  # 子块在整篇文档里连续编号, 不是每个父块从 0 开始
+    # 外层：切父块，内层：切子块
     for seq, (start, end) in enumerate(_chunk_spans(text, 0, len(text), parent_max_tokens)):
         children = []
         for s, e in _chunk_spans(text, start, end, child_max_tokens):

@@ -15,7 +15,6 @@
 
 import type { AskHistoryItem } from "@askfolio/core/api";
 import { formatDay, formatTime } from "@askfolio/core/format";
-import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +25,7 @@ import { font, radius, ui } from "@/theme";
 import { Mine, Say } from "@/ui/blocks";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
-import { AnswerText, citedSources, SourceChips } from "./answer";
+import { ActionPill, AnswerText, citedSources, SourceChips } from "./answer";
 
 type Loaded = { items: AskHistoryItem[]; total: number };
 
@@ -159,27 +158,23 @@ function Expanded({ item, kbId, onCollapse, onLeave }: { item: AskHistoryItem; k
         footer={
           <View style={{ gap: 10 }}>
             <SourceChips sources={cited} onOpen={onLeave} />
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-              <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
-              <Pressable accessibilityRole="button" onPress={() => Clipboard.setStringAsync(item.answer).then(() => setCopied(true))}>
-                <T variant="small" style={{ fontSize: 13 }}>{copied ? t.mobile.ask.copied : t.mobile.ask.copy}</T>
-              </Pressable>
+            <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <ActionPill icon="copy" label={copied ? t.mobile.ask.copied : t.mobile.ask.copy} onPress={() => Clipboard.setStringAsync(item.answer).then(() => setCopied(true))} />
               {item.status === "completed" && (
-                <Pressable
-                  accessibilityRole="button"
+                <ActionPill
+                  icon="star"
+                  label={t.mobile.ask.quizMe}
+                  brand
                   onPress={() => {
                     onLeave();
                     router.push({ pathname: "/practice", params: { kb: kbId, level: "question", q: item.question, title: item.question } });
                   }}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-                >
-                  <Feather name="star" size={12} color={ui.brand} />
-                  <T variant="small" color={ui.brand} style={{ fontSize: 13 }}>{t.ask.panel.quizMe}</T>
-                </Pressable>
+                />
               )}
-              <Pressable accessibilityRole="button" onPress={onCollapse} style={{ marginLeft: "auto" }}>
-                <T variant="small" style={{ fontSize: 13 }}>{t.mobile.ask.collapse}</T>
-              </Pressable>
+              <View style={{ marginLeft: "auto" }}>
+                <ActionPill icon="chevron-up" label={t.mobile.ask.collapse} onPress={onCollapse} />
+              </View>
             </View>
           </View>
         }

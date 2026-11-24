@@ -58,6 +58,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await checkpoint.connect(settings.mongo_url, settings.db_name)
 
     # asyncio: Python 版的事件循环
+    #   整个进程只有一个事件循环：一个事件循环（一个线程）
+    #   ├── 处理 API 请求 A
+    #   ├── 处理 API 请求 B
+    #   └── worker.run_forever          ← 后台任务，一直在转
+    # 
     # 为什么需要worker? - 上传一个文档, 接口会立刻返回 pending, 不会等它处理完
     # 上传请求 → 存原文 + 在 jobs 里放一张任务单 → 立刻返回 pending
     #                                     │

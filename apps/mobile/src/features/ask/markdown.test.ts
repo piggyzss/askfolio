@@ -29,3 +29,9 @@ describe("answer markdown", () => {
     expect([...citedNumbers("用 `arr[1]` 取第二个 [2]，见 [3]")]).toEqual([2, 3]);
   });
 });
+
+describe("formulas", () => {
+  it("LaTeX in an answer becomes plain text, citations still work", () => {
+    expect(lines(String.raw`It makes $\text{O}_2$ [1].`)).toEqual([{ kind: "para", parts: [{ kind: "text", text: "It makes O₂ " }, { kind: "cite", n: 1 }, { kind: "text", text: "." }] }]);
+  });
+});

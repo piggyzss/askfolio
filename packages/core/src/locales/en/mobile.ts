@@ -91,6 +91,11 @@ export const mobile = {
     tryAsking: "Try asking",
     copy: "Copy",
     copied: "Copied",
+    /** Short labels for the pill buttons under an answer (the long ones don't fit in one row) */
+    quizMe: "Quiz me",
+    newQuestion: "New",
+    /** Before the first question: Folio says hi (name is left out when we don't know it) */
+    hello: (name: string | null, kb: string) => `${name ? `Hi ${name}! ` : ""}Ask me anything about ${kb}. Every answer shows where it came from.`,
     /** 问答历史: 展开的一条收回去; 抽屉标题右边的一行 */
     collapse: "Collapse",
     historyMeta: (kb: string, count: string) => `${kb} · ${count}`,

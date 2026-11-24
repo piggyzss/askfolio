@@ -3,9 +3,11 @@
  * 只认最常见的几样, 够回答用: 标题 (# ), 无序列表 (- / * / •), 有序列表 (1. / 1)), 段落; 行内的 **加粗**, `代码`, [n] 出处角标
  * (角标怎么认在 @askfolio/core/citations, 和网页同一条; 代码里的 [1] 不算).
  * 连着的几个角标之间插一个普通空格, 不然底色连成一片.
+ * LaTeX 公式 ($…$ 这些) 先转成普通文字 (CO₂, →, ²), 规则在 @askfolio/core/math, 和网页同一条.
  */
 
 import { CITE_MARK, CITE_TEXT } from "@askfolio/core/citations";
+import { plainMath } from "@askfolio/core/math";
 
 export type Inline = { kind: "text" | "bold" | "code"; text: string } | { kind: "cite"; n: number } | { kind: "gap" };
 export type Line =
@@ -39,7 +41,7 @@ export function citedNumbers(text: string): Set<number> {
 
 export function lines(text: string): Line[] {
   const out: Line[] = [];
-  for (const raw of text.split("\n")) {
+  for (const raw of plainMath(text).split("\n")) {
     const line = raw.trimEnd();
     if (!line.trim()) {
       if (out.length && out.at(-1)?.kind !== "blank") out.push({ kind: "blank" });
