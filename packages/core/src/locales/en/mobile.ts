@@ -75,7 +75,7 @@ export const mobile = {
     librariesTile: (n: number) => pluralWord(n, "knowledge base"),
     tryAsking: "Try asking",
     title: "Learn",
-    greeting: { morning: "Good morning,", afternoon: "Good afternoon,", evening: "Good evening," },
+    greeting: { morning: "Good morning, ", afternoon: "Good afternoon, ", evening: "Good evening, " },
     continue: "Continue",
     start: "Start",
     // Eyebrow on the purple card

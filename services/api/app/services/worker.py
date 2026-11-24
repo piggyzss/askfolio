@@ -32,6 +32,8 @@ from app.services.indexing import index_document
 Handler = Callable[[Database, Job], Coroutine[Any, Any, IndexStats]]
 
 # 任务类型 → 处理函数的登记表
+# 这里是关键：为什么await job_repo.enqueue(db, INDEX_JOB, existing.id, owner_id)中把INDEX_JOB加入job队列时，知道它其实是index_document
+# 就是因为这里维护的这个登记表：INDEX_JOB: index_document
 DEFAULT_HANDLERS: Mapping[str, Handler] = {
     INDEX_JOB: index_document,
 }
