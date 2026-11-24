@@ -25,6 +25,5 @@ export const ui = {
     contact: "Contact",
     feedback: "Feedback and questions welcome.",
     builtWith: "Built with",
-    motto: "Private by default · public when you choose",
   },
 };

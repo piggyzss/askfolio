@@ -7,7 +7,8 @@
     POST /session/refresh      刷新令牌 → 一对新令牌
     POST /session/sign-out     退出登录 (作废这次登录的刷新令牌)
 
-    GET  /me                   当前用户 (带访问令牌; 网页那条路也能用)
+    GET    /me                 当前用户 (带访问令牌; 网页那条路也能用)
+    DELETE /me                 注销账号: 删掉这个用户的全部数据 (两条路都能用)
 
 和网页登录用的 /auth/* (app/routers/auth.py) 分开: 那几个接口相信调用方说的
 "这个 GitHub 账号登录了", 只能给 Next.js 用 (要服务间密钥). 这里每一种都由后端自己核实:
@@ -35,7 +36,7 @@ from app.models import (
     error_response_doc,
     ok,
 )
-from app.services import auth
+from app.services import account, auth
 from app.services import sessions as service
 
 router = APIRouter(prefix="/session", tags=["session"])
@@ -130,3 +131,8 @@ async def sign_out(payload: RefreshRequest, db: Db) -> None:
 @me.get("/me", responses={401: error_response_doc("没登录, 或访问令牌过期 (先续期)")})
 async def get_me(db: Db, user_id: CurrentUserId) -> Resp[SignedInUser]:
     return ok(await service.current_user(db, user_id))
+
+
+@me.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(db: Db, user_id: CurrentUserId) -> None:
+    await account.delete_account(db, user_id)

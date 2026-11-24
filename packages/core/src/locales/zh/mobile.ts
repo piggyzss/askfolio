@@ -16,8 +16,23 @@ export const mobile: Dictionary["mobile"] = {
     sub: "登录后，上传第一份文档就能开始啦",
     phone: "手机号登录",
     privacy: "只保存登录需要的信息，不保存邮箱",
+    /** 中国大陆以外的手机: 手机号登录降成最下面一行小字 (阿里云短信只能发 +86) */
+    phoneChina: "中国大陆手机号",
   },
   phone: { title: "手机号登录", sub: "第一次用这个号码，会自动帮你建好账号", sentTo: (phone: string) => `验证码已发到 ${phone}，5 分钟内有效` },
+  aiConsent: {
+    title: "开始之前",
+    sub: "Askfolio 用 AI 回答你的提问、给你出题。先说清楚你的数据会怎么用。",
+    items: [
+      { title: "发出去什么", body: "文档里和你的问题相关的段落，以及你输入的内容。" },
+      { title: "发给谁", body: "Google Gemini：免费回答和检索你的文档。如果你填了自己的 API key，就是你选的那一家。" },
+      { title: "用来做什么", body: "只用来把结果返回给你，不用于广告，也不用于追踪。" },
+    ],
+    policy: "查看隐私政策",
+    agree: "同意并继续",
+    decline: "暂不同意",
+    declineHint: "不同意的话，Askfolio 没法回答和出题。点「暂不同意」会退出登录。",
+  },
   /** 模型和用量: 方块上的短文案; 其余沿用 settings.* (和网页同一套) */
   model: {
     today: "今天的免费回答",

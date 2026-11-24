@@ -11,7 +11,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, useWindo
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IntroArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, radius, ui } from "@/theme";
+import { alpha, radius, ui, column, COLUMN_MAX } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 
@@ -20,7 +20,10 @@ const LAST = 2;
 export default function Welcome() {
   const w = useT().mobile.welcome;
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  // iPad 上整页是居中的一栏 (theme 的 column): 图和翻页都按一栏的宽度算
+  const window = useWindowDimensions();
+  const width = Math.min(window.width, COLUMN_MAX);
+  const height = window.height;
   const [page, setPage] = useState(0);
 
   // 滑动中就更新圆点 (过半页算翻过去)
@@ -33,34 +36,36 @@ export default function Welcome() {
 
   return (
     <View style={{ flex: 1, backgroundColor: ui.paper }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{ flexGrow: 0 }}>
-        {w.slides.map((slide, i) => (
-          <View key={slide.title} style={{ width }}>
-            <IntroArt page={i as 0 | 1 | 2} width={width} height={artHeight} />
-            <View style={{ paddingHorizontal: 28, paddingTop: 26, alignItems: "center" }}>
-              <T variant="display" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 23, lineHeight: 30, letterSpacing: -0.4, textAlign: "center" }}>
-                {slide.title}
-              </T>
-              <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 8, fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 330 }}>
-                {slide.sub}
-              </T>
+      <View style={{ flex: 1, ...column }}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{ flexGrow: 0 }}>
+          {w.slides.map((slide, i) => (
+            <View key={slide.title} style={{ width }}>
+              <IntroArt page={i as 0 | 1 | 2} width={width} height={artHeight} />
+              <View style={{ paddingHorizontal: 28, paddingTop: 26, alignItems: "center" }}>
+                <T variant="display" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 23, lineHeight: 30, letterSpacing: -0.4, textAlign: "center" }}>
+                  {slide.title}
+                </T>
+                <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 8, fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 330 }}>
+                  {slide.sub}
+                </T>
+              </View>
             </View>
-          </View>
-        ))}
-      </ScrollView>
-
-      <View style={{ flex: 1, justifyContent: "flex-end", paddingHorizontal: 22, paddingBottom: insets.bottom + 24 }}>
-        {/* 翻页圆点: 当前页是一小段横条 */}
-        <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 22 }}>
-          {w.slides.map((s, i) => (
-            <View key={s.title} style={{ width: i === page ? 20 : 7, height: 7, borderRadius: radius.pill, backgroundColor: i === page ? ui.fill : alpha(ui.ink, 0.15) }} />
           ))}
+        </ScrollView>
+
+        <View style={{ flex: 1, justifyContent: "flex-end", paddingHorizontal: 22, paddingBottom: insets.bottom + 24 }}>
+          {/* 翻页圆点: 当前页是一小段横条 */}
+          <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 22 }}>
+            {w.slides.map((s, i) => (
+              <View key={s.title} style={{ width: i === page ? 20 : 7, height: 7, borderRadius: radius.pill, backgroundColor: i === page ? ui.fill : alpha(ui.ink, 0.15) }} />
+            ))}
+          </View>
+          {page === LAST ? (
+            <Button label={w.start} height={54} onPress={() => router.push("/login")} />
+          ) : (
+            <Button label={w.skip} variant="outline" height={54} onPress={() => router.push("/login")} />
+          )}
         </View>
-        {page === LAST ? (
-          <Button label={w.start} height={54} onPress={() => router.push("/login")} />
-        ) : (
-          <Button label={w.skip} variant="outline" height={54} onPress={() => router.push("/login")} />
-        )}
       </View>
     </View>
   );

@@ -1,13 +1,19 @@
 /**
  * 登录 (介绍和登录分开, 理由见 docs/product/design-log.md):
  *   上半屏淡紫 + 一只大 Folio (intro-art.tsx 的 LoginArt), 下面字标 + 一句话;
- *   底部黑色「手机号登录」+ 一排第三方登录 (Apple 只在 iPhone 上) + 一行隐私说明.
+ *   底部按系统地区分两种 (2026-11-24, 方案 L2):
+ *     中国大陆   黑色「手机号登录」+ 一排第三方登录的圆钮 (Apple 只在 iPhone 上)
+ *     其他地区   黑色「通过 Apple 登录」(安卓上没有 Apple, 换成 Google) + 白色「通过 Google 登录」
+ *               + 最下面一行灰色小字「GitHub · 中国大陆手机号」: 阿里云短信只能发 +86, 海外用户别被它挡在前面
+ *   判断的是系统设置里的「地区」, 不是语言: 用英文系统的中国用户还是手机号在前.
+ *   最下面一行隐私说明.
  * 从介绍页的「跳过」/「开始使用」进来; 来过这一页就记在本机, 以后 (比如退出登录后) 直接到这里, 不再放介绍 (app/index.tsx).
  */
 
-import { FontAwesome } from "@expo/vector-icons";
+import { Feather, FontAwesome } from "@expo/vector-icons";
+import { getLocales } from "expo-localization";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { appleSignInAvailable, signInWithApple } from "@/auth/apple";
@@ -17,8 +23,9 @@ import { saveSetting } from "@/auth/storage";
 import { LoginArt } from "@/features/welcome/intro-art";
 import { INTRO_SEEN_KEY } from "@/features/welcome/seen";
 import { useT } from "@/i18n";
-import { alpha, radius, ui } from "@/theme";
+import { alpha, font, radius, ui, column, COLUMN_MAX } from "@/theme";
 import { Button } from "@/ui/button";
+import { GoogleLogo } from "@/ui/google-logo";
 import { T, Wordmark } from "@/ui/text";
 
 function SocialButton({ icon, color, label, busy, onPress }: { icon: "apple" | "github" | "google"; color: string; label: string; busy: boolean; onPress: () => void }) {
@@ -40,19 +47,67 @@ function SocialButton({ icon, color, label, busy, onPress }: { icon: "apple" | "
         opacity: busy ? 0.5 : pressed ? 0.8 : 1,
       })}
     >
-      <FontAwesome name={icon} size={icon === "google" ? 17 : 19} color={color} />
+      {icon === "google" ? <GoogleLogo size={18} /> : <FontAwesome name={icon} size={19} color={color} />}
     </Pressable>
   );
+}
+
+type Provider = "apple" | "github" | "google";
+
+/** 整宽的登录按钮 (海外版): 黑色主按钮一个, 其余白底细边框; 图标 + 文字 */
+function ProviderPill({ provider, label, dark, busy, onPress }: { provider: Provider; label: string; dark?: boolean; busy: boolean; onPress: () => void }) {
+  const fg = dark ? ui.onFill : ui.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        height: 54,
+        borderRadius: radius.pill,
+        flexDirection: "row",
+        gap: 10,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: dark ? ui.fill : ui.card,
+        borderWidth: dark ? 0 : 1,
+        borderColor: ui.line,
+        opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+      })}
+    >
+      {provider === "google" ? <GoogleLogo size={18} /> : <FontAwesome name={provider} size={19} color={fg} />}
+      <T variant="body" color={fg} style={{ fontFamily: font.medium, fontSize: 15.5 }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** 最下面一行的小字入口 (海外版的 GitHub、中国大陆手机号) */
+function SmallLink({ icon, label, onPress, busy }: { icon: ReactNode; label: string; onPress: () => void; busy: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} hitSlop={8} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, opacity: busy ? 0.5 : pressed ? 0.6 : 1 })}>
+      {icon}
+      <T variant="small" style={{ fontSize: 13.5 }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** 系统设置里的地区是不是中国大陆 (取不到当作不是) */
+function inMainlandChina(): boolean {
+  return getLocales()[0]?.regionCode === "CN";
 }
 
 export default function Login() {
   const t = useT();
   const l = t.mobile.login;
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  // iPad 上整页是居中的一栏 (theme 的 column)
+  const window = useWindowDimensions();
+  const width = Math.min(window.width, COLUMN_MAX);
+  const height = window.height;
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<null | "apple" | "github" | "google">(null);
   const [error, setError] = useState<string | null>(null);
+  const [mainland] = useState(inMainlandChina);
 
   useEffect(() => {
     if (Platform.OS === "ios") appleSignInAvailable().then(setApple);
@@ -71,22 +126,43 @@ export default function Login() {
     }
   }
 
+  const signIn = {
+    apple: () => run("apple", signInWithApple),
+    github: () => run("github", () => signInWithProvider("github")),
+    google: () => run("google", () => signInWithProvider("google")),
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: ui.paper }}>
-      <LoginArt width={width} height={Math.round(Math.min(width, height * 0.45))} />
-      <View style={{ flex: 1, alignItems: "center", paddingTop: 30, paddingHorizontal: 22, paddingBottom: insets.bottom + 14 }}>
-        <Wordmark size={36} />
-        <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 10, fontSize: 14.5, lineHeight: 21, textAlign: "center" }}>{l.sub}</T>
-        <View style={{ flex: 1 }} />
-        <View style={{ alignSelf: "stretch", gap: 10 }}>
-          {error && <T variant="small" color={ui.danger} style={{ textAlign: "center" }}>{error}</T>}
-          <Button label={l.phone} height={54} onPress={() => router.push("/phone")} />
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {apple && <SocialButton icon="apple" color={ui.ink} label={t.auth.continueWithApple} busy={busy !== null} onPress={() => run("apple", signInWithApple)} />}
-            <SocialButton icon="github" color={ui.ink} label={t.auth.continueWithGithub} busy={busy !== null} onPress={() => run("github", () => signInWithProvider("github"))} />
-            <SocialButton icon="google" color="#4285F4" label={t.auth.continueWithGoogle} busy={busy !== null} onPress={() => run("google", () => signInWithProvider("google"))} />
+      <View style={{ flex: 1, ...column }}>
+        <LoginArt width={width} height={Math.round(Math.min(width, height * 0.45))} />
+        <View style={{ flex: 1, alignItems: "center", paddingTop: 30, paddingHorizontal: 22, paddingBottom: insets.bottom + 14 }}>
+          <Wordmark size={36} />
+          <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 10, fontSize: 14.5, lineHeight: 21, textAlign: "center" }}>{l.sub}</T>
+          <View style={{ flex: 1 }} />
+          <View style={{ alignSelf: "stretch", gap: 10 }}>
+            {error && <T variant="small" color={ui.danger} style={{ textAlign: "center" }}>{error}</T>}
+            {mainland ? (
+              <>
+                <Button label={l.phone} height={54} onPress={() => router.push("/phone")} />
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  {apple && <SocialButton icon="apple" color={ui.ink} label={t.auth.continueWithApple} busy={busy !== null} onPress={signIn.apple} />}
+                  <SocialButton icon="github" color={ui.ink} label={t.auth.continueWithGithub} busy={busy !== null} onPress={signIn.github} />
+                  <SocialButton icon="google" color={ui.ink} label={t.auth.continueWithGoogle} busy={busy !== null} onPress={signIn.google} />
+                </View>
+              </>
+            ) : (
+              <>
+                {apple && <ProviderPill provider="apple" label={t.auth.continueWithApple} dark busy={busy !== null} onPress={signIn.apple} />}
+                <ProviderPill provider="google" label={t.auth.continueWithGoogle} dark={!apple} busy={busy !== null} onPress={signIn.google} />
+                <View style={{ flexDirection: "row", justifyContent: "center", gap: 20, marginTop: 4 }}>
+                  <SmallLink icon={<FontAwesome name="github" size={15} color={ui.graphite} />} label="GitHub" busy={busy !== null} onPress={signIn.github} />
+                  <SmallLink icon={<Feather name="smartphone" size={14} color={ui.graphite} />} label={l.phoneChina} busy={busy !== null} onPress={() => router.push("/phone")} />
+                </View>
+              </>
+            )}
+            <T variant="small" color={ui.soft} style={{ marginTop: 2, textAlign: "center", fontSize: 12 }}>{l.privacy}</T>
           </View>
-          <T variant="small" color={ui.soft} style={{ marginTop: 2, textAlign: "center", fontSize: 12 }}>{l.privacy}</T>
         </View>
       </View>
     </View>

@@ -3,13 +3,23 @@
     "name": "Askfolio",
     "slug": "askfolio",
     "scheme": "askfolio",
-    "version": "0.1.0",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "app.askfolio.mobile",
       "supportsTablet": true,
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "requireFullScreen": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": [
+          "en",
+          "zh-Hans"
+        ]
+      }
     },
     "android": {
       "package": "app.askfolio.mobile"
@@ -45,6 +55,9 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "locales": {
+      "zh-Hans": "./locales/zh-Hans.json"
     }
   }
 }

@@ -388,6 +388,11 @@ export async function uploadAvatar(file: Blob) {
   );
 }
 
+/** 注销账号: 后端删掉这个用户的全部数据 (之后要退出登录, 见 settings/actions.ts) */
+export async function deleteAccount() {
+  unwrapEmpty(await client.DELETE("/me"), "Deleting account");
+}
+
 export async function resetAvatar() {
   return unwrap(await client.DELETE("/me/profile/avatar"), "Resetting avatar");
 }

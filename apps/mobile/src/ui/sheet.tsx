@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { alpha, radius, ui } from "@/theme";
+import { alpha, radius, ui, column } from "@/theme";
 import { T } from "./text";
 
 export function Sheet({
@@ -37,6 +37,7 @@ export function Sheet({
         <View
           style={{
             ...(tall ? { height: "88%" } : { maxHeight: "75%" }),
+            ...column, // iPad 上抽屉也是居中的一栏
             backgroundColor: ui.paper,
             borderTopLeftRadius: radius.xl,
             borderTopRightRadius: radius.xl,

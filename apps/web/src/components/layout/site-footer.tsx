@@ -1,16 +1,24 @@
+import Link from "next/link";
 import { MailIcon } from "@/components/ui/icons";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { getT } from "@/lib/i18n-server";
+import { routes } from "@/lib/routes";
 import { Wordmark } from "./wordmark";
 
-const CONTACT_EMAIL = "doudou.lookstar@gmail.com";
 const STACK = ["Next.js", "FastAPI", "MongoDB", "Claude"];
 
 /**
- * 页脚: 品牌 · 联系 · 技术栈 + 版权.
+ * 页脚: 品牌 · 联系 · 技术栈; 最下面一行是版权和三个公开页面 (隐私政策, 用户协议, 帮助与支持).
  * 只放真实存在的东西: 没有对应页面的链接不放, 不做 "看起来很满" 的假导航.
  */
 export async function SiteFooter() {
-  const t = (await getT()).ui.footer;
+  const d = await getT();
+  const t = d.ui.footer;
+  const links = [
+    { href: routes.privacy, label: d.legal.links.privacy },
+    { href: routes.terms, label: d.legal.links.terms },
+    { href: routes.support, label: d.legal.links.support },
+  ];
   return (
     <footer className="border-t border-line bg-canvas">
       <div className="mx-auto w-full max-w-5xl px-6 md:px-10">
@@ -41,7 +49,13 @@ export async function SiteFooter() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-6 text-xs text-graphite">
           <span>© {new Date().getFullYear()} Askfolio</span>
-          <span className="font-mono">{t.motto}</span>
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="rounded-sm transition hover:text-ink focus-ring">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

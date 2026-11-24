@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import {
+  deleteAccount,
   deleteLlmCredential,
   resetAvatar,
   saveLlmCredential,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/api/client";
 import type { AnswerPreferences, GenerationSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
 import { avatarSrc } from "@/lib/auth/avatar";
-import { updateSession } from "@/lib/auth/config";
+import { signOut, updateSession } from "@/lib/auth/config";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
@@ -134,4 +135,18 @@ async function saveProfile(save: () => Promise<ProfileSettings>): Promise<Profil
   await updateSession({ user: { name: profile.user.name, image: avatarSrc(profile.user.avatar) } });
   revalidatePath(routes.home, "layout");
   return { profile };
+}
+
+/**
+ * 注销账号: 后端删掉全部数据, 然后退出登录回首页 (signOut 会 redirect, 弹窗随页面一起没了).
+ * 删完不退出的话, 会话 cookie 还在, 但用户已经不存在了: 下一次读资料会得到「登录失效」.
+ */
+export async function deleteAccountAction(): Promise<ConfirmResult> {
+  try {
+    await deleteAccount();
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  await signOut({ redirectTo: routes.home });
 }

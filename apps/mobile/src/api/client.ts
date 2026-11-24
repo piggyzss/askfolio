@@ -322,6 +322,12 @@ export async function uploadAvatar(uri: string) {
   );
 }
 
+/** 注销账号: 后端删掉这个用户的全部数据; 之后本机的令牌也清掉 (刷新令牌在后端已经没了, 不用再调退出接口) */
+export async function deleteAccount() {
+  unwrapEmpty(await api.DELETE("/me"));
+  await tokens.clear();
+}
+
 export async function resetAvatar() {
   return updated(unwrap(await api.DELETE("/me/profile/avatar")));
 }

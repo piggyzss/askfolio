@@ -171,7 +171,8 @@ services/api/app/
 ├── services/learn_overview.py ✅ D13 Learn 的总览 (文档 → 节 → 软状态, 没做完的一轮) 和章节详情 (原文 + 答过的题)
 ├── routers/learn.py          ✅ D11 开一轮 / 交答案 / 读一轮（出题还没接上时开一轮返回 503）
 ├── routers/auth.py           ✅ D11 /auth/*：登录那一刻 Next.js 来问「这个账号 / 手机号是哪个用户」（不带 X-User-Id）；D15 + /auth/app-codes（网页替手机 App 要一次性登录码）
-├── routers/sessions.py       ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me
+├── routers/sessions.py       ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me；DELETE /me 注销账号（网页和手机都走它）
+├── services/account.py       ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
 ├── services/sessions.py      ✅ D15 四种登录换成同一种结果（一对令牌）；刷新令牌轮换，旧令牌再出现 = 整串作废
 ├── routers/profile.py        ✅      /me/profile：昵称、头像（上传 / 移除照片）、取上传的图片；网页设置页和手机「我的」共用
 ├── services/profile.py       ✅      昵称为空 = 恢复登录方式带来的名字；上传只收 300KB 以内的 PNG / JPEG / WebP（看文件头，不信扩展名）
@@ -207,6 +208,8 @@ services/api/app/
 │   └── composer.py           ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
 └── repositories/
     ├── soft_delete.py        ✅      软删除的公共部分
+    ├── user_data.py          ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
+    │                                 测试检查每个集合都登记过（新加集合要决定注销时怎么处理）
     ├── texts.py              ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
     ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除；D8 + search_keyword（BM25，本地和线上同一个实现）
     ├── users.py              ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
@@ -305,6 +308,8 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
                                      软状态、Next up、没做完的一轮这些规则手机端也用，在 packages/core/src/learn/
 packages/core/src/locales/                    ✅      界面文案（网页和手机 App 共用）：en/（基准）和 zh/，按功能分文件；packages/core/src/i18n.ts 选语言，apps/web 的 lib/i18n-server.ts 的 getT() 给服务端用
 apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
+apps/web/src/app/(site)/privacy|terms|support/ ✅     隐私政策、用户协议、帮助与支持：不用登录（App Store Connect 填的就是这三个网址，手机「我的」也链过来）；排版在 features/legal/，文案在 locales 的 legal.ts（写的是代码实际的做法，代码改了要跟着改）；
+                                                     联系邮箱和更新日期在 lib/contact.ts；页脚最下面一行链到这三页。设置页「个人资料」最下面是注销账号（features/settings/components/delete-account.tsx）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action
@@ -319,8 +324,10 @@ apps/web/src/app/tokens.css + tokens.test.ts  ✅      网页的颜色：由 @as
 
 apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + 安卓），直接调后端；怎么跑见 apps/mobile/README.md
 ├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流（已登录 → 学习；没登录 → 介绍或登录页）；
-│                                                   welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、doc/[id].tsx（文档页：进度、下一节、章节目录，点一节看章节详情）、kb/[id].tsx（一个知识库：方块（右上角编辑 / 删除）+ 文档（左滑删除）+ 上传）、source.tsx（看原文：按 Markdown 排版，引用的那几段框成淡紫卡片）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
-│                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（书架：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、退出）
+│                                                   ai-consent.tsx（登录后第一次进 App：用 AI 前征得同意，同意记在本机，见 src/features/consent/ai-consent.tsx）、welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、doc/[id].tsx（文档页：进度、下一节、章节目录，点一节看章节详情）、kb/[id].tsx（一个知识库：方块（右上角编辑 / 删除）+ 文档（左滑删除）+ 上传）、source.tsx（看原文：按 Markdown 排版，引用的那几段框成淡紫卡片）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
+│                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（书架：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、隐私政策 / 用户协议 / 帮助与支持、退出、注销账号）
+├── assets/icon.png + icon.svg                      App 图标（1024×1024，svg 是源文件）
+├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文 + 简体中文，locales/zh-Hans.json 是中文的权限说明）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/ideas/infra/release.md
 ├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
 ├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（section-sheet.tsx 章节详情抽屉、question-types.tsx 题型设置）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片，书架和知识库详情共用；store.ts 四个标签页共用的知识库数据：知识库 + 文档 + 学习总览，取一次大家用，上传 / 新建后 reloadLibraries；summary.ts 一个知识库的学习概况 + 测试；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、source/（原文查看：blocks.ts 切段落、引用框哪几段，format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题）
@@ -328,7 +335,7 @@ apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + �
 ├── src/api/tokens.ts                               令牌管理：续期同一时间只有一个（single-flight）+ 单元测试
 ├── src/auth/                                       刷新令牌存系统安全存储；GitHub / Google（系统浏览器 + PKCE）；Apple
 └── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 处理状态点）/ tab-header.tsx + library-picker.tsx（标签页头部和知识库切换）/ sheet.tsx（底部抽屉，换知识库和问答历史共用）/ on-tile.tsx（彩色方块上的颜色：方块两种模式都是浅色的粉彩，上面的字、按钮、插画用浅色模式的值）/ swipe-row.tsx（左滑露出删除）/ stop-slider.tsx（只能停在几个位置的滑块，模型参数的 temperature）/ confirm-sheet.tsx（删除这类操作的确认）/ tab-icons.tsx（标签栏图标）；
-                                                    颜色来自 @askfolio/tokens（打开时按系统选浅色 / 深色），圆角只用 theme.ts 的 radius 几档；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
+                                                    颜色来自 @askfolio/tokens（打开时按系统选浅色 / 深色），圆角只用 theme.ts 的 radius 几档，iPad 上内容居中成一栏（theme.ts 的 column）；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
 
 packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层，TypeScript 源码直接给 Next / Metro 编译（不依赖 React / Next / React Native）
 ├── src/api/                                        后端生成的类型（pnpm gen:api 写到这里）+ 常用数据形状 + ApiError / errorMessage（错误码 → 文案）

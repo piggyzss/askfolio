@@ -25,6 +25,5 @@ export const ui: Dictionary["ui"] = {
     contact: "联系",
     feedback: "欢迎反馈和提问。",
     builtWith: "技术栈",
-    motto: "默认私有 · 由你决定是否公开",
   },
 };

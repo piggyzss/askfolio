@@ -85,6 +85,14 @@ export const font = {
 export const radius = { xs: 3, sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
 
 /**
+ * 宽屏 (iPad) 上的一栏: 内容最宽 640, 居中. 手机屏幕本来就比它窄, 不起作用.
+ * 不做 iPad 专门的布局 (两栏, 侧栏): 一栏居中, 和手机看到的是同一个 App, 只是两边留白.
+ * 用在每一页滚动内容的容器、固定在顶部 / 底部的条 (提问框, 练习的头部, 标签栏) 和底部抽屉上.
+ */
+export const COLUMN_MAX = 640;
+export const column = { width: "100%", maxWidth: COLUMN_MAX, alignSelf: "center" } as const;
+
+/**
  * 投影 (React Native 0.76+ 的 boxShadow, iOS 和安卓都支持), 全部用墨色, 只分这几档:
  *   hairline  白卡片 / 胶囊: 几乎看不出来, 只是让白色和纸色分开
  *   button    浮在色块上的圆形按钮 (返回 / 关闭)

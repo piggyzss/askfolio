@@ -13,6 +13,7 @@ export const settings: Dictionary["settings"] = {
   },
   sections: {
     profile: { title: "个人资料", description: "页面顶部显示的名字和头像。" },
+    account: { title: "账号", description: "注销账号，删掉里面的一切：知识库、文档、提问和学习记录。" },
     free: { title: "免费回答", description: "使用 Askfolio 提供的模型，每天有几次，不用任何设置。" },
     ownModel: {
       title: "你自己的模型",
@@ -107,5 +108,11 @@ export const settings: Dictionary["settings"] = {
     saved: "已保存",
     tooLarge: "图片太大了，换一张小一点的。",
     unsupported: "请用 PNG、JPEG 或 WebP 格式的图片。",
+  },
+  account: {
+    delete: "注销账号",
+    confirmTitle: "确定注销账号吗？",
+    confirmBody: "你的知识库、文档、提问、学习记录和保存的 API key 会立刻删除，无法恢复。以后再登录，会是一个全新的空账号。",
+    keep: "先不注销",
   },
 };

@@ -7,7 +7,7 @@ import { Tabs } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/i18n";
-import { font, ui } from "@/theme";
+import { column, font, ui } from "@/theme";
 import { TabIcon, type TabName } from "@/ui/tab-icons";
 
 export default function TabsLayout() {
@@ -20,8 +20,6 @@ export default function TabsLayout() {
       tabBar={({ state, navigateToTab }) => (
         <View
           style={{
-            flexDirection: "row",
-            justifyContent: "space-around",
             paddingHorizontal: 20,
             paddingTop: 8,
             paddingBottom: Math.max(insets.bottom, 10),
@@ -30,23 +28,26 @@ export default function TabsLayout() {
             borderTopColor: ui.line,
           }}
         >
-          {state.routes.map((route, i) => {
-            const focused = state.index === i;
-            const name = route.name as TabName;
-            return (
-              <Pressable
-                key={route.key}
-                accessibilityRole="tab"
-                accessibilityLabel={labels[name]}
-                accessibilityState={{ selected: focused }}
-                onPress={() => !focused && navigateToTab(route.key)}
-                style={{ width: 64, height: 50, alignItems: "center", justifyContent: "center", gap: 1 }}
-              >
-                <TabIcon name={name} active={focused} size={28} fill={ui.card} />
-                <Text style={{ fontSize: 11, fontFamily: focused ? font.medium : font.regular, color: focused ? ui.ink : ui.soft }}>{labels[name]}</Text>
-              </Pressable>
-            );
-          })}
+          {/* 四个标签排在一栏宽里 (iPad 上不散到整个屏幕两头) */}
+          <View style={{ ...column, flexDirection: "row", justifyContent: "space-around" }}>
+            {state.routes.map((route, i) => {
+              const focused = state.index === i;
+              const name = route.name as TabName;
+              return (
+                <Pressable
+                  key={route.key}
+                  accessibilityRole="tab"
+                  accessibilityLabel={labels[name]}
+                  accessibilityState={{ selected: focused }}
+                  onPress={() => !focused && navigateToTab(route.key)}
+                  style={{ width: 64, height: 50, alignItems: "center", justifyContent: "center", gap: 1 }}
+                >
+                  <TabIcon name={name} active={focused} size={28} fill={ui.card} />
+                  <Text style={{ fontSize: 11, fontFamily: focused ? font.medium : font.regular, color: focused ? ui.ink : ui.soft }}>{labels[name]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       )}
     >

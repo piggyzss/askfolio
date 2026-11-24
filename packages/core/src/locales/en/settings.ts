@@ -15,6 +15,10 @@ export const settings = {
   },
   sections: {
     profile: { title: "Profile", description: "Your name and picture, shown at the top of the page." },
+    account: {
+      title: "Account",
+      description: "Delete your account and everything in it: libraries, documents, questions and study records.",
+    },
     free: { title: "Free answers", description: "Answers from Askfolio's model, a few each day. No setup needed." },
     ownModel: {
       title: "Your own model",
@@ -114,5 +118,12 @@ export const settings = {
     saved: "Saved",
     tooLarge: "That image is too large. Try a smaller one.",
     unsupported: "Use a PNG, JPEG or WebP image.",
+  },
+  account: {
+    delete: "Delete account",
+    confirmTitle: "Delete your account?",
+    confirmBody:
+      "Your libraries, documents, questions, study records and saved API key are deleted right away and can't be recovered. Signing in again later starts a new, empty account.",
+    keep: "Keep my account",
   },
 };

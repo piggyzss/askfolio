@@ -22,7 +22,7 @@ import { getDocumentContent } from "@/api/client";
 import { type Block, citedSpan, sectionTitle, toBlocks } from "@/features/source/blocks";
 import { formatBlock, type Run, splitByMark } from "@/features/source/format";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, ui } from "@/theme";
+import { alpha, font, radius, shadow, ui, column } from "@/theme";
 import { FileTile } from "@/ui/blocks";
 import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
@@ -125,7 +125,7 @@ export default function Source() {
       {failed && <T variant="small" style={{ marginTop: 40, textAlign: "center" }}>{t.mobile.home.loadFailed}</T>}
 
       {doc && (
-        <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: insets.bottom + (span ? 110 : 40) }}>
+        <ScrollView ref={scroll} contentContainerStyle={{ ...column, paddingHorizontal: 24, paddingTop: 20, paddingBottom: insets.bottom + (span ? 110 : 40) }}>
           {span ? (
             <>
               {blocks.slice(0, span[0]).map(render)}
@@ -160,34 +160,34 @@ export default function Source() {
       )}
 
       {/* 底部浮着一条: 出处在哪一节, 点了滚回引用卡片 */}
+      {/* 外面一层铺满宽度、贴着底部, 胶囊在里面居中: iPad 上不超过一栏宽 */}
       {span && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => toCard(true)}
-          style={({ pressed }) => ({
-            position: "absolute",
-            left: 20,
-            right: 20,
-            bottom: insets.bottom + 20,
-            height: 54,
-            borderRadius: radius.pill,
-            backgroundColor: ui.fill,
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: 18,
-            gap: 10,
-            opacity: pressed ? 0.9 : 1,
-            boxShadow: shadow.float,
-          })}
-        >
-          {params.n ? (
-            <View style={{ minWidth: 20, height: 20, borderRadius: radius.pill, paddingHorizontal: 4, backgroundColor: ui.art.lilac, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.mono, fontSize: 11, color: ui.ink }}>{params.n}</Text>
-            </View>
-          ) : null}
-          <Text numberOfLines={1} style={{ flex: 1, color: ui.onFill, fontSize: 14, fontFamily: font.regular }}>{section ? s.jumpTo(section) : s.jumpBack}</Text>
-          <Feather name="arrow-up" size={17} color={ui.onFill} />
-        </Pressable>
+        <View pointerEvents="box-none" style={{ position: "absolute", left: 20, right: 20, bottom: insets.bottom + 20 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => toCard(true)}
+            style={({ pressed }) => ({
+              ...column,
+              height: 54,
+              borderRadius: radius.pill,
+              backgroundColor: ui.fill,
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 18,
+              gap: 10,
+              opacity: pressed ? 0.9 : 1,
+              boxShadow: shadow.float,
+            })}
+          >
+            {params.n ? (
+              <View style={{ minWidth: 20, height: 20, borderRadius: radius.pill, paddingHorizontal: 4, backgroundColor: ui.art.lilac, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.mono, fontSize: 11, color: ui.ink }}>{params.n}</Text>
+              </View>
+            ) : null}
+            <Text numberOfLines={1} style={{ flex: 1, color: ui.onFill, fontSize: 14, fontFamily: font.regular }}>{section ? s.jumpTo(section) : s.jumpBack}</Text>
+            <Feather name="arrow-up" size={17} color={ui.onFill} />
+          </Pressable>
+        </View>
       )}
     </View>
   );

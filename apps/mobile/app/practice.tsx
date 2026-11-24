@@ -31,7 +31,7 @@ import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practic
 import { SourceQuote } from "@/features/practice/parts";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, ui } from "@/theme";
+import { font, radius, ui, column } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
@@ -143,18 +143,18 @@ export default function Practice() {
     // 白底: 批改是对话, 浅灰的气泡要放在白底上才看得出来 (和网页一样)
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.card }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* 头部: × · 练的是什么 · 进度 */}
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ ...column, paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 }}>
         <RoundButton icon="x" label={t.learn.round.end} tone="paper" />
         <T variant="body" numberOfLines={1} style={{ flex: 1, fontFamily: font.medium }}>{title}</T>
         {round && !finished && round.mode !== "adaptive" ? <Progress done={round.index} total={round.total} /> : null}
       </View>
       {round && !finished && round.mode === "adaptive" && round.goals.length > 0 && (
-        <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
+        <View style={{ ...column, paddingHorizontal: 18, paddingBottom: 12 }}>
           <GoalsStrip goals={round.goals} current={(round.question ?? round.lesson)?.section_id} />
         </View>
       )}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
         {!round && !error && <Preparing scope={title} adaptive={adaptive} />}
         {!round && error && (
           <Failed

@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     # 控制台 "赠送签名配置" 和 "赠送模板配置" 里的签名名称, 模板编号 (系统赠送的两者必须配套用)
     aliyun_sms_sign_name: str | None = None
     aliyun_sms_template_code: str | None = None
+    # App Store 审核用的测试账号 (审核员收不到我们的短信): 这个号码不发短信, 填固定的验证码就能登录.
+    # 两项一起配, 只对这一个号码生效, 其他号码照常走上面的短信服务.
+    # 验证码是 6 位数字, 不要用 000000.
+    # 例: ASKFOLIO_REVIEW_PHONE=13800000000  ASKFOLIO_REVIEW_CODE=<自己定的 6 位数>
+    review_phone: str | None = None
+    review_code: SecretStr | None = None
 
     # - 手机 App 的令牌登录 (Day 15, 见 app/tokens.py) -
     # 手机 App 没有 Next.js 服务端, 直接调后端: 登录后后端发两个令牌, App 每次请求带上访问令牌.
@@ -254,6 +260,21 @@ class Settings(BaseSettings):
             if missing:
                 names = ", ".join(f"ASKFOLIO_{n.upper()}" for n in missing)
                 raise ValueError(f"ASKFOLIO_SMS_PROVIDER=aliyun needs {names}")
+        return self
+
+    @model_validator(mode="after")
+    def _review_account_complete(self) -> "Settings":
+        """审核账号: 号码和验证码要一起配;
+        验证码必须是 6 位数字 (登录页只收 6 位), 且不能是开发用的 000000."""
+        phone, code = self.review_phone, self.review_code
+        if (phone is None) != (code is None):
+            raise ValueError("set both ASKFOLIO_REVIEW_PHONE and ASKFOLIO_REVIEW_CODE, or neither")
+        if phone is not None and code is not None:
+            value = code.get_secret_value()
+            if not (len(phone) == 11 and phone.isdigit()):
+                raise ValueError("ASKFOLIO_REVIEW_PHONE must be an 11-digit mainland number")
+            if not (len(value) == 6 and value.isdigit()) or value == "000000":
+                raise ValueError("ASKFOLIO_REVIEW_CODE must be 6 digits and not 000000")
         return self
 
     @model_validator(mode="after")

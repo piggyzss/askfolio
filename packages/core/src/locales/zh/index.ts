@@ -15,5 +15,6 @@ import { documents } from "./documents";
 import { ask } from "./ask";
 import { learn } from "./learn";
 import { mobile } from "./mobile";
+import { legal } from "./legal";
 
-export const zh: Dictionary = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile };
+export const zh: Dictionary = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal };

@@ -3,6 +3,7 @@
 和 LLM 网关一样写成接口 (Protocol), 业务代码只认它:
     FakeSms     本地开发和测试: 不发短信, 验证码固定 000000, 打印在日志里
     AliyunSms   线上: 阿里云 "号码认证服务 - 短信认证"
+    ReviewSms   套在上面两个外面: App Store 审核用的那一个号码不发短信, 用固定验证码 (没配就不套)
 
 为什么用阿里云的短信认证, 而不是普通的短信服务: 普通短信要申请签名和模板, 个人账号过不了审;
 短信认证给个人开发者预置了签名和模板, 实名后直接调接口.
@@ -13,6 +14,7 @@
 """
 
 import json
+import secrets
 from functools import lru_cache
 from typing import Any, NoReturn, Protocol
 
@@ -183,8 +185,34 @@ def get_sms() -> SmsVerifier | None:
     if fault_for("sms") is not None:
         return DrillSms()  # 故障演练 (只在开发环境, 见 app/faults.py)
     if s.sms_provider == "aliyun":
-        return _aliyun()
-    return FakeSms() if s.environment == "development" else None
+        sms: SmsVerifier | None = _aliyun()
+    else:
+        sms = FakeSms() if s.environment == "development" else None
+    if sms is not None and s.review_phone and s.review_code:
+        return ReviewSms(sms, s.review_phone, s.review_code.get_secret_value())
+    return sms
+
+
+class ReviewSms:
+    """App Store 审核用的测试账号 (配置见 config.py 的 review_phone):
+    审核员在美国, 收不到我们发的短信. 这一个号码不发短信, 填固定的验证码就能登录;
+    其他号码原样交给真正的短信服务.
+    号码一般用一个不存在的号段, 不会撞上真实用户."""
+
+    def __init__(self, inner: SmsVerifier, phone: str, code: str) -> None:
+        self._inner = inner
+        self._phone = phone
+        self._code = code
+
+    async def send_code(self, phone: str) -> None:
+        if phone != self._phone:
+            await self._inner.send_code(phone)
+
+    async def check_code(self, phone: str, code: str) -> bool:
+        if phone != self._phone:
+            return await self._inner.check_code(phone, code)
+        # 逐字比较的耗时和猜对几位有关 (能被一位一位试出来); compare_digest 耗时固定
+        return secrets.compare_digest(code, self._code)
 
 
 class DrillSms(FakeSms):

@@ -2,7 +2,7 @@
  * 用户设置页: /settings (需要登录, middleware 会把没登录的人带去登录页).
  *
  * 四个标签 (地址里的 ?tab=, 见 TABS):
- *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换
+ *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换; 最下面是注销账号
  *   Model & usage   Free answers (平台的 key, 每天几次) + Your own model (用户自己的 key)
  *                   + This month (这个月的用量, 免费回答 / 自己的 key 分开)
  *   Answers         回答的语言, 长度 (写进系统提示词)
@@ -15,6 +15,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { LinkTabs, TabPanel } from "@/components/ui/link-tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
+import { DeleteAccount } from "@/features/settings/components/delete-account";
 import { AnswerPreferences } from "@/features/settings/components/answer-preferences";
 import { FreeTurns } from "@/features/settings/components/free-turns";
 import { ModelParameters } from "@/features/settings/components/model-parameters";
@@ -70,6 +71,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <SectionHeader title={t.sections.profile.title} description={t.sections.profile.description} />
             <div className="mt-5">
               <ProfileForm initial={profile} />
+            </div>
+          </section>
+        )}
+
+        {profile && (
+          <section className="mt-10">
+            <SectionHeader title={t.sections.account.title} description={t.sections.account.description} />
+            <div className="mt-4">
+              <DeleteAccount />
             </div>
           </section>
         )}

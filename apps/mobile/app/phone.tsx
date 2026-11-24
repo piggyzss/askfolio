@@ -15,7 +15,7 @@ import { sendPhoneCode, signInWithPhone } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, ui, column, COLUMN_MAX } from "@/theme";
 import { Button } from "@/ui/button";
 import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
@@ -28,7 +28,7 @@ export default function Phone() {
   const p = t.auth.phone;
   const m = t.mobile.phone;
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = Math.min(useWindowDimensions().width, COLUMN_MAX); // iPad 上整页是居中的一栏
   const codeInput = useRef<TextInputInstance>(null);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -72,7 +72,7 @@ export default function Phone() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingBottom: insets.bottom + 24 }}>
         <View>
           <PhoneArt width={width} height={insets.top + 210} />
           <RoundButton icon="chevron-down" label={t.ui.back} style={{ position: "absolute", top: insets.top + 10, left: 20 }} />

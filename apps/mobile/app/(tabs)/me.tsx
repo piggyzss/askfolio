@@ -5,7 +5,9 @@
  *   两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去书架)
  *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
  *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
- *   最下面: 退出登录
+ *   关于卡: 隐私政策 / 用户协议 / 帮助与支持 (网页上的公开页面, 在 App 里的浏览器打开)
+ *   最下面: 退出登录; 再下面一行浅红小字「注销账号」→ 确认抽屉 → 删掉全部数据, 回到登录页
+ *           (App Store 审核指南 5.1.1(v): 能在 App 里注册, 就要能在 App 里注销)
  * 个人资料和网页设置页同一套接口、同一套文案 (settings.profile / settings.answerPrefs).
  *
  * 选照片时用系统自带的裁剪框裁成正方形, 再缩到 256px、压成 JPEG 才上传:
@@ -20,9 +22,11 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
-import { getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
+import * as WebBrowser from "expo-web-browser";
+import { deleteAccount, getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { displayName, useSession } from "@/auth/session";
+import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
 import { alpha, font, radius, ui } from "@/theme";
@@ -33,6 +37,7 @@ import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { onTile } from "@/ui/on-tile";
+import { ConfirmSheet } from "@/ui/confirm-sheet";
 
 const AVATAR_PX = 256;
 
@@ -103,6 +108,8 @@ export default function Me() {
   const [open, setOpen] = useState<null | "nickname" | "answer" | "length" | "app">(null);
   const [busy, setBusy] = useState<"upload" | "other" | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  // 注销账号的确认抽屉: closed / 打开着 / 正在删; error 显示在抽屉里
+  const [removing, setRemoving] = useState<{ busy: boolean; error: string | null } | null>(null);
 
   // 每次切到这个标签都拉一次 (网页上可能改过)
   useFocusEffect(
@@ -174,7 +181,17 @@ export default function Me() {
     ]);
   }
 
+  async function removeAccount() {
+    setRemoving({ busy: true, error: null });
+    try {
+      await deleteAccount(); // 清掉令牌后 session 变成未登录, 根布局自己跳回登录页
+    } catch (e) {
+      setRemoving({ busy: false, error: errorText(e, t) });
+    }
+  }
+
   const free = llm?.free_turns;
+  const legal = t.legal.links;
   const langs = t.settings.answerPrefs.languages;
   const toggle = (key: NonNullable<typeof open>) => setOpen(open === key ? null : key);
 
@@ -294,9 +311,31 @@ export default function Me() {
 
         {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: 12, textAlign: "center" }}>{note.text}</T>}
 
+        {/* 隐私政策 / 用户协议 / 帮助与支持: 网页上的公开页面 (App Store Connect 填的也是这三个网址) */}
+        <View style={{ ...listCard, marginTop: 12 }}>
+          <View style={{ paddingHorizontal: 16 }}>
+            {(["privacy", "terms", "support"] as const).map((page, i) => (
+              <Row key={page} label={legal[page]} value="" onPress={() => WebBrowser.openBrowserAsync(`${WEB_URL}/${page}`)} navigate last={i === 2} />
+            ))}
+          </View>
+        </View>
+
         <View style={{ marginTop: 18, alignItems: "center" }}>
           <Button variant="plain" label={m.signOut} onPress={signOut} />
+          <Button variant="plain" label={t.settings.account.delete} color={ui.remove} onPress={() => setRemoving({ busy: false, error: null })} />
         </View>
+
+        <ConfirmSheet
+          open={removing !== null}
+          onClose={() => setRemoving(null)}
+          title={t.settings.account.confirmTitle}
+          body={t.settings.account.confirmBody}
+          confirm={t.settings.account.delete}
+          keep={t.settings.account.keep}
+          busy={removing?.busy}
+          error={removing?.error}
+          onConfirm={removeAccount}
+        />
       </Screen>
   );
 }

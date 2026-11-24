@@ -15,6 +15,10 @@ export const routes = {
   homeWithCreate: "/?create=1",
   /** 登录页; 传 callbackUrl 时登录完回到那里 */
   login: (callbackUrl?: string) => (callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login"),
+  /** 公开页面 (不用登录): 隐私政策, 用户协议, 帮助与支持. App Store Connect 填的是这三个网址 */
+  privacy: "/privacy",
+  terms: "/terms",
+  support: "/support",
   /** 用户设置; 不带 tab = 第一个标签「个人资料」 */
   settings: "/settings",
   /** 设置页的「模型和用量」: 填 key 的地方 (Ask 出错时的 "Open Settings") */

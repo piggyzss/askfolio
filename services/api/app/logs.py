@@ -97,6 +97,7 @@ class LogEvent(Enum):
         "or permission); fix it in the Aliyun console. Users only see 'temporarily unavailable'",
     )
     SMS_PROVIDER_FAILED = ("L0503", ERROR, "SMS provider call failed for an unrecognized reason")
+    ACCOUNT_DELETED = ("L0504", INFO, "a user deleted their account; all their data was erased")
 
     # 06 学习
     DICTATION_FIX_FAILED = (

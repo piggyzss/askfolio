@@ -190,6 +190,11 @@ async def delete_for_kb(db: Database, kb_id: str) -> None:
     await _delete(db, {"kb_id": kb_id})
 
 
+async def delete_for_user(db: Database, owner_id: str, kb_ids: list[str]) -> None:
+    """注销账号时: 这个用户自己练的轮次, 加上别人在这个用户的知识库上练的轮次, 连同存档一起删."""
+    await _delete(db, {"$or": [{"owner_id": owner_id}, {"kb_id": {"$in": kb_ids}}]})
+
+
 async def _delete(db: Database, query: MongoDoc) -> None:
     ids = await db[COLLECTION].distinct("_id", query)
     if ids:

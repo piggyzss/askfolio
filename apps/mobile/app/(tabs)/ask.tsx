@@ -20,7 +20,7 @@ import { AnswerText, citedSources, SourceChips } from "@/features/ask/answer";
 import { HistorySheet } from "@/features/ask/history";
 import { useCurrentLibrary, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, ui } from "@/theme";
+import { alpha, font, radius, shadow, ui, column } from "@/theme";
 import { Chip, Mine, Say } from "@/ui/blocks";
 import { EmptyState } from "@/ui/empty";
 import { LibraryPicker } from "@/ui/library-picker";
@@ -68,7 +68,7 @@ export default function Ask() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 30 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 30 }}>
         <TabHeader
           title={a.title}
           sub={a.greet.replace(/[。.]$/, "")}
@@ -170,7 +170,7 @@ export default function Ask() {
       </ScrollView>
 
       {kb && !empty && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 12, paddingTop: 6 }}>
+        <View style={{ ...column, paddingHorizontal: 16, paddingBottom: 12, paddingTop: 6 }}>
           {/* 和网页的提问框一样: 圆角框 + 细边框 + 柔和投影, 紫色发送; 出字时变成淡紫底的停止 */}
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 54, paddingLeft: 16, paddingRight: 7, borderRadius: radius.lg, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.lineStrong, boxShadow: shadow.composer }}>
             <TextInput

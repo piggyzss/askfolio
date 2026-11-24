@@ -125,6 +125,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       const { pathname } = request.nextUrl;
       // 首页和登录页对所有人开放: 首页未登录时只展示介绍, 点 "创建" 才弹出登录
       if (pathname === routes.home || pathname === routes.login()) return true;
+      // 隐私政策, 用户协议, 支持页: 没注册的人 (和 App Store 审核员) 也要能看
+      if (pathname === routes.privacy || pathname === routes.terms || pathname === routes.support) return true;
       // 桌面端登录的交接: 这几个地址自己判断登录状态 (发起登录时还没登录; 交接时要的是系统浏览器里的会话)
       if (pathname.startsWith("/desktop/")) return true;
       // 手机 App 的登录交接: 同上, 自己判断登录状态

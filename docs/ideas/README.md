@@ -34,7 +34,7 @@
 
 - ⬜ [账号绑定](infra/account-linking.md)：同一个人的几种登录方式算一个账号
 - ⬜ [大文件上传](infra/upload-storage.md)：浏览器直传存储桶，突破 4MB 上限
-- ⬜ [上线前清单](infra/release.md)：账号、签名、发布渠道
+- ⬜ [上线前清单](infra/release.md)：账号、签名、发布渠道；App Store 先上国外区
 
 ## 已做完（`done/`）
 

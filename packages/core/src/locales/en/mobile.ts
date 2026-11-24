@@ -22,11 +22,30 @@ export const mobile = {
     sub: "Sign in, upload your first document, and you're all set",
     phone: "Continue with phone",
     privacy: "We keep only what sign-in needs. Never your email",
+    /** 中国大陆以外的手机: 手机号登录降成最下面一行小字 (阿里云短信只能发 +86) */
+    phoneChina: "Phone (China)",
   },
   phone: {
     title: "Sign in with your phone",
     sub: "First time with this number? We'll set up your account",
     sentTo: (phone: string) => `Code sent to ${phone}, valid for 5 minutes`,
+  },
+  /** First time after sign-in: what is sent to AI providers, agree before using the app (App Store guideline 5.1.2(i)) */
+  aiConsent: {
+    title: "Before you start",
+    sub: "Askfolio uses AI to answer your questions and to quiz you. Here's what that means for your data.",
+    items: [
+      { title: "What is sent", body: "The parts of your documents that match your question, and what you type." },
+      {
+        title: "Who receives it",
+        body: "Google Gemini, for free answers and for searching your documents. If you add your own API key, the provider you chose.",
+      },
+      { title: "What it's for", body: "Only to send the result back to you. Never for ads or tracking." },
+    ],
+    policy: "Read the Privacy Policy",
+    agree: "Agree and continue",
+    decline: "Not now",
+    declineHint: "Askfolio can't answer or quiz you without this. Not now signs you out.",
   },
   /** Model & usage: short labels on the tiles; the rest reuses settings.* (same as web) */
   model: {

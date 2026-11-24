@@ -1,0 +1,5 @@
+{
+  "NSMicrophoneUsageDescription": "选择用说的作答时，Askfolio 需要使用麦克风。",
+  "NSSpeechRecognitionUsageDescription": "Askfolio 把你说的话转成文字，这样你可以用语音回答问题。",
+  "NSPhotoLibraryUsageDescription": "Askfolio 用你选的照片作为头像。"
+}
