@@ -65,6 +65,10 @@ class AnthropicGateway:
         # 它们是按平台选的那个模型调的; 用户自己选的模型不一定支持, 传了反而 400
         self._tuned = tuned
 
+    # async def：声明「这个函数中途可能要停下来等」
+    # 函数体里有 yield，所以它是异步生成器：调用 stream(...) 只拿到一个生成器对象
+    # 函数体一行都还没跑；调用方用 async for（或 anext）向它要第一个值时，才开始执行
+    # await / async for：真正停下来等的地方。停在这里时，程序不会卡死，会切去执行别的任务
     async def stream(
         self,
         *,
@@ -95,6 +99,8 @@ class AnthropicGateway:
                 # content_block_delta …（文字）
                 # message_delta    { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 27 } }
                 async for text in stream.text_stream:
+                    # 函数里只要出现 yield，它就不再是普通函数，而是一个生成器（generator）：
+                    # 不是一次性算完返回一个结果，而是一边算一边一个个往外推
                     yield TextDelta(text)
                 final = await stream.get_final_message()
         except anthropic.APIConnectionError as e:  # 包括 APITimeoutError
