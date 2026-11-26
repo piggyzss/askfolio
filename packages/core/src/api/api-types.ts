@@ -54,6 +54,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shared Knowledge Bases
+         * @description 别人通过分享链接分享给我的知识库 (首页「分享给我的」).
+         */
+        get: operations["list_shared_knowledge_bases_knowledge_bases_shared_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{kb_id}": {
         parameters: {
             query?: never;
@@ -86,6 +106,62 @@ export interface paths {
         patch: operations["update_knowledge_base_knowledge_bases__kb_id__patch"];
         trace?: never;
     };
+    "/knowledge-bases/{kb_id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Share */
+        get: operations["get_share_knowledge_bases__kb_id__share_get"];
+        put?: never;
+        /** Start Sharing */
+        post: operations["start_sharing_knowledge_bases__kb_id__share_post"];
+        /** Stop Sharing */
+        delete: operations["stop_sharing_knowledge_bases__kb_id__share_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/share/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave Share
+         * @description 读者自己退出 (不再出现在「分享给我的」里).
+         */
+        delete: operations["leave_share_knowledge_bases__kb_id__share_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shares/{token}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join Share */
+        post: operations["join_share_shares__token__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{kb_id}/documents": {
         parameters: {
             query?: never;
@@ -108,6 +184,48 @@ export interface paths {
          *     不会因为有人传了一个 2GB 的文件就把 2GB 读进内存.
          */
         post: operations["upload_document_knowledge_bases__kb_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/documents/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Photo Document
+         * @description 把确认过的照片页拼成一份文档 (规范文本在这里就定下来, 不再重新识别), 和普通上传一样在后台索引.
+         */
+        post: operations["create_photo_document_knowledge_bases__kb_id__documents_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/photo-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Photo Page
+         * @description 识别一页照片, 存成草稿, 返回识别出的文字 (给用户逐页看、能改). 同步完成, 一页几秒.
+         *
+         *     同一张照片再传一次 (网络重试) 返回已经识别好的那页, 不重复花钱.
+         */
+        post: operations["add_photo_page_knowledge_bases__kb_id__photo_pages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -174,6 +292,26 @@ export interface paths {
          *     Word 的原件视图是前端 fetch 下来自己渲染的, 不受这个头影响.
          */
         get: operations["get_document_file_documents__doc_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{doc_id}/photos/{page_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document Photo
+         * @description 照片文档的原件: 一页一张 JPEG (查看原文时对照). 权限和查看文本一样.
+         */
+        get: operations["get_document_photo_documents__doc_id__photos__page_no__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -344,57 +482,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/knowledge-bases/{kb_id}/learn/rounds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start Round */
-        post: operations["start_round_knowledge_bases__kb_id__learn_rounds_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/learn/rounds/{round_id}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Answer */
-        post: operations["answer_learn_rounds__round_id__answer_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/learn/rounds/{round_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Round */
-        get: operations["get_round_learn_rounds__round_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/knowledge-bases/{kb_id}/learn": {
         parameters: {
             query?: never;
@@ -497,6 +584,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{kb_id}/learn/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Round */
+        post: operations["start_round_knowledge_bases__kb_id__learn_rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/rounds/{round_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_learn_rounds__round_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/rounds/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Round */
+        get: operations["get_round_learn_rounds__round_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/learn/rounds/{round_id}/dictation": {
         parameters: {
             query?: never;
@@ -513,6 +651,184 @@ export interface paths {
          *     只改听错的, 不补内容. 平台模型, 不扣免费回答次数; 用不了模型时原样返回.
          */
         post: operations["fix_dictation_learn_rounds__round_id__dictation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/exams/blueprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Exam Blueprint
+         * @description 读样卷的格式 (几部分、题型、几道、分值、时间), 给用户确认. 不扣次数.
+         */
+        post: operations["read_exam_blueprint_knowledge_bases__kb_id__exams_blueprint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Exams
+         * @description 这个人在这个知识库里出过的卷子, 新的在前 (最多 20 套).
+         */
+        get: operations["list_exams_knowledge_bases__kb_id__exams_get"];
+        put?: never;
+        /**
+         * Create Exam
+         * @description 按蓝图出一整套卷子. 扣一次学习的免费次数 (和开一轮练习一样).
+         */
+        post: operations["create_exam_knowledge_bases__kb_id__exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exams/{exam_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exam */
+        get: operations["get_exam_exams__exam_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exams/{exam_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Exam
+         * @description 交卷判分: 客观题程序判, 简答题模型批改 (不扣次数). 批改失败时作答已经存下, 重交一次就行.
+         */
+        post: operations["submit_exam_exams__exam_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Deck
+         * @description 这个知识库现在到期的复习卡片 (最多 20 张, 最早到期的在前).
+         */
+        get: operations["review_deck_knowledge_bases__kb_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Card
+         * @description 复习一张: 选择题按选的对不对评分, 其他题型用自己评的四档; 返回下次到期的时间.
+         */
+        post: operations["review_card_review_cards__card_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/coding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Coding
+         * @description 出一道编程题. 参考答案先在沙箱里跑通自己的测试才算合格. 扣一次学习的免费次数.
+         */
+        post: operations["create_coding_knowledge_bases__kb_id__coding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Coding */
+        get: operations["get_coding_coding__exercise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/{exercise_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Coding
+         * @description 交代码: 在沙箱里跑全部测试. 前两条给看输入和结果, 其余只说过没过; 没全过附一句提示.
+         */
+        post: operations["submit_coding_coding__exercise_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -572,6 +888,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Memories */
+        get: operations["list_memories_me_memories_get"];
+        put?: never;
+        post?: never;
+        /** Forget All */
+        delete: operations["forget_all_me_memories_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/memories/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Memory */
+        delete: operations["forget_memory_me_memories__memory_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Memory */
+        patch: operations["edit_memory_me_memories__memory_id__patch"];
+        trace?: never;
+    };
+    "/me/memories/consolidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consolidate Now
+         * @description 现在整理一次: 读上次之后的作答和提问, 更新记忆. 用平台的模型, 不扣用户的次数 (照样记用量).
+         */
+        post: operations["consolidate_now_me_memories_consolidate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/memory-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory Settings */
+        get: operations["get_memory_settings_me_memory_settings_get"];
+        /** Set Memory Settings */
+        put: operations["set_memory_settings_me_memory_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Today */
+        get: operations["get_today_me_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/today/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Today
+         * @description 没有平台模型时也能刷新: 只是不整理记忆、不写提醒.
+         */
+        post: operations["refresh_today_me_today_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{kb_id}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Graph */
+        get: operations["get_graph_knowledge_bases__kb_id__graph_get"];
+        put?: never;
+        /**
+         * Build Graph
+         * @description 用平台的模型 (记在后台用量里, 不扣用户的次数). 一个知识库最多 60 节进图谱.
+         */
+        post: operations["build_graph_knowledge_bases__kb_id__graph_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -585,6 +1033,177 @@ export interface paths {
         post?: never;
         /** Delete Me */
         delete: operations["delete_me_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr/{qr_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan Qr Login */
+        post: operations["scan_qr_login_qr__qr_id__scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr/{qr_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Qr Login */
+        post: operations["approve_qr_login_qr__qr_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr/{qr_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Qr Login */
+        post: operations["reject_qr_login_qr__qr_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sign In Methods */
+        get: operations["list_sign_in_methods_me_sign_in_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sign-in-methods/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Bind Phone Code */
+        post: operations["send_bind_phone_code_me_sign_in_methods_phone_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sign-in-methods/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bind Phone */
+        post: operations["bind_phone_me_sign_in_methods_phone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sign-in-methods/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bind Oauth */
+        post: operations["bind_oauth_me_sign_in_methods_oauth_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sign-in-methods/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unbind */
+        delete: operations["unbind_me_sign_in_methods__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/access-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Access Tokens */
+        get: operations["list_access_tokens_me_access_tokens_get"];
+        put?: never;
+        /** Create Access Token */
+        post: operations["create_access_token_me_access_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/access-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Access Token */
+        delete: operations["revoke_access_token_me_access_tokens__token_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -669,6 +1288,40 @@ export interface paths {
         put?: never;
         /** Redeem App Sign In Code */
         post: operations["redeem_app_sign_in_code_auth_app_codes_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Qr Login */
+        post: operations["create_qr_login_auth_qr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/qr/{qr_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Qr Login */
+        get: operations["get_qr_login_auth_qr__qr_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -827,6 +1480,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccessToken
+         * @description 一个个人访问令牌 (列表里显示的). 令牌原文只在生成时给一次, 这里没有.
+         */
+        AccessToken: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+        };
+        /** AccessTokenCreate */
+        AccessTokenCreate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * AccessTokenCreated
+         * @description 刚生成: token 是原文, 只这一次能看到.
+         */
+        AccessTokenCreated: {
+            /** Token */
+            token: string;
+            item: components["schemas"]["AccessToken"];
+        };
         /** AnswerPreferences */
         AnswerPreferences: {
             /**
@@ -914,10 +1600,15 @@ export interface components {
              */
             sources: components["schemas"]["AnswerSource"][];
         };
-        /** AskRequest */
+        /**
+         * AskRequest
+         * @description conversation_id: 多轮对话的会话 id (前端开一段新对话时生成). 不传 = 和以前一样, 每问独立.
+         */
         AskRequest: {
             /** Question */
             question: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
         };
         /**
          * AskSuggestion
@@ -945,6 +1636,36 @@ export interface components {
             url?: string | null;
             /** Version */
             version?: number | null;
+        };
+        /**
+         * BindOAuth
+         * @description 网页授权完 GitHub / Google 后, 网页服务端来挂到当前用户名下 (只给 Next.js).
+         */
+        BindOAuth: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "github" | "google";
+            /** Provider Account Id */
+            provider_account_id: string;
+        };
+        /** BindPhone */
+        BindPhone: {
+            /** Phone */
+            phone: string;
+            /** Code */
+            code: string;
+        };
+        /** BindPhoneCode */
+        BindPhoneCode: {
+            /** Phone */
+            phone: string;
+        };
+        /** Body_add_photo_page_knowledge_bases__kb_id__photo_pages_post */
+        Body_add_photo_page_knowledge_bases__kb_id__photo_pages_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_avatar_me_profile_avatar_put */
         Body_upload_avatar_me_profile_avatar_put: {
@@ -984,11 +1705,111 @@ export interface components {
             code_verifier: string;
         };
         /**
+         * CodingCreate
+         * @description 出一道编程题. section_id 不给 = 在有代码的节里随机挑.
+         */
+        CodingCreate: {
+            /** Section Id */
+            section_id?: string | null;
+        };
+        /** CodingExample */
+        CodingExample: {
+            /** Call */
+            call: string;
+            /** Expected */
+            expected: string;
+        };
+        /**
+         * CodingExercise
+         * @description 给用户的题: 没有参考答案; 测试只给前两条当例子, 一共几条在 test_count.
+         */
+        CodingExercise: {
+            /** Id */
+            id: string;
+            /** Kb Id */
+            kb_id: string;
+            /** Section Title */
+            section_title: string;
+            /** Title */
+            title: string;
+            /** Prompt */
+            prompt: string;
+            /** Function Name */
+            function_name: string;
+            /** Starter Code */
+            starter_code: string;
+            /** Examples */
+            examples: components["schemas"]["CodingExample"][];
+            /** Test Count */
+            test_count: number;
+            /** Attempts */
+            attempts: number;
+            /** Solved */
+            solved: boolean;
+            /** Last Code */
+            last_code?: string | null;
+        };
+        /** CodingResult */
+        CodingResult: {
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+            /** Tests */
+            tests: components["schemas"]["CodingTestResult"][];
+            /** Solved */
+            solved: boolean;
+            /**
+             * Timed Out
+             * @default false
+             */
+            timed_out: boolean;
+            /** Hint */
+            hint?: string | null;
+            /** Explanation */
+            explanation?: string | null;
+        };
+        /** CodingSubmit */
+        CodingSubmit: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * CodingTestResult
+         * @description 一条测试的结果. visible: 是给用户看的例子 (带输入、期望、实际); 隐藏的只有对错和异常.
+         */
+        CodingTestResult: {
+            /** Index */
+            index: number;
+            /** Visible */
+            visible: boolean;
+            /** Ok */
+            ok: boolean;
+            /** Call */
+            call?: string | null;
+            /** Expected */
+            expected?: string | null;
+            /** Got */
+            got?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /**
+         * ConfirmedPage
+         * @description 用户确认过的一页: 草稿 id + 最后的文字 (用户可能改过).
+         */
+        ConfirmedPage: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * Document
          * @description 文档的元数据.
          *
          *     注意这里**没有**文件内容. 原始字节存在 document_blobs 集合里 (引用, 不是嵌入),
-         *     理由见 repositories/documents.py 顶部的注释.
+         *     理由见 documents/repositories/documents.py 顶部的注释.
          */
         Document: {
             /** Id */
@@ -1050,6 +1871,199 @@ export interface components {
             /** Pages */
             pages?: number[] | null;
         };
+        /** Exam */
+        Exam: {
+            /** Id */
+            id: string;
+            /** Kb Id */
+            kb_id: string;
+            /** Title */
+            title: string;
+            /** Minutes */
+            minutes: number;
+            /** Parts */
+            parts: components["schemas"]["ExamPartView"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Submitted At */
+            submitted_at?: string | null;
+            result?: components["schemas"]["ExamResult"] | null;
+        };
+        /**
+         * ExamBlueprint
+         * @description 卷子蓝图: 模型从样卷里读出来的格式 (不含样卷的题目内容), 用户确认 / 修改后用来出题.
+         *
+         *     unsupported: 样卷里有、我们出不了的大题 (听力、看图…), 给用户看一眼.
+         */
+        ExamBlueprint: {
+            /** Title */
+            title: string;
+            /** Minutes */
+            minutes: number;
+            /** Parts */
+            parts: components["schemas"]["ExamPart"][];
+            /** Unsupported */
+            unsupported?: string[];
+        };
+        /**
+         * ExamBlueprintRequest
+         * @description 拿一份已经上传到这个知识库的文档当样卷.
+         */
+        ExamBlueprintRequest: {
+            /** Sample Doc Id */
+            sample_doc_id: string;
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "zh";
+        };
+        /**
+         * ExamCreate
+         * @description 按蓝图出一套卷子. doc_ids: 从哪些文档出 (不传 = 知识库里除了样卷的全部).
+         */
+        ExamCreate: {
+            blueprint: components["schemas"]["ExamBlueprint"];
+            /** Doc Ids */
+            doc_ids?: string[] | null;
+            /** Exclude Doc Id */
+            exclude_doc_id?: string | null;
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "zh";
+        };
+        /**
+         * ExamPart
+         * @description 卷子的一部分 (一道大题): 题型、几道、每道几分. 蓝图里的一项, 用户可以改.
+         */
+        ExamPart: {
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "true_false" | "fill_blank" | "short_answer";
+            /** Count */
+            count: number;
+            /** Points */
+            points: number;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
+        /** ExamPartResult */
+        ExamPartResult: {
+            /** Title */
+            title: string;
+            /** Score */
+            score: number;
+            /** Max Score */
+            max_score: number;
+        };
+        /** ExamPartView */
+        ExamPartView: {
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "true_false" | "fill_blank" | "short_answer";
+            /** Points */
+            points: number;
+            /** Instructions */
+            instructions: string;
+            /** Questions */
+            questions: components["schemas"]["ExamQuestionView"][];
+        };
+        /**
+         * ExamQuestionResult
+         * @description 判完分的一道题: 得分、标准答案、解析、出处; 简答题还有批改意见.
+         */
+        ExamQuestionResult: {
+            /** Id */
+            id: string;
+            /** Answer */
+            answer: string;
+            /** Score */
+            score: number;
+            /** Max Score */
+            max_score: number;
+            /** Correct */
+            correct: boolean;
+            /** Expected */
+            expected: string;
+            /** Explanation */
+            explanation: string;
+            /**
+             * Feedback
+             * @default
+             */
+            feedback: string;
+            source?: components["schemas"]["LearnSource"] | null;
+        };
+        /**
+         * ExamQuestionView
+         * @description 作答时看到的一道题 (没有答案). choice 有 4 个选项, 答案交选项字母 A–D; true_false 交 true / false.
+         */
+        ExamQuestionView: {
+            /** Id */
+            id: string;
+            /** Prompt */
+            prompt: string;
+            /** Options */
+            options?: string[] | null;
+        };
+        /** ExamResult */
+        ExamResult: {
+            /** Score */
+            score: number;
+            /** Max Score */
+            max_score: number;
+            /** Parts */
+            parts: components["schemas"]["ExamPartResult"][];
+            /** Questions */
+            questions: components["schemas"]["ExamQuestionResult"][];
+        };
+        /**
+         * ExamSubmit
+         * @description 交卷: 题目 id → 答案. 没答的题可以不传.
+         */
+        ExamSubmit: {
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * ExamSummary
+         * @description 知识库里做过的卷子 (列表用).
+         */
+        ExamSummary: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Score */
+            score?: number | null;
+            /** Max Score */
+            max_score: number;
+        };
         /**
          * FreeTurns
          * @description 平台免费额度今天的情况.
@@ -1082,6 +2096,61 @@ export interface components {
             temperature?: number | null;
             /** Max Output Tokens */
             max_output_tokens?: number | null;
+        };
+        /**
+         * GraphCommunity
+         * @description 一组联系紧密的概念 + 模型写的标题和摘要 (GraphRAG 回答全局问题靠它).
+         */
+        GraphCommunity: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Size */
+            size: number;
+        };
+        /** GraphConcept */
+        GraphConcept: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Community */
+            community: number;
+            /** Degree */
+            degree: number;
+            /** Mentions */
+            mentions: components["schemas"]["GraphMention"][];
+        };
+        /**
+         * GraphMention
+         * @description 概念出现在哪一节: 点了打开文档、跳到那一节.
+         */
+        GraphMention: {
+            /** Doc Id */
+            doc_id: string;
+            /** Section Id */
+            section_id: string;
+            /** Title */
+            title: string;
+        };
+        /** GraphRelation */
+        GraphRelation: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "is_a" | "part_of" | "depends_on" | "confused_with" | "related_to";
+            /** Section Id */
+            section_id?: string | null;
         };
         /**
          * IndexStats
@@ -1142,6 +2211,16 @@ export interface components {
             visibility: "private" | "public";
         };
         /**
+         * KnowledgeBaseShare
+         * @description 分享链接 (只给主人看). token 为空 = 没在分享; readers = 通过链接加入的人数.
+         */
+        KnowledgeBaseShare: {
+            /** Token */
+            token: string | null;
+            /** Readers */
+            readers: number;
+        };
+        /**
          * KnowledgeBaseUpdate
          * @description PATCH 的请求体: 只传要改的字段, 没传的保持原样.
          *
@@ -1155,6 +2234,35 @@ export interface components {
             description?: string | null;
             /** Visibility */
             visibility?: ("private" | "public") | null;
+        };
+        /** KnowledgeGraph */
+        KnowledgeGraph: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "building" | "ready" | "failed";
+            /** Error */
+            error?: string | null;
+            /** Built At */
+            built_at?: string | null;
+            /** Progress */
+            progress?: string | null;
+            /**
+             * Concepts
+             * @default []
+             */
+            concepts: components["schemas"]["GraphConcept"][];
+            /**
+             * Relations
+             * @default []
+             */
+            relations: components["schemas"]["GraphRelation"][];
+            /**
+             * Communities
+             * @default []
+             */
+            communities: components["schemas"]["GraphCommunity"][];
         };
         /**
          * LearnAnswer
@@ -1541,7 +2649,7 @@ export interface components {
          * LearnRoundCreate
          * @description 开一轮: 练什么 (范围) + 题型设置. 范围是哪个知识库由路径决定.
          *
-         *     level=report: 自适应的一轮 (docs/ideas/done/adaptive-tutor.md), 目标取自 report_id 那份学习报告;
+         *     level=report: 自适应的一轮 (docs/ideas/agent/adaptive-tutor.md), 目标取自 report_id 那份学习报告;
          *     这一轮由模型决定下一步, 不看 preference. 练完自动生成一份新报告, 点评用 locale 写.
          */
         LearnRoundCreate: {
@@ -1732,6 +2840,56 @@ export interface components {
             answer: components["schemas"]["AnswerPreferences"];
             generation: components["schemas"]["GenerationSettings"];
         };
+        /** Memory */
+        Memory: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "weak_point" | "preference" | "goal";
+            /** Text */
+            text: string;
+            /** Kb Id */
+            kb_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
+        /**
+         * MemorySettings
+         * @description enabled: 总开关. 关了就不再记、也不再用 (已有的保留, 由用户决定删不删).
+         *     last_consolidated_at: 上次整理到什么时候 (这之后的作答和提问下次整理).
+         */
+        MemorySettings: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Last Consolidated At */
+            last_consolidated_at?: string | null;
+        };
+        /** MemorySettingsUpdate */
+        MemorySettingsUpdate: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** MemoryUpdate */
+        MemoryUpdate: {
+            /** Text */
+            text: string;
+        };
         /** NicknameUpdate */
         NicknameUpdate: {
             /** Nickname */
@@ -1741,7 +2899,7 @@ export interface components {
          * OAuthSignIn
          * @description GitHub / Google 登录成功后, 告诉后端 "这个第三方账号登录了", 换回我们的用户 id.
          *
-         *     不传邮箱: 我们不存邮箱 (见 app/repositories/users.py).
+         *     不传邮箱: 我们不存邮箱 (见 app/modules/auth/repositories/users.py).
          */
         OAuthSignIn: {
             /**
@@ -1817,6 +2975,32 @@ export interface components {
             code: string;
         };
         /**
+         * PhotoDocumentCreate
+         * @description 用户逐页确认完: 标题 + 按顺序的每一页 (草稿 id + 最后的文字, 用户可能改过).
+         */
+        PhotoDocumentCreate: {
+            /** Title */
+            title: string;
+            /** Pages */
+            pages: components["schemas"]["ConfirmedPage"][];
+        };
+        /**
+         * PhotoPage
+         * @description 识别好的一页 (草稿): 手机拿到后给用户看、能改.
+         */
+        PhotoPage: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Sharpness */
+            sharpness: number;
+        };
+        /**
          * ProfileSettings
          * @description 设置页「个人资料」: 当前的有效资料 + 自己设过什么 (清空昵称 / 恢复默认头像后会变成什么).
          */
@@ -1831,10 +3015,93 @@ export interface components {
             /** Custom Avatar */
             custom_avatar: boolean;
         };
+        /** QrLogin */
+        QrLogin: {
+            /** Id */
+            id: string;
+            /** Expires In */
+            expires_in: number;
+        };
+        /**
+         * QrLoginCreate
+         * @description 网页登录页要一个扫码登录的二维码. code_verifier 留在浏览器里, 这里只给它的哈希.
+         */
+        QrLoginCreate: {
+            /** Code Challenge */
+            code_challenge: string;
+            /** Device */
+            device: string;
+        };
+        /**
+         * QrLoginScan
+         * @description App 扫到二维码后, 确认页要显示的内容.
+         */
+        QrLoginScan: {
+            /** Device */
+            device: string;
+        };
+        /**
+         * QrLoginStatus
+         * @description pending 等扫码 / scanned 已扫, 等手机上确认 / approved 已确认 (带 code) / rejected 手机上取消了 / expired.
+         */
+        QrLoginStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "scanned" | "approved" | "rejected" | "expired";
+            /** Code */
+            code?: string | null;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** Resp[AccessTokenCreated] */
+        Resp_AccessTokenCreated_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["AccessTokenCreated"];
+        };
+        /** Resp[CodingExercise] */
+        Resp_CodingExercise_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["CodingExercise"];
+        };
+        /** Resp[CodingResult] */
+        Resp_CodingResult_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["CodingResult"];
         };
         /** Resp[DocumentContent] */
         Resp_DocumentContent_: {
@@ -1866,6 +3133,51 @@ export interface components {
             message: string;
             data: components["schemas"]["Document"];
         };
+        /** Resp[ExamBlueprint] */
+        Resp_ExamBlueprint_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["ExamBlueprint"];
+        };
+        /** Resp[Exam] */
+        Resp_Exam_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Exam"];
+        };
+        /** Resp[KnowledgeBaseShare] */
+        Resp_KnowledgeBaseShare_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["KnowledgeBaseShare"];
+        };
         /** Resp[KnowledgeBase] */
         Resp_KnowledgeBase_: {
             /**
@@ -1880,6 +3192,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["KnowledgeBase"];
+        };
+        /** Resp[KnowledgeGraph] */
+        Resp_KnowledgeGraph_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["KnowledgeGraph"];
         };
         /** Resp[LearnDictation] */
         Resp_LearnDictation_: {
@@ -1986,6 +3313,21 @@ export interface components {
             message: string;
             data: components["schemas"]["LlmSettings"];
         };
+        /** Resp[MemorySettings] */
+        Resp_MemorySettings_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["MemorySettings"];
+        };
         /** Resp[Page[AskHistoryItem]] */
         Resp_Page_AskHistoryItem__: {
             /**
@@ -2061,6 +3403,21 @@ export interface components {
             message: string;
             data: components["schemas"]["PhoneCodeSent"];
         };
+        /** Resp[PhotoPage] */
+        Resp_PhotoPage_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["PhotoPage"];
+        };
         /** Resp[ProfileSettings] */
         Resp_ProfileSettings_: {
             /**
@@ -2075,6 +3432,81 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["ProfileSettings"];
+        };
+        /** Resp[QrLoginScan] */
+        Resp_QrLoginScan_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["QrLoginScan"];
+        };
+        /** Resp[QrLoginStatus] */
+        Resp_QrLoginStatus_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["QrLoginStatus"];
+        };
+        /** Resp[QrLogin] */
+        Resp_QrLogin_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["QrLogin"];
+        };
+        /** Resp[ReviewDeck] */
+        Resp_ReviewDeck_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["ReviewDeck"];
+        };
+        /** Resp[ReviewOutcome] */
+        Resp_ReviewOutcome_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["ReviewOutcome"];
         };
         /** Resp[SignInCode] */
         Resp_SignInCode_: {
@@ -2105,6 +3537,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["SignedInUser"];
+        };
+        /** Resp[Today] */
+        Resp_Today_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["Today"];
         };
         /** Resp[TokenPair] */
         Resp_TokenPair_: {
@@ -2151,6 +3598,22 @@ export interface components {
             message: string;
             data: components["schemas"]["UsageSummary"];
         };
+        /** Resp[list[AccessToken]] */
+        Resp_list_AccessToken__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["AccessToken"][];
+        };
         /** Resp[list[AskSuggestion]] */
         Resp_list_AskSuggestion__: {
             /**
@@ -2167,6 +3630,129 @@ export interface components {
             /** Data */
             data: components["schemas"]["AskSuggestion"][];
         };
+        /** Resp[list[ExamSummary]] */
+        Resp_list_ExamSummary__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["ExamSummary"][];
+        };
+        /** Resp[list[Memory]] */
+        Resp_list_Memory__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["Memory"][];
+        };
+        /** Resp[list[SignInMethod]] */
+        Resp_list_SignInMethod__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["SignInMethod"][];
+        };
+        /**
+         * ReviewAnswer
+         * @description 复习一张: 选择题传 choice (按对错评分, rating 不看); 闪卡 / 用自己的话讲传自己评的 rating.
+         */
+        ReviewAnswer: {
+            /**
+             * Rating
+             * @default good
+             * @enum {string}
+             */
+            rating: "again" | "hard" | "good" | "easy";
+            /** Choice */
+            choice?: number | null;
+        };
+        /**
+         * ReviewCard
+         * @description 一张复习卡片 = 以前答过的一道题 (完整快照). answer: 选择题是正确选项的下标, 其他是要点 / 背面.
+         */
+        ReviewCard: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "explain" | "card";
+            /** Prompt */
+            prompt: string;
+            /** Choices */
+            choices?: string[] | null;
+            /** Answer */
+            answer: number | string;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /** Sources */
+            sources?: components["schemas"]["LearnSource"][];
+            /**
+             * Takeaway
+             * @default
+             */
+            takeaway: string;
+            /**
+             * Reps
+             * @default 0
+             */
+            reps: number;
+        };
+        /**
+         * ReviewDeck
+         * @description 这个知识库现在到期的卡 (最多 20 张, 最早到期的在前); due_total 是一共到期多少张.
+         */
+        ReviewDeck: {
+            /** Due Total */
+            due_total: number;
+            /** Cards */
+            cards: components["schemas"]["ReviewCard"][];
+        };
+        /** ReviewOutcome */
+        ReviewOutcome: {
+            /** Right */
+            right?: boolean | null;
+            /**
+             * Rating
+             * @enum {string}
+             */
+            rating: "again" | "hard" | "good" | "easy";
+            /**
+             * Next Due
+             * Format: date-time
+             */
+            next_due: string;
+        };
         /** SignInCode */
         SignInCode: {
             /** Code */
@@ -2181,6 +3767,24 @@ export interface components {
             code_challenge: string;
         };
         /**
+         * SignInMethod
+         * @description 账号上挂着的一种登录方式 (设置页「登录方式」). label: 手机号的尾号, 其他为空 (界面按 provider 显示名字).
+         */
+        SignInMethod: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "github" | "google" | "phone" | "apple";
+            /** Label */
+            label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * SignedInUser
          * @description 登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.
          *     name / avatar 是 "有效" 的: 自己设过昵称 / 头像就是自己设的, 没设过是登录方式带来的.
@@ -2193,6 +3797,33 @@ export interface components {
             avatar?: components["schemas"]["Avatar"] | null;
             /** Phone Last4 */
             phone_last4?: string | null;
+        };
+        /**
+         * Today
+         * @description 首页「今天」: 每个知识库今天到期多少张, 大约几分钟, 以及后台 Agent 写的一句提醒 (没有就是 null).
+         */
+        Today: {
+            /** Date */
+            date: string;
+            /** Due Total */
+            due_total: number;
+            /** Minutes */
+            minutes: number;
+            /** By Kb */
+            by_kb: components["schemas"]["TodayKb"][];
+            /** Message */
+            message?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** TodayKb */
+        TodayKb: {
+            /** Kb Id */
+            kb_id: string;
+            /** Name */
+            name: string;
+            /** Due */
+            due: number;
         };
         /**
          * TokenPair
@@ -2239,7 +3870,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040601 | 4040602 | 4040603 | 4090601 | 4090602 | 4290601 | 4290602 | 5020601 | 4040701 | 4130701 | 4150701;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -2380,6 +4011,57 @@ export interface operations {
         };
     };
     list_public_knowledge_bases_knowledge_bases_public_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Page_KnowledgeBase__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_shared_knowledge_bases_knowledge_bases_shared_get: {
         parameters: {
             query?: never;
             header?: {
@@ -2618,6 +4300,305 @@ export interface operations {
             };
         };
     };
+    get_share_knowledge_bases__kb_id__share_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeBaseShare_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_sharing_knowledge_bases__kb_id__share_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeBaseShare_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stop_sharing_knowledge_bases__kb_id__share_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeBaseShare_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    leave_share_knowledge_bases__kb_id__share_me_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    join_share_shares__token__join_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeBase_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_documents_knowledge_bases__kb_id__documents_get: {
         parameters: {
             query?: never;
@@ -2764,6 +4745,192 @@ export interface operations {
             };
             /** @description 服务器内部错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_photo_document_knowledge_bases__kb_id__documents_photos_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoDocumentCreate"];
+            };
+        };
+        responses: {
+            /** @description 同一组照片已经确认过，返回已有文档 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Document_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Document_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 页数不对，或者每页都是空的 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 拍照上传没开，或者没配平台的 Gemini key（PHOTOS_UNAVAILABLE） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_photo_page_knowledge_bases__kb_id__photo_pages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_photo_page_knowledge_bases__kb_id__photo_pages_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PhotoPage_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 照片超过大小上限 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不是 JPEG / PNG / WebP（PHOTO_UNSUPPORTED） */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 太糊（PHOTO_TOO_BLURRY），或者没认出文字（PHOTO_UNREADABLE） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 今天识别的页数用完了（PHOTO_PAGES_EXHAUSTED） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 拍照上传没开，或者没配平台的 Gemini key（PHOTOS_UNAVAILABLE） */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3019,6 +5186,69 @@ export interface operations {
             };
         };
     };
+    get_document_photo_documents__doc_id__photos__page_no__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 照片文档的第几页照片（从 1 数） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_document_chunks_documents__doc_id__chunks_get: {
         parameters: {
             query?: never;
@@ -3171,7 +5401,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description SSE 流：先一个 sources，再若干 delta，最后一个 done 或 error */
+            /** @description SSE 流：（复杂问题先有若干 step）一个 sources，再若干 delta，最后一个 done 或 error */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3654,6 +5884,370 @@ export interface operations {
             };
         };
     };
+    get_overview_knowledge_bases__kb_id__learn_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnOverview_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_section_knowledge_bases__kb_id__learn_sections__section_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+                section_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnSectionDetail_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库或这一节不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_preference_knowledge_bases__kb_id__learn_preference_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnPreference"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnPreference_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_report_knowledge_bases__kb_id__learn_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnReport_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    latest_report_knowledge_bases__kb_id__learn_reports_latest_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Union_LearnReport__NoneType__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     start_round_knowledge_bases__kb_id__learn_rounds_post: {
         parameters: {
             query?: never;
@@ -3684,6 +6278,15 @@ export interface operations {
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3793,6 +6396,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 这一轮不存在, 不是你的, 或者已经过期 */
             404: {
                 headers: {
@@ -3873,6 +6485,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 这一轮不存在, 不是你的, 或者已经过期 */
             404: {
                 headers: {
@@ -3902,325 +6523,6 @@ export interface operations {
             };
             /** @description 模型批改的输出用不了, 可以重试 */
             502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    get_overview_knowledge_bases__kb_id__learn_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-internal-key"?: string | null;
-                "x-user-id"?: string | null;
-            };
-            path: {
-                kb_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Resp_LearnOverview_"];
-                };
-            };
-            /** @description 缺少用户身份，或服务间密钥不对 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 知识库不存在或没有权限 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务器内部错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    get_section_knowledge_bases__kb_id__learn_sections__section_id__get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-internal-key"?: string | null;
-                "x-user-id"?: string | null;
-            };
-            path: {
-                kb_id: string;
-                section_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Resp_LearnSectionDetail_"];
-                };
-            };
-            /** @description 缺少用户身份，或服务间密钥不对 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 知识库或这一节不存在 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务器内部错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    save_preference_knowledge_bases__kb_id__learn_preference_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-internal-key"?: string | null;
-                "x-user-id"?: string | null;
-            };
-            path: {
-                kb_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LearnPreference"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Resp_LearnPreference_"];
-                };
-            };
-            /** @description 缺少用户身份，或服务间密钥不对 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 知识库不存在或没有权限 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务器内部错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    create_report_knowledge_bases__kb_id__learn_reports_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-internal-key"?: string | null;
-                "x-user-id"?: string | null;
-            };
-            path: {
-                kb_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LearnReportCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Resp_LearnReport_"];
-                };
-            };
-            /** @description 缺少用户身份，或服务间密钥不对 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 知识库不存在或没有权限 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务器内部错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    latest_report_knowledge_bases__kb_id__learn_reports_latest_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-internal-key"?: string | null;
-                "x-user-id"?: string | null;
-            };
-            path: {
-                kb_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Resp_Union_LearnReport__NoneType__"];
-                };
-            };
-            /** @description 缺少用户身份，或服务间密钥不对 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 知识库不存在或没有权限 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务器内部错误 */
-            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4267,6 +6569,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 这一轮不存在, 不是你的, 或者已经过期 */
             404: {
                 headers: {
@@ -4296,6 +6607,875 @@ export interface operations {
             };
             /** @description 模型批改的输出用不了, 可以重试 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_exam_blueprint_knowledge_bases__kb_id__exams_blueprint_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamBlueprintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ExamBlueprint_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 样卷不是这个知识库里处理好的文档 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型读出来的格式用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器没有配置模型 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_exams_knowledge_bases__kb_id__exams_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_ExamSummary__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_exam_knowledge_bases__kb_id__exams_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Exam_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有可以出题的原文 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 今天免费的学习次数用完了 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型出的题用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器没有配置模型 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_exam_exams__exam_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Exam_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 卷子不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型的输出用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submit_exam_exams__exam_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamSubmit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Exam_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 卷子不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 已经交过卷了 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型的输出用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    review_deck_knowledge_bases__kb_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ReviewDeck_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    review_card_review_cards__card_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ReviewOutcome_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 卡片不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_coding_knowledge_bases__kb_id__coding_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_CodingExercise_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有可以出题的节, 或者这一节不是编程内容 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 今天免费的学习次数用完了 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型出的题不合格 (参考答案没通过自己的测试), 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器不能运行代码, 或者没有配置模型 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_coding_coding__exercise_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_CodingExercise_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 题目不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submit_coding_coding__exercise_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodingSubmit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_CodingResult_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 题目不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器不能运行代码 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4595,6 +7775,622 @@ export interface operations {
             };
         };
     };
+    list_memories_me_memories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_Memory__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    forget_all_me_memories_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    forget_memory_me_memories__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    edit_memory_me_memories__memory_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    consolidate_now_me_memories_consolidate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_Memory__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器没有配置模型 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_memory_settings_me_memory_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_MemorySettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_memory_settings_me_memory_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemorySettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_MemorySettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_today_me_today_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Today_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_today_me_today_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Today_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_graph_knowledge_bases__kb_id__graph_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeGraph_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    build_graph_knowledge_bases__kb_id__graph_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_KnowledgeGraph_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 知识库不存在或不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 正在生成, 或者刚生成过 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器没有配置模型 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_me_me_get: {
         parameters: {
             query?: never;
@@ -4655,6 +8451,704 @@ export interface operations {
                 "x-user-id"?: string | null;
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    scan_qr_login_qr__qr_id__scan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                qr_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_QrLoginScan_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 只能在手机 App 里操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 二维码不存在, 过期了, 或者已经确认 / 取消过 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approve_qr_login_qr__qr_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                qr_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 只能在手机 App 里操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 二维码不存在, 过期了, 或者已经确认 / 取消过 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reject_qr_login_qr__qr_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                qr_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 只能在手机 App 里操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 二维码不存在, 过期了, 或者已经确认 / 取消过 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sign_in_methods_me_sign_in_methods_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_SignInMethod__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_bind_phone_code_me_sign_in_methods_phone_code_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindPhoneCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PhoneCodeSent_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 发得太频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 短信服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bind_phone_me_sign_in_methods_phone_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindPhone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_SignInMethod__"];
+                };
+            };
+            /** @description 验证码不对或过期 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这种登录方式属于另一个有数据的账号 / 已经绑了一个 / 只剩这一种不能解绑 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bind_oauth_me_sign_in_methods_oauth_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindOAuth"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_SignInMethod__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 只能由网页发起 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这种登录方式属于另一个有数据的账号 / 已经绑了一个 / 只剩这一种不能解绑 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unbind_me_sign_in_methods__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_SignInMethod__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这种登录方式属于另一个有数据的账号 / 已经绑了一个 / 只剩这一种不能解绑 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_access_tokens_me_access_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_AccessToken__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_access_token_me_access_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_AccessTokenCreated_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 令牌太多了, 先撤销旧的 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_access_token_me_access_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                token_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4970,6 +9464,110 @@ export interface operations {
                 };
             };
             /** @description 登录码不对, 用过了, 过期了, 或 code_verifier 对不上 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_qr_login_auth_qr_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLoginCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_QrLogin_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_qr_login_auth_qr__qr_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path: {
+                qr_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_QrLoginStatus_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
             401: {
                 headers: {
                     [name: string]: unknown;

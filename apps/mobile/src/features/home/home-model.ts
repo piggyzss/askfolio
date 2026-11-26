@@ -6,7 +6,7 @@
  */
 
 import { type LearnDocument, nextUp, type Section, type Unfinished } from "@askfolio/core/learn";
-import type { Library } from "@/features/libraries/summary";
+import type { Library } from "@/features/learn/summary";
 
 export type HomeHero =
   | { kind: "continue"; library: Library; doc: LearnDocument | undefined; section: Section | undefined; unfinished: NonNullable<Unfinished> }

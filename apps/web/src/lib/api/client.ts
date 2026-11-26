@@ -59,6 +59,8 @@ client.use({
 });
 
 // 对外的类型在共享包里 (手机 App 也用): 页面代码照旧从这里 import, 不需要知道共享包的存在
+export type KnowledgeBaseShare = components["schemas"]["KnowledgeBaseShare"];
+
 export type {
   AnswerPreferences,
   AnswerSource,
@@ -100,25 +102,55 @@ type KnowledgeBasePatch = components["schemas"]["KnowledgeBaseUpdate"];
  * 但显式写出来更清楚: 知识库列表刚新建 / 删除完就要看到最新的.
  */
 export async function listKnowledgeBases() {
-  return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading knowledge bases");
+  return unwrap(await client.GET("/knowledge-bases", { cache: "no-store" }), "Loading libraries");
+}
+
+/** 别人通过分享链接分享给我的知识库 (首页「分享给我的」) */
+export async function listSharedKnowledgeBases() {
+  return unwrap(await client.GET("/knowledge-bases/shared", { cache: "no-store" }), "Loading shared libraries");
+}
+
+// - 分享链接 (主人): 看、生成、停止; 读者: 加入、退出 (services/api/app/modules/knowledge_bases/service.py) -
+
+export async function getShare(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/share", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading share link",
+  );
+}
+
+export async function startSharing(kbId: string) {
+  return unwrap(await client.POST("/knowledge-bases/{kb_id}/share", { params: { path: { kb_id: kbId } } }), "Sharing");
+}
+
+export async function stopSharing(kbId: string) {
+  return unwrap(await client.DELETE("/knowledge-bases/{kb_id}/share", { params: { path: { kb_id: kbId } } }), "Stopping sharing");
+}
+
+export async function joinShare(token: string) {
+  return unwrap(await client.POST("/shares/{token}/join", { params: { path: { token } } }), "Joining");
+}
+
+export async function leaveShare(kbId: string) {
+  unwrapEmpty(await client.DELETE("/knowledge-bases/{kb_id}/share/me", { params: { path: { kb_id: kbId } } }), "Leaving");
 }
 
 /** 创建知识库. 被 Server Action 调用. */
 export async function createKnowledgeBase(input: KnowledgeBaseInput) {
-  return unwrap(await client.POST("/knowledge-bases", { body: input }), "Creating knowledge base");
+  return unwrap(await client.POST("/knowledge-bases", { body: input }), "Creating library");
 }
 
 /** 修改名称 / 描述 / 可见性. 只传要改的字段. */
 export async function updateKnowledgeBase(id: string, patch: KnowledgeBasePatch) {
   return unwrap(
     await client.PATCH("/knowledge-bases/{kb_id}", { params: { path: { kb_id: id } }, body: patch }),
-    "Updating knowledge base",
+    "Updating library",
   );
 }
 
 /** 删除 (软删除). */
 export async function deleteKnowledgeBase(id: string) {
-  unwrapEmpty(await client.DELETE("/knowledge-bases/{kb_id}", { params: { path: { kb_id: id } } }), "Deleting knowledge base");
+  unwrapEmpty(await client.DELETE("/knowledge-bases/{kb_id}", { params: { path: { kb_id: id } } }), "Deleting library");
 }
 
 export async function deleteDocument(docId: string) {
@@ -131,7 +163,7 @@ export async function getKnowledgeBase(id: string) {
       params: { path: { kb_id: id } },
       cache: "no-store",
     }),
-    "Loading knowledge base",
+    "Loading library",
   );
 }
 
@@ -189,11 +221,12 @@ export async function retryDocument(docId: string) {
  *
  * 错误 (404/422/502/503) 是在流开始之前返回的普通 JSON, checked 照常把它变成 ApiError.
  */
-export async function askStream(kbId: string, question: string, signal: AbortSignal) {
+/** conversationId: 多轮对话的会话 id (同一段对话里的追问带同一个), 不传就是独立的一问 */
+export async function askStream(kbId: string, question: string, signal: AbortSignal, conversationId?: string) {
   return checked(
     await client.POST("/knowledge-bases/{kb_id}/ask", {
       params: { path: { kb_id: kbId } },
-      body: { question },
+      body: { question, conversation_id: conversationId ?? null },
       parseAs: "stream",
       signal,
     }),
@@ -270,7 +303,7 @@ export async function getUsage() {
   return unwrap(await client.GET("/me/usage", { cache: "no-store" }), "Loading usage");
 }
 
-// - 学习 (Learn 标签): 后端的 app/routers/learn.py -
+// - 学习 (Learn 标签): 后端的 app/modules/learn/router.py -
 
 /** 总览: 文档 → 节 (带当前用户的掌握程度), 没做完的一轮. */
 export async function getLearnOverview(kbId: string) {
@@ -308,6 +341,132 @@ export async function fixDictation(roundId: string, text: string) {
 }
 
 /** 最近一份学习报告; 还没生成过是 null */
+// - 编程题 (后端 app/modules/learn/coding/, 代码在沙箱里跑 app/sandbox/; 和 Learn 同一道门) -
+
+export type CodingExercise = components["schemas"]["CodingExercise"];
+export type CodingResult = components["schemas"]["CodingResult"];
+
+export async function createCodingExercise(kbId: string) {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/coding", { params: { path: { kb_id: kbId } }, body: {} }),
+    "Writing a coding exercise",
+  );
+}
+
+export async function getCodingExercise(id: string) {
+  return unwrap(
+    await client.GET("/coding/{exercise_id}", { params: { path: { exercise_id: id } }, cache: "no-store" }),
+    "Loading coding exercise",
+  );
+}
+
+export async function submitCode(id: string, code: string) {
+  return unwrap(
+    await client.POST("/coding/{exercise_id}/submit", { params: { path: { exercise_id: id } }, body: { code } }),
+    "Running your code",
+  );
+}
+
+// - 知识点图谱 (GraphRAG, 后端 app/modules/knowledge_graph/) -
+
+export type KnowledgeGraph = components["schemas"]["KnowledgeGraph"];
+
+export async function getGraph(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/graph", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading concept map",
+  );
+}
+
+/** 开始生成 (后台跑), 马上返回「生成中」 */
+export async function buildGraph(kbId: string) {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/graph", { params: { path: { kb_id: kbId } } }),
+    "Building concept map",
+  );
+}
+
+// - 间隔重复复习 (后端 app/modules/learn/review/, 和 Learn 同一道门) 和每日计划 (app/modules/agenda/) -
+
+export type ReviewDeck = components["schemas"]["ReviewDeck"];
+export type ReviewCard = components["schemas"]["ReviewCard"];
+export type ReviewOutcome = components["schemas"]["ReviewOutcome"];
+export type ReviewAnswer = components["schemas"]["ReviewAnswer"];
+export type Today = components["schemas"]["Today"];
+
+export async function getReviewDeck(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/review", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading review cards",
+  );
+}
+
+export async function reviewCard(cardId: string, body: ReviewAnswer) {
+  return unwrap(
+    await client.POST("/review/cards/{card_id}", { params: { path: { card_id: cardId } }, body }),
+    "Reviewing a card",
+  );
+}
+
+/** 首页「今天」: 各知识库今天到期多少张、大约几分钟、后台 Agent 写的一句提醒 */
+export async function getToday() {
+  return unwrap(await client.GET("/me/today", { cache: "no-store" }), "Loading today");
+}
+
+export async function refreshToday() {
+  return unwrap(await client.POST("/me/today/refresh"), "Refreshing today");
+}
+
+// - 按样卷出题 (后端 app/modules/learn/exams/, 和 Learn 同一道门) -
+
+export type Exam = components["schemas"]["Exam"];
+export type ExamBlueprint = components["schemas"]["ExamBlueprint"];
+export type ExamSummary = components["schemas"]["ExamSummary"];
+type Locale = "en" | "zh";
+
+/** 读样卷的格式 (这个知识库里的一份文档当样卷) */
+export async function readExamBlueprint(kbId: string, sampleDocId: string, locale: Locale) {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/exams/blueprint", {
+      params: { path: { kb_id: kbId } },
+      body: { sample_doc_id: sampleDocId, locale },
+    }),
+    "Reading the sample paper",
+  );
+}
+
+/** 按 (用户确认过的) 蓝图出一套卷子; 样卷本身不拿来出题 */
+export async function createExam(kbId: string, blueprint: ExamBlueprint, sampleDocId: string, locale: Locale) {
+  return unwrap(
+    await client.POST("/knowledge-bases/{kb_id}/exams", {
+      params: { path: { kb_id: kbId } },
+      body: { blueprint, exclude_doc_id: sampleDocId, locale },
+    }),
+    "Writing the exam",
+  );
+}
+
+export async function listExams(kbId: string) {
+  return unwrap(
+    await client.GET("/knowledge-bases/{kb_id}/exams", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
+    "Loading exams",
+  );
+}
+
+export async function getExam(examId: string) {
+  return unwrap(
+    await client.GET("/exams/{exam_id}", { params: { path: { exam_id: examId } }, cache: "no-store" }),
+    "Loading exam",
+  );
+}
+
+export async function submitExam(examId: string, answers: Record<string, string>) {
+  return unwrap(
+    await client.POST("/exams/{exam_id}/submit", { params: { path: { exam_id: examId } }, body: { answers } }),
+    "Submitting exam",
+  );
+}
+
 export async function getLatestReport(kbId: string) {
   return unwrap(
     await client.GET("/knowledge-bases/{kb_id}/learn/reports/latest", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
@@ -357,7 +516,7 @@ export async function listSuggestions(kbId: string) {
 
 /**
  * 手机 App 的 GitHub / Google 登录: 当前 (已登录的) 用户替 App 要一个一次性登录码,
- * 和 App 发起时给的 code_challenge 绑在一起. 流程见 app/mobile/ 和 services/api/app/services/sessions.py
+ * 和 App 发起时给的 code_challenge 绑在一起. 流程见 app/mobile/ 和 services/api/app/modules/auth/services/sessions.py
  */
 export async function createAppSignInCode(codeChallenge: string) {
   return unwrap(await client.POST("/auth/app-codes", { body: { code_challenge: codeChallenge } }), "Signing in to the app");
@@ -385,6 +544,89 @@ export async function uploadAvatar(file: Blob) {
       },
     }),
     "Uploading avatar",
+  );
+}
+
+// - 登录方式 (设置页「个人资料」最下面): 一个账号挂几种登录方式 (services/api/app/modules/auth/services/methods.py) -
+
+export type SignInMethod = components["schemas"]["SignInMethod"];
+
+export async function listSignInMethods() {
+  return unwrap(await client.GET("/me/sign-in-methods", { cache: "no-store" }), "Loading sign-in methods");
+}
+
+export async function sendBindPhoneCode(phone: string) {
+  return unwrap(await client.POST("/me/sign-in-methods/phone/code", { body: { phone } }), "Sending code");
+}
+
+export async function bindPhone(phone: string, code: string) {
+  return unwrap(await client.POST("/me/sign-in-methods/phone", { body: { phone, code } }), "Linking phone");
+}
+
+export async function unbindSignInMethod(provider: SignInMethod["provider"]) {
+  return unwrap(
+    await client.DELETE("/me/sign-in-methods/{provider}", { params: { path: { provider } } }),
+    "Removing sign-in method",
+  );
+}
+
+// - 记忆 (设置页「记忆」: Folio 记得的事, 后端 app/modules/memory/) -
+
+export type Memory = components["schemas"]["Memory"];
+export type MemorySettings = components["schemas"]["MemorySettings"];
+
+export async function listMemories() {
+  return unwrap(await client.GET("/me/memories", { cache: "no-store" }), "Loading memories");
+}
+
+export async function getMemorySettings() {
+  return unwrap(await client.GET("/me/memory-settings", { cache: "no-store" }), "Loading memory settings");
+}
+
+export async function setMemoryEnabled(enabled: boolean) {
+  return unwrap(await client.PUT("/me/memory-settings", { body: { enabled } }), "Saving memory settings");
+}
+
+export async function editMemory(id: string, text: string) {
+  unwrapEmpty(
+    await client.PATCH("/me/memories/{memory_id}", { params: { path: { memory_id: id } }, body: { text } }),
+    "Editing memory",
+  );
+}
+
+export async function forgetMemory(id: string) {
+  unwrapEmpty(await client.DELETE("/me/memories/{memory_id}", { params: { path: { memory_id: id } } }), "Forgetting memory");
+}
+
+export async function forgetAllMemories() {
+  unwrapEmpty(await client.DELETE("/me/memories"), "Forgetting all memories");
+}
+
+/** 现在整理一次 (平时后台自动整理): 读上次之后的作答和提问, 返回整理后的全部记忆 */
+export async function consolidateMemories() {
+  return unwrap(await client.POST("/me/memories/consolidate"), "Updating memories");
+}
+
+// - 个人访问令牌 (设置页「连接」): 给 Claude Code / Cursor 通过 MCP 查知识库用 (services/api/app/mcp/server.py) -
+
+export type AccessToken = components["schemas"]["AccessToken"];
+
+/** MCP 的地址: 后端的 /mcp. 设置页把它连同令牌一起写进客户端的配置命令 */
+export const MCP_URL = `${API_URL.replace(/\/$/, "")}/mcp`;
+
+export async function listAccessTokens() {
+  return unwrap(await client.GET("/me/access-tokens", { cache: "no-store" }), "Loading access tokens");
+}
+
+/** 生成一个. 返回里的 token 是原文, 只有这一次 (后端只存哈希) */
+export async function createAccessToken(name: string) {
+  return unwrap(await client.POST("/me/access-tokens", { body: { name } }), "Creating access token");
+}
+
+export async function revokeAccessToken(id: string) {
+  unwrapEmpty(
+    await client.DELETE("/me/access-tokens/{token_id}", { params: { path: { token_id: id } } }),
+    "Revoking access token",
   );
 }
 

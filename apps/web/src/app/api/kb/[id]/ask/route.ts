@@ -19,13 +19,15 @@ export const maxDuration = 60;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const body = (await request.json().catch(() => null)) as { question?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { question?: unknown; conversationId?: unknown } | null;
   const question = typeof body?.question === "string" ? body.question.trim() : "";
+  // 多轮对话的会话 id: 格式由后端校验, 这里只认字符串
+  const conversationId = typeof body?.conversationId === "string" ? body.conversationId : undefined;
 
   try {
     if (!question) throw ApiError.of(ErrorCode.VALIDATION_FAILED, "question is empty");
     // request.signal: 浏览器断开时自动 abort, 一路传到 FastAPI 和 Anthropic
-    const stream = await askStream(id, question, request.signal);
+    const stream = await askStream(id, question, request.signal, conversationId);
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",

@@ -6,10 +6,10 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from app.models import IndexStats
-from app.repositories import documents as doc_repo
-from app.repositories import jobs as job_repo
-from app.services import worker
+from app.modules.documents.jobs import repository as job_repo
+from app.modules.documents.jobs import worker
+from app.modules.documents.repositories import documents as doc_repo
+from app.modules.documents.schemas import IndexStats
 from bson import ObjectId
 from tests.conftest import LEASE, run_worker
 
@@ -200,7 +200,7 @@ async def test_claim_skips_retired_kinds(db):
 
 
 async def test_zero_limit_allows_nothing(db):
-    from app.repositories import quota as quota_repo
+    from app.modules.settings.repositories import quota as quota_repo
 
     expires = datetime.now(UTC) + timedelta(days=1)
     assert not await quota_repo.try_consume(db, "u1:today", 0, expires)
@@ -208,7 +208,7 @@ async def test_zero_limit_allows_nothing(db):
 
 async def test_concurrent_first_requests_both_get_a_turn(db):
     """当天第一次, 两个请求同时扣: 都插入, 后到的撞唯一索引 - 不能因此被当成 "用完了"."""
-    from app.repositories import quota as quota_repo
+    from app.modules.settings.repositories import quota as quota_repo
 
     expires = datetime.now(UTC) + timedelta(days=1)
     results = await asyncio.gather(

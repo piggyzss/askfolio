@@ -2,7 +2,7 @@
  * 桌面端加载哪个网址.
  *
  * 网页依赖 Next 的服务端 (Server Action, 服务端渲染, 和后端之间的服务间密钥), 没法打包成本地文件,
- * 所以桌面窗口加载的是网页服务 (docs/ideas/done/multi-platform.md "为什么这样选").
+ * 所以桌面窗口加载的是网页服务 (docs/ideas/platform/multi-platform.md "为什么这样选").
  *   开发: 默认 http://localhost:3001 (作者的 next dev)
  *   打包: package.json 的 askfolio.url 填线上地址; 环境变量 ASKFOLIO_URL 可以临时覆盖 (e2e 也用它)
  */

@@ -1,6 +1,6 @@
 /**
  * 开发环境下记录前端收到回答的节奏, 结束时在控制台打一行, 和后端日志里的 "ask pace" 同样的几项
- * (services/api/app/services/ask.py 的 StreamPace): 首字用时, 块数, 每块平均字数, 最长停顿和它停在第几个字.
+ * (services/api/app/modules/ask/services/ask.py 的 StreamPace): 首字用时, 块数, 每块平均字数, 最长停顿和它停在第几个字.
  *
  * 两边一对就知道停顿来自哪里:
  *   后端那行就有长停顿           → 模型 / 服务商一阵一阵地给

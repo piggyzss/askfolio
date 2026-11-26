@@ -1,55 +1,62 @@
 # 想法总索引
 
-> 按 [`docs/interview/ai-roadmap.md`](../interview/ai-roadmap.md) 的分层归类：层号越小越基础，**从下往上补**。和 AI 能力无关的放 `product/`（产品体验）和 `infra/`（基础设施、上线）。**完全做完的挪进 `done/`**；第一版做完、还有没做的部分的，留在原来的目录。
-> 新想法先登记在这里，再放进对应的目录。分类看「这篇主要在补哪种能力」，不看「它属于哪个功能」：自适应辅导是学习功能，但补的是 Agent 能力，所以放 `4-agent/`。
-> 状态：🟡 做了一部分 / 设计中　⬜ 没做
+> **按方向分目录**（2026-11-25 调整）：一个目录是一个方向，做完的和没做完的放在一起，状态看下面的标记，不再单独挪进 `done/`。
+> 每一项后面标出它在 [`docs/interview/ai-roadmap.md`](../interview/ai-roadmap.md) 里属于第几层能力（L2 RAG、L3 编排、L4 Agent、L5 工程化、L6 方向分支；「产品」「基础」表示和 AI 能力无关）。
+> **还没做的 AI 能力和未来的顺序**，看 `ai-roadmap.md` 第五部分「还没做的」，不在这里重复。
+> 新想法先登记在这里，再放进对应方向的目录；文档写完要有「做了什么」一节（做到哪、取舍、还剩什么）。
+>
+> 状态：✅ 做完　🟡 第一版已做，还有没做的部分　⬜ 没做
 
-## 第 2 层 · RAG（`2-rag/`）
+## 知识库与检索（`rag/`）
 
-- ⬜ [检索调优清单](2-rag/retrieval-tuning.md)：评过的和还能试的检索手段（改写问题、`task_type`、换模型、专用重排……），每项单独开、单独评
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| 🟡 | [拍照上传](rag/photo-upload.md) | 拍课本、讲义 → 识别成文字进知识库 | L2 | 真机测试、评测照片、Gemini 付费层 |
+| 🟡 | [检索调优清单](rag/retrieval-tuning.md) | 评过的和还能试的检索手段，每项单独开、单独评 | L2 | 跑「合并时尊重标题」的评测；扩充评测集；专用重排、`task_type` |
 
-## 第 3 层 · 编排（`3-workflow/`）
+## 智能体与编排（`agent/`）
 
-- 暂无（学习链路的 LangGraph 设计稿已做完，在 `done/`）
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| ✅ | [学习链路的 LangGraph 主流程](agent/learn-graph.md) | 出题 → 作答 → 批改 → 追问的图（设计稿；现在的实现以 `docs/learn-loop.md` 为准） | L3 | — |
+| ✅ | [自适应辅导](agent/adaptive-tutor.md) | 从学习报告进入、由模型决定下一步的一轮 | L4 | — |
+| 🟡 | [智能体式检索](agent/agentic-rag.md) | 问答从「检索一次」变成「模型自己查」，网页显示查找过程 | L4 | 真模型评测、多轮对话、手机端显示 |
+| 🟡 | [MCP 服务端](agent/mcp.md) | 把知识库开放给 Claude Code / Cursor（个人访问令牌 + 五个只读工具） | L6 | 用真 PRD 试、限流、OAuth、写入工具 |
+| 🟡 | [会记住你的学习 Agent（六项总设计）](agent/learner-agent.md)（[回看清单](agent/learner-agent-review.md)） | 上下文工程、记忆、后台 Agent + FSRS、GraphRAG、沙箱判编程题、可观测；2026-11-25 定下，按顺序开工 | L4–L6 | 六项第一版都已做（上下文工程、记忆、后台 Agent + FSRS、GraphRAG、沙箱判编程题、可观测 + 轨迹评测）；剩下真模型评测和要你注册的服务 |
 
-## 第 4 层 · Agent 核心（`4-agent/`）
+## 学习功能（`learn/`）
 
-- 🟡 [智能体式检索](4-agent/agentic-rag.md)：问答从「检索一次」变成「Agent 自己查」，含工具层的目录规划。**补齐顺序第 1 步，下一个要做的**
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| ✅ | [学习链路](learn/learning-loop.md) | 基于文档知识库的学习助手：产品形态 | 产品 | — |
+| 🟡 | [学习报告 · 语音作答](learn/learning-report.md) | 学习报告、语音作答；批改和追问合成一次调用 | 产品 | 跑评测确认提速、调低批改时的思考 |
+| 🟡 | [按样卷出题（模拟卷）](learn/exam-from-sample.md) | 给一份样卷，按它的格式用自己的资料出一整套题、计时、判分 | 产品 | 真模型试质量、考试报告、手机端 |
 
-## 第 5 层 · 工程化（`5-engineering/`）
+## 账号与分享（`account/`）
 
-- 暂无。补齐顺序第 2 步「链路追踪 + 轨迹评测」的设计稿以后放这里
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| ✅ | [扫码登录 + 网页版 Learn 只给 App 用户](account/app-unlock-qr-login.md) | App 里登录过一次就永久解锁网页的 Learn | 产品 | — |
+| 🟡 | [账号绑定](account/account-linking.md) | 几种登录方式算一个账号（设置页「登录方式」） | 基础 | 手机 App 的入口 |
+| 🟡 | [分享链接](account/share-link.md) | 把一个知识库只读分享给别人 | 产品 | 读者提问、手机端 |
 
-## 第 6 层 · 方向分支（`6-branches/`）
+## 多端与上线（`platform/`）
 
-- ⬜ [MCP](6-branches/mcp.md)：把知识库开放给 Claude Code / Cursor。补齐顺序第 5 步
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| ✅ | [多端：桌面端和手机端](platform/multi-platform.md) | Electron 桌面端 + Expo 手机端 | 基础 | — |
+| 🟡 | [上线前清单](platform/release.md) | 账号、签名、发布渠道；App Store 先上国外区 | 基础 | 你正在按清单推进（Railway 付费、提审） |
+| ⬜ | [手机桌面小组件](platform/home-widget.md) | 桌面上看「接下来练哪一节」 | 产品 | 整个没做（WidgetKit 原生扩展，工作量大） |
 
-## 产品（`product/`）
+## 后端工程（`engineering/`）
 
-- 🟡 [学习报告 · 语音作答](product/learning-report.md)：第一版已做；「提交后批改慢」还在待优化
-- ⬜ [按样卷出题](product/exam-from-sample.md)：给一份样卷，按它的格式用自己的资料出一整套题
-- ⬜ [分享链接](product/share-link.md)：把一个知识库分享给指定的人（代替收起来的「公开」）
+| 状态 | 文档 | 一句话 | 层 | 还剩什么 |
+|---|---|---|---|---|
+| ✅ | [后端按功能模块重新组织](engineering/backend-modules.md) | `app/modules/` 按业务分，模块之间只通过 `api.py`，`lint-imports` 检查 | 基础 | — |
+| 🟡 | [大文件上传](engineering/upload-storage.md) | 浏览器直传存储桶，突破 4MB 上限 | 基础 | 注册 R2 后做直传（文字量上限和存储层接口已做） |
 
-## 基础设施（`infra/`）
+## 一眼看完
 
-- ⬜ [账号绑定](infra/account-linking.md)：同一个人的几种登录方式算一个账号
-- ⬜ [大文件上传](infra/upload-storage.md)：浏览器直传存储桶，突破 4MB 上限
-- ⬜ [上线前清单](infra/release.md)：账号、签名、发布渠道；App Store 先上国外区
-
-## 已做完（`done/`）
-
-- [学习链路的 LangGraph 主流程](done/learn-graph.md)（第 3 层）：动手前的设计稿，现在的实现以 `docs/learn-loop.md` 为准
-- [学习链路](done/learning-loop.md)（产品）：基于文档知识库的学习助手，产品形态
-- [多端：桌面端和手机端](done/multi-platform.md)（基础设施）
-- [自适应辅导](done/adaptive-tutor.md)（第 4 层）：从学习报告进入、由模型决定下一步的一轮；网页、桌面、手机都已做
-
-## 补齐顺序（Agent 方向）
-
-和 `ai-roadmap.md` 第三部分一致：
-
-1. 智能体式检索（`4-agent/`）
-2. 链路追踪 + 轨迹评测（`5-engineering/`，待写）
-3. 长期记忆 + 人工审批（`4-agent/`，待写）
-4. 多 Agent（`4-agent/`，待写）
-5. MCP 服务端（`6-branches/`）
-6. 代码智能（`6-branches/`，可选，待写）
+- ✅ 做完：6 项
+- 🟡 第一版已做：11 项。剩下的大多是**要你来做的**（真机、真模型评测要花钱、注册外部账号），代码能做的都做了
+- ⬜ 没做：1 项（手机桌面小组件）

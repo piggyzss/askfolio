@@ -19,7 +19,7 @@
 
 ---
 
-## 第二部分 · 多端怎么选（详细见 `docs/ideas/done/multi-platform.md`）
+## 第二部分 · 多端怎么选（详细见 `docs/ideas/platform/multi-platform.md`）
 
 | 端 | 选了 | 没选 | 理由 |
 |---|---|---|---|

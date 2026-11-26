@@ -21,8 +21,9 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { listAskHistory } from "@/api/client";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, ui } from "@/theme";
+import { font, radius, space, ui } from "@/theme";
 import { Mine, Say } from "@/ui/blocks";
+import { Item, Swap } from "@/ui/motion";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
 import { ActionPill, AnswerText, citedSources, SourceChips } from "./answer";
@@ -77,37 +78,42 @@ export function HistorySheet({ kbId, kbName, open, onClose }: { kbId: string; kb
 
   return (
     <Sheet open={open} onClose={onClose} title={h.title} meta={t.mobile.ask.historyMeta(kbName, h.count(loaded?.total ?? 0))} tall>
+      {/* 加载中 → 列表 / 空 / 失败: 换的时候淡入 (Swap); 每一条依次进场, 展开 / 收起时高度平滑变 (Item) */}
       {failed ? (
-        <T variant="small" style={{ marginTop: 20, textAlign: "center" }}>{h.loadFailed}</T>
+        <Swap id="failed"><T variant="small" style={{ marginTop: space[5], textAlign: "center" }}>{h.loadFailed}</T></Swap>
       ) : !loaded ? (
-        <ActivityIndicator style={{ marginTop: 30 }} color={ui.brand} />
+        <ActivityIndicator style={{ marginTop: space[8] }} color={ui.brand} />
       ) : loaded.items.length === 0 ? (
-        <T variant="small" style={{ marginTop: 20, textAlign: "center" }}>{h.empty}</T>
+        <Swap id="empty"><T variant="small" style={{ marginTop: space[5], textAlign: "center" }}>{h.empty}</T></Swap>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
-          {days.map(({ day, items }) => (
-            <View key={day}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 10 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: space[5] }} showsVerticalScrollIndicator={false}>
+          {days.map(({ day, items }, d) => (
+            <Item key={day} index={d}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], marginTop: space[3], marginBottom: space[2] }}>
                 <T variant="small" style={{ fontSize: 12 }}>{day}</T>
                 <View style={{ flex: 1, height: 1, backgroundColor: ui.line }} />
               </View>
-              <View style={{ gap: 10 }}>
-                {items.map((item) =>
-                  item.id === expanded ? (
-                    <Expanded key={item.id} item={item} kbId={kbId} onCollapse={() => setExpanded(null)} onLeave={onClose} />
-                  ) : (
-                    <Collapsed key={item.id} item={item} onPress={() => setExpanded(item.id)} />
-                  ),
-                )}
+              <View style={{ gap: space[2] }}>
+                {items.map((item) => (
+                  <Item key={item.id}>
+                    {item.id === expanded ? (
+                      <Swap id="open">
+                        <Expanded item={item} kbId={kbId} onCollapse={() => setExpanded(null)} onLeave={onClose} />
+                      </Swap>
+                    ) : (
+                      <Collapsed item={item} onPress={() => setExpanded(item.id)} />
+                    )}
+                  </Item>
+                ))}
               </View>
-            </View>
+            </Item>
           ))}
           {more && (
             <Pressable
               accessibilityRole="button"
               disabled={earlier === "loading"}
               onPress={loadEarlier}
-              style={({ pressed }) => ({ marginTop: 16, alignSelf: "center", paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ marginTop: space[4], alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? 0.6 : 1 })}
             >
               {earlier === "loading" ? (
                 <ActivityIndicator color={ui.brand} />
@@ -134,13 +140,13 @@ function Collapsed({ item, onPress }: { item: AskHistoryItem; onPress: () => voi
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ backgroundColor: ui.card, borderRadius: radius.lg, padding: 14, opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ backgroundColor: ui.card, borderRadius: radius.lg, padding: space[3], opacity: pressed ? 0.75 : 1 })}
     >
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ flexDirection: "row", gap: space[2] }}>
         <T variant="body" numberOfLines={2} style={{ flex: 1, fontFamily: font.medium }}>{item.question}</T>
         <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
       </View>
-      <T variant="small" numberOfLines={1} style={{ marginTop: 4 }}>{item.status === "stopped" && !first ? t.ask.history.stopped : first}</T>
+      <T variant="small" numberOfLines={1} style={{ marginTop: space[1] }}>{item.status === "stopped" && !first ? t.ask.history.stopped : first}</T>
     </Pressable>
   );
 }
@@ -152,14 +158,14 @@ function Expanded({ item, kbId, onCollapse, onLeave }: { item: AskHistoryItem; k
   const [copied, setCopied] = useState(false);
   const cited = citedSources(item.answer, item.sources);
   return (
-    <View style={{ gap: 12, paddingVertical: 4 }}>
+    <View style={{ gap: space[3], paddingVertical: space[1] }}>
       <Mine>{item.question}</Mine>
       <Say
         footer={
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: space[2] }}>
             <SourceChips sources={cited} onOpen={onLeave} />
             <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <ActionPill icon="copy" label={copied ? t.mobile.ask.copied : t.mobile.ask.copy} onPress={() => Clipboard.setStringAsync(item.answer).then(() => setCopied(true))} />
               {item.status === "completed" && (
                 <ActionPill
@@ -180,7 +186,7 @@ function Expanded({ item, kbId, onCollapse, onLeave }: { item: AskHistoryItem; k
         }
       >
         {item.answer ? <AnswerText text={item.answer} /> : null}
-        {item.status === "stopped" && <T variant="small" style={{ marginTop: item.answer ? 8 : 0 }}>{t.ask.history.stopped}</T>}
+        {item.status === "stopped" && <T variant="small" style={{ marginTop: item.answer ? space[2] : 0 }}>{t.ask.history.stopped}</T>}
       </Say>
     </View>
   );

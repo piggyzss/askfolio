@@ -13,11 +13,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from app.errors import ErrorCode, LearnGenerationError
-from app.learn import checkpoint
+from app.core.errors import ErrorCode, LearnGenerationError
 from app.main import app
-from app.routers.learn import get_learning
-from app.services.learn import Learning
+from app.modules.learn.graph import checkpoint
+from app.modules.learn.rounds.router import get_learning
+from app.modules.learn.rounds.services.setup import Learning
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, upload
 from tests.learn_fakes import (
     PLATFORM,
@@ -384,6 +384,11 @@ async def test_answers_are_recorded_per_section(client, db, learn) -> None:
     assert [(r["section_id"], r["right"]) for r in rows] == [("s1", True), ("s2", False)]
     assert rows[0]["owner_id"] == ALICE and rows[0]["prompt"].startswith("Question 0")
     assert (await db.learn_rounds.find_one({"_id": round_id}))["recorded"] == 2
+    # 每道答过的题变成一张复习卡片 (FSRS): 答错的 1 分钟后到期, 答对的 10 分钟后
+    cards = await db.review_cards.find({"round_id": round_id}).sort("question_id", 1).to_list(None)
+    assert [c["lapses"] for c in cards] == [0, 1]
+    assert cards[1]["due"] < cards[0]["due"]
+    assert cards[0]["choices"] and cards[0]["answer"] == 1  # 题目完整存下 (存档会过期)
 
 
 @pytest.fixture

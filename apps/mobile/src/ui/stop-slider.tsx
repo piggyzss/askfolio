@@ -9,7 +9,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, PanResponder, Text, View } from "react-native";
-import { font, radius, shadow, ui } from "@/theme";
+import { font, radius, shadow, space, ui } from "@/theme";
 
 const THUMB = 26;
 
@@ -91,7 +91,7 @@ export function StopSlider<T>({ stops, value, onChange, label }: { stops: Stop<T
         />
       </View>
       {/* 每个停点下面的值, 和停点对齐 */}
-      <View pointerEvents="none" style={{ height: 18, marginTop: 4 }}>
+      <View pointerEvents="none" style={{ height: 18, marginTop: space[1] }}>
         {stops.map((s, i) => (
           <Text
             key={i}

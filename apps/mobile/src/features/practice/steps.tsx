@@ -14,10 +14,11 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { Art, folio } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, ui } from "@/theme";
+import { alpha, font, radius, shadow, space, ui } from "@/theme";
 import { Mine, ResultMark, Say, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
+import { Appear, Swap } from "@/ui/motion";
 import { T } from "@/ui/text";
 import { CitedText, Explanation, Footer, PromptText, QuestionCard, SlowHint, SourceQuote } from "./parts";
 import { OnTile, onTile } from "@/ui/on-tile";
@@ -29,7 +30,7 @@ type StepProps = { eyebrow: string; question: LearnQuestion; last: boolean; send
 
 const INPUT = {
   minHeight: 110,
-  padding: 14,
+  padding: space[3],
   borderRadius: radius.md,
   borderWidth: 1,
   borderColor: ui.lineStrong,
@@ -63,7 +64,7 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
       <QuestionCard eyebrow={eyebrow}>
         <PromptText>{question.prompt}</PromptText>
       </QuestionCard>
-      <View accessibilityRole="radiogroup" style={{ marginTop: 18, gap: 8 }}>
+      <View accessibilityRole="radiogroup" style={{ marginTop: space[4], gap: space[2] }}>
         {(question.choices ?? []).map((c, i) => {
           const isAnswer = i === answer;
           const isPicked = i === picked;
@@ -77,7 +78,7 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
               accessibilityState={{ selected: isPicked, disabled: checked }}
               disabled={checked || busy}
               onPress={() => setPicked(i)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14, borderRadius: radius.md, ...look }}
+              style={{ flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[3], paddingHorizontal: space[3], borderRadius: radius.md, ...look }}
             >
               <View
                 style={{
@@ -104,14 +105,16 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
         })}
       </View>
       {feedback && result ? (
-        <Explanation
-          right={feedback.right}
-          lead={feedback.right ? t.choice.right : t.choice.wrong}
-          feedback={feedback}
-          last={last}
-          onNext={() => advance(result)}
-          answer={picked !== null ? `${String.fromCharCode(65 + picked)} · ${(question.choices ?? [])[picked]}` : undefined}
-        />
+        <Appear>
+          <Explanation
+            right={feedback.right}
+            lead={feedback.right ? t.choice.right : t.choice.wrong}
+            feedback={feedback}
+            last={last}
+            onNext={() => advance(result)}
+            answer={picked !== null ? `${String.fromCharCode(65 + picked)} · ${(question.choices ?? [])[picked]}` : undefined}
+          />
+        </Appear>
       ) : (
         <Footer>
           <Button variant="plain" label={t.round.skip} height={40} disabled={busy} onPress={() => submit("", true)} />
@@ -159,7 +162,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
       </QuestionCard>
       {!started ? (
         <>
-          <View style={{ marginTop: 18 }}>
+          <View style={{ marginTop: space[4] }}>
             <AnswerInput value={answer} onChange={setAnswer} busy={busy} placeholder={t.placeholder} label={t.answerLabel} prompt={question.prompt} polish={polish} />
           </View>
           <Footer>
@@ -169,22 +172,24 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
           <SlowHint active={busy} />
         </>
       ) : (
-        <View style={{ marginTop: 20, gap: 16 }}>
+        <Appear style={{ marginTop: space[5], gap: space[4] }}>
           {feedback && result ? (
-            <Explanation
-              right={feedback.right}
-              lead={feedback.right ? t.gotIt : t.missingPiece}
-              feedback={feedback}
-              last={last}
-              onNext={() => advance(result)}
-              answer={feedback.answer || undefined}
-            />
+            <Swap id="result">
+              <Explanation
+                right={feedback.right}
+                lead={feedback.right ? t.gotIt : t.missingPiece}
+                feedback={feedback}
+                last={last}
+                onNext={() => advance(result)}
+                answer={feedback.answer || undefined}
+              />
+            </Swap>
           ) : followUp ? (
-            <>
+            <Swap id={`follow-${followUp.question}`} style={{ gap: space[4] }}>
               {answer.trim() ? <Mine>{answer}</Mine> : null}
               <Say on="card">
                 {covered ? (
-                  <View style={{ flexDirection: "row", gap: 8 }}>
+                  <View style={{ flexDirection: "row", gap: space[2] }}>
                     <ResultMark right />
                     <View style={{ flex: 1 }}>
                       <T variant="small" color={ui.graphite}>{t.covered}</T>
@@ -193,7 +198,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                   </View>
                 ) : null}
                 {missing ? (
-                  <View style={{ flexDirection: "row", gap: 8, marginTop: covered ? 10 : 0 }}>
+                  <View style={{ flexDirection: "row", gap: space[2], marginTop: covered ? space[2] : 0 }}>
                     <ResultMark right={false} />
                     <View style={{ flex: 1 }}>
                       <T variant="small" color={ui.graphite}>{t.missing}</T>
@@ -202,9 +207,9 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                   </View>
                 ) : null}
                 {/* 追问: 气泡里一块淡紫 (和网页的 Follow-up 一样) */}
-                <View style={{ marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: ui.brandWash }}>
+                <View style={{ marginTop: space[2], padding: space[3], borderRadius: radius.md, backgroundColor: ui.brandWash }}>
                   <T variant="eyebrow" color={ui.brand}>{t.followUp}</T>
-                  <View style={{ marginTop: 4 }}>
+                  <View style={{ marginTop: space[1] }}>
                     <CitedText text={followUp.question} size={14} />
                   </View>
                 </View>
@@ -215,9 +220,9 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                 <Button label={t.answer} height={48} busy={busy} disabled={!reply.trim() || busy} onPress={() => submit(reply, true)} />
               </Footer>
               <SlowHint active={busy} />
-            </>
+            </Swap>
           ) : null}
-        </View>
+        </Appear>
       )}
     </>
   );
@@ -245,17 +250,18 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={flipped ? t.showQuestion : t.showAnswer} onPress={() => setFlipped(!flipped)}>
+        <Swap id={flipped ? "back" : "front"}>
         {flipped ? (
           // 背面: 白卡, 后面垫两张往两边斜着散开的彩色卡 (和网页闪卡一样)
-          <View style={{ marginTop: 24 }}>
+          <View style={{ marginTop: space[6] }}>
             <View style={{ position: "absolute", inset: 0, borderRadius: radius.xl, backgroundColor: tint("lilac", 0.45), transform: [{ rotate: "-6deg" }, { scale: 0.96 }] }} />
             <View style={{ position: "absolute", inset: 0, borderRadius: radius.xl, backgroundColor: tint("sky", 0.55), transform: [{ rotate: "4deg" }, { scale: 0.96 }] }} />
-            <View style={{ minHeight: 220, borderRadius: radius.xl, backgroundColor: ui.card, padding: 22, boxShadow: shadow.lifted }}>
+            <View style={{ minHeight: 220, borderRadius: radius.xl, backgroundColor: ui.card, padding: space[5], boxShadow: shadow.lifted }}>
               <T variant="eyebrow" color={ui.graphite}>{t.answer}</T>
-              <View style={{ marginTop: 12 }}>
+              <View style={{ marginTop: space[3] }}>
                 <CitedText text={question.back ?? ""} size={19} />
               </View>
-              <View style={{ marginTop: "auto", paddingTop: 14 }}>
+              <View style={{ marginTop: "auto", paddingTop: space[3] }}>
                 <T variant="small" color={ui.soft}>{t.seeQuestion}</T>
               </View>
             </View>
@@ -263,30 +269,31 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
         ) : (
           <QuestionCard eyebrow={eyebrow} minHeight={220}>
             <PromptText>{question.prompt}</PromptText>
-            <View style={{ marginTop: 18, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ marginTop: space[4], flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
               <Feather name="rotate-cw" size={13} color={alpha(ui.onFill, 0.75)} />
               <T variant="small" color={alpha(ui.onFill, 0.75)}>{t.tapToSee}</T>
             </View>
           </QuestionCard>
         )}
+        </Swap>
       </Pressable>
 
       {flipped ? (
-        <View style={{ marginTop: 18 }}>
-          <View style={{ gap: 8 }}>
+        <Appear delay={80} style={{ marginTop: space[4] }}>
+          <View style={{ gap: space[2] }}>
             {question.sources.map((s, i) => (
               <SourceQuote key={s.name + i} index={i + 1} source={s} />
             ))}
           </View>
-          <T variant="small" color={ui.graphite} style={{ marginTop: 18, textAlign: "center" }}>{t.howWell}</T>
-          <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+          <T variant="small" color={ui.graphite} style={{ marginTop: space[4], textAlign: "center" }}>{t.howWell}</T>
+          <View style={{ marginTop: space[2], flexDirection: "row", gap: space[2] }}>
             {RATINGS.map((r) => (
               <Pressable
                 key={r.mood}
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => rate(r.knew)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
+                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: space[1.5], paddingVertical: space[3], borderRadius: radius.lg, backgroundColor: tint(r.color, 0.4), opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}
               >
                 <OnTile>
                   <Art name={folio("lilac", r.mood)} width={30} />
@@ -295,7 +302,7 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
               </Pressable>
             ))}
           </View>
-        </View>
+        </Appear>
       ) : (
         <Footer>
           <Button variant="plain" label={t.skip} height={40} disabled={busy} onPress={() => rate(false)} />

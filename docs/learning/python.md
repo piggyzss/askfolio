@@ -57,7 +57,7 @@ log: Annotated[list[str], operator.add]           # LangGraph：合并规则
 
 ## 本项目的例子
 
-- Pydantic：接口的请求和响应，`services/api/app/models.py`。
-- `TypedDict`：LangGraph 的状态，`app/learn/state.py`（要存进 MongoDB，字典最省事）。
-- `@dataclass(frozen=True)`：内部的小结构，`app/learn/ports.py`。
-- `Annotated`：`app/deps.py`（依赖、请求头），`app/learn/state.py`（合并规则）。
+- Pydantic：接口的请求和响应，`services/api/app/modules/*/schemas.py`（响应外壳在 `app/core/schemas.py`）。
+- `TypedDict`：LangGraph 的状态，`app/modules/learn/graph/state.py`（要存进 MongoDB，字典最省事）。
+- `@dataclass(frozen=True)`：内部的小结构，`app/modules/learn/graph/ports.py`。
+- `Annotated`：`app/deps.py`（依赖、请求头），`app/modules/learn/graph/state.py`（合并规则）。

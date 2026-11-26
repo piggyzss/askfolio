@@ -2,7 +2,7 @@
 
 /**
  * 设置页 "Answers": 回答用什么语言, 写多长. 改了就存 (auto-save.ts).
- * 后端把它们追加在系统提示词的最后 (services/api/app/services/ask.py 的 build_system_prompt).
+ * 后端把它们追加在系统提示词的最后 (services/api/app/modules/ask/services/ask.py 的 build_system_prompt).
  */
 
 import { useT } from "@/components/layout/locale-provider";

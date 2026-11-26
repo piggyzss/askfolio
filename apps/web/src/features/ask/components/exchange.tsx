@@ -4,6 +4,7 @@
  * 主区域 (当前这一问) 和历史抽屉 (以前问过的) 用同一个组件, 长得一模一样.
  *
  * footer: 气泡下面的一行, 和气泡左对齐 - 引用的来源文档, 时间, "回答没写完" 之类的说明.
+ * steps: 气泡上面的「查找过程」(复杂问题交给智能体时才有, search-steps.tsx).
  */
 
 import { useCallback } from "react";
@@ -15,10 +16,12 @@ import { CitationMark } from "./citations";
 export function Exchange({
   question,
   footer,
+  steps,
   children,
 }: {
   question: string;
   footer?: React.ReactNode;
+  steps?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -33,6 +36,7 @@ export function Exchange({
           <FolioMark className="w-3.5" />
         </span>
         <div className="min-w-0 flex-1">
+          {steps}
           {/* 气泡宽度跟着内容走 (短回答不会拉成一整条), 最宽占满 */}
           <div className="w-fit max-w-full rounded-2xl rounded-tl-md bg-bubble px-4 py-3 md:px-5">{children}</div>
           {footer && <div className="mt-2.5 px-1">{footer}</div>}

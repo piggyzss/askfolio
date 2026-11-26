@@ -19,14 +19,19 @@ import anthropic
 from anthropic import AsyncAnthropic
 from anthropic.types.beta import BetaMessageParam
 
-from app.errors import LLMUnavailableError, llm_status_error
+from app.core.errors import LLMUnavailableError, llm_status_error
 from app.llm.types import (
     DEFAULT_OPTIONS,
+    AgentMessage,
+    AssistantTurn,
     ChatMessage,
     Completion,
     GenerationOptions,
     StreamEvent,
     TextDelta,
+    ToolCall,
+    ToolSchema,
+    ToolTurn,
 )
 
 # 拒答兜底 (server-side fallback): 模型出于安全原因拒绝时, 由 API 在同一次请求里
@@ -40,6 +45,31 @@ def _to_param(m: ChatMessage) -> BetaMessageParam:
     if m.role == "user":
         return {"role": "user", "content": m.content}
     return {"role": "assistant", "content": m.content}
+
+
+def _agent_param(m: AgentMessage) -> Any:
+    """带工具的对话里的一条 → SDK 的消息.
+
+    模型的工具调用回复 (AssistantTurn) 原样发回: 里面可能有思考块 (thinking), 新的模型要求
+    原封不动传回去, 少一块、改一个字都不行. 工具结果放在同一条 user 消息里, 一个 tool_use 对一个
+    tool_result (id 对上); 拆成几条消息, 模型以后就不爱一次调好几个工具了.
+    """
+    if isinstance(m, ChatMessage):
+        return _to_param(m)
+    if isinstance(m, AssistantTurn):
+        return {"role": "assistant", "content": m.raw}
+    return {
+        "role": "user",
+        "content": [
+            {
+                "type": "tool_result",
+                "tool_use_id": r.call_id,
+                "content": r.content,
+                "is_error": r.is_error,
+            }
+            for r in m.results
+        ],
+    }
 
 
 class AnthropicGateway:
@@ -114,4 +144,56 @@ class AnthropicGateway:
             stop_reason=final.stop_reason,
             input_tokens=final.usage.input_tokens,
             output_tokens=final.usage.output_tokens,
+        )
+
+    async def tool_turn(
+        self,
+        *,
+        system: str,
+        messages: Sequence[AgentMessage],
+        tools: Sequence[ToolSchema],
+        max_tokens: int,
+    ) -> ToolTurn:
+        # 调优参数和问答一样 (平台的 key 才加): effort=low 让模型少想快决定, 拒答兜底.
+        # 不强制调工具 (tool_choice 默认 auto): 新的 Claude 不接受强制, 而且「够了就不调」正是我们要的
+        tuning: dict[str, Any] = (
+            {"output_config": {"effort": "low"}, "betas": [_FALLBACK_BETA], "fallbacks": "default"}
+            if self._tuned
+            else {}
+        )
+        try:
+            response = await self._client.beta.messages.create(
+                model=self._model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[_agent_param(m) for m in messages],
+                tools=[
+                    {"name": t.name, "description": t.description, "input_schema": t.parameters}
+                    for t in tools
+                ],
+                **tuning,
+            )
+        except anthropic.APIConnectionError as e:
+            raise LLMUnavailableError("LLM request timed out or could not connect") from e
+        except anthropic.APIStatusError as e:
+            raise llm_status_error(e.status_code) from e
+
+        # stop_reason: tool_use = 要调工具; end_turn = 说完了; refusal / max_tokens = 没有工具调用,
+        # 当作「不再查」处理 (带着已有的原文去回答)
+        calls = [
+            ToolCall(id=b.id, name=b.name, arguments=dict(b.input))
+            for b in response.content
+            if b.type == "tool_use"
+        ]
+        text = "".join(b.text for b in response.content if b.type == "text")
+        return ToolTurn(
+            text=text,
+            calls=calls,
+            turn=AssistantTurn(raw=response.content),
+            completion=Completion(
+                model=response.model,
+                stop_reason=response.stop_reason,
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
+            ),
         )

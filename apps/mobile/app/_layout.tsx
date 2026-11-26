@@ -6,71 +6,120 @@
  * Stack.Protected: guard 为 false 的那组页面进不去, 会被带到第一个能进的页面.
  *
  * 开屏: 系统的启动画面 (纯白) 一直留到字体加载完, 然后显示我们自己的开屏 (纸底 + Folio + 字标),
- * 直到确认完登录状态, 而且至少停 1.2 秒, 不会一闪而过.
+ * 直到确认完登录状态, 而且至少停 1.8 秒, 不会一闪而过 (1.2 秒作者觉得稍短, 2026-11-25). 开屏盖在页面上面 (Fader), 页面先在下面准备好,
+ * 开屏再淡出, 不是一帧之内直接换掉.
+ * 拍照上传 photos (盖满整屏, 不能下拉关掉: 免得认好的字一滑就没了).
+ * 从别的 App 进来的文件 (分享 / 用其他应用打开, src/features/share/incoming.ts): ShareBridge 收下, 能进 App 了 (登录、同意过) 就跳上传页 share.
+ * 转场 (src/ui/motion.tsx 的 transition): 往里走一层是 push; 换「场景」(介绍, 登录, 同意, 标签页 ——
+ * 登录状态一变整组换掉) 是 fade; 新建 / 编辑知识库是 sheet; 做题和扫码是 cover.
  */
 
 import { Figtree_400Regular, Figtree_500Medium, useFonts } from "@expo-google-fonts/figtree";
 import { SourceCodePro_500Medium } from "@expo-google-fonts/source-code-pro";
-import { Stack } from "expo-router";
+import { router, Stack, usePathname } from "expo-router";
+import { ShareIntentModule, ShareIntentProvider, useShareIntentContext } from "expo-share-intent";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "@/auth/session";
+import { setCrashUser, withCrashReporting } from "@/crash";
 import { AiConsentProvider, useAiConsent } from "@/features/consent/ai-consent";
+import { setIncoming, useIncoming } from "@/features/share/incoming";
 import { Splash } from "@/features/splash/splash";
 import { LocaleProvider } from "@/i18n";
 import { ui } from "@/theme";
+import { Fader, transition } from "@/ui/motion";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const MIN_SPLASH_MS = 1200;
+const MIN_SPLASH_MS = 1800;
 
 function Routes() {
   const session = useSession();
   const consent = useAiConsent().status;
+  const userId = session.status === "signedIn" ? session.user.id : null;
+  useEffect(() => setCrashUser(userId), [userId]);
   const [minDone, setMinDone] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setMinDone(true), MIN_SPLASH_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  if (session.status === "loading" || consent === "loading" || !minDone) return <Splash />;
+  const booting = session.status === "loading" || consent === "loading";
   const signedIn = session.status === "signedIn";
   const ready = signedIn && consent === "given";
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ui.paper } }}>
-      <Stack.Screen name="index" />
+    <View style={{ flex: 1, backgroundColor: ui.paper }}>
+      {!booting && <Pages signedIn={signedIn} ready={ready} />}
+      {!booting && <ShareBridge ready={ready} />}
+      <Fader visible={booting || !minDone}>
+        <Splash />
+      </Fader>
+    </View>
+  );
+}
+
+/**
+ * 分享面板进来的文件 (expo-share-intent 收到的) 记成「待上传」; 有待上传的文件、又能进 App 了, 就跳上传页.
+ * 没登录时文件留着, 登录 (和同意 AI) 之后才跳.
+ */
+function ShareBridge({ ready }: { ready: boolean }) {
+  const { hasShareIntent, shareIntent } = useShareIntentContext();
+  const incoming = useIncoming();
+  const path = usePathname();
+  useEffect(() => {
+    const f = hasShareIntent ? shareIntent.files?.[0] : undefined;
+    if (f) setIncoming({ uri: f.path, name: f.fileName, mimeType: f.mimeType, size: f.size });
+  }, [hasShareIntent, shareIntent]);
+  useEffect(() => {
+    if (ready && incoming && path !== "/share") router.push("/share");
+  }, [ready, incoming, path]);
+  return null;
+}
+
+function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ui.paper }, ...transition.push }}>
+      <Stack.Screen name="index" options={transition.fade} />
       <Stack.Protected guard={signedIn && !ready}>
-        <Stack.Screen name="ai-consent" />
+        <Stack.Screen name="ai-consent" options={transition.fade} />
       </Stack.Protected>
       <Stack.Protected guard={ready}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="new-library" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
-        <Stack.Screen name="edit-library" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="(tabs)" options={transition.fade} />
+        <Stack.Screen name="new-library" options={transition.overlay} />
+        <Stack.Screen name="edit-library" options={transition.overlay} />
         <Stack.Screen name="kb/[id]" />
         <Stack.Screen name="doc/[id]" />
-        <Stack.Screen name="source" />
+        <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
         <Stack.Screen name="report" />
-        <Stack.Screen name="practice" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
+        <Stack.Screen name="share" options={transition.sheet} />
+        <Stack.Screen name="photos" options={{ ...transition.cover, gestureEnabled: false }} />
+        <Stack.Screen name="practice" options={{ ...transition.cover, gestureEnabled: false }} />
+        {/* 扫码登录网页: 扫码页 + 确认页 (用 iPhone 相机扫 askfolio://qr/<id> 也直接打开确认页) */}
+        <Stack.Screen name="scan" options={transition.cover} />
+        <Stack.Screen name="qr/[id]" options={transition.cover} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="welcome" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="phone" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="welcome" options={transition.fade} />
+        <Stack.Screen name="login" options={transition.fade} />
+        <Stack.Screen name="phone" options={transition.rise} />
       </Stack.Protected>
     </Stack>
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded] = useFonts({ Figtree_400Regular, Figtree_500Medium, SourceCodePro_500Medium });
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
   }, [fontsLoaded]);
   if (!fontsLoaded) return null;
   return (
+    // 分享面板 (expo-share-intent) 要包在最外面; Expo Go 里没有这个原生模块, 关掉. App 切到后台不清空 (Apple 登录弹窗也算切后台)
+    <ShareIntentProvider options={{ disabled: !ShareIntentModule, resetOnBackground: false }}>
     <SafeAreaProvider>
       <LocaleProvider>
         <SessionProvider>
@@ -81,5 +130,9 @@ export default function RootLayout() {
         </SessionProvider>
       </LocaleProvider>
     </SafeAreaProvider>
+    </ShareIntentProvider>
   );
 }
+
+// 崩溃上报 (src/crash.ts): 正式包里包一层, 渲染时崩了也能报上去
+export default withCrashReporting(RootLayout);

@@ -1,5 +1,5 @@
 /**
- * GitHub / Google 在系统浏览器里登录, 登录完拿到后端发的一次性登录码 (设计见 docs/ideas/done/multi-platform.md "登录",
+ * GitHub / Google 在系统浏览器里登录, 登录完拿到后端发的一次性登录码 (设计见 docs/ideas/platform/multi-platform.md "登录",
  * 网页那边见 apps/web/src/lib/auth/desktop.ts; 和手机 App 是同一套一次性码).
  *
  *   1. 在 127.0.0.1 上临时开一个端口 (端口号让系统分配), 生成随机 state 和 PKCE 的 code_verifier (留在本机)

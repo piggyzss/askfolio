@@ -6,9 +6,9 @@
 
 
 import pytest
-from app.errors import ErrorCode, LLMRequestError, LLMUnavailableError
-from app.models import AnswerPreferences
-from app.services.ask import build_system_prompt
+from app.core.errors import ErrorCode, LLMRequestError, LLMUnavailableError
+from app.modules.ask.services.prompt import build_system_prompt
+from app.modules.settings.schemas import AnswerPreferences
 from tests.ask_helpers import ask, make_ready_kb, parse_sse
 from tests.conftest import ALICE, BOB, FakeLLM, make_kb, run_worker, upload
 
@@ -107,7 +107,7 @@ async def test_kb_with_only_failed_documents_is_409_not_retryable(client, db, us
 
 
 async def test_not_configured_is_503(client, db, monkeypatch):
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.delenv("ASKFOLIO_LLM_API_KEY", raising=False)
     get_settings.cache_clear()
@@ -172,7 +172,7 @@ async def test_failure_mid_stream_becomes_error_event(client, db, use_llm):
 
 def test_stream_pace_reports_the_longest_gap(monkeypatch):
     """出字节奏的统计: 首字时间, 块数, 最长停顿和它停在第几个字 (排查 "回答卡住又突然吐很快" 用)."""
-    from app.services import stream_pace as pace_module
+    from app.modules.ask.services import stream_pace as pace_module
 
     clock = iter([0.0, 1.0, 1.1, 4.1, 4.2])  # 开始, 第一块, 第二块, (停 3 秒) 第三块, 第四块
     monkeypatch.setattr(pace_module.time, "monotonic", lambda: next(clock))

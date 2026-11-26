@@ -8,7 +8,7 @@
 import io
 
 import pytest
-from app.errors import UnreadableContentError
+from app.core.errors import UnreadableContentError
 from app.rag.parser import by_extension, parse
 from app.rag.parser.pdf import join_pages
 from bson import ObjectId
@@ -197,7 +197,7 @@ async def test_parse_that_hangs_fails_instead_of_staying_processing(client, db, 
     import time
 
     from app import rag
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "parse_timeout_seconds", 0.05)
     monkeypatch.setattr(rag.parser, "parse", lambda data, content_type: time.sleep(0.5))

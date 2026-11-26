@@ -88,7 +88,7 @@
 ## 第四部分 · 前端
 
 ```
-services/api/app/errors.py（ErrorCode，唯一来源）
+services/api/app/core/errors.py（ErrorCode，唯一来源）
   → pnpm gen:api
       ├─ scripts/export_error_codes.py → packages/core/src/api/error-codes.ts（带名字的常量）
       └─ export_openapi.py → openapi.json → api-types.ts（ErrorBody 的类型）
@@ -114,7 +114,7 @@ services/api/app/errors.py（ErrorCode，唯一来源）
 | 有文档，全部失败 | 禁用 | 去下面重试或换文件 |
 | 至少一份可用 | 正常 | 检索还没接入 |
 
-后端同样检查一遍（`services/ask.py` 的 `_require_ready_documents`）：**页面只是体验，不是防线**，和权限是同一个原则。
+后端同样检查一遍（`ask/services/ask.py` 的 `_require_ready_documents`）：**页面只是体验，不是防线**，和权限是同一个原则。
 页面数据过期时（比如在另一个标签页删光了文档），后端返回 `KB_HAS_NO_DOCUMENTS` / `KB_NOT_READY`，前端刷新页面，提问框跟着变成禁用。
 
 注意顺序：`get_llm` 是依赖，在处理函数之前求值。所以没配 key 时，不管知识库里有没有文档，先看到的都是 `LLM_NOT_CONFIGURED` ——

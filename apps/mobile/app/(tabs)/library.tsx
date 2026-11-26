@@ -1,33 +1,37 @@
 /**
- * 知识库标签: 书架 (理由见 docs/product/design-log.md). 一次看一个知识库:
- *   头部: 统一的 TabHeader:「书架」+ 右边知识库胶囊 (三页共用的当前知识库, ui/library-picker.tsx);
- *         只有书架的列表里多一个「新建知识库」
- *   淡紫大方块: 知识库名, 几份文档 · 掌握几节, 每节一段的掌握度条, 右下角网页的文件夹插画; 点了进知识库详情
+ * 知识库标签 (理由见 docs/product/design-log.md). 一次看一个知识库 (2026-11-26 定):
+ *   头部: 统一的 TabHeader:「知识库」+ 标题下面和学习、提问页一样的小切换入口 (ui/library-picker.tsx,
+ *         抽屉最下面「+ 新建知识库」); 右上角扫码. 卡片和标题的间距和学习页一样 (space[5])
+ *   当前知识库的一张卡 (features/libraries/library-card.tsx): 名字、简介、几份文档, 右上角「···」→ 抽屉里编辑 / 删除 (ui/menu-sheet.tsx)
+ *   下面「文档」小标题 + 文档列表
  *   还在上手阶段 (一份文档都没有, src/features/onboarding.ts): 三步进度
- *   文档: 每份一行 (文件小图块 + 名字 + 几节 / 处理状态 + 掌握状态); 刚上传的显示排队中 / 处理中, 每 2 秒刷新一次.
- *         还没练过的文档不显示掌握状态 (写「未开始」和处理状态在同一个位置, 容易误会成文档没处理好)
+ *   文档: 每份一行 (文件小图块 + 文件名 + 大小 + 右边上传和索引的状态胶囊: 排队中 / 处理中 / 已就绪 / 失败); 刚上传的每 2 秒刷新一次.
+ *         不显示学习状态 (在学 / 熟悉 / 金星): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
  *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面
- * 数据来自四个标签页共用的知识库数据 (features/libraries/store.ts): 文档列表给处理状态, 学习总览给章节和掌握状态, 两份按文档 id 对上.
+ * 数据来自几个标签页共用的知识库数据 (features/libraries/store.ts): 知识库 + 文档和处理状态, 不含学习数据.
  */
 
-import { documentState } from "@askfolio/core/learn";
-import { router } from "expo-router";
-import { useState } from "react";
+import { formatBytes } from "@askfolio/core/format";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { Art, folder } from "@/art/art";
+import { deleteKnowledgeBase } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { pickAndUpload } from "@/features/libraries/upload";
 import { reloadLibraries } from "@/features/libraries/store";
+import { setCurrentLibrary } from "@/features/libraries/current";
 import { FailedCard, useDocActions } from "@/features/libraries/doc-actions";
+import { LibraryCard, libraryColor } from "@/features/libraries/library-card";
+import { LibraryPicker } from "@/ui/library-picker";
 import { useCurrentLibrary, useProcessingPoll } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { ui } from "@/theme";
-import { StatePill, Tile, TileText } from "@/ui/blocks";
-import { DocRow, StatusDot } from "@/ui/doc-row";
+import { space, ui } from "@/theme";
+import { MenuSheet } from "@/ui/menu-sheet";
+import { DocRow, StatusPill } from "@/ui/doc-row";
 import { SwipeRow } from "@/ui/swipe-row";
-import { EmptyState, Steps, UploadTile } from "@/ui/empty";
-import { LibraryPicker } from "@/ui/library-picker";
-import { Segments } from "@/ui/marks";
+import { EmptyState, PhotoEntry, Steps, UploadTile } from "@/ui/empty";
+import { Item, Layout, Reveal, Swap } from "@/ui/motion";
+import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
@@ -40,10 +44,44 @@ export default function Library() {
   const { items, current, step } = { ...libs, items: libs.items ?? [] };
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const learned = current?.learn;
-  const sections = learned?.documents.flatMap((d) => d.sections) ?? [];
   useProcessingPoll(current?.kb.id, current?.documents);
   const actions = useDocActions(current?.kb.id ?? "", current?.kb.name ?? "");
+
+  // 删除当前知识库 (和知识库详情页同一套: 先确认, 删完重新取; 三个标签页共用的当前知识库自己换成剩下的第一个)
+  const [removingKb, setRemovingKb] = useState(false);
+  const [kbBusy, setKbBusy] = useState(false);
+  const [kbError, setKbError] = useState<string | null>(null);
+  async function removeKb() {
+    if (!current) return;
+    setKbBusy(true);
+    setKbError(null);
+    try {
+      await deleteKnowledgeBase(current.kb.id);
+      await reloadLibraries();
+      setRemovingKb(false);
+    } catch (e) {
+      setKbError(errorText(e, t));
+    } finally {
+      setKbBusy(false);
+    }
+  }
+
+  // 从学习 / 提问页的「还是空的，去上传资料」过来 (features/libraries/empty-prompt.tsx): 参数 upload = 知识库 id + 时间戳,
+  // 切到那个知识库, 等标签切过来再直接弹出选文件. 记着处理过哪一次, 回到这个标签不会再弹
+  const { upload: wantUpload } = useLocalSearchParams<{ upload?: string }>();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wantUpload || handled.current === wantUpload) return;
+    const kbId = wantUpload.split(":")[0];
+    if (current?.kb.id !== kbId) {
+      setCurrentLibrary(kbId);
+      return;
+    }
+    handled.current = wantUpload;
+    setTimeout(upload, 350);
+  }, [wantUpload, current?.kb.id]);
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   async function upload() {
     if (!current) return;
@@ -61,84 +99,96 @@ export default function Library() {
 
   return (
     <Screen tab refreshing={libs.refreshing} onRefresh={libs.refresh}>
-      <TabHeader
-        title={l.shelf}
-        right={
-          <LibraryPicker
-            libraries={items}
-            current={current?.kb ?? null}
-            onCreate={() => router.push("/new-library")}
-          />
-        }
-      />
+      {/* 标题下面: 和学习、提问页一样的小切换入口; 新建知识库在切换抽屉的最下面 */}
+      <TabHeader title={l.shelf} library={current ? <LibraryPicker libraries={items} current={current.kb} /> : undefined} />
 
-      {libs.error && !libs.items && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{t.mobile.home.loadFailed}</T>}
+      <Reveal show={!!libs.error && !libs.items}>
+        <T variant="small" style={{ marginTop: space[8], textAlign: "center" }}>{t.mobile.home.loadFailed}</T>
+      </Reveal>
 
-      {step === 0 && (
+      <Reveal show={step === 0}>
         <EmptyState art="newFolder" title={t.mobile.empty.library.title} body={t.mobile.empty.library.body} action={t.kb.create.button} onAction={() => router.push("/new-library")} step={0} />
-      )}
+      </Reveal>
 
       {current && (
-        <>
-          <Tile color="lilac" height={170} padding={20} style={{ marginTop: 20 }} onPress={() => router.push({ pathname: "/kb/[id]", params: { id: current.kb.id } })}>
-            <View style={{ paddingRight: 120 }}>
-              <TileText title={current.kb.name} sub={l.shelfMeta(current.documents.length, learned?.known ?? 0, learned?.total ?? 0)} />
-            </View>
-            {sections.length > 0 && (
-              <View style={{ position: "absolute", left: 20, bottom: 20, width: 150 }}>
-                <Segments states={sections.map((s) => s.state)} height={7} />
-              </View>
-            )}
-            <View style={{ position: "absolute", right: 16, bottom: 14 }} pointerEvents="none">
-              <Art name={folder("lilac", current.documents.length)} width={130} />
-            </View>
-          </Tile>
+        <Swap id={current.kb.id} style={{ marginTop: space[5] }}>
+          {/* 当前这个知识库的卡片 (features/libraries/library-card.tsx): 名字、简介、几份文档, 右上角「···」编辑 / 删除 */}
+          <LibraryCard library={current} color={libraryColor(Math.max(0, items.findIndex((x) => x.kb.id === current.kb.id)))} onMore={() => setMenuOpen(true)} />
 
           {/* 上手阶段: 三步走到哪了 (刚新建完知识库跳过来, 在第 2 步) */}
-          {step === 1 && (
-            <View style={{ marginTop: 12 }}>
-              <Steps step={1} />
-            </View>
-          )}
+          <Reveal show={step === 1} style={{ marginTop: space[3] }}>
+            <Steps step={1} />
+          </Reveal>
 
-          {current.documents.length > 0 && (
-            <T variant="heading" style={{ marginTop: 26, marginBottom: 12 }}>{l.docsTitle}</T>
-          )}
-          <View style={{ gap: 10, marginTop: current.documents.length ? 0 : 12 }}>
+          {/* 卡片下面:「文档」小标题, 再往下是文档列表 */}
+          {current.documents.length > 0 && <T variant="heading" style={{ marginTop: space[6] }}>{l.docsTitle}</T>}
+          <View style={{ gap: space[1.5], marginTop: space[3] }}>
             {/* 处理失败的不放进列表, 单独一块提示 (features/libraries/doc-actions.tsx) */}
             {current.documents
               .filter((d) => d.status === "failed")
               .map((d) => (
-                <FailedCard key={d.id} doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+                <Item key={d.id}>
+                  <FailedCard doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+                </Item>
               ))}
             {current.documents
               .filter((d) => d.status !== "failed")
-              .map((d) => {
-                const doc = learned?.documents.find((x) => x.id === d.id);
-                const review = doc?.sections.filter((x) => x.state === "review").length ?? 0;
-                const state = doc?.sections.length ? documentState(doc) : null;
-                return (
-                  <SwipeRow key={d.id} label={l.remove.action} onAction={() => actions.askRemove(d)}>
+              .map((d, i) => (
+                <Item key={d.id} index={i}>
+                  <SwipeRow label={l.remove.action} onAction={() => actions.askRemove(d)}>
                     <DocRow
                       filename={d.filename}
-                      title={doc?.title ?? d.filename}
-                      meta={doc ? l.docMeta(doc.sections.length, review) : d.filename}
-                      // 处理好了显示掌握状态; 还没练过 (new) 不显示: 写「未开始」容易被看成文档没处理好
-                      right={d.status === "ready" && state ? state === "new" ? null : <StatePill state={state} /> : <StatusDot status={d.status} />}
-                      disabled={!doc?.sections.length}
-                      // 先进文档页 (看每节学到哪, 挑一节练); 练整份在文档页上
-                      onPress={() => doc && router.push({ pathname: "/doc/[id]", params: { id: doc.id, kb: current.kb.id } })}
+                      title={d.filename}
+                      meta={formatBytes(d.size_bytes)}
+                      mono
+                      // 知识库这边只关心文件传上去、能用了没有 (学得怎么样是学习页的事)
+                      right={<StatusPill status={d.status} />}
+                      disabled={d.status !== "ready"}
+                      // 知识库管资料: 点进去是文档详情 (预览 / 索引文本)
+                      onPress={() => router.push({ pathname: "/document/[id]", params: { id: d.id, kb: current.kb.id } })}
                     />
                   </SwipeRow>
-                );
-              })}
-            <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
-            {note && <T variant="small" color={ui.danger}>{note}</T>}
+                </Item>
+              ))}
+            <Layout style={{ gap: space[2] }}>
+              <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
+              <PhotoEntry onPress={() => router.push({ pathname: "/photos", params: { kb: current.kb.id } })} />
+            </Layout>
+            <Reveal show={!!note}>
+              <T variant="small" color={ui.danger}>{note}</T>
+            </Reveal>
           </View>
-        </>
+        </Swap>
       )}
 
       {actions.sheet}
+      {current && (
+        <MenuSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={current.kb.name}
+          items={[
+            { icon: "edit-3", label: l.editKb, onPress: () => router.push({ pathname: "/edit-library", params: { id: current.kb.id } }) },
+            { icon: "trash-2", label: l.removeKbShort, tone: "remove", onPress: () => setRemovingKb(true) },
+          ]}
+        />
+      )}
+      {current && (
+        <ConfirmSheet
+          open={removingKb}
+          onClose={() => {
+            setRemovingKb(false);
+            setKbError(null);
+          }}
+          title={l.removeKb.title(current.kb.name)}
+          body={l.removeKb.body(current.documents.length)}
+          confirm={l.remove.confirm}
+          keep={l.remove.keep}
+          busy={kbBusy}
+          error={kbError}
+          onConfirm={removeKb}
+        />
+      )}
     </Screen>
   );
 }

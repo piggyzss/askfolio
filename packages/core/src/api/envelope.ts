@@ -3,7 +3,7 @@
  *
  * openapi-fetch 不抛异常, 而是返回 { data, error, response }: 4xx/5xx 时 error 有值, data 是 undefined.
  * 这里统一检查一次, 把错误变成 ApiError 抛出; 成功响应都包在外壳里 ({code: 0, message: "ok", data},
- * 见后端 models.py 的 Resp), 外壳只在这里拆掉, 调用方拿到的直接是资源本身.
+ * 见后端 core/schemas.py 的 Resp), 外壳只在这里拆掉, 调用方拿到的直接是资源本身.
  *
  * action: 这是哪个操作 (可选), 加在错误信息前面, 只为了日志好读; 给用户看的文案由 errors.ts 按 code 决定.
  */

@@ -8,9 +8,10 @@
  */
 
 import { AuthError } from "next-auth";
-import { headers } from "next/headers";
-import { sendPhoneCode } from "./backend";
+import { cookies, headers } from "next/headers";
+import { createQrLogin, getQrLogin, sendPhoneCode } from "./backend";
 import { PhoneSignInError, signIn, signOut } from "./config";
+import { QR_COOKIE, QR_COOKIE_MAX_AGE, deviceLabel, newPkce, packCookie, qrLink, verifierFor } from "./qr";
 import { safeRedirect } from "./redirect";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
@@ -57,6 +58,54 @@ export async function phoneSignInAction(phone: string, code: string, redirectTo:
     throw e; // 成功时的重定向
   }
   return { error: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE }; // 走不到: 成功一定会重定向
+}
+
+/** 扫码登录: 换一个新二维码. verifier 放进 httpOnly cookie, 只把二维码的内容交给浏览器 (流程见 qr.ts) */
+export async function startQrLoginAction(): Promise<{ id: string; link: string; expiresIn: number } | null> {
+  const { verifier, challenge } = newPkce();
+  try {
+    const created = await createQrLogin(challenge, deviceLabel((await headers()).get("user-agent")));
+    (await cookies()).set(QR_COOKIE, packCookie(created.id, verifier), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: QR_COOKIE_MAX_AGE,
+    });
+    return { id: created.id, link: qrLink(created.id), expiresIn: created.expires_in };
+  } catch (e) {
+    if (e instanceof ApiError) return null; // 后端不可用: 二维码区域显示「暂时不可用」
+    throw e;
+  }
+}
+
+export type QrPoll = "pending" | "scanned" | "rejected" | "expired" | "failed";
+
+/**
+ * 扫码登录: 问一次状态. App 确认了就直接登录 (signIn 抛出跳转, 不会返回);
+ * 否则返回现在的状态, 浏览器过一两秒再问.
+ */
+export async function pollQrLoginAction(id: string, redirectTo: string): Promise<QrPoll> {
+  let found;
+  try {
+    found = await getQrLogin(id);
+  } catch (e) {
+    if (e instanceof ApiError) return "failed";
+    throw e;
+  }
+  if (found.status !== "approved") return found.status;
+  const jar = await cookies();
+  const verifier = verifierFor(jar.get(QR_COOKIE)?.value, id);
+  if (!found.code || !verifier) return "failed"; // 不是这个浏览器发起的 (cookie 对不上)
+  jar.delete(QR_COOKIE);
+  const target = safeRedirect(redirectTo, (await headers()).get("host"));
+  try {
+    await signIn("qr", { code: found.code, verifier, redirectTo: target });
+  } catch (e) {
+    if (e instanceof AuthError) return "failed";
+    throw e; // 成功时的重定向
+  }
+  return "failed"; // 走不到: 成功一定会重定向
 }
 
 export async function signOutAction() {

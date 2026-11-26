@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { onTile, useOnTile } from "./on-tile";
 
 type Props = {
@@ -61,14 +61,17 @@ export function Button({ label, onPress, variant = "primary", icon, leading, bus
         height,
         minWidth: height,
         borderRadius: radius.pill,
-        paddingHorizontal: label ? (leading ? 18 : 20) : 0,
+        paddingHorizontal: label ? (leading ? space[4] : space[5]) : 0,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
+        gap: space[2],
         backgroundColor: look.bg,
-        borderWidth: 1,
+        // 只有 outline 有边框: 别的边框和底色同色, 压在图片 / 彩色底上时边缘会多出一圈细线
+        borderWidth: variant === "outline" ? 1 : 0,
         borderColor: look.border,
+        outlineStyle: "solid", // 网页预览里按钮被聚焦时不画聚焦框 (浏览器默认的 auto 框宽度设 0 也照样画)
+        outlineWidth: 0,
         opacity: off ? 0.45 : pressed ? 0.8 : 1,
         transform: [{ scale: pressed ? 0.98 : 1 }],
       })}

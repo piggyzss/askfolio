@@ -1,8 +1,8 @@
-"""章节的软状态规则 (app/learn/progress.py)."""
+"""章节的软状态规则 (app/modules/learn/graph/progress.py)."""
 
 from datetime import UTC, datetime, timedelta
 
-from app.learn.progress import Answer, section_state
+from app.modules.learn.graph.progress import Answer, section_state
 
 DAY1 = datetime(2026, 11, 16, 10, tzinfo=UTC)
 DAY2 = DAY1 + timedelta(days=1)

@@ -8,12 +8,12 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from app.config import get_settings
-from app.learn import checkpoint
-from app.learn.ports import ExplainGrade
-from app.learn.state import Mode, Passage, Question, Scope, SectionState, Verdict
-from app.learn.tutor import LLMTutor
+from app.core.config import get_settings
 from app.llm import Completion
+from app.modules.learn.graph import checkpoint
+from app.modules.learn.graph.ports import ExplainGrade
+from app.modules.learn.graph.state import Mode, Passage, Question, Scope, SectionState, Verdict
+from app.modules.learn.graph.tutor import LLMTutor
 from langgraph.checkpoint.mongodb import MongoDBSaver
 from tests.conftest import FakeLLM
 
@@ -74,17 +74,20 @@ class FakeWriter:
 class FakeGrader:
     """批改 "用自己的话讲": 按剧本依次给结论 (剧本用完就一直 right). 记下每次收到的回答"""
 
-    def __init__(self, verdicts: list[Verdict] | None = None) -> None:
+    def __init__(self, verdicts: list[Verdict] | None = None, *, prepared: str = "") -> None:
         self.verdicts = list(verdicts or [])
         self.graded: list[str] = []
         self.follow_ups = 0
+        # 批改时顺带写好的追问 (真的模型会给); 空 = 不给, 追问节点只好单独调 write_follow_up
+        self.prepared = prepared
 
     async def grade_explanation(self, question, passages, answer) -> ExplainGrade:
         self.graded.append(answer)
         assert passages and passages[0]["section_id"] == question["section_id"]
         verdict = self.verdicts.pop(0) if self.verdicts else "right"
         missing = "" if verdict == "right" else "point B"
-        return ExplainGrade(verdict=verdict, covered="point A", missing=missing)
+        follow_up = self.prepared if verdict == "missing" else ""
+        return ExplainGrade(verdict=verdict, covered="point A", missing=missing, follow_up=follow_up)
 
     async def write_follow_up(self, question, passages, answer, missing) -> str:
         self.follow_ups += 1

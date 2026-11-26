@@ -8,13 +8,22 @@
  * 收着的时候内容还在页面里 (收起动画要用), 所以加 inert: 键盘 Tab 不到, 读屏也读不到.
  *
  * summary: 那一行 (整行是按钮, 悬停浅紫底, 行末的 ⌄ 展开后翻成 ⌃).
+ * defaultOpen: 一开始就展开 (问答的「查找过程」: 边查边看, 用户可以手动收起).
  */
 
 import { useId, useState } from "react";
 import { ChevronDownIcon } from "./icons";
 
-export function Collapsible({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function Collapsible({
+  summary,
+  children,
+  defaultOpen = false,
+}: {
+  summary: React.ReactNode;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return (
     <div>

@@ -6,9 +6,9 @@
 from collections.abc import Iterator
 
 import pytest
-from app.errors import ErrorCode, PhoneSignInUnavailableError
+from app.core.errors import ErrorCode, PhoneSignInUnavailableError
 from app.main import app
-from app.sms import FakeSms, get_sms
+from app.modules.auth.clients.sms import FakeSms, get_sms
 
 PHONE = "13800138000"
 

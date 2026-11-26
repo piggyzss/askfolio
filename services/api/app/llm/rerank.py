@@ -23,8 +23,8 @@ from typing import Literal, Protocol
 
 import httpx
 
-from app.config import get_settings
-from app.errors import LLMUnavailableError, llm_status_error
+from app.core.config import get_settings
+from app.core.errors import LLMUnavailableError, llm_status_error
 from app.llm.chat import LLMGateway
 from app.llm.types import ChatMessage, GenerationOptions, TextDelta
 

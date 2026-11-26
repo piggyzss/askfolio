@@ -47,7 +47,7 @@ worker 也是「待办」和「等待中」之间来回挪的一个任务，和�
 索引：取出 blob ──decode("utf-8")──▶ 纯文本 ──▶ 切块、算向量
 ```
 
-对应代码：`repositories/documents.py` 的 `load_blob` 取字节，`rag/parser.py` 的 `parse` 解码。
+对应代码：`documents/repositories/documents.py` 的 `load_blob` 取字节，`rag/parser.py` 的 `parse` 解码。
 
 | Python | Node |
 |---|---|

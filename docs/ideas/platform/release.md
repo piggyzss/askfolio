@@ -1,0 +1,322 @@
+# 上线前清单：账号、签名、发布渠道
+
+> 状态：清单（2026-11-18 整理，2026-11-24 补全 App Store 部分，2026-11-25 改成按顺序的步骤）。还没排进 `architecture.md` 的计划表。现在卡在：苹果开发者账号还在审核（「二、1」）。
+> 办完一项就在前面打勾。价格和政策以各平台当时的要求为准。
+
+## 线上地址
+
+| | 地址 | 在哪管 |
+|---|---|---|
+| 网页 | https://askfolio-opal.vercel.app | Vercel 的网页项目；连后端用的是它的环境变量 `ASKFOLIO_API_URL` |
+| 后端 | https://new-project-production-b62a.up.railway.app | Railway 的 `askfolio` 服务 → Settings → Networking（域名转发到 8080 端口；免费版不能绑自己的域名） |
+
+- 检查后端活着没有：浏览器打开 `<后端地址>/health/ready`。回 Railway 的「Application not found」（响应头带 `x-railway-fallback: true`）= 域名在，但背后没有在跑的部署：看 Deployments 里最新一次是不是 Crashed / Removed，或者免费额度用完、项目被暂停了。
+
+## 一、手机号登录（阿里云短信认证）
+
+✅ 2026-11-18 线上验证通过（网页手机号登录收到短信并登录成功）。
+
+代码：Day 11（`services/api/app/modules/auth/clients/sms.py`），手机 App 用的令牌登录是 Day 15。
+
+- [x] 阿里云账号实名认证，账户里有余额（短信按条扣费）
+- [x] 开通「号码认证服务」时勾选**短信认证产品**（我们用的是它的 `SendSmsVerifyCode` / `CheckSmsVerifyCode`）。一键登录（号码认证产品）现在用不到，开不开都行；图形认证、融合认证不用
+- [x] 记下控制台里系统赠送的**签名名称**和**模板编号**（两者必须配套用，个人开发者不用自己申请）
+- [x] 建 RAM 子账号，只授号码认证服务的权限，生成 AccessKey（不用主账号的 AccessKey）
+- [x] 后端（Railway）环境变量：
+  - `ASKFOLIO_SMS_PROVIDER=aliyun`
+  - `ASKFOLIO_ALIYUN_ACCESS_KEY_ID` / `ASKFOLIO_ALIYUN_ACCESS_KEY_SECRET`
+  - `ASKFOLIO_ALIYUN_SMS_SIGN_NAME` / `ASKFOLIO_ALIYUN_SMS_TEMPLATE_CODE`
+  - `ASKFOLIO_TOKEN_SECRET`（手机 App 的令牌登录；生成方法见 `services/api/.env.example`）
+- [x] 网页（Vercel）环境变量：`NEXT_PUBLIC_FEATURE_PHONE=on`（不设，线上登录页不显示手机号表单）
+- [x] 线上用自己的号码走一遍：网页登录、手机 App 登录
+
+阿里云四项少配一项，后端启动就失败（`config.py` 的 `_aliyun_sms_complete`），不会带着半套配置上线。
+
+## 二、苹果 App Store
+
+> 通用的流程（两个账号各管什么、为什么要签名、Expo Go / 开发版 / 正式包、双重认证的坑）见 [`docs/learning/app-release.md`](../../learning/app-release.md)。这里按**要做的先后顺序**排，办完一项打勾；文中的名词（EAS、`eas.json`、projectId、TestFlight……）在文档最后的「附：名词解释」里有说明。
+
+### 0. 定下来的
+
+- [x] **先上国外区，国内区以后再说**（2026-11-24）：App Store Connect 的「价格与销售范围」里先不勾中国大陆，其他地区照常上架。原因见下面「国内区」
+- [x] **付费下载 0.99 美元**（2026-11-24）：额度沿用现在的每日限制（每天 6 次免费回答、3 轮练习），用完了填自己的 API key
+  - 为什么不按年给一个大额度：0.99 美元到手约 0.7 美元（苹果抽 15%，很多地区标价含增值税），能花在模型上的大约 0.5 美元，按实测单价（Gemini Flash-Lite：提问一次约 0.07–0.2 美分，练一轮约 1 美分）只够两三百次提问，比现在的每日限制低得多；而且一次付费、成本年年有，按年给额度第二年起没有收入
+  - 为什么这样算得过来：每日限制给每个人的花费封了顶（每天用满的极端用户一年十几美元，平台每天还有总上限），大多数人用不满，一年在 0.5 美元上下
+  - 几乎不用写代码：不用接内购、不用核实谁付过钱。上线后用 `scripts/llm_costs.py` 看真实的人均花费，再决定要不要改成订阅或终身额度
+- [x] **网页和桌面端照旧免费、同一套每日限制，但网页版的 Learn 只给 App 用户**（在 App 里登录过一次就永久解锁，见 [`../account/app-unlock-qr-login.md`](../account/app-unlock-qr-login.md)）
+- [x] **先用个人开发者账号**：商店里显示本人名字。以后注册了公司，可以把 App 转移到公司的开发者账号，现在用个人账号不会把路堵死
+- [x] **在欧盟也卖，声明为「交易商」**（2026-11-24，要填的东西见第 6 步）
+
+### 1. 两个账号（本人办）
+
+- [x] **Apple ID**：开了双重认证，名字和身份证一致，本人满 18 岁
+- [x] **报名苹果开发者计划**：在 iPhone 上的「Apple Developer」App 里报名（比网页顺）。2026-11-24 报名
+- [x] **付年费**：99 美元一年（国内 688 元；很多地区按当地货币标价，所以看到的不一定是 99）。在 App 里报名走的是 Apple ID 绑定的付款方式，国内可以用支付宝、微信支付或银联卡。2026-11-24 已付
+- [ ] **等苹果审核开通**：开通时会收到「Welcome to the Apple Developer Program」邮件，developer.apple.com/account 能看到 Membership 信息。2026-11-25 还没开通（`eas device:create` 报「You have no team associated with your Apple account」就是这个意思）
+- [x] **Expo 账号**（免费，expo.dev）：已注册（一个个人账号 + 一个同名团队）
+- [x] **电脑上装 eas-cli 并登录**：`npm install -g eas-cli`、`eas login`（2026-11-25）
+
+### 2. 把项目关联到 EAS（不用等苹果）
+
+- [x] **`eas init`**：在 Expo 上建项目，把 projectId 写进 `app.json`（只做一次，结果要提交）。2026-11-25 已关联：项目 `@doudou.look/askfolio`（个人账号下），projectId `e1ff5e09-7e51-4c7d-94c9-138cfb2364ed`。实际是跑 `eas device:create` 时顺带建的（没关联的项目，EAS 的命令会先帮你建）
+- [ ] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-25 已存（`eas env:list --environment production` 能看到）；确认后端地址能通（`/health/ready`）再打勾
+  - `EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`
+  - `EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`
+  - **只设一次**：值存在 EAS 服务器上这个项目的 production 环境里，以后每次 `eas build --profile production` 自动带上（`eas.json` 的 production 写了 `"environment": "production"`），不用每次发包重跑，换电脑也不用重配
+  - **地址变了才改**：`eas env:set --environment production --name EXPO_PUBLIC_API_URL --value https://<新地址> --visibility plaintext`（`env:set` 有就改、没有就建；旧的 `env:update` 已不推荐）。改完要重新打包，已经装在用户手机上的版本还是旧地址
+  - 用 `plaintext`：这两个值会打进 App 里，拆包能看到，本来就不是秘密
+- [ ] **（可选）先打一个安卓的内测包走一遍流程**：`eas build --platform android --profile preview`，不需要苹果账号
+
+### 3. 苹果开发者后台（开通以后）
+
+- [ ] 登记 Bundle ID `app.askfolio.mobile`，勾上「Sign in with Apple」能力。也可以不手动登记：第一次 `eas build` 时 EAS 会替你登记，之后到后台确认「Sign in with Apple」是开着的
+- [ ] 证书和描述文件：交给 EAS 自动管理（`eas build` 时按提示登录苹果账号，选 Yes），不用手动建
+
+### 4. 打开发版，真机验证（开通以后）
+
+具体命令和常见报错见 `apps/mobile/README.md` 的「打开发版」。
+
+- [ ] `eas device:create`：登记你的 iPhone（用手机打开它给的链接，装描述文件）
+- [ ] `eas build --profile development --platform ios`：云端打开发版，装到手机上（第一次打开要在「设置 → 隐私与安全性」里打开开发者模式）
+- [ ] 真机走通 Expo Go 里试不了的功能：
+  - [ ] **通过 Apple 登录**（后端要先配 `ASKFOLIO_APPLE_CLIENT_IDS`，见第 5 步）
+  - [ ] 语音作答（麦克风）
+  - [ ] 用 iPhone 自带相机扫网页登录页的二维码，直接打开 App 的确认页
+
+### 5. 代码和线上配置
+
+代码里已经做好的（2026-11-24）：
+
+- [x] **注销账号**（审核指南 5.1.1(v)）：后端 `DELETE /me`，硬删这个用户的全部数据（`services/api/app/modules/auth/repositories/user_data.py`）；手机「我的」最下面、网页设置页「个人资料」最下面各一个入口，二次确认后删除并退出登录
+- [x] **隐私政策 / 用户协议 / 帮助与支持**：网页 `/privacy`、`/terms`、`/support`（中英文，不用登录），手机「我的」里能点开；页脚链过去
+- [x] **审核账号**：后端环境变量 `ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（6 位数字，不能是 000000），这个号码不发短信、填固定验证码就能登录，其他号码不受影响
+- [x] **第一次用 AI 前征得同意**（审核指南 5.1.2(i)）：登录后先看一页说明（`app/ai-consent.tsx`：发出去什么、发给谁、用来做什么 + 隐私政策链接），点「同意并继续」才进 App；「暂不同意」退出登录。发给谁变了就把 `features/consent/ai-consent.tsx` 的 `VERSION` 加一，所有人再问一次
+- [x] **加密出口合规**：`app.json` 加了 `ITSAppUsesNonExemptEncryption: false`
+- [x] **iPad**：支持，整个 App 在 iPad 上居中成一栏（最宽 640）；只竖屏、全屏（`requireFullScreen`，不参与分屏）
+- [x] **语言**：默认英文，系统是中文才用中文（网页、手机一样）；`app.json` 声明开发语言 `en`、支持 `en` 和 `zh-Hans`，权限说明文字有中文版（`apps/mobile/locales/zh-Hans.json`）
+- [x] **打包配置**：`apps/mobile/eas.json`（development / preview / production，production 的 build 号自动递增），`app.json` 版本 `1.0.0`
+- [x] 正式包没配线上地址时一打开就报错（`src/config.ts`），不会悄悄连 localhost
+- [x] **App 图标**：黄底 + 右上斜压一块天蓝 + 冲出画面的淡紫 Folio，平涂、不带星星（`apps/mobile/assets/icon.png` 1024×1024 不透明，源文件 `icon.svg`）
+- [x] **海外用户的登录页**：系统地区不是中国大陆时，登录页换成「通过 Apple 登录」+「通过 Google 登录」+ 最下面一行小字「GitHub · 中国大陆手机号」（`app/login.tsx`）。真要支持海外号码，要换成国际短信（按条收费、各国规则不同），暂不做
+- [x] **模型回复不是合法 JSON 时自动再问一次**（`app/llm/structured.py` 的 `JSON_ATTEMPTS`）
+- [x] **手机 App 的崩溃上报**（Sentry，`apps/mobile/src/crash.ts`）：只在正式包里、配了 `EXPO_PUBLIC_SENTRY_DSN` 才开；只带用户 id
+- [ ] **从别的 App 分享进来**（2026-11-25）：加了 `expo-share-intent@9.0.0`，iOS 多了一个分享扩展（bundle id `app.askfolio.mobile.share-extension`）和 App Group（`group.app.askfolio.mobile`）。要做的：在本机跑一次 `eas build`（用 Apple 账号登录，不能只用 App Store Connect 的 API key：EAS 要用账号登录才能注册 App Group），开发版 / 预览版 / 正式版三个 profile 都要重新打；能力变了，旧的描述文件要重新生成。上架审核：分享扩展显示的名字是「Askfolio」，和 App 一致。真机要测：微信「用其他应用打开」和「分享」、邮件附件、Safari 下载、文件 App；安卓的微信和文件管理器；App 没开着（冷启动）和开着（热启动）各一次
+- [x] **扫码登录网页 + 网页版的 Learn 只给 App 用户**（2026-11-24）：扫码登录网页（标签页右上角的扫码图标）用了相机模块 `expo-camera`，所以要打一次新的开发版 / 正式包
+
+还要做的：
+
+- [ ] 隐私政策和同意页写的免费回答模型是 Google Gemini（2026-11-24 定：线上也用它）。以后换模型，三处一起改：`legal.ts`、`mobile.ts` 的 `aiConsent`、同意页的 `VERSION`
+- [ ] 注销时撤销「通过 Apple 登录」的授权（苹果建议做）：要用开发者账号里生成的密钥调 Apple 的接口，有了开发者账号再做
+- [ ] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）
+- [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization` 和 `project`；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
+- [ ] 邮箱登录：苹果不要求（要求的是有第三方登录就必须有 Apple 登录，已经有了），暂不做
+
+线上要配的：
+
+- [ ] **Railway（后端）**：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）
+- [ ] **Vercel（网页）**：部署新版本，确认 `/privacy`、`/terms`、`/support` 不登录也能打开
+- [ ] **审核账号里放好示例数据**：用审核账号登录线上，建一个示例知识库（两三份文档，处理完成），审核员一进来就有东西可点
+
+### 6. App Store Connect（开通以后）
+
+账号和钱：
+
+- [ ] **付费 App 协议**：「协议、税务和银行业务」里签「付费 App」协议（收费才需要，没签设不了价格）
+- [ ] **银行账户**：本人名下的银行卡（国内银行卡可以），苹果按月结算
+- [ ] **税务表格 W-8BEN**：非美国居民填它（中美税收协定，美国预扣税降低）；这笔收入在国内按规定报个税
+- [ ] **小型企业计划**：单独申请，抽成从 30% 降到 15%（一年收入不到 100 万美元都符合）
+- [ ] **欧盟「交易商」信息**（DSA）：会公开显示在欧盟各国的 App Store 页面上
+  - 地址：真实、能收到信的地址（苹果可能会要求证明材料）
+  - 电话、邮箱：苹果会发验证码核对；建议用专门对外的邮箱（比如网页页脚那个联系邮箱）和一个能接听的号码，不用私人号码
+  - 核实通过之前，App 在欧盟上不了架；其他地区不受影响
+
+新建 App 和填材料：
+
+- [ ] **新建 App**：名字 Askfolio、主语言 English、Bundle ID `app.askfolio.mobile`、SKU（随便一个不重复的编号，比如 `askfolio-ios`）
+- [ ] **价格**：选 0.99 美元那一档；「价格与销售范围」先不勾中国大陆
+- [ ] **审核联系人**：姓名、电话、邮箱（只给苹果看）。支持页和隐私政策上的公开邮箱是网页页脚那个（`apps/web/src/lib/contact.ts`），想换成专门的支持邮箱就改这一处
+- [ ] **商店页文案**：名称、副标题、关键词、描述、类别、隐私政策和支持网址（草稿见下面）
+- [ ] **App 隐私（隐私标签）**：按下面的表勾
+- [ ] **年龄分级问卷**：照下面的说明答
+- [x] **截图**：英文一套已做好（iPhone 6.9 英寸、iPad 13 英寸各 6 张）
+- [ ] **审核备注**：贴下面的英文，把审核账号的号码和验证码填进去
+
+#### 要填的材料（草稿，可以直接贴）
+
+觉得哪里不对再改。
+
+| 项目 | English | 简体中文 |
+|---|---|---|
+| 名称（30 字以内） | Askfolio | Askfolio |
+| 副标题（30 字以内） | Ask your docs, then practice | 就你的文档提问，再练一练 |
+| 关键词（100 字符以内，逗号分隔） | `study,notes,flashcards,quiz,pdf,documents,ai tutor,learning,revision,knowledge base,reading,exam` | `学习,笔记,闪卡,刷题,文档,PDF,AI,知识库,复习,考试,阅读,问答,读书,背书` |
+| 类别 | Education（主）、Productivity（次） | 教育（主）、效率（次） |
+| 隐私政策网址 | `https://<网页地址>/privacy` | 同左 |
+| 支持网址 | `https://<网页地址>/support` | 同左 |
+
+描述（English）：
+
+> Askfolio turns your own documents into a study companion.
+>
+> Upload notes, a book or a spec (PDF, Word, Markdown or plain text), then:
+> • Ask questions and get answers that cite the exact passages they came from.
+> • Practice section by section with quick checks, explain-it-in-your-own-words questions and flashcards. Folio grades your answers and follows up on what you missed.
+> • See what you've mastered in a study report, and practice the gaps it points out.
+>
+> Answers are included every day, with no account setup beyond signing in. If you need more, add your own API key from Anthropic, OpenAI, Google, DeepSeek, Alibaba Cloud or OpenRouter.
+>
+> Your libraries are private. Delete a document, or your whole account, at any time.
+
+描述（简体中文）：
+
+> Askfolio 把你自己的文档变成学习伙伴。
+>
+> 上传笔记、一本书或一份说明（PDF、Word、Markdown 或纯文本），然后：
+> • 就文档提问，回答会标出出自原文的哪一段。
+> • 一节一节地练：快速检查、用自己的话讲、闪卡。Folio 批改你的回答，没答到的地方会追问。
+> • 在学习报告里看掌握了哪些，按报告指出的薄弱处再练一轮。
+>
+> 每天都有回答额度，登录就能用；不够用的话，可以填入 Anthropic、OpenAI、Google、DeepSeek、阿里云或 OpenRouter 的 API key。
+>
+> 你的知识库只有你自己能看。随时可以删除文档，或者注销整个账号。
+
+**App 隐私（隐私标签）**怎么勾（都选「与用户身份关联」「用于 App 功能」，**都不用于追踪**）：
+
+| 数据类型 | 收集吗 | 说明 |
+|---|---|---|
+| 联系信息 → 电话号码 | 是 | 手机号登录 |
+| 联系信息 → 姓名 | 是 | 第三方登录带来的名字、自己设的昵称 |
+| 联系信息 → 电子邮件 | 否 | 不存邮箱 |
+| 用户内容 → 照片或视频 | 是 | 自己上传的头像 |
+| 用户内容 → 其他用户内容 | 是 | 上传的文档、提问、作答 |
+| 用户内容 → 音频数据 | 否 | 语音由 Apple 的语音识别转文字，我们收不到录音 |
+| 标识符 → 用户 ID | 是 | 账号 id |
+| 使用数据 → 产品交互 | 是 | 每天用了几次回答（免费额度） |
+| 诊断 → 崩溃数据 | 是 | App 崩溃时的报告（Sentry，`apps/mobile/src/crash.ts`） |
+| 诊断 → 其他诊断数据 | 是 | 服务器出错时的日志（Sentry） |
+| 位置、健康、财务、通讯录、浏览记录、搜索记录、敏感信息 | 否 | |
+
+**年龄分级问卷**：暴力、色情、赌博、医疗这类全部选「无」；没有不受限制的网页浏览、没有用户之间互相看到的内容（知识库都是私有的）、没有广告。照实答，预计是最低一档。如果问卷里有「AI 生成内容 / 聊天助手」的问题，选「有」。
+
+**截图**（2026-11-24 做好英文一套，在 `apps/mobile/store/screenshots/en/`）：
+- [x] 6.9 英寸 iPhone（1320×2868）6 张：`iphone-1-learn` … `iphone-6-library`
+- [x] 13 英寸 iPad（2064×2752）6 张：`ipad-1-learn` … `ipad-6-library`
+- 每张上方一句英文标语 + App 截图，底色用 App 的粉彩。顺序：学习首页 → 提问（带出处）→ 讲解题的批改 → 学习报告 → 文档页 → 书架
+- 截图来自电脑上的预览（同一套界面代码，没有手机状态栏），示例知识库是英文的「Biology 101」（三份生物笔记）
+- [ ] 简体中文的商店页可以先用这套英文截图；以后要中文截图，换中文示例数据按同样的方法再出一套
+
+**审核备注**（English，审核员看）：
+
+> Askfolio is a study tool for the user's own documents.
+>
+> Demo account: on the sign-in screen tap "Continue with phone", enter phone number `<ASKFOLIO_REVIEW_PHONE>`, tap "Get code" and enter `<ASKFOLIO_REVIEW_CODE>`. No SMS is sent to this number; the code is fixed for review. Sign in with Apple also works.
+>
+> The demo account already has a library with sample documents. Things to try: Learn tab → Continue (practice questions with grading); Ask tab → ask a question (answers cite the source passages); Me → Delete account (erases all data).
+>
+> Answers are generated by third-party AI models; this is disclosed in the Privacy Policy and the user is asked for consent before first use.
+
+### 7. 打正式包、提交审核
+
+- [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）
+- [ ] `eas submit --platform ios`：把包传到 App Store Connect
+- [ ] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
+- [ ] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交
+- [ ] **审核期间线上后端（Railway）一直在线**，平台模型的 key 和额度要够用
+- [ ] 审核通过后选发布方式：手动 / 自动 / 定时
+
+容易被拒的几条（都已经提前防了，提交前再对一遍）：
+
+- [x] **4.8**：提供了 GitHub / Google 登录，就必须同时提供 Apple 登录。代码已有，第 4 步真机要走通
+- [x] **5.1.1(v)**：能在 App 里注销账号
+- [x] **5.1.2(i)**：把数据发给第三方 AI 前明确征得同意
+- [ ] **2.1**：审核员登不进去、后端出错、没东西可点。审核账号、示例数据、线上稳定都要备好（第 5 步）
+- [x] **3.1.1**：没有在 App 里卖额度、也没有引导去网页付钱（以后要卖额度，在 iPhone 上必须走苹果内购）。让用户填自己的 API key 一般没问题
+- [x] **2.3.3**：截图是 App 真实的样子，不是纯宣传图
+
+### 国内区（以后再做，现在不做）
+
+国内区要过备案和生成式 AI 的监管，而且我们默认的平台模型是 Claude，这在国内区是硬障碍。要做的：
+
+- [ ] **公司主体**：生成式 AI 的备案（自己的模型）和登记（调用已备案的模型）申请人基本都要营业执照；个人主体的 App 备案也一般不允许有「用户发内容、互动」的功能。规定上没写「个人不能办」，但材料和流程（安全负责人、内容安全制度、处置承诺）都是按单位设计的。可选：一人有限公司（最稳，每年代理记账一两千元）或个体工商户（更便宜，能不能用来登记要先问当地网信办）
+- [ ] **App 备案（ICP 备案）**：2024 年起在中国大陆 App Store 上架要填备案号。后端在 Railway（境外），接入方式怎么填、要不要把服务放到国内，先问阿里云备案客服
+- [ ] **生成式 AI 登记**：国内版的平台模型换成已备案的国内模型（通义千问、DeepSeek 这类，服务商目录里已支持），按调用已备案模型的方式到省网信办登记。调用没在国内备案的模型（Claude）基本不可行
+- [ ] **AI 生成内容标识**（2025 年 9 月起施行的标识办法）：AI 生成的回答旁边显式标注，文件里也要有隐式标识
+- [ ] **个人信息保护**：中文隐私政策、用户协议；首次打开弹隐私协议，同意后才收集信息；列明收集清单
+- [ ] **软件著作权**：苹果不要求，备案和合作方常会问
+- [ ] 苹果开发者账号换成公司账号（或者把 App 转移过去）
+
+各省网信办的做法不完全一样，规定也在变，真要办之前找省网信办或备案代理确认。
+
+## 三、桌面端：发布和更新
+
+桌面窗口里加载的是线上网页（Day 14），所以**界面和功能随网页一起更新**，桌面安装包只有「外壳」变了才需要更新（Electron 版本、登录交接、菜单这些）。
+
+发布：
+
+- [ ] `apps/desktop/package.json` 的 `askfolio.url` 改成线上地址
+- [ ] **Mac 签名 + 公证**：用苹果开发者账号的 Developer ID 证书。不签名，Mac 会提示「无法验证开发者」，普通用户打不开；自动更新在 Mac 上也要求签名
+- [ ] **Windows 签名**（可以晚一点）：代码签名证书每年几百美元；不签名能装，但会弹 SmartScreen 警告
+- [ ] 安装包放在 GitHub Releases 或阿里云 OSS + CDN（用户主要在国内选 OSS，GitHub 下载慢）
+- [ ] 网页上加「下载桌面版」页面，按系统给出 Mac / Windows 的安装包
+
+更新：
+
+- [ ] 接 electron-updater：启动时查最新版本 → 后台下载 → 提示「重启以更新」
+- [ ] 兜底：桌面窗口的 User-Agent 带版本号（`AskfolioDesktop/0.1.0`），外壳太旧时网页可以显示「请下载新版」
+
+## 四、安卓
+
+- [ ] **先在网站上提供 APK 下载**（最简单的起步）：EAS Build 打 APK，不经过商店
+- [ ] Google Play（国外用户）：一次性 25 美元注册费
+- [ ] 国内商店（华为、小米、OPPO、vivo、荣耀、腾讯应用宝，要分别注册提交），一般要准备：
+  - [ ] **软件著作权证书（软著）**：自己申请一两个月，代理更快
+  - [ ] **App 备案**（2023 年起国内上架的 App 都要，可在阿里云的备案系统办）
+  - [ ] **隐私合规**：隐私政策、用户协议、个人信息收集清单；首次打开弹隐私协议，同意后才收集信息（商店会用工具检测）
+  - [ ] 确认各家对个人开发者的限制（有的类别只给企业上架）
+- [ ] **生成式 AI 的备案 / 登记**：和苹果国内区一样（见上面「二」里的「国内区」），基本要公司主体，并换成国内已备案的模型
+
+## 五、手机 App 以后的更新
+
+- 只改了 JS 代码（界面、逻辑）：用 EAS Update 直接推到用户手机上，不用重新过商店审核
+- 改了原生部分（新加原生依赖、权限、图标）：重新打包、重新提交商店
+
+---
+
+## 附：名词解释
+
+更完整的来龙去脉（为什么 iPhone 要签名、三种跑 App 的方式）见 [`docs/learning/app-release.md`](../../learning/app-release.md)。
+
+**苹果这边**
+
+- **Apple Developer Program（苹果开发者计划）**：付费会员，一年一交。只有会员才能把 App 签上名装到别人手机上、才能上架。报名付钱之后还要等苹果审核开通。
+- **Team（团队）**：开发者账号在苹果那边的身份。个人报名就是只有你一个人的团队。EAS 报「no team associated」= 这个 Apple ID 名下还没有开通的团队。
+- **Bundle ID**：App 的唯一名字，我们的是 `app.askfolio.mobile`。证书、描述文件、商店里的 App 都靠它对上号，定了就不改。
+- **证书和描述文件**：iPhone 只运行签过名的 App。证书证明「这个包是这个团队签的」，描述文件写明「这个 App 能装在哪些手机上，或者能上架」。手工管理很麻烦，所以交给 EAS 自动生成和保管。
+- **UDID**：每台 iPhone 唯一的编号。开发版只能装在登记过 UDID 的手机上，`eas device:create` 就是在登记它。
+- **App Store Connect**：管上架的网站（appstoreconnect.apple.com）：建 App、填文案和截图、定价格、签协议、提交审核、看销量。和开发者后台（developer.apple.com）是两个网站，用同一个账号登录。
+- **TestFlight**：苹果的内测 App。正式包传上去以后，先装到自己（或测试的人）手机上试，不用登记 UDID，没问题再提交审核。
+- **审核指南的编号**（4.8、5.1.1(v) 这些）：苹果《App Store 审核指南》的条款号。被拒时苹果会写明是哪一条，照着改。
+- **版本号和 build 号**：版本号（`1.0.0`）是给用户看的；build 号是同一个版本打了第几次包，每次上传都必须比上次大。`eas.json` 的 production 设了自动递增，不用手动改。
+- **付费 App 协议 / 银行账户 / W-8BEN**：想收钱，苹果要先和你签协议、知道往哪打钱、知道怎么扣税。W-8BEN 是美国的税表，证明你不是美国居民，按中美税收协定少扣税。
+- **小型企业计划**：一年收入不到 100 万美元的开发者，苹果的抽成从 30% 降到 15%，要单独申请。
+- **DSA 交易商**：欧盟《数字服务法》要求，在欧盟卖东西的人声明自己是不是「交易商」。收费 App 算交易商，地址、电话、邮箱会公开在欧盟的 App Store 页面上。
+
+**Expo 这边**
+
+- **Expo**：我们手机 App 用的开发框架（基于 React Native）。相机、安全存储、Apple 登录这些原生功能都有现成的模块。
+- **Expo Go**：App Store 上现成的一个 App，里面预装了常用的原生模块。扫码就能跑我们的代码，不用打包也不用苹果账号；缺点是只能用它预装的模块（我们的语音作答就用不了）。
+- **开发版（development build）**：自己打的、带上我们所有原生模块的「专属 Expo Go」。装一次，之后照样连电脑上的打包服务、改代码自动刷新；加了新的原生模块才要重打。
+- **EAS（Expo Application Services）**：Expo 的云服务，我们用到三样：
+  - **EAS Build**：在云端替我们打包（不用装 Xcode），顺便替我们向苹果申请、保管证书和描述文件；
+  - **EAS Submit**：把打好的包传到 App Store Connect；
+  - **EAS Update**：上架以后只改了 JS（界面、逻辑）时，直接推送到用户手机，不用重新过审核。
+- **eas-cli（命令 `eas`）**：操作 EAS 的命令行工具：`eas login` 登录、`eas init` 关联项目、`eas device:create` 登记手机、`eas build` 打包、`eas submit` 提交、`eas env:create` 存环境变量。
+- **`eas init` 和 projectId**：在 Expo 上给这个项目开一个「档案」，把档案号（projectId）写进 `app.json`。之后打包记录、证书、环境变量、提交、推送更新都挂在这个档案下。只做一次，结果要提交进 git。
+- **`eas.json` 的三套配置（profile）**：`development` = 开发版（装在登记过的手机上，连电脑开发）；`preview` = 内测用的正式包；`production` = 上架用的包。`eas build --profile 名字` 选用哪一套。
+- **EAS 环境变量（`EXPO_PUBLIC_…`）**：打包时写进 App 的配置，比如正式包要连的线上后端地址（`EXPO_PUBLIC_API_URL`）。存在 EAS 上，按 development / preview / production 分开，打哪套包就带上哪套的值。名字以 `EXPO_PUBLIC_` 开头的会被打进 App 里、别人拆包能看到，所以只放地址这类不保密的东西。
+- **Metro**：`pnpm start`（`expo start`）启动的打包服务。开发时手机从它这里下载最新的代码；正式包不连它。
+
+**其他**
+
+- **Sentry 和 DSN**：Sentry 收集 App 崩溃和服务器出错的报告。DSN 是 Sentry 给每个项目的一个地址，App 把崩溃报告发到这里；不配就不上报。
+- **Railway / Vercel**：我们的后端部署在 Railway，网页部署在 Vercel。上架前要在它们的后台把对应的环境变量配好。

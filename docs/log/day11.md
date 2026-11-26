@@ -21,19 +21,19 @@
 
 ## 第二部分 · 换驱动：Motor → PyMongo 异步客户端
 
-**驱动**是后端和 MongoDB 之间的那一层库：管连接池，把 `find_one(...)` 翻译成数据库协议。它不是 ORM（像 Prisma 那样先定义数据结构、自动生成类型的那一层），本项目的「数据结构」是自己写的 Pydantic 模型和 `repositories/`。
+**驱动**是后端和 MongoDB 之间的那一层库：管连接池，把 `find_one(...)` 翻译成数据库协议。它不是 ORM（像 Prisma 那样先定义数据结构、自动生成类型的那一层），本项目的「数据结构」是自己写的 Pydantic 模型和各模块的 repository。
 
 | | Motor（以前） | PyMongo 异步客户端（现在） |
 |---|---|---|
 | 怎么实现异步 | 在后台线程里跑同步的 PyMongo | 原生异步，不借助线程 |
 | 官方态度 | 已弃用 | 推荐 |
-| 谁在用 | 只有 `app/db.py` | 只有 `app/db.py` |
+| 谁在用 | 只有 `app/core/db.py` | 只有 `app/core/db.py` |
 
 **为什么现在换**：Motor 2025-05-14 起被官方弃用，2026-05-14 已经过了「只修 bug」的期限，现在只修严重问题，到 2027-05-14 彻底停止支持（[Motor 文档](https://www.mongodb.com/docs/drivers/motor/)）。官方的迁移指南说 PyMongo 异步客户端就是用来替代 Motor 的（[迁移指南](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/)）。
 
 > **更正**：最初换驱动时还写了一条理由：「LangGraph 的存档器也用 PyMongo 异步客户端，换了以后可以共用一个连接池」。这条**不成立**，见第五部分。
 
-**改动很小**：整个后端只有 `app/db.py` 直接引用驱动，别的文件只认它导出的类型别名 `Database`。唯一的用法差别：`aggregate()` 要先 `await` 才拿到游标（新驱动在调用时就把查询发出去），三处加了 `await`；`close()` 也要 `await`。
+**改动很小**：整个后端只有 `app/core/db.py` 直接引用驱动，别的文件只认它导出的类型别名 `Database`。唯一的用法差别：`aggregate()` 要先 `await` 才拿到游标（新驱动在调用时就把查询发出去），三处加了 `await`；`close()` 也要 `await`。
 
 **为什么 FastAPI 要用异步驱动**：异步路由都跑在一个线程的事件循环上。`await` 查库时让出线程，事件循环去处理别的请求；如果用同步驱动，查库时整个线程卡住，所有请求（连流式回答）都停着。
 
@@ -75,7 +75,7 @@ Auth.js 没有现成的短信登录，用 **Credentials**（自定义登录方�
 
 **防刷**（短信按条收费）：每个号码每天 10 条、每个 IP 每天 30 条、全平台每天 1000 条；同一个号码 60 秒内不能重发（阿里云自己限制）；每个号码每小时最多核对 10 次验证码（6 位数字，不限的话可以一个个试）。发送失败的不计数。
 
-**开发环境**：短信服务写成接口（`app/sms.py`），本地用假的：不发短信，验证码固定 `000000`。假短信只在开发环境生效，线上忘了配阿里云时手机号登录直接关闭，不会带着万能验证码上线；前端的表单也由开关 `NEXT_PUBLIC_FEATURE_PHONE` 控制，线上配好之前不显示。
+**开发环境**：短信服务写成接口（`app/modules/auth/clients/sms.py`），本地用假的：不发短信，验证码固定 `000000`。假短信只在开发环境生效，线上忘了配阿里云时手机号登录直接关闭，不会带着万能验证码上线；前端的表单也由开关 `NEXT_PUBLIC_FEATURE_PHONE` 控制，线上配好之前不显示。
 
 **登录页版式**：手机号表单在上面，「或」下面是 GitHub / Google（三个方案里选的 A，理由见 `docs/product/design-log.md`）。
 
@@ -139,7 +139,7 @@ Day 10 的作答是写死在输入里的。现在一轮跨很多次 HTTP 请求�
 
 1. 阿里云实名认证，开通「号码认证服务 → 短信认证」；建一个只有短信认证权限的 RAM 子账号，拿 AccessKey。
 2. 控制台「赠送签名配置」「赠送模板配置」里查签名名称和模板编号。
-3. Railway：`ASKFOLIO_SMS_PROVIDER=aliyun` 和四个 `ASKFOLIO_ALIYUN_*`（见 `app/config.py`）。
+3. Railway：`ASKFOLIO_SMS_PROVIDER=aliyun` 和四个 `ASKFOLIO_ALIYUN_*`（见 `app/core/config.py`）。
 4. Vercel：`NEXT_PUBLIC_FEATURE_PHONE=on`。
 5. 部署后看一眼启动日志：`user_settings` 会自动并进 `users`。
 6. **手机号登录线上打开之前加人机验证**（比如 Cloudflare Turnstile）：发验证码有「全平台每天 1000 条」的上限，不加验证的话，有人用很多 IP 轮流发就能把当天的额度刷满，所有人都收不到验证码，还要付这 1000 条短信的钱。

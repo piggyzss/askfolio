@@ -3,13 +3,17 @@
 /**
  * 一轮结束: "What you picked up". 不是成绩单 -
  * 列出这一轮弄清楚了什么 (绿色对勾), 哪里值得再看看 (黄色, 带原文), 主题的软状态怎么变了, 再给几个下一步.
+ * 全对通关时先弹一张庆祝卡 (彩蛋: 随机一段 Folio 动图 + 一句俏皮话), 点按钮或关掉再看收获.
  */
 
 import Link from "next/link";
+import { useState } from "react";
+import { isPerfectRound, pickCelebration, type Celebration } from "@askfolio/core/learn";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { SourceChip } from "@/components/markdown/source-chip";
 import type { LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
@@ -40,9 +44,24 @@ export function Summary({
   const before = scope.state;
   const after = round.summary?.section_state ?? undefined;
   const missed = summary.review;
+  // 彩蛋只在做完的这一刻弹一次 (收获页挂载时), 场景挑定了就不变
+  const [scene] = useState<Celebration>(() => pickCelebration());
+  const [celebrating, setCelebrating] = useState(() => isPerfectRound(round.summary));
 
   return (
     <div className="p-4 md:p-6">
+      <Dialog
+        open={celebrating}
+        onClose={() => setCelebrating(false)}
+        title={t.celebrate.title}
+        description={t.celebrate.lines[scene]}
+        closable={false}
+        art={<CelebrationArt scene={scene} eyebrow={t.celebrate.score(summary.total, scope.name)} alt={t.celebrate.alt} />}
+      >
+        <div className="flex justify-center">
+          <Button onClick={() => setCelebrating(false)}>{t.celebrate.cta}</Button>
+        </div>
+      </Dialog>
       <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <LearnArt mood="wow" className="w-36 shrink-0" />
         <div>
@@ -109,6 +128,18 @@ export function Summary({
           {t.summary.done}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** 庆祝卡的头图: Folio 动图 (4:3, 圆角) + 下面一行等宽小字「10 / 10 · 节名」 */
+function CelebrationArt({ scene, eyebrow, alt }: { scene: Celebration; eyebrow: string; alt: string }) {
+  return (
+    <div className="w-full">
+      {/* 动图就是一个静态文件, 不需要 next/image 的缩放 */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/assets/celebrate/${scene}.gif`} alt={alt} width={480} height={360} className="aspect-4/3 w-full rounded-2xl object-cover" />
+      <p className="mt-4 text-center font-mono text-xs text-brand">{eyebrow}</p>
     </div>
   );
 }

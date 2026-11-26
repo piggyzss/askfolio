@@ -24,17 +24,37 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
 
-from app import db as database
-from app.config import get_settings
+from app.core import cleanup, tracing
+from app.core import db as database
+from app.core.config import get_settings
+from app.core.errors import DomainError, ErrorCode
+from app.core.logs import LogEvent, log_event
+from app.core.schemas import ErrorResponse, error_response_doc
 from app.deps import authenticate, require_internal_key
-from app.errors import DomainError, ErrorCode
-from app.learn import checkpoint
-from app.logs import LogEvent, log_event
-from app.models import ErrorResponse, error_response_doc
-from app.repositories import ensure_all_indexes
-from app.routers import ask, auth, documents, knowledge_bases, learn, profile, sessions, settings
-from app.services import worker
+from app.indexes import ensure_all_indexes
+from app.llm import get_llm
+from app.mcp import server as mcp_server
+from app.modules.agenda import api as agenda_api
+from app.modules.agenda import router as agenda
+from app.modules.ask import api as ask_api
+from app.modules.ask import router as ask
+from app.modules.auth import router_auth as auth
+from app.modules.auth import router_sessions as sessions
+from app.modules.documents import api as documents_api
+from app.modules.documents import router as documents
+from app.modules.documents.jobs import worker
+from app.modules.knowledge_bases import router as knowledge_bases
+from app.modules.knowledge_graph import api as graph_api
+from app.modules.knowledge_graph import router as graph
+from app.modules.learn import api as learn_api
+from app.modules.learn import router as learn
+from app.modules.learn.graph import checkpoint
+from app.modules.memory import api as memory_api
+from app.modules.memory import router as memory
+from app.modules.profile import router as profile
+from app.modules.settings import router as settings
 
 
 # lifespan 是应用的 "开机和关机" 函数. 它不处理任何请求, 只负责服务启动时准备好资源, 服务停止时把资源收回.
@@ -49,12 +69,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     放顶层会导致 import 这个模块就产生副作用, 测试会很难写.
     """
     settings = get_settings()
+    # 链路追踪 (app/core/tracing.py): 按 ASKFOLIO_TRACING 决定发不发、发到哪; 默认关
+    tracing.setup()
     # 连上数据库MongoDB
     await database.connect(settings.mongo_url, settings.db_name)
     db = database.get_db()
     # 创建索引
     await ensure_all_indexes(db)
-    # 学习链路的存档器: 另一个 (同步) 客户端, 见 app/learn/checkpoint.py
+    # 学习链路的存档器: 另一个 (同步) 客户端, 见 app/modules/learn/graph/checkpoint.py
     await checkpoint.connect(settings.mongo_url, settings.db_name)
 
     # asyncio: Python 版的事件循环
@@ -91,14 +113,35 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     #       create_task(run_forever)   ← worker 被排进事件循环, 这一行立刻返回
     #       yield                      ← 停在这里, uvicorn 开始接请求
     #... 服务运行期间, lifespan 一直停在 yield 上...
-    yield
+    # 记忆的后台整理: 每隔一段时间, 把有新动静的人最近的作答和提问整理成记忆 (没有平台的 key 就不跑)
+    memory_task: asyncio.Task[None] | None = None
+    platform = get_llm()
+    if settings.memory_consolidate_minutes > 0 and platform is not None:
+        memory_task = asyncio.create_task(
+            memory_api.run_forever(db, platform, settings.memory_consolidate_minutes)
+        )
+
+    # 每日后台 Agent: 每小时看一次谁今天还没跑 (整理记忆 → 算今天到期的复习 → 写一句提醒)
+    agenda_task: asyncio.Task[None] | None = None
+    if settings.daily_agent:
+        agenda_task = asyncio.create_task(agenda_api.run_forever(db, platform))
+
+    # MCP 服务端的会话管理器 (Claude Code / Cursor 连进来查知识库, 见 app/mcp/server.py)
+    async with mcp_server.running():
+        yield
     # yield 之后  →  收到停止信号 (Ctrl+C, Railway部署新版本) 后执行一次
     # 关闭顺序: 先停 worker, 再断数据库. 反过来 worker 会在没有连接的库上报错.
     # 正在执行的任务被取消后保持 running, 租约过期后由下一次启动重新领取.
+    for task in (agenda_task, memory_task):
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
     if worker_task is not None:
         worker_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await worker_task
+    tracing.shutdown()  # 把还没发出去的 span 发完
     await checkpoint.disconnect()
     await database.disconnect()
 
@@ -156,6 +199,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# 删除时的连带清理 (core/cleanup.py): 被删的一方只发通知, 谁跟着删在这里登记.
+# 顺序和拆模块之前一样: 文档 (连同索引数据) → 学习数据 → 问答历史; 知识库本身最后由知识库模块删.
+cleanup.on_knowledge_base_deleting(
+    documents_api.delete_for_kb,
+    learn_api.delete_for_kb,
+    ask_api.delete_for_kb,
+    memory_api.delete_for_kb,
+    graph_api.delete_for_kb,
+)
+cleanup.on_documents_deleted(learn_api.delete_for_docs)
+
+# 记忆的后台整理要读作答 (learn) 和提问 (ask); 它们又要取记忆, 所以由这里交给 memory, 不让 memory 自己 import
+memory_api.use_activity(
+    memory_api.Activity(
+        answers_since=learn_api.answers_since,
+        questions_since=ask_api.questions_since,
+        answer_owners_since=learn_api.answer_owners_since,
+        question_owners_since=ask_api.question_owners_since,
+    )
+)
+
 # 挂载路由
 # 把各组路由规则挂到应用上, 规则才真正生效.
 # 路由按 "谁能调" 分成三组, 每组先挂到一个 APIRouter 上, 再把它挂到应用上.
@@ -169,12 +233,17 @@ app.add_middleware(
 user_api = APIRouter(dependencies=[Depends(authenticate)])
 for router in (
     knowledge_bases.router,
+    knowledge_bases.shares,
     documents.kb_documents,
+    documents.kb_photo_pages,
     documents.documents,
     ask.router,
     settings.router,
     learn.router,
     profile.router,
+    memory.router,
+    agenda.router,
+    graph.router,
     sessions.me,
 ):
     user_api.include_router(router)
@@ -186,8 +255,14 @@ app.include_router(internal)
 
 app.include_router(sessions.router)
 
+# MCP: 不走上面几组的认证 (客户端带的是个人访问令牌, 由 mcp_server.handle 自己认), 也不进 OpenAPI.
+# 用 Route 而不是 mount: mount 只匹配 /mcp/ 开头的路径, 客户端填的 /mcp 会先被 307 重定向一次
+app.router.routes.append(
+    Route(mcp_server.PATH, mcp_server.handle, methods=["GET", "POST", "DELETE"])
+)
+
 # 所有错误都在这里变成同一种响应体 {code, message, data: null, retryable, details}
-# (外壳见 models.py).
+# (外壳见 core/schemas.py).
 # 四个入口: 我们自己的领域异常, 框架的 HTTPException (路由不存在等), 请求校验失败, 未捕获的异常.
 # 前端只需要认一种格式 (packages/core/src/api/errors.ts, 网页和手机 App 共用).
 
@@ -205,7 +280,7 @@ def _error_response(
 
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
-    # LLM 的错误只有在流开始前发生时才会走到这里 (见 services/ask.py 的 start_answer)
+    # LLM 的错误只有在流开始前发生时才会走到这里 (见 ask/services/ask.py 的 start_answer)
     if exc.code.http_status >= 500:
         # 5xx 的领域错误 = 我们依赖的服务 (模型, 短信) 出了问题, 不是用户的错: 记一条, 线上才查得到.
         # 故障演练 (2026-11-19) 发现批改失败时日志里什么都没有

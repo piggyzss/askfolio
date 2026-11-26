@@ -1,12 +1,14 @@
 /**
  * 学习 (首页, 理由见 docs/product/design-log.md):
- *   头部: 统一的 TabHeader:「学习」+ 一行「晚上好，名字」, 右边知识库胶囊 (三页共用的当前知识库)
- *   下面的紫色大方块、学习报告方块、可以问问, 都只看当前知识库; 蓝色方块是一共几个知识库
+ *   当前知识库还是空的: 最上面一块「还是空的」+ 上传文件 / 拍照上传 (features/libraries/empty-prompt.tsx, 提问页同一块)
+ *   方块下面: 「学习进度」, 每份一行, 点进去练这份文档 (features/learn/documents-list.tsx)
+ *   头部: 统一的 TabHeader: 标题是「晚上好，名字」(学习是首页, 打个招呼), 下面一行当前知识库 (点了切换), 右上角扫码
+ *   下面的紫色大方块、学习报告方块、学习进度, 都只看当前知识库; 蓝色方块是一共几个知识库
  *   紫色大方块: 没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
- *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 几个知识库
- *   可以问问: 当前知识库的建议问题, 点了带进提问页
+ *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 知识库 (标题在上, 下面几个; 和绿色同一种排法)
  *   还没有任何文档 (上手阶段, features/onboarding.ts): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
- * 数据来自四个标签页共用的知识库数据 (features/libraries/store.ts), 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
+ * 数据分两份: 有哪些知识库、当前是哪个, 来自几个标签页共用的知识库数据 (features/libraries/use-current.ts);
+ * 学习总览 (下一节、掌握几节、每份文档的进度) 是学习模块自己取的 (features/learn/store.ts). 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
  */
 
 import { ROUND_LENGTH } from "@askfolio/core/learn";
@@ -17,13 +19,17 @@ import { Art } from "@/art/art";
 import { displayName, useSession } from "@/auth/session";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
 import { QuestionTypesButton } from "@/features/learn/question-types";
-import { useCurrentLibrary, useSuggestions } from "@/features/libraries/use-current";
+import { useLearnLibrary } from "@/features/learn/store";
+import { useCurrentLibrary } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, font } from "@/theme";
-import { Chip, Tile, TileArrow, TileFigure, TileText } from "@/ui/blocks";
+import { alpha, font, space } from "@/theme";
+import { Tile, TileArrow, TileText } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty";
 import { LibraryPicker } from "@/ui/library-picker";
+import { LearnDocuments } from "@/features/learn/documents-list";
+import { EmptyLibraryPrompt } from "@/features/libraries/empty-prompt";
+import { Reveal, Swap } from "@/ui/motion";
 import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
@@ -33,6 +39,9 @@ function greetingKey(hour: number) {
   return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 }
 
+/** 紫色大方块里的大字 (和 TileText big 同一档) */
+const BIG = { fontSize: 26, lineHeight: 31, fontFamily: font.regular, letterSpacing: -0.6 } as const;
+
 /** 紫色大方块: 没做完的那一轮, 或者下一节 */
 function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
   const t = useT();
@@ -41,23 +50,28 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
   const n = hero.kind === "next" ? hero : null;
   // 从报告开的自适应的一轮: 标题写「按报告练习」, 题数不固定, 不写「第几 / 10」
   const fromReport = u?.unfinished.level === "report";
-  const title = u ? (fromReport ? t.learn.scope.fromReport : (u.section?.title ?? u.doc?.title ?? u.library.kb.name)) : n!.section.title;
+  // 大字两行: 文档名 + 章节名 (一眼看出接着做的是哪份文档的哪一节); 从报告开的一轮没有单一的文档, 写「按报告练习」
+  const docTitle = u ? (fromReport ? t.learn.scope.fromReport : (u.doc?.title ?? u.library.kb.name)) : n!.doc.title;
+  const sectionTitle = u ? (fromReport ? null : (u.section?.title ?? null)) : n!.section.title;
+  const title = sectionTitle ?? docTitle;
   const go = () =>
     u
       ? router.push({ pathname: "/practice", params: { round: u.unfinished.roundId, title } })
       : router.push({ pathname: "/practice", params: { kb: n!.library.kb.id, level: "section", doc: n!.doc.id, section: n!.section.id, title } });
   const eyebrow = u
     ? fromReport
-      ? h.continueEyebrow(u.library.kb.name)
-      : `${h.continueEyebrow(u.doc?.title ?? u.library.kb.name)} · ${u.unfinished.answered + 1} / ${ROUND_LENGTH}`
-    : h.nextEyebrow(n!.doc.title);
+      ? `${h.continueEyebrow} · ${u.library.kb.name}`
+      : `${h.continueEyebrow} · ${u.unfinished.answered + 1} / ${ROUND_LENGTH}`
+    : h.nextEyebrow;
   return (
     <Tile color="lilac" height={196} padding={20}>
       <T variant="eyebrow" color={alpha(onTile.ink, 0.6)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
         {eyebrow}
       </T>
-      <View style={{ marginTop: 8, paddingRight: 130 }}>
-        <TileText title={title} big />
+      <View style={{ marginTop: space[2], paddingRight: 120 }}>
+        <T variant="body" color={onTile.ink} numberOfLines={1} style={BIG}>{docTitle}</T>
+        {/* 章节名小一档 (字号用 text.tsx 的 section 档, 常规字重), 淡一点: 文档名是主角 */}
+        {sectionTitle && <T variant="section" color={alpha(onTile.ink, 0.55)} numberOfLines={1} style={{ fontFamily: font.regular, marginTop: space[0.5] }}>{sectionTitle}</T>}
       </View>
       <View style={{ position: "absolute", right: -18, bottom: -10 }} pointerEvents="none">
         <Art name="learn" width={190} />
@@ -77,43 +91,56 @@ export default function Learn() {
   const t = useT();
   const h = t.mobile.home;
   const session = useSession();
-  const { items, error, refreshing, refresh, current: currentData, step } = useCurrentLibrary();
+  const libs = useCurrentLibrary();
+  const { items, step } = libs;
+  const kb = libs.current?.kb ?? null;
+  // 已就绪的文档数变了 (新上传的处理好了 / 删了一份) 学习总览就重新取
+  const ready = libs.current?.documents.filter((d) => d.status === "ready").length ?? 0;
+  const learn = useLearnLibrary(kb, ready);
+  const error = libs.error || learn.error;
+  const refresh = async () => {
+    await Promise.all([libs.refresh(), learn.refresh()]);
+  };
 
   const name = session.status === "signedIn" ? displayName(session.user, t.common.header.phoneUser) : "";
-  // 三页共用的当前知识库: 紫色大方块 / 报告方块 / 可以问问 都只看它
-  const current = currentData?.learn ?? null;
+  // 三页共用的当前知识库: 紫色大方块 / 报告方块 / 学习进度 都只看它
+  const current = learn.library;
   const hero = current ? heroFor(current) : null;
-  const suggestions = useSuggestions(current?.kb.id);
 
   return (
-    <Screen tab refreshing={refreshing} onRefresh={refresh}>
+    <Screen tab refreshing={libs.refreshing} onRefresh={refresh}>
       <TabHeader
-        title={h.title}
-        sub={`${h.greeting[greetingKey(new Date().getHours())]}${name}`.replace(/[,，]\s*$/, "")}
-        right={<LibraryPicker libraries={items ?? []} current={current?.kb ?? null} />}
+        title={`${h.greeting[greetingKey(new Date().getHours())]}${name}`.replace(/[,，]\s*$/, "")}
+        library={kb ? <LibraryPicker libraries={items ?? []} current={kb} /> : undefined}
       />
 
-      {error && !items && <T variant="small" style={{ marginTop: 30, textAlign: "center" }}>{h.loadFailed}</T>}
+      <Reveal show={!!error && !current}>
+        <T variant="small" style={{ marginTop: space[8], textAlign: "center" }}>{h.loadFailed}</T>
+      </Reveal>
 
       {/* 上手阶段 (还没有任何文档) 才出引导: 没有知识库 → 新建; 有知识库没文件 → 去知识库页上传 */}
-      {step === 0 && (
+      <Reveal show={step === 0}>
         <EmptyState art="learn" title={t.mobile.empty.learn.title} body={t.mobile.empty.learn.body} action={h.createFirst} onAction={() => router.push("/new-library")} step={0} />
-      )}
-      {step === 1 && (
+      </Reveal>
+      <Reveal show={step === 1}>
         <EmptyState art="upload" title={t.mobile.empty.files.title} body={t.mobile.empty.files.body} action={t.mobile.empty.upload} onAction={() => router.navigate("/library")} step={1} />
-      )}
+      </Reveal>
 
+      {/* 切换知识库: 整块淡入上浮换成新的 (Swap 按知识库 id) */}
       {items && current && step === null && (
-        <View style={{ marginTop: 22, gap: 12 }}>
+        <Swap id={current.kb.id} style={{ marginTop: space[5], gap: space[3] }}>
+          {/* 这个知识库还是空的 (别的知识库有文档): 明确地请用户往这里放资料, 按钮直接上传 */}
+          {/* 文档数看知识库模块的数据 (刚上传的马上算进去), 不看学习总览 */}
+          {kb?.document_count === 0 && <EmptyLibraryPrompt kbId={kb.id} name={kb.name} />}
           {hero && <Hero hero={hero} />}
-          <View style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ flexDirection: "row", gap: space[3] }}>
             <Tile color="butter" height={176} padding={16} style={{ flex: 1 }} onPress={() => router.navigate("/ask")}>
               <TileText title={h.askTile.title} sub={h.askTile.sub} />
               <View style={{ position: "absolute", right: -12, bottom: -10 }} pointerEvents="none">
                 <Art name="ask" width={140} />
               </View>
             </Tile>
-            <View style={{ flex: 1, gap: 12 }}>
+            <View style={{ flex: 1, gap: space[3] }}>
               <Tile
                 color="mint"
                 height={82}
@@ -122,30 +149,28 @@ export default function Learn() {
               >
                 {/* 标题在上 (说明这块是什么) + 右上角小箭头 (说明能点), 下面是掌握了几节 */}
                 <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{t.learn.report.open}</T>
-                <Text style={{ marginTop: 4, fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
+                <Text style={{ marginTop: space[1], fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
                   {current?.known ?? 0}
                   <Text style={{ fontSize: 13, color: alpha(onTile.ink, 0.5) }}>{h.reportUnit(current?.total ?? 0)}</Text>
                 </Text>
                 <TileArrow />
               </Tile>
               <Tile color="sky" height={82} padding={15} onPress={() => router.navigate("/library")}>
-                <TileFigure value={items?.length ?? 0} label={h.librariesTile(items?.length ?? 0)} />
+                {/* 和学习报告方块同一种排法: 标题在上 + 右上角小箭头, 下面等宽大数字 */}
+                <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{h.librariesTitle}</T>
+                <Text style={{ marginTop: space[1], fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
+                  {items?.length ?? 0}
+                  <Text style={{ fontSize: 13, color: alpha(onTile.ink, 0.5) }}>{h.librariesUnit}</Text>
+                </Text>
+                <TileArrow />
               </Tile>
             </View>
           </View>
-        </View>
+          {/* 学习进度: 每份点进去练这份 (features/learn/documents-list.tsx) */}
+          <LearnDocuments docs={current.documents} kbId={current.kb.id} />
+        </Swap>
       )}
 
-      {suggestions.length > 0 && (
-        <>
-          <T variant="heading" style={{ marginTop: 26, marginBottom: 12 }}>{h.tryAsking}</T>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {suggestions.map((q) => (
-              <Chip key={q} label={q} onPress={() => router.navigate({ pathname: "/ask", params: { ask: q } })} />
-            ))}
-          </View>
-        </>
-      )}
     </Screen>
   );
 }

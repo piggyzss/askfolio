@@ -1,4 +1,4 @@
-"""自适应的一轮 (app/learn/adaptive.py, 设计见 docs/ideas/done/adaptive-tutor.md).
+"""自适应的一轮 (app/modules/learn/graph/adaptive.py, 设计见 docs/ideas/agent/adaptive-tutor.md).
 
 三层:
   规则      goal_status / should_finish / check: 纯函数, 直接测
@@ -12,15 +12,21 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from app.errors import LearnGenerationError, NothingToLearnError
-from app.learn import adaptive
-from app.learn.adaptive import KNOWN, LATER, PRACTICING, build_adaptive_graph, goal_status
-from app.learn.ports import Decision, GoalView
-from app.learn.state import Goal, Passage, Question, Result, Scope
+from app.core.errors import LearnGenerationError, NothingToLearnError
 from app.main import app
-from app.routers.learn import get_learning
-from app.services import learn as service
-from app.services.learn import Learning
+from app.modules.learn.graph import adaptive
+from app.modules.learn.graph.adaptive import (
+    KNOWN,
+    LATER,
+    PRACTICING,
+    build_adaptive_graph,
+    goal_status,
+)
+from app.modules.learn.graph.ports import Decision, GoalView
+from app.modules.learn.graph.state import Goal, Passage, Question, Result, Scope
+from app.modules.learn.rounds.router import get_learning
+from app.modules.learn.rounds.services import prepare as round_prepare
+from app.modules.learn.rounds.services.setup import Learning
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from tests.conftest import ALICE, as_user, make_kb
@@ -149,7 +155,7 @@ class FakeCoach:
         self.script = list(script or [])
         self.calls: list[list[GoalView]] = []
 
-    async def decide(self, goals, remaining, question_id) -> Decision:
+    async def decide(self, goals, remaining, question_id, notes=()) -> Decision:
         self.calls.append(list(goals))
         step = self.script.pop(0) if self.script else None
         if isinstance(step, Exception):
@@ -316,7 +322,7 @@ async def learn(client):
 
     app.dependency_overrides[get_learning] = learning
     yield deps
-    await service.drain_preparing()  # 后台准备跑完再关存档器
+    await round_prepare.drain_preparing()  # 后台准备跑完再关存档器
     app.dependency_overrides.pop(get_learning, None)
     deps["saver"].client.close()
 
@@ -384,7 +390,7 @@ async def test_an_adaptive_round_from_a_report(client, db, learn) -> None:
     # (后台任务和这个请求在同一个事件循环里交替跑, 409 时它可能已经准备好了: 只断言被拒)
     assert (await answer(client, first["id"], 1, "1")).status_code == 409
 
-    await service.drain_preparing()
+    await round_prepare.drain_preparing()
     view = await current(client, first["id"])
     assert (view["preparing"], view["index"], view["question"]["id"]) == (False, 1, "a1")
     assert (await db.learn_rounds.find_one({"_id": first["id"]}))["waiting"] == "1"
@@ -392,7 +398,7 @@ async def test_an_adaptive_round_from_a_report(client, db, learn) -> None:
     # 都答对: 两个目标各两道, 练完自动生成新报告
     for i in range(1, 4):
         assert (await answer(client, first["id"], i, "1")).status_code == 200
-        await service.drain_preparing()
+        await round_prepare.drain_preparing()
     done = await current(client, first["id"])
     assert done["status"] == "finished"
     assert [g["status"] for g in done["goals"]] == ["known", "known"]
@@ -415,7 +421,7 @@ async def test_a_lesson_is_acknowledged_through_the_answer_endpoint(client, db, 
     ).json()["data"]["id"]
     for i in range(2):
         await answer(client, round_id, i, "0")
-        await service.drain_preparing()
+        await round_prepare.drain_preparing()
     view = await current(client, round_id)
     assert view["lesson"]["text"] == "Here is the idea [1]."
     assert view["question"] is None
@@ -423,7 +429,7 @@ async def test_a_lesson_is_acknowledged_through_the_answer_endpoint(client, db, 
     # 当成作答交 (没带 lesson=true) 会被拒
     assert (await answer(client, round_id, 2, "1")).status_code == 409
     assert (await answer(client, round_id, 2, "ok", lesson=True)).status_code == 200
-    await service.drain_preparing()
+    await round_prepare.drain_preparing()
     assert (await current(client, round_id))["question"]["id"] == "a2"
 
 
@@ -434,18 +440,18 @@ async def test_a_failed_preparation_is_retried_by_reading_the_round(client, db, 
         await start_from_report(client, kb_id, await save_report(db, kb_id, ["doc1:0"]))
     ).json()["data"]["id"]
     await answer(client, round_id, 0, "0")
-    await service.drain_preparing()
+    await round_prepare.drain_preparing()
     card = await db.learn_rounds.find_one({"_id": round_id})
     assert card["waiting"] == "prep"  # 失败了: 等下一次读状态再试
     # 还没到重试时间: 读状态不会马上再调模型
     assert (await current(client, round_id))["preparing"] is True
-    await service.drain_preparing()
+    await round_prepare.drain_preparing()
     assert len(learn["coach"].calls) == 2
     await db.learn_rounds.update_one(
         {"_id": round_id}, {"$set": {"retry_at": datetime(2000, 1, 1)}}
     )
     await current(client, round_id)  # 过了重试时间: 认领, 在后台再准备
-    await service.drain_preparing()
+    await round_prepare.drain_preparing()
     assert (await current(client, round_id))["question"]["id"] == "a1"
 
 

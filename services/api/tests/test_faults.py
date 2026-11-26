@@ -1,11 +1,11 @@
-"""故障演练开关 (app/faults.py): 配了的步骤按配置失败 / 变慢, 没配的照常; 线上不许开."""
+"""故障演练开关 (app/core/faults.py): 配了的步骤按配置失败 / 变慢, 没配的照常; 线上不许开."""
 
 import logging
 
 import pytest
-from app.config import Settings, get_settings
-from app.errors import LLMUnavailableError
-from app.faults import _parsed
+from app.core.config import Settings, get_settings
+from app.core.errors import LLMUnavailableError
+from app.core.faults import _parsed
 from app.llm import Completion, TextDelta, timed
 from pydantic import ValidationError
 from tests.conftest import FakeLLM
@@ -97,7 +97,7 @@ async def test_a_step_that_takes_too_long_is_reported_as_busy(faults, monkeypatc
 
 
 async def test_no_first_token_in_time_refunds_the_turn(client, db, use_llm, faults, monkeypatch):
-    from app.services import ask as ask_service
+    from app.modules.ask.services import ask as ask_service
     from tests.ask_helpers import ask, make_ready_kb
     from tests.test_llm_settings import get_settings_json
 

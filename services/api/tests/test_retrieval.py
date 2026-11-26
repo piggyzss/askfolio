@@ -3,10 +3,10 @@
 embedding 用 conftest 里的 FakeEmbedder (按单词计数): 用词相同就相近, 不联网.
 """
 
-from app.config import get_settings
-from app.errors import LLMUnavailableError
-from app.services import retriever
-from app.services.ask import SYSTEM_PROMPT
+from app.core.config import get_settings
+from app.core.errors import LLMUnavailableError
+from app.modules.ask.services.prompt import SYSTEM_PROMPT
+from app.modules.documents.services import retrieval as retriever
 from bson import ObjectId
 from tests.ask_helpers import ask, parse_sse
 from tests.conftest import ALICE, BOB, FakeEmbedder, FakeLLM, as_user, make_kb, run_worker, upload

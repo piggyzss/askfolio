@@ -18,11 +18,62 @@
         "CFBundleLocalizations": [
           "en",
           "zh-Hans"
-        ]
+        ],
+        "NSSpeechRecognitionUsageDescription": "Askfolio turns what you say into text so you can answer a question by voice.",
+        "NSMicrophoneUsageDescription": "Askfolio uses the microphone when you choose to say your answer instead of typing it.",
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Document",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.adobe.pdf",
+              "public.plain-text",
+              "org.openxmlformats.wordprocessingml.document",
+              "net.daringfireball.markdown"
+            ]
+          }
+        ],
+        "LSSupportsOpeningDocumentsInPlace": false
       }
     },
     "android": {
-      "package": "app.askfolio.mobile"
+      "package": "app.askfolio.mobile",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "application/pdf"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/plain"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/markdown"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/pdf"
+            }
+          ]
+        }
+      ]
     },
     "plugins": [
       "expo-router",
@@ -33,9 +84,23 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Askfolio uses the photo you pick as your profile picture.",
+          "photosPermission": "Askfolio uses the photos you pick as your profile picture, or as pages of your notes to add to a knowledge base.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Askfolio uses the camera to scan the sign-in QR code on the askfolio website, and to scan pages of your textbooks and notes when you choose to add them.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Askfolio uses the camera to scan the sign-in QR code on the askfolio website, and to scan pages of your textbooks and notes when you choose to add them."
         }
       ],
       [
@@ -51,13 +116,38 @@
           "speechRecognitionPermission": "Askfolio turns what you say into text so you can answer a question by voice."
         }
       ],
-      "expo-dev-client"
+      "expo-dev-client",
+      "@sentry/react-native",
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": "SUBQUERY(extensionItems, $e, SUBQUERY($e.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"com.adobe.pdf\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.plain-text\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"org.openxmlformats.wordprocessingml.document\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"net.daringfireball.markdown\").@count == 1).@count == 1",
+          "iosShareExtensionName": "Askfolio",
+          "androidIntentFilters": [
+            "application/pdf",
+            "text/plain",
+            "text/markdown",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "locales": {
       "zh-Hans": "./locales/zh-Hans.json"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e1ff5e09-7e51-4c7d-94c9-138cfb2364ed"
+      }
+    },
+    "owner": "doudou.look"
   }
 }

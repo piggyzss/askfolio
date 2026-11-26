@@ -1,0 +1,375 @@
+"""配置. 所有可变项从环境变量来, 代码里不出现任何密钥或连接串.
+
+pydantic-settings 的价值: 环境变量也是 "外部输入", 和 HTTP 请求一样需要校验.
+启动时就校验, 比运行到一半才发现 MONGO_URL 拼错了要好.
+"""
+
+from functools import lru_cache
+from typing import TYPE_CHECKING, Literal, cast
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from app.llm.providers import ProviderId
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="ASKFOLIO_")
+
+    mongo_url: str = "mongodb://localhost:27017"
+    db_name: str = "askfolio"
+    cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
+
+    # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
+    # 前端的说明文字在 apps/web/src/features/documents/utils/upload-rules.ts, 两边一起改
+    max_upload_bytes: int = 4_000_000
+    # 测试里关掉后台 worker, 改为手动调 run_once 推进状态机
+    worker_enabled: bool = True
+    job_lease_seconds: int = 60
+    # 软删除的保留期: 删除后数据先留着, 满这么多天由 MongoDB 的 TTL 索引自动清掉
+    soft_delete_retention_days: int = 30
+    worker_poll_seconds: float = 1.0
+
+    # 运行环境. 默认按线上处理 (fail closed): 少配一个变量时, 宁可启动失败, 也不要悄悄变得不安全.
+    # 本地开发在 .env 里写 ASKFOLIO_ENVIRONMENT=development, 才会放开下面两处开发用的便利:
+    #   - 不设 internal_api_key 时不检查服务间密钥
+    #   - 不设 credentials_key 时用固定的开发密钥加密用户的 key (app/core/crypto.py)
+    environment: str = "production"
+    # 故障演练 (app/core/faults.py): 让指定的步骤故意失败 / 变慢, 只许在开发环境设. 例: "grade=error,sms=account"
+    faults: str = ""
+    # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
+    # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
+    # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
+    internal_api_key: str | None = None
+    # 不设就不上报, 本地和测试里 Sentry 是关的
+    sentry_dsn: str | None = None
+
+    # 学习: 用平台的模型时, 每人每天免费几轮 (和提问的免费额度分开; 开一轮时扣, 中途放弃也算).
+    # 一轮要调好几次模型 (出 10 道题, 批改, 追问), 成本是一次提问的好几倍. 用自己 key 的不限
+    learn_free_rounds_per_day: int = 3
+    # 全平台每天最多多少轮 (成本兜底). 不设 = 不限
+    platform_daily_learn_round_cap: int | None = None
+    # 这些用户的学习用演示版出题批改 (app/modules/learn/graph/demo.py: 不调模型, 结果固定, 不扣额度).
+    # 只在开发环境生效, 给 e2e 测试用户 (apps/web/e2e/helpers.ts 的 E2E_USER) 用
+    learn_demo_users: list[str] = ["github:e2e-user"]
+
+    # 手机号登录的短信: 阿里云 "号码认证服务 - 短信认证" (个人开发者不用申请签名和模板).
+    #   fake    不发短信, 验证码固定是 000000 (打印在后端日志里). 只在开发环境生效:
+    #           其他环境配 fake = 手机号登录关闭 (接口返回 503), 万能验证码不会被带上线
+    #   aliyun  真的发. 要配下面四项; AccessKey 用只有短信认证权限的 RAM 子账号
+    sms_provider: Literal["fake", "aliyun"] = "fake"
+    aliyun_access_key_id: str | None = None
+    aliyun_access_key_secret: SecretStr | None = None
+    # 控制台 "赠送签名配置" 和 "赠送模板配置" 里的签名名称, 模板编号 (系统赠送的两者必须配套用)
+    aliyun_sms_sign_name: str | None = None
+    aliyun_sms_template_code: str | None = None
+    # App Store 审核用的测试账号 (审核员收不到我们的短信): 这个号码不发短信, 填固定的验证码就能登录.
+    # 两项一起配, 只对这一个号码生效, 其他号码照常走上面的短信服务.
+    # 验证码是 6 位数字, 不要用 000000.
+    # 例: ASKFOLIO_REVIEW_PHONE=13800000000  ASKFOLIO_REVIEW_CODE=<自己定的 6 位数>
+    review_phone: str | None = None
+    review_code: SecretStr | None = None
+
+    # - 手机 App 的令牌登录 (Day 15, 见 app/modules/auth/services/tokens.py) -
+    # 手机 App 没有 Next.js 服务端, 直接调后端: 登录后后端发两个令牌, App 每次请求带上访问令牌.
+    # 签访问令牌的密钥. 开发环境不设: 用固定的开发密钥; 其他环境不设 = 令牌登录关闭 (登录接口 503,
+    # 带令牌的请求 401). 换掉它 = 所有访问令牌立刻失效 (刷新令牌存在库里, 不受影响, App 续一次就好)
+    token_secret: SecretStr | None = None
+    # 访问令牌多久过期. 它不查库就能验 (快), 代价是发出去就收不回: 有效期要短
+    access_token_minutes: int = 15
+    # 刷新令牌多久过期 (每续一次重新算): 一个月不打开 App 才要重新登录
+    refresh_token_days: int = 30
+    # "通过 Apple 登录" 认哪些 App: iOS 的 bundle id (Apple 签的身份令牌里 aud 就是它).
+    # 空 = Apple 登录关闭 (503)
+    apple_client_ids: list[str] = []
+
+    # 平台的 LLM (Day 4), 用来回答免费额度内的问题. 服务商从 app/llm/providers.py 的目录里选
+    # (anthropic / openai / gemini / deepseek / qwen / openrouter).
+    # 换平台模型只改这三个环境变量, 不改代码.
+    # 不设 key = 没有免费额度: 自己填了 key 的用户照常能问, 其他人提问返回 503.
+    # SecretStr: 打印 settings 或进错误日志时显示 '**********', 不会把 key 漏出去.
+    llm_provider: str = "anthropic"
+    llm_api_key: SecretStr | None = None
+    llm_model: str = "claude-sonnet-5-5"
+    # 单次回答的输出上限. 设太低会把回答截断在半句话上; 成本主要靠下面的 effort 控制.
+    llm_max_tokens: int = 16000
+    # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
+    llm_timeout_seconds: float = 60.0
+    # 解析一个文件 (PDF / DOCX) 最多等多久.
+    # 正常的大文件几秒到几十秒; 超过它多半是畸形文件卡住了解析库
+    parse_timeout_seconds: float = 120.0
+    # 解析出来的文字最多多少字 (docs/ideas/engineering/upload-storage.md 第四节). 真正的成本来自文字量, 不是文件大小:
+    # 每个子块都要算向量 (免费层每分钟 100 段), 块越多检索越慢、越占数据库.
+    # 30 万字约是一本 300 页的书; 超了在解析那一步失败, 说清楚原因 (拆成几份上传)
+    max_document_chars: int = 300_000
+
+    # - 拍照上传 (docs/ideas/rag/photo-upload.md) -
+    # 总开关. None = 只在开发环境打开: 照片会整页发给 Gemini, 平台的 key 升级到付费层之前不上线
+    # (免费层的数据会用于改进产品, 可能有人工审核). 升级后在线上配 ASKFOLIO_PHOTO_UPLOAD_ENABLED=true
+    photo_upload_enabled: bool | None = None
+    # 识别照片的模型: 固定用平台的 Gemini (和 embedding 一样由平台定; 用户自己的服务商可能不支持图片)
+    photo_model: str = "gemini-3.5-flash-lite"
+    # 一份照片文档最多几页 (一页一张照片)
+    photo_max_pages: int = 30
+    # 每个用户每天最多识别几页 (UTC 零点重置): 识别花的是平台的钱
+    photo_pages_per_day: int = 100
+    # 识别好、还没确认放进知识库的照片留多久 (用户中途放弃了, 到期自动清掉)
+    photo_draft_hours: int = 24
+    # 照片的清晰度下限 (缩到长边 1000 像素后, 拉普拉斯算子结果的方差): 低于它说「太糊了」, 不花钱识别.
+    # 数值要拿评测照片校准 (services/api/eval/ocr/), 先取一个只拦住明显糊掉的照片的值
+    photo_min_sharpness: float = 25.0
+
+    # - 用户自带模型 (BYOK) 和平台免费额度 -
+    # 加密用户 API key 的主密钥 (Fernet 格式). 生成:
+    #   uv run python -c \
+    #     "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # 不设: 本地开发用一把固定的开发密钥 (见 app/core/crypto.py); 线上不设则不允许保存 key (503).
+    # 换掉这把密钥 = 之前存的 key 全部解不开, 用户需要重新填.
+    credentials_key: SecretStr | None = None
+    # 每个用户每天能用平台的 key 回答几次 (UTC 零点重置)
+    free_turns_per_day: int = 6
+    # 全平台每天最多用平台的 key 回答几次: 防止用户数涨上来之后账单失控. None = 不限
+    platform_daily_turn_cap: int | None = 500
+    # 免费回答最长多少 token: 用户在设置页调大 "回答长度" 时, 平台的 key 最多给到这么多,
+    # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制
+    free_max_output_tokens: int = 4000
+
+    # - 检索 (Day 6) -
+    # embedding: 把文字变成向量, 用来按意思找相近的块. 和回答问题的模型分开, 由平台固定:
+    # 存进库里的向量和提问时算的向量必须出自同一个模型, 换模型 = 所有文档重新嵌入一遍.
+    # 只支持 OpenAI 兼容接口的服务商 (Claude 没有 embedding 接口).
+    embedding_provider: str = "gemini"
+    embedding_model: str = "gemini-embedding-001"
+    # 向量维数. 越大越细, 存储和计算也越贵; 768 对几十份文档的知识库足够
+    embedding_dimensions: int = 768
+    # 不设: 服务商和平台的 LLM 是同一家时, 直接用平台的 key (见 embedding_key)
+    embedding_api_key: SecretStr | None = None
+    # 向量检索在哪做:
+    #   local  把这个知识库的向量读出来在 Python 里算 (本地的普通 MongoDB 不支持向量检索)
+    #   atlas  MongoDB Atlas 的 $vectorSearch (线上)
+    # 两种结果一样, 只是计算放在哪
+    vector_search: Literal["local", "atlas"] = "local"
+    # 每次提问先召回多少个子块, 再由 composer 组装成上下文
+    # 三个检索参数都用评测集校准过 (eval/, 结果在 eval/report.md;
+    # 换 embedding 模型或改切分后要重跑):
+    #   uv run python -m eval.run [--answers]
+    # 每次提问先召回多少个子块. 评测: 答案在前 5 个里的比例已经是 100%, 8 给更大的知识库留余量
+    retrieval_top_k: int = 8
+    # 相似度低于这个的子块不要: 和问题关系太远, 塞进上下文只会误导模型 (拒答的第一道关).
+    # 评测: 有答案的问题最高分 0.63-0.83, 没答案的 0.46-0.62;
+    # 0.60 和 0.62 并列最好 (判断准确率 97%).
+    # 两边离得很近, 只有 33 个问题, 不为一两个点挪阈值; 第二道关 (提示词) 拒答率 100%
+    retrieval_min_score: float = 0.60
+    # 上下文最多多少 token (父块按这个预算挑; 一个父块约 1500-2000 token).
+    # 评测: 答案进上下文的比例 3000 → 74%, 5000 → 89%, 8000 → 96%, 12000 → 96%
+    context_max_tokens: int = 8000
+    # 智能体式检索 (docs/ideas/agent/agentic-rag.md): 复杂的问题交给智能体自己多查几次.
+    #   auto    先判断难度 (app/modules/ask/agent/route.py), 简单的走原来的快路
+    #   off     全部走快路 (和以前一样)
+    #   always  全部交给智能体 (调试、评测用)
+    ask_agent: Literal["auto", "off", "always"] = "auto"
+
+    # - 检索的质量 (Day 8): 每一项都用评测数据选 (49 题: 原题 33 + 难题 16), 结果见 eval/matrix.md -
+    # 阈值作用在哪:
+    #   chunk     每个子块单独比: 低于阈值的子块不要 (Day 6, 7 的做法)
+    #   question  只看这个问题的最高分: 最高分都不到阈值 = 文档里没有, 什么都不送; 过了就不再逐块筛.
+    #             混合检索, 重排都要用它: 被逐块筛掉的块, 后面的步骤就没机会把它排上来
+    # 评测: 不开重排时两种的检索结果几乎一样, 但 question 每次多送约 1000 token (5290 → 6282,
+    # 低分的块也进了上下文). 所以默认 chunk; 打开重排时改成 question (重排要靠它拿到候选:
+    # Day 7 那道跨语言题的答案块只有 0.571, 就是 question + 重排救回来的)
+    retrieval_min_score_scope: Literal["chunk", "question"] = "chunk"
+    # 标识符放行: 问题里的错误码 / 配置名 / 函数名在知识库里原样出现时, 不看阈值, 向量候选全部放行.
+    # 见 rag/keyword.identifiers, rag/ranking.passes_gate.
+    # 评测: 救回 "5030301 和 5030302 有什么区别" (向量最高分 0.574); 不存在的编号照样拦住
+    retrieval_exact_match: bool = True
+    # 检索方式:
+    #   vector  只用向量 (按意思找)
+    #   hybrid  向量 + 关键词 (BM25, 按字面找), 两路排名用 RRF 融合
+    # 评测: hybrid 没有净收益 - 这份语料里的专有名词题, 只用向量就已经排第 1;
+    # RRF 反而把两道题挤出了上下文. 留着开关, 语料变了 (代码, 日志, 大量编号) 再评
+    retrieval_mode: Literal["vector", "hybrid"] = "vector"
+    # 每一路先取前多少个候选 (融合, 重排都在这些候选里做)
+    retrieval_candidates: int = 20
+    # 重排: none 不重排; llm 让平台的 LLM 打分; jina / cohere / voyage 专用的 rerank 接口 (要 key)
+    # 评测: LLM 重排是唯一稳定有效的手段 (答案进上下文 95% → 100%, MRR 0.84 → 0.88),
+    # 但每次提问首字晚约 2 秒, 还多调一次平台模型. 先不开: 等专用接口 (几百毫秒) 对比完再定
+    rerank_provider: Literal["none", "llm", "jina", "cohere", "voyage"] = "none"
+    # 不设: 用各家的默认模型 (见 app/llm/rerank.py 的 RERANK_APIS)
+    rerank_model: str | None = None
+    rerank_api_key: SecretStr | None = None
+    # 重排在提问的路径上: 超时了就退回重排前的顺序, 不让用户等太久
+    rerank_timeout_seconds: float = 10.0
+
+    # - 切分 (Day 5, Day 8 用评测对比) -
+    # 改了以后, 已经索引过的文档不会自动重切: 要重新索引才用上新参数.
+    # 评测: 子块 600, 父块 1000 都更差; 子块 200 难题略好, 原题略差, 子块数翻倍
+    # (只差一两道题, 算噪声).
+    # 保持 2000 / 400
+    chunk_parent_max_tokens: int = 2000
+    chunk_child_max_tokens: int = 400
+    # 合并时尊重标题 (app/rag/splitter.py 的 heading_break): 下一段是 Markdown 标题、当前块已经装了
+    # 上限的这个比例以上, 就提前开新块. 0 = 关 (现在的行为). 想试就设 0.5 跑 eval.run 和 baseline 比
+    # (docs/ideas/rag/retrieval-tuning.md 第 1 节). 还没评, 所以默认关
+    # 记忆的后台整理 (app/modules/memory/): 每隔多少分钟整理一次有新动静的人. 0 = 不在后台整理
+    # (设置页的「现在整理」照样能用). 用平台的模型, 每人每次一次调用.
+    # 默认关: 本地开发时不在后台悄悄花钱; 线上设 ASKFOLIO_MEMORY_CONSOLIDATE_MINUTES=30
+    memory_consolidate_minutes: int = 0
+    # 每日后台 Agent (app/modules/agenda/): 每小时看一次, 给最近 7 天活跃、今天还没跑的人整理记忆、算到期、写提醒.
+    # 调平台模型 (花钱), 默认关; 线上设 ASKFOLIO_DAILY_AGENT=true. 首页的「刷新」照样能用
+    daily_agent: bool = False
+    # 沙箱 (app/sandbox/): 运行用户写的代码 (编程题判分).
+    #   local  本机子进程 + 资源上限: 不安全, 只在开发环境能用 (默认, 本地不用注册任何服务)
+    #   e2b    E2B 的 Firecracker 微虚拟机 (线上用): 还要 ASKFOLIO_E2B_API_KEY
+    #   off    不能运行代码, 编程题不可用
+    sandbox: Literal["local", "e2b", "off"] = "local"
+    # 链路追踪 (app/core/tracing.py): off / console / langfuse / otlp. 默认关
+    tracing: Literal["off", "console", "langfuse", "otlp"] = "off"
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"  # 美国区是 https://us.cloud.langfuse.com
+    otlp_endpoint: str | None = None
+    # 轨迹里记不记内容 (提示词、回答、用户的提问). 不设: 开发环境记, 其他环境不记 (用户的文档不发给第三方)
+    trace_content: bool | None = None
+    e2b_api_key: SecretStr | None = None
+    chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
+    # 子块算向量前, 在前面拼上 "文件名 > 各级标题" (只影响向量, 存的块不变). 见 app/rag/headers.py
+    # 评测: 单独打开时难题略差, 不开
+    chunk_context_headers: bool = False
+
+
+    @field_validator("llm_provider")
+    @classmethod
+    def _known_provider(cls, value: str) -> str:
+        """启动时就检查服务商拼对了没有, 而不是等第一次提问才报 KeyError."""
+        # 在函数里 import: app.llm 包本身要读配置, 放在文件顶部会互相导入
+        from app.llm.providers import PROVIDERS
+
+        if value not in PROVIDERS:
+            raise ValueError(f"unknown LLM provider {value!r}, choose one of {sorted(PROVIDERS)}")
+        return value
+
+    @field_validator("embedding_provider")
+    @classmethod
+    def _embedding_provider_supported(cls, value: str) -> str:
+        """embedding 只支持 OpenAI 兼容协议的服务商. 拼错了不报错的话, 文档照样 ready,
+        但永远检索不到任何内容 - 这种 "不报错的失效" 最难查, 所以启动时就拦下."""
+        from app.llm.providers import PROVIDERS
+
+        provider = PROVIDERS.get(cast("ProviderId", value))
+        if provider is None or provider.protocol != "openai":
+            supported = sorted(k for k, p in PROVIDERS.items() if p.protocol == "openai")
+            raise ValueError(f"unsupported embedding provider {value!r}, choose one of {supported}")
+        return value
+
+    @model_validator(mode="after")
+    def _secure_outside_development(self) -> "Settings":
+        """开发环境以外必须配服务间密钥. 不配就拒绝启动, 而不是带着漏洞上线."""
+        if self.environment != "development" and not self.internal_api_key:
+            raise ValueError(
+                "ASKFOLIO_INTERNAL_API_KEY is required outside development "
+                "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _faults_only_in_development(self) -> "Settings":
+        """故障演练开关 (app/core/faults.py) 会让真的请求失败: 只许在开发环境开."""
+        if self.faults and self.environment != "development":
+            raise ValueError("ASKFOLIO_FAULTS is only allowed with ASKFOLIO_ENVIRONMENT=development")
+        return self
+
+    @model_validator(mode="after")
+    def _embedding_key_outside_development(self) -> "Settings":
+        """开发环境以外必须有 embedding 的 key. 没有 key 时文档照常显示 ready, 只是不算向量,
+        检索永远找不到它们, 用户也看不出哪里不对. 与其上线后才发现, 不如启动时就失败."""
+        if self.environment != "development" and self.embedding_key is None:
+            raise ValueError(
+                "an embedding key is required outside development: "
+                "set ASKFOLIO_EMBEDDING_API_KEY, or use the same provider for "
+                "ASKFOLIO_LLM_PROVIDER and ASKFOLIO_EMBEDDING_PROVIDER "
+                "and set ASKFOLIO_LLM_API_KEY "
+                "(set ASKFOLIO_ENVIRONMENT=development for local runs)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _aliyun_sms_complete(self) -> "Settings":
+        """选了阿里云就要配全: 少一项的话, 启动时报错, 而不是等第一个人收不到验证码."""
+        if self.sms_provider == "aliyun":
+            missing = [
+                name
+                for name in (
+                    "aliyun_access_key_id",
+                    "aliyun_access_key_secret",
+                    "aliyun_sms_sign_name",
+                    "aliyun_sms_template_code",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                names = ", ".join(f"ASKFOLIO_{n.upper()}" for n in missing)
+                raise ValueError(f"ASKFOLIO_SMS_PROVIDER=aliyun needs {names}")
+        return self
+
+    @model_validator(mode="after")
+    def _review_account_complete(self) -> "Settings":
+        """审核账号: 号码和验证码要一起配;
+        验证码必须是 6 位数字 (登录页只收 6 位), 且不能是开发用的 000000."""
+        phone, code = self.review_phone, self.review_code
+        if (phone is None) != (code is None):
+            raise ValueError("set both ASKFOLIO_REVIEW_PHONE and ASKFOLIO_REVIEW_CODE, or neither")
+        if phone is not None and code is not None:
+            value = code.get_secret_value()
+            if not (len(phone) == 11 and phone.isdigit()):
+                raise ValueError("ASKFOLIO_REVIEW_PHONE must be an 11-digit mainland number")
+            if not (len(value) == 6 and value.isdigit()) or value == "000000":
+                raise ValueError("ASKFOLIO_REVIEW_CODE must be 6 digits and not 000000")
+        return self
+
+    @model_validator(mode="after")
+    def _hybrid_needs_question_gate(self) -> "Settings":
+        """混合检索里, 关键词找到的块不一定有向量分数, 没法逐块和阈值比: 只能看问题的最高分."""
+        if self.retrieval_mode == "hybrid" and self.retrieval_min_score_scope == "chunk":
+            raise ValueError(
+                "ASKFOLIO_RETRIEVAL_MODE=hybrid needs ASKFOLIO_RETRIEVAL_MIN_SCORE_SCOPE=question"
+            )
+        return self
+
+    @property
+    def platform_provider(self) -> "ProviderId":
+        """llm_provider 的精确类型.
+
+        启动时 _known_provider 已经校验过它在目录里, 这里只是告诉类型检查器.
+        """
+        return cast("ProviderId", self.llm_provider)
+
+    @property
+    def photos_enabled(self) -> bool:
+        if self.photo_upload_enabled is not None:
+            return self.photo_upload_enabled
+        return self.environment == "development"
+
+    @property
+    def gemini_key(self) -> SecretStr | None:
+        """平台的 Gemini key (识别照片用): 平台 LLM 是 Gemini 就用它的 key, 否则看 embedding 是不是 Gemini."""
+        if self.llm_provider == "gemini" and self.llm_api_key is not None:
+            return self.llm_api_key
+        return self.embedding_key if self.embedding_provider == "gemini" else None
+
+    @property
+    def embedding_key(self) -> SecretStr | None:
+        """embedding 用的 key: 单独配了就用它, 否则和平台 LLM 同一家时借用平台的 key."""
+        if self.embedding_api_key is not None:
+            return self.embedding_api_key
+        return self.llm_api_key if self.embedding_provider == self.llm_provider else None
+
+    def is_demo_user(self, user_id: str) -> bool:
+        """学习 / 建议问题用演示版 (不调模型, 结果固定) 的用户: 只在开发环境, 只给 e2e 测试用户."""
+        return self.environment == "development" and user_id in self.learn_demo_users
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """缓存一份, 避免每个请求都重读环境变量."""
+    return Settings()

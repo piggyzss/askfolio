@@ -1,10 +1,10 @@
 /**
- * 学习报告 (手机端; 网页和桌面 App 是 /kb/{id}/report): 从知识库页的「学习报告」进来.
+ * 学习报告 (手机端; 网页和桌面 App 是 /kb/{id}/report): 从学习页的「学习报告」方块进来.
  * 打开只读最近一份 (不自动生成: 生成要调模型), 右上角「生成 / 重新生成」.
  *
  *   彩色方块: 已掌握 (紫色大块 + 每节的掌握度条) / 答对 / 学习天数, 下面一句和上一份比
  *   点评: Folio 说 (和网页的回答气泡一样; 模型写的两三句, 其余数字都是后端程序算的)
- *   每一节在哪一档: 分段进度条 (颜色和书架上的一样) + 各档几节
+ *   每一节在哪一档: 分段进度条 (颜色和知识库标签上的一样) + 各档几节
  *   值得再看看: 待巩固的节, 带最近答错的那道题和原文 (点了看原文)
  *   金星 · 下一步 (去练: 开一轮只练这一节) · 你问过 (点了带着问题去提问页)
  */
@@ -20,13 +20,14 @@ import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { SourceQuote } from "@/features/practice/parts";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, ui } from "@/theme";
+import { font, radius, space, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { listCard, Say, SayText, Tile, TileFigure, TileStat } from "@/ui/blocks";
 import { Segments } from "@/ui/marks";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { RoundButton } from "@/ui/round-button";
+import { Divider } from "@/ui/divider";
 
 const ORDER = ["star", "familiar", "learning", "review", "new"] as const;
 
@@ -72,16 +73,16 @@ export default function Report() {
         )}
       </View>
 
-      <T variant="eyebrow" style={{ marginTop: 22 }} numberOfLines={1}>{title ?? ""}</T>
-      <T variant="display" style={{ marginTop: 14 }}>{r.title}</T>
-      <T variant="greet" style={{ marginTop: 8 }}>{r.description}</T>
-      {error && <T variant="small" color={ui.danger} style={{ marginTop: 12 }}>{error}</T>}
+      <T variant="eyebrow" style={{ marginTop: space[5] }} numberOfLines={1}>{title ?? ""}</T>
+      <T variant="display" style={{ marginTop: space[3] }}>{r.title}</T>
+      <T variant="greet" style={{ marginTop: space[2] }}>{r.description}</T>
+      {error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error}</T>}
 
-      {report === undefined && <ActivityIndicator style={{ marginTop: 40 }} color={ui.brand} />}
+      {report === undefined && <ActivityIndicator style={{ marginTop: space[10] }} color={ui.brand} />}
       {report === null && (
-        <View style={{ marginTop: 40, alignItems: "center" }}>
+        <View style={{ marginTop: space[10], alignItems: "center" }}>
           <Art name="learnWow" width={140} />
-          <T variant="small" style={{ marginTop: 18, fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 290 }}>{r.none}</T>
+          <T variant="small" style={{ marginTop: space[4], fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 290 }}>{r.none}</T>
         </View>
       )}
       {report && <Body report={report} />}
@@ -95,19 +96,19 @@ function Body({ report }: { report: LearnReport }) {
   const locale = useLocale();
   const percent = report.answers ? Math.round((report.right / report.answers) * 100) : 0;
   const prev = report.previous;
-  // 分段进度条: 每一节一段, 按档排好 (金星在前), 颜色和书架上的一样
+  // 分段进度条: 每一节一段, 按档排好 (金星在前), 颜色和知识库标签上的一样
   const segments = ORDER.flatMap((s) => Array.from({ length: report.counts[s] }, () => s));
 
   return (
     <View>
-      <T variant="eyebrow" style={{ marginTop: 22, fontSize: 10, textTransform: "none" }}>{r.generatedAt(formatDate(report.created_at, locale))}</T>
+      <T variant="eyebrow" style={{ marginTop: space[5], fontSize: 10, textTransform: "none" }}>{r.generatedAt(formatDate(report.created_at, locale))}</T>
 
       {/* 彩色方块: 已掌握 (紫色大块, 带每节的掌握度条) + 答对 + 学习天数 */}
-      <View style={{ marginTop: 10, gap: 12 }}>
+      <View style={{ marginTop: space[2], gap: space[3] }}>
         <Tile color="lilac" padding={20}>
           <TileStat label={r.stats.known} value={report.known} unit={` / ${report.sections_total}`} />
           {segments.length > 0 && (
-            <View style={{ marginTop: 14 }}>
+            <View style={{ marginTop: space[3] }}>
               <Segments states={segments} height={9} />
             </View>
           )}
@@ -115,7 +116,7 @@ function Body({ report }: { report: LearnReport }) {
             <Art name="folio_lilac_wow" width={50} />
           </View>
         </Tile>
-        <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flexDirection: "row", gap: space[3] }}>
           <Tile color="butter" padding={16} style={{ flex: 1 }}>
             <TileFigure value={`${percent}%`} label={`${r.stats.correct} · ${report.right} / ${report.answers}`} />
           </Tile>
@@ -124,25 +125,25 @@ function Body({ report }: { report: LearnReport }) {
           </Tile>
         </View>
       </View>
-      {prev && <T variant="small" style={{ marginTop: 12, lineHeight: 19 }}>{r.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</T>}
+      {prev && <T variant="small" style={{ marginTop: space[3], lineHeight: 19 }}>{r.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</T>}
 
       {/* 点评: Folio 说 (和网页的回答气泡一样) */}
       {report.commentary && (
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: space[4] }}>
           <Say>
             <SayText>{report.commentary}</SayText>
           </Say>
         </View>
       )}
 
-      {report.answers === 0 && report.sections_total > 0 && <T variant="small" style={{ marginTop: 16, fontSize: 14 }}>{r.nothingYet}</T>}
+      {report.answers === 0 && report.sections_total > 0 && <T variant="small" style={{ marginTop: space[4], fontSize: 14 }}>{r.nothingYet}</T>}
 
       {report.sections_total > 0 && (
         <Section title={r.mastery}>
           <Segments states={segments} height={8} />
-          <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+          <View style={{ marginTop: space[3], flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
             {ORDER.map((s) => (
-              <View key={s} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <View key={s} style={{ flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
                 <View style={{ width: 9, height: 9, borderRadius: radius.xs, backgroundColor: ui.state[s] }} />
                 <T variant="small">{t.learn.states[s]}</T>
                 <T variant="small" color={ui.ink} style={{ fontFamily: font.mono }}>{String(report.counts[s])}</T>
@@ -154,19 +155,19 @@ function Body({ report }: { report: LearnReport }) {
 
       {report.weak.length > 0 && (
         <Section title={r.weak}>
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: space[3] }}>
             {report.weak.map((w) => (
-              <View key={w.section_id} style={{ ...listCard, padding: 16 }}>
+              <View key={w.section_id} style={{ ...listCard, padding: space[4] }}>
                 <T variant="body" style={{ fontFamily: font.medium }}>{w.title}</T>
-                <T variant="small" numberOfLines={1} style={{ marginTop: 2 }}>{w.doc_title}</T>
+                <T variant="small" numberOfLines={1} style={{ marginTop: space[0.5] }}>{w.doc_title}</T>
                 {w.missed ? (
-                  <T variant="small" style={{ marginTop: 10, lineHeight: 19 }}>
+                  <T variant="small" style={{ marginTop: space[2], lineHeight: 19 }}>
                     {r.lastMissed}
                     <T variant="small" color={ui.ink}>{w.missed}</T>
                   </T>
                 ) : null}
                 {w.source ? (
-                  <View style={{ marginTop: 10 }}>
+                  <View style={{ marginTop: space[2] }}>
                     <SourceQuote index={1} source={w.source} />
                   </View>
                 ) : null}
@@ -178,9 +179,9 @@ function Body({ report }: { report: LearnReport }) {
 
       {report.strong.length > 0 && (
         <Section title={r.strong}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
             {report.strong.map((s) => (
-              <View key={s.section_id} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: ui.cream, borderWidth: 1, borderColor: ui.state.star }}>
+              <View key={s.section_id} style={{ paddingVertical: space[1.5], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.cream, borderWidth: 1, borderColor: ui.state.star }}>
                 <T variant="small" color={ui.ink}>{s.title}</T>
               </View>
             ))}
@@ -191,7 +192,7 @@ function Body({ report }: { report: LearnReport }) {
       {report.next.length > 0 && (
         <Section title={r.next}>
           {/* 自适应的一轮: 目标就是下面这几节 (后端从这份报告的 next 里取), 每一步由模型按你上一题的作答来定 */}
-          <View style={{ marginBottom: 12 }}>
+          <View style={{ marginBottom: space[3] }}>
             <Button
               label={r.practiceRound}
               height={48}
@@ -201,7 +202,8 @@ function Body({ report }: { report: LearnReport }) {
           </View>
           <View style={{ ...listCard, overflow: "hidden" }}>
             {report.next.map((n, i) => (
-              <View key={n.section_id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderColor: ui.line }}>
+              <View key={n.section_id} style={{ flexDirection: "row", alignItems: "center", gap: space[2], paddingVertical: space[3], paddingHorizontal: space[4] }}>
+                {i > 0 && <Divider inset={space[4]} />}
                 <View style={{ width: 9, height: 9, borderRadius: radius.xs, backgroundColor: ui.state[n.state] }} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T variant="body" numberOfLines={1}>{n.title}</T>
@@ -223,7 +225,7 @@ function Body({ report }: { report: LearnReport }) {
 
       {report.recent_questions.length > 0 && (
         <Section title={r.asked}>
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: space[2] }}>
             {report.recent_questions.map((q, i) => (
               <Pressable key={i} onPress={() => router.navigate({ pathname: "/ask", params: { ask: q } })}>
                 <T variant="body" color={ui.graphite}>{`“${q}”`}</T>
@@ -238,8 +240,8 @@ function Body({ report }: { report: LearnReport }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={{ marginTop: 28 }}>
-      <T variant="section" style={{ marginBottom: 12 }}>{title}</T>
+    <View style={{ marginTop: space[6] }}>
+      <T variant="section" style={{ marginBottom: space[3] }}>{title}</T>
       {children}
     </View>
   );

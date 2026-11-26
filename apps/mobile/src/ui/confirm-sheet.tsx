@@ -6,7 +6,7 @@
 
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Art, type ArtName } from "@/art/art";
-import { font, radius, ui } from "@/theme";
+import { font, radius, space, ui } from "@/theme";
 import { tint } from "./blocks";
 import { Sheet } from "./sheet";
 import { T } from "./text";
@@ -37,25 +37,25 @@ export function ConfirmSheet({
 }) {
   return (
     <Sheet open={open} onClose={busy ? () => {} : onClose}>
-      <View style={{ alignItems: "center", marginTop: 18, paddingHorizontal: 4 }}>
+      <View style={{ alignItems: "center", marginTop: space[4], paddingHorizontal: space[1] }}>
         <View style={{ width: 92, height: 92, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.3), alignItems: "center", justifyContent: "center" }}>
           <OnTile>
             <Art name={art} width={70} />
           </OnTile>
         </View>
-        <T variant="section" numberOfLines={2} style={{ marginTop: 16, textAlign: "center" }}>{title}</T>
-        <T variant="small" style={{ marginTop: 6, fontSize: 14, lineHeight: 21, textAlign: "center" }}>{body}</T>
+        <T variant="section" numberOfLines={2} style={{ marginTop: space[4], textAlign: "center" }}>{title}</T>
+        <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 21, textAlign: "center" }}>{body}</T>
       </View>
-      {error ? <T variant="small" color={ui.danger} style={{ marginTop: 14, textAlign: "center" }}>{error}</T> : null}
+      {error ? <T variant="small" color={ui.danger} style={{ marginTop: space[3], textAlign: "center" }}>{error}</T> : null}
       <Pressable
         accessibilityRole="button"
         disabled={busy}
         onPress={onConfirm}
-        style={({ pressed }) => ({ marginTop: error ? 12 : 24, height: 52, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+        style={({ pressed }) => ({ marginTop: error ? space[3] : space[6], height: 52, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
       >
         {busy ? <ActivityIndicator color={ui.onFill} /> : <T variant="body" color={ui.onFill} style={{ fontFamily: font.medium }}>{confirm}</T>}
       </Pressable>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} style={{ marginTop: 6, paddingVertical: 10 }}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} style={{ marginTop: space[1.5], paddingVertical: space[2] }}>
         <T variant="body" color={ui.graphite} style={{ textAlign: "center", fontSize: 14.5 }}>{keep}</T>
       </Pressable>
     </Sheet>

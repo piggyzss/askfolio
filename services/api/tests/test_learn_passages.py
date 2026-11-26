@@ -1,8 +1,8 @@
 """取要考的原文 (DocumentPassages): 按章节取."""
 
 import pytest
-from app.errors import NothingToLearnError
-from app.learn.passages import MAX_PASSAGES, DocumentPassages, spread
+from app.core.errors import NothingToLearnError
+from app.modules.learn.graph.passages import MAX_PASSAGES, DocumentPassages, spread
 from bson import ObjectId
 
 

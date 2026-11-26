@@ -155,6 +155,30 @@ export async function listDocuments(kbId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/documents", { params: { path: { kb_id: kbId } } }));
 }
 
+/** 一份文档的元数据 (状态, 类型, 大小, 字数, 上传时间): 文档详情的头部 */
+export async function getDocument(docId: string) {
+  return unwrap(await api.GET("/documents/{doc_id}", { params: { path: { doc_id: docId } } }));
+}
+
+/** 拍照上传的文档: 第 n 页照片 (从 1 数). Image 的 source 可以带请求头, 和头像一样带上令牌 */
+export function documentPhotoSource(docId: string, page: number) {
+  const access = tokens.accessToken();
+  return {
+    uri: `${API_URL}/documents/${encodeURIComponent(docId)}/photos/${page}`,
+    headers: access ? { Authorization: `Bearer ${access}` } : undefined,
+  };
+}
+
+/** 原文件 (PDF) 的下载地址和请求头: 下载到本机后交给系统预览 (features/documents/preview.ts) */
+export async function documentFileRequest(docId: string) {
+  if (!tokens.accessToken()) await tokens.renew().catch(() => null);
+  const access = tokens.accessToken();
+  return {
+    url: `${API_URL}/documents/${encodeURIComponent(docId)}/file`,
+    headers: access ? { Authorization: `Bearer ${access}` } : ({} as Record<string, string>),
+  };
+}
+
 /** 文档的规范文本 (索引用的那份): 出处的字符区间就是在它上面算的, 看原文时照它高亮 */
 export async function getDocumentContent(docId: string) {
   return unwrap(await api.GET("/documents/{doc_id}/content", { params: { path: { doc_id: docId } } }));
@@ -173,6 +197,20 @@ export async function uploadDocument(kbId: string, file: { uri: string; name: st
     else form.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
     return form;
   });
+}
+
+/** 拍照上传: 识别一页照片 (JPEG), 返回识别出的文字 (草稿, 用户逐页确认前不进知识库). 同步完成, 一页几秒 */
+export async function addPhotoPage(kbId: string, uri: string) {
+  return uploadForm<components["schemas"]["PhotoPage"]>("POST", `/knowledge-bases/${encodeURIComponent(kbId)}/photo-pages`, () => {
+    const form = new FormData();
+    form.append("file", { uri, name: "page.jpg", type: "image/jpeg" } as unknown as Blob);
+    return form;
+  });
+}
+
+/** 拍照上传: 逐页确认完, 拼成一份文档放进知识库 (之后和普通上传一样在后台处理) */
+export async function createPhotoDocument(kbId: string, title: string, pages: { id: string; text: string }[]) {
+  return unwrap(await api.POST("/knowledge-bases/{kb_id}/documents/photos", { params: { path: { kb_id: kbId } }, body: { title, pages } }));
 }
 
 /** 提问框下面的建议问题 (从文档里出的, 后端检索验证过); 取不到就用通用的几句 */
@@ -320,6 +358,21 @@ export async function uploadAvatar(uri: string) {
       return form;
     }),
   );
+}
+
+/** 扫码登录网页 (流程见后端 app/modules/auth/services/qr.py): 扫到了 → 返回网页的设备描述, 给确认页看 */
+export async function scanQrLogin(id: string) {
+  return unwrap(await api.POST("/qr/{qr_id}/scan", { params: { path: { qr_id: id } } }));
+}
+
+/** 确认: 网页以当前这个账号登录 */
+export async function approveQrLogin(id: string) {
+  unwrapEmpty(await api.POST("/qr/{qr_id}/approve", { params: { path: { qr_id: id } } }));
+}
+
+/** 不是我: 网页显示「已在手机上取消」 */
+export async function rejectQrLogin(id: string) {
+  unwrapEmpty(await api.POST("/qr/{qr_id}/reject", { params: { path: { qr_id: id } } }));
 }
 
 /** 注销账号: 后端删掉这个用户的全部数据; 之后本机的令牌也清掉 (刷新令牌在后端已经没了, 不用再调退出接口) */

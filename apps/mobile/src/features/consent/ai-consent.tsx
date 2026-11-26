@@ -10,7 +10,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { loadSetting, saveSetting } from "@/auth/storage";
 
 const KEY = "ai-consent";
-const VERSION = "1";
+const VERSION = "2"; // 2: 加了拍照上传 (整页照片发给 Gemini 识别), 2026-11-25
 
 type Consent = { status: "loading" | "needed" | "given"; agree: () => Promise<void> };
 

@@ -1,0 +1,216 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#2e2c45; --graphite:#74718c; --brand:#6a5ad6; --paper:#f5f4f1; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1080px; height: 1920px; overflow: hidden; font-family: Figtree, sans-serif; color: var(--ink); background: var(--paper); }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  .abs { position: absolute; will-change: transform, opacity; }
+  .bg { position: absolute; inset: 0; }
+  .cap { position: absolute; left: 0; right: 0; top: 150px; text-align: center; }
+  .cap h1 { font-weight: 600; font-size: 70px; letter-spacing: -0.03em; line-height: 1.05; }
+  .cap p { margin-top: 22px; font-size: 36px; color: rgba(46,44,69,.62); }
+  .phone { left: 190px; top: 400px; width: 700px; height: 1521px; border-radius: 64px; overflow: hidden;
+           box-shadow: 0 50px 120px rgba(46,44,69,.22), 0 0 0 6px rgba(255,255,255,.95); background: #fff; }
+  .phone img { width: 100%; display: block; }
+  .chip { display: flex; align-items: center; gap: 14px; padding: 18px 28px 18px 18px; border-radius: 999px; background: #fff;
+          font-size: 34px; font-weight: 500; box-shadow: 0 18px 40px rgba(46,44,69,.16); }
+  .chip b { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 18px; font: 600 22px "Source Code Pro", monospace; color: #fff; }
+  .card { background: #fff; border-radius: 36px; box-shadow: 0 30px 80px rgba(46,44,69,.20); padding: 34px 36px; }
+  .mark { background: rgba(106,90,214,.18); border-radius: 6px; padding: 0 4px; }
+  .mono { font-family: "Source Code Pro", monospace; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 背景: 每一幕一种颜色, 上一幕的盖在下面, 新的一幕用一个圆从中间扩开 -->
+  <div class="bg" style="background:#ddd4fc"></div>
+  <div id="bg1" class="bg" style="background:#fbe6a2"></div>
+  <div id="bg2" class="bg" style="background:#d3e5fb"></div>
+  <div id="bg3" class="bg" style="background:#c9eedb"></div>
+  <div id="bg4" class="bg" style="background:#ddd4fc"></div>
+  <div id="bg5" class="bg" style="background:#f5f4f1"></div>
+
+  <!-- 0 开场: Folio + 字标 + 一句话 -->
+  <div id="intro" class="abs" style="left:0;right:0;top:0;height:1920px">
+    <svg id="folio" class="abs" style="left:340px;top:520px" width="400" height="400" viewBox="1 0 66 66">
+      <g transform="rotate(-7 32 34)">
+        <path d="M15 8H37l16 16V54a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#ab9ff2"/>
+        <path d="M37 8v10a6 6 0 0 0 6 6h10z" fill="#8a7be3"/>
+        <circle cx="17.5" cy="44" r="3.3" fill="#ff9f88"/><circle cx="44.5" cy="44" r="3.3" fill="#ff9f88"/>
+        <g id="eyes">
+          <ellipse cx="24.5" cy="36" rx="3.1" ry="4.1" fill="#1d1b26"/><ellipse cx="37.5" cy="36" rx="3.1" ry="4.1" fill="#1d1b26"/>
+          <circle cx="25.6" cy="34.3" r="1.1" fill="#fff"/><circle cx="38.6" cy="34.3" r="1.1" fill="#fff"/>
+        </g>
+        <path d="M27 45.5q4 4 8 0" fill="none" stroke="#1d1b26" stroke-width="2.7" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <div id="word" class="abs" style="left:0;right:0;top:990px;text-align:center;font-weight:600;font-size:150px;letter-spacing:-0.04em">
+      <span style="color:#7b68e0">a</span><span>s</span><span>k</span><span style="color:#e0a422">f</span><span>o</span><span>l</span><span>i</span><span style="color:#4a90e2">o</span><span style="color:#6a5ad6">.</span>
+    </div>
+    <div id="tag" class="abs" style="left:0;right:0;top:1210px;text-align:center;font-size:38px;color:rgba(46,44,69,.65)">Your notes, turned into answers and practice</div>
+  </div>
+
+  <!-- 1 上传 -->
+  <div id="s1" class="abs" style="inset:0">
+    <div class="cap"><h1>Bring your notes</h1><p>PDF, Word, Markdown or plain text</p></div>
+    <div id="p1" class="abs phone"><img src="phone-library.png"></div>
+    <div id="f1" class="abs chip" style="left:96px;top:760px"><b style="background:#ff8466">PDF</b>Lecture 4.pdf</div>
+    <div id="f2" class="abs chip" style="left:560px;top:960px"><b style="background:#94c3f5">DOC</b>Lab notes.docx</div>
+    <div id="f3" class="abs chip" style="left:140px;top:1160px"><b style="background:#ab9ff2">MD</b>Summary.md</div>
+  </div>
+
+  <!-- 2 提问 -->
+  <div id="s2" class="abs" style="inset:0">
+    <div class="cap"><h1>Ask, and see the source</h1><p>Every answer points to where it came from</p></div>
+    <div id="p2" class="abs phone"><img src="phone-ask.png"></div>
+    <div id="src" class="abs card" style="left:120px;top:1230px;width:840px">
+      <div style="display:flex;align-items:center;gap:14px;font-size:28px;font-weight:500">
+        <span class="mono" style="display:inline-flex;width:40px;height:40px;border-radius:999px;background:rgba(106,90,214,.14);color:#6a5ad6;align-items:center;justify-content:center;font-size:22px">1</span>
+        Cells.md <span style="color:#a3a0aa;font-weight:400">· Mitochondria</span>
+      </div>
+      <p style="margin-top:20px;font-size:31px;line-height:1.55;color:#74718c">Mitochondria have their own small loop of DNA, <span id="hl" class="mark" style="color:#2e2c45">which supports the endosymbiotic theory: they were once free-living bacteria</span> taken in by a larger cell.</p>
+    </div>
+  </div>
+
+  <!-- 3 批改 -->
+  <div id="s3" class="abs" style="inset:0">
+    <div class="cap"><h1>Explain it in your words</h1><p>Folio checks your answer and fills the gap</p></div>
+    <div id="p3" class="abs phone"><img src="phone-grade.png"></div>
+    <div id="ok" class="abs card" style="left:170px;top:1290px;width:740px;display:flex;align-items:center;gap:22px;padding:28px 34px">
+      <span style="display:inline-flex;width:64px;height:64px;border-radius:18px;background:#c9eedb;align-items:center;justify-content:center">
+        <svg width="34" height="34" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1e8e5a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span style="font-size:38px;font-weight:600">That's the missing piece.</span>
+    </div>
+  </div>
+
+  <!-- 4 报告 -->
+  <div id="s4" class="abs" style="inset:0">
+    <div class="cap"><h1>See what you've mastered</h1><p>A study report that shows where to focus</p></div>
+    <div id="p4" class="abs phone"><img src="phone-report.png"></div>
+    <div id="known" class="abs card" style="left:150px;top:1180px;width:780px">
+      <div style="font-size:28px;color:#74718c">Known</div>
+      <div class="mono" style="font-size:120px;line-height:1.1;letter-spacing:-0.04em"><span id="kn">0</span><span style="font-size:52px;color:#a3a0aa"> / 9</span></div>
+      <div id="bars" style="display:flex;gap:10px;margin-top:18px"></div>
+    </div>
+  </div>
+
+  <!-- 5 收尾: 图标 + 名字 + 一句话 -->
+  <div id="s5" class="abs" style="inset:0">
+    <img id="icon" class="abs" src="icon.png" style="left:370px;top:560px;width:340px;height:340px;border-radius:76px;box-shadow:0 40px 90px rgba(46,44,69,.22)">
+    <div id="name" class="abs" style="left:0;right:0;top:960px;text-align:center;font-weight:600;font-size:110px;letter-spacing:-0.04em">Askfolio</div>
+    <div id="slogan" class="abs" style="left:0;right:0;top:1110px;text-align:center;font-size:44px;color:rgba(46,44,69,.65)">Ask your docs, then practice</div>
+    <div id="store" class="abs" style="left:0;right:0;top:1250px;text-align:center">
+      <span style="display:inline-block;padding:22px 48px;border-radius:999px;background:#1d1b26;color:#fff;font-size:36px;font-weight:500">On the App Store</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// 进度条的九段 (金星 2, 熟悉 3, 待巩固 1, 没开始 3)
+const SEG = ["#ffd966","#ffd966","#86dcae","#86dcae","#86dcae","#ffb39a","#e6e3dd","#e6e3dd","#e6e3dd"];
+const bars = document.getElementById("bars");
+SEG.forEach(() => { const d = document.createElement("div"); d.style.cssText = "flex:1;height:22px;border-radius:999px;background:#e6e3dd"; bars.appendChild(d); });
+
+const E = {
+  out: (x) => 1 - Math.pow(1 - x, 3),
+  inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+  back: (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+  in: (x) => x * x * x,
+};
+// 在 [a, b] 这段时间里从 from 走到 to
+const k = (t, a, b, from, to, e = "out") => (t <= a ? from : t >= b ? to : from + (to - from) * E[e]((t - a) / (b - a)));
+const $ = (id) => document.getElementById(id);
+const set = (id, css) => Object.assign($(id).style, css);
+
+// 每一幕的时间 (秒)
+const S = { intro: [0, 3.2], s1: [3.2, 8.2], s2: [8.2, 13.8], s3: [13.8, 18.6], s4: [18.6, 23.2], s5: [23.2, 27] };
+const DURATION = 27;
+
+// 新的一幕: 背景从中间一个圆扩开
+function reveal(id, t0) {
+  const r = k(t0, 0, 0.7, 0, 1500, "inOut");
+  set(id, { clipPath: `circle(${r}px at 540px 960px)` });
+}
+// 一幕里的标题: 进场往上浮, 出场往上淡出
+function caption(scene, t, a, b) {
+  const el = $(scene).querySelector(".cap");
+  const y = k(t, a, a + 0.7, 60, 0) + k(t, b - 0.5, b, 0, -40, "in");
+  const o = Math.min(k(t, a + 0.05, a + 0.6, 0, 1), k(t, b - 0.5, b, 1, 0, "in"));
+  el.style.transform = `translateY(${y}px)`; el.style.opacity = o;
+}
+// 手机: 从下面弹上来, 出场往左滑走
+function phone(id, t, a, b, zoom) {
+  const y = k(t, a + 0.15, a + 1.0, 900, 0, "back");
+  const x = k(t, b - 0.6, b, 0, -1200, "in");
+  const s = zoom ? zoom(t) : 1;
+  set(id, { transform: `translate(${x}px, ${y}px) scale(${s.scale ?? s})`, transformOrigin: s.origin ?? "50% 30%" });
+}
+function visible(id, t, [a, b]) { $(id).style.display = t >= a - 0.01 && t < b + 0.75 ? "block" : "none"; }
+
+function render(t) {
+  // 背景
+  reveal("bg1", t - S.s1[0] + 0.35); reveal("bg2", t - S.s2[0] + 0.35); reveal("bg3", t - S.s3[0] + 0.35);
+  reveal("bg4", t - S.s4[0] + 0.35); reveal("bg5", t - S.s5[0] + 0.35);
+
+  // 0 开场
+  const fs = k(t, 0.15, 0.95, 0, 1, "back");
+  const blink = t > 1.9 && t < 2.05 ? 0.15 : 1; // 眨一下眼
+  set("folio", { transform: `translateY(${k(t, 0.15, 0.95, 80, 0)}px) scale(${fs}) rotate(${k(t, 0.15, 1.1, -18, 0, "back")}deg)`, opacity: k(t, 0.15, 0.4, 0, 1) });
+  $("eyes").setAttribute("transform", `translate(0 ${36 * (1 - blink)}) scale(1 ${blink})`);
+  [...$("word").children].forEach((c, i) => {
+    const a = 0.75 + i * 0.06;
+    c.style.display = "inline-block";
+    c.style.transform = `translateY(${k(t, a, a + 0.5, 50, 0, "back")}px)`;
+    c.style.opacity = k(t, a, a + 0.3, 0, 1);
+  });
+  set("tag", { opacity: k(t, 1.5, 2.0, 0, 1), transform: `translateY(${k(t, 1.5, 2.0, 24, 0)}px)` });
+  set("intro", { opacity: k(t, 2.8, 3.25, 1, 0, "in"), transform: `translateY(${k(t, 2.8, 3.3, 0, -120, "in")}px)` });
+  $("intro").style.display = t < 3.4 ? "block" : "none";
+
+  // 1 上传: 三个文件飞进手机
+  visible("s1", t, S.s1); caption("s1", t, S.s1[0], S.s1[1]); phone("p1", t, S.s1[0], S.s1[1]);
+  ["f1", "f2", "f3"].forEach((id, i) => {
+    const a = 4.4 + i * 0.35;
+    const inX = [-500, 600, -500][i];
+    const x = k(t, a, a + 0.7, inX, 0, "back");
+    const fly = k(t, 6.6 + i * 0.12, 7.2 + i * 0.12, 0, 1, "inOut"); // 飞进手机 (缩小, 淡出)
+    set(id, { transform: `translate(${x + fly * (350 - [96, 560, 140][i] - 150)}px, ${fly * (900 - [760, 960, 1160][i])}px) scale(${1 - fly * 0.6})`, opacity: Math.min(k(t, a, a + 0.3, 0, 1), 1 - fly) });
+  });
+
+  // 2 提问: 放大到回答, 出处卡弹出, 原文那句慢慢标亮
+  visible("s2", t, S.s2); caption("s2", t, S.s2[0], S.s2[1]);
+  phone("p2", t, S.s2[0], S.s2[1], (t) => ({ scale: k(t, 9.6, 10.6, 1, 1.28, "inOut"), origin: "50% 22%" }));
+  set("src", { transform: `translateY(${k(t, 10.9, 11.6, 260, 0, "back")}px) translateX(${k(t, S.s2[1] - 0.6, S.s2[1], 0, -1200, "in")}px)`, opacity: k(t, 10.9, 11.2, 0, 1) });
+  const hp = k(t, 11.7, 12.7, 0, 100, "inOut");
+  $("hl").style.background = `linear-gradient(90deg, rgba(106,90,214,.2) ${hp}%, transparent ${hp}%)`;
+
+  // 3 批改: 对勾卡片弹出, 轻轻呼吸
+  visible("s3", t, S.s3); caption("s3", t, S.s3[0], S.s3[1]);
+  phone("p3", t, S.s3[0], S.s3[1], (t) => ({ scale: k(t, 15.0, 15.9, 1, 1.12, "inOut"), origin: "50% 45%" }));
+  const pulse = 1 + 0.03 * Math.sin(Math.max(0, t - 16.6) * 5) * k(t, 16.6, 17.0, 0, 1);
+  set("ok", { transform: `translateY(${k(t, 16.0, 16.7, 240, 0, "back")}px) translateX(${k(t, S.s3[1] - 0.6, S.s3[1], 0, -1200, "in")}px) scale(${pulse})`, opacity: k(t, 16.0, 16.3, 0, 1) });
+
+  // 4 报告: 数字从 0 数到 5, 进度条一段一段填上颜色
+  visible("s4", t, S.s4); caption("s4", t, S.s4[0], S.s4[1]); phone("p4", t, S.s4[0], S.s4[1]);
+  set("known", { transform: `translateY(${k(t, 20.0, 20.7, 260, 0, "back")}px) translateX(${k(t, S.s4[1] - 0.6, S.s4[1], 0, -1200, "in")}px)`, opacity: k(t, 20.0, 20.3, 0, 1) });
+  $("kn").textContent = String(Math.round(k(t, 20.6, 21.8, 0, 5, "out")));
+  [...bars.children].forEach((d, i) => { d.style.background = t > 20.6 + i * 0.12 ? SEG[i] : "#e6e3dd"; });
+
+  // 5 收尾
+  visible("s5", t, S.s5);
+  set("icon", { transform: `scale(${k(t, 23.5, 24.3, 0.4, 1, "back")}) rotate(${k(t, 23.5, 24.4, -12, 0, "back")}deg)`, opacity: k(t, 23.5, 23.8, 0, 1) });
+  set("name", { transform: `translateY(${k(t, 24.0, 24.6, 40, 0)}px)`, opacity: k(t, 24.0, 24.5, 0, 1) });
+  set("slogan", { transform: `translateY(${k(t, 24.3, 24.9, 30, 0)}px)`, opacity: k(t, 24.3, 24.8, 0, 1) });
+  set("store", { transform: `scale(${k(t, 24.8, 25.4, 0.8, 1, "back")})`, opacity: k(t, 24.8, 25.1, 0, 1) });
+}
+window.render = render;
+window.DURATION = DURATION;
+render(0);
+</script>
+</body>
+</html>

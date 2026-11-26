@@ -30,8 +30,8 @@ test("view a document in a drawer without leaving the page", async ({ page, requ
   await expect(page).toHaveURL(new RegExp(`/kb/${kbId}$`));
 });
 
-test("the knowledge base page opens on the right tab and remembers the last one", async ({ page, request }) => {
-  const tabs = page.getByRole("navigation", { name: "Knowledge base sections" });
+test("the library page opens on the right tab and remembers the last one", async ({ page, request }) => {
+  const tabs = page.getByRole("navigation", { name: "Library sections" });
   const current = tabs.locator('[aria-current="page"]');
 
   // 第一次进: 空知识库先上传 (Documents), 有文档就去提问 (Ask)

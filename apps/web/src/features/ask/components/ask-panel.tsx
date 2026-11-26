@@ -5,8 +5,9 @@
  * 提问框在 composer.tsx, 能不能问 (以及对应的文案) 在 blockers.tsx.
  *
  * 从上到下: 右上角的 History → 提问框 → 还没问时是建议问题和开场白, 问了之后是当前这一问一答.
- * 提问框放在最上面: 不管回答多长, 第一屏都能看到它. 主区域只放当前这一问, 以前的在 History 抽屉里 -
- * 这不是聊天产品, 每次提问是独立的, 不需要一直往下堆.
+ * 提问框放在最上面: 不管回答多长, 第一屏都能看到它.
+ * 多轮对话: 同一段对话里接着问, 后端会带上前几轮 (追问里的「它」能接上). 这段对话里已经答完的,
+ * 挪到当前这一问的上方, 字小一号 (EarlierTurns); 「新对话」清掉它们、换一个会话. 更早的对话在 History 抽屉里.
  *
  * 和 AutoRefresh 的轮询对比: 轮询是 "我隔一会儿问一次", 适合几秒到几十秒的后台任务;
  * SSE 是 "服务端有了就推", 适合字一个个往外冒的场景. 轮询做不出打字机效果.
@@ -25,6 +26,7 @@ import { TypingDots } from "@/components/ui/typing-dots";
 import { Rich } from "@/components/ui/rich";
 import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
+import type { AnswerSource } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
 import type { Quota } from "@askfolio/core/quota";
@@ -33,6 +35,7 @@ import { Composer } from "./composer";
 import { HistoryDrawer } from "./history-drawer";
 import { AnswerText, Exchange } from "./exchange";
 import { useAskStream } from "../hooks/use-ask-stream";
+import { SearchSteps } from "./search-steps";
 import { useFollowScroll } from "../hooks/use-follow-scroll";
 import { useTypewriter } from "../hooks/use-typewriter";
 
@@ -53,7 +56,10 @@ export function AskPanel({
 }) {
   const t = useT().ask;
   const copy = askCopy(documents, t.blockers);
-  const { answer, sources, phase, message, fixInSettings, ask, stop } = useAskStream(kbId);
+  const { answer, sources, steps, query, phase, message, fixInSettings, ask, newConversation, stop } =
+    useAskStream(kbId);
+  // 这段对话里已经答完的轮次 (旧的在前): 追问时把上一问一答挪进来
+  const [earlier, setEarlier] = useState<Turn[]>([]);
   const streaming = phase === "streaming";
   const [question, setQuestion] = useState("");
   // 当前这一问: 发出去之后清空输入框, 问题显示在下面的对话里 (右侧的气泡)
@@ -77,7 +83,8 @@ export function AskPanel({
   // "New question": 收起当前的一问一答, 回到还没提问的样子 (建议问题和 "More ideas" 也回来了).
   // 还在生成就先停下 (不再计费); 显示 "Stopped." 也没关系, 那一问已经收起来了
   function startOver() {
-    if (streaming) stop();
+    newConversation();
+    setEarlier([]);
     setAsked(null);
     setQuestion("");
     inputRef.current?.focus();
@@ -97,6 +104,10 @@ export function AskPanel({
   const body = useFollowScroll<HTMLDivElement>(shown, active);
 
   function submit(q: string) {
+    // 追问: 上一问答完了 (不是出错) 就挪进「这段对话里之前的」; 重试同一问不挪
+    if (asked && phase === "done" && answer && q !== asked) {
+      setEarlier((prev) => [...prev, { question: asked, answer, sources }]);
+    }
     body.follow();
     setAsked(q);
     setQuestion("");
@@ -118,7 +129,7 @@ export function AskPanel({
   }
   if (phase !== "error" && refilled) setRefilled(null);
 
-  const hasResult = Boolean(asked && (answer || streaming || message));
+  const hasResult = Boolean(asked && (answer || streaming || message)) || earlier.length > 0;
   const retry = phase === "error" && asked && (
     <button
       type="button"
@@ -201,10 +212,20 @@ export function AskPanel({
       </p>
       {/* aria-busy: 回答还在出字, 屏幕阅读器先别读这一块; 写完了由上面的 status 告诉它 */}
       <div ref={body.ref} aria-busy={typing} className="flex-1 px-5 pt-2 pb-6 md:px-6">
+        {earlier.length > 0 && <EarlierTurns turns={earlier} kbId={kbId} />}
         {hasResult && asked ? (
           // 气泡下面: 写完之后是 Copy + 说明 (出错, 被停止, 被截断); 还没有一个字时说明直接放在气泡里
           <Exchange
             question={asked}
+            steps={
+              (query || steps.length > 0) && (
+                <>
+                  {/* 追问被改写成独立的问题再查找: 让用户看得出系统有没有理解对「它」 */}
+                  {query && <p className="mb-2 text-xs text-graphite">{t.panel.searchedFor(query)}</p>}
+                  {steps.length > 0 && <SearchSteps steps={steps} writing={thinking && sources.length > 0} />}
+                </>
+              )
+            }
             footer={
               shown &&
               !typing && (
@@ -243,7 +264,7 @@ export function AskPanel({
               note
             )}
           </Exchange>
-        ) : (
+        ) : earlier.length > 0 ? null : (
           <Intro
             kbName={kbName}
             blocked={copy.blocked}
@@ -257,7 +278,7 @@ export function AskPanel({
   );
 }
 
-// 建议问题: 从文档里出的 (文档索引时生成, 检索验证过, 见 services/api/app/services/suggestions.py), 三个一组;
+// 建议问题: 从文档里出的 (文档索引时生成, 检索验证过, 见 services/api/app/modules/documents/index/services/suggestions.py), 三个一组;
 // 还没有 (没配模型, 或者模型出的题都没通过检索验证) 时用通用的几组 (文案在 packages/core/src/locales 的 ask.suggestions). "More ideas" 在组之间换
 function suggestionGroup(groups: string[][], n: number): string[] {
   return groups[n % groups.length];
@@ -297,3 +318,19 @@ function Intro({
     </div>
   );
 }
+
+type Turn = { question: string; answer: string; sources: AnswerSource[] };
+
+/** 这段对话里之前的问答: 和当前这一问同样的气泡, 字小一号、颜色淡一点, 不带复制和出处按钮 */
+function EarlierTurns({ turns, kbId }: { turns: Turn[]; kbId: string }) {
+  return (
+    <div className="mb-8 space-y-6 text-graphite [&_p]:text-sm">
+      {turns.map((turn, i) => (
+        <Exchange key={i} question={turn.question}>
+          <AnswerText text={turn.answer} streaming={false} sources={turn.sources} kbId={kbId} />
+        </Exchange>
+      ))}
+    </div>
+  );
+}
+

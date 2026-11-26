@@ -13,7 +13,7 @@ import { Animated, Easing, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G, Rect } from "react-native-svg";
 import { Folio, INTRO_BG, Star } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, radius, ui } from "@/theme";
+import { alpha, radius, space, ui } from "@/theme";
 import { T, Wordmark } from "@/ui/text";
 
 const A = ui.art;
@@ -35,7 +35,7 @@ function useBob() {
 function Greeting() {
   const t = useT().mobile.splash;
   return (
-    <T variant="small" color={alpha(ui.ink, 0.62)} style={{ marginTop: 16, fontSize: 14.5, lineHeight: 22, textAlign: "center" }}>
+    <T variant="small" color={alpha(ui.ink, 0.62)} style={{ marginTop: space[4], fontSize: 14.5, lineHeight: 22, textAlign: "center" }}>
       {t.hello}
       {"\n"}
       {t.line}
@@ -47,7 +47,7 @@ function Greeting() {
 function Logo({ size = 66 }: { size?: number }) {
   const bob = useBob();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <Animated.View style={{ transform: [{ translateY: bob }] }}>
         <Svg width={size} height={size * 1.15} viewBox="0 0 84 96">
           <Folio x={42} y={48} s={1} />
@@ -88,7 +88,7 @@ function CardSplash({ width, height }: { width: number; height: number }) {
         </G>
         <Star x={54} y={90} r={18} c="#fff" rot={10} />
       </Svg>
-      <View style={{ borderRadius: radius.xl, backgroundColor: ui.card, paddingVertical: 34, alignItems: "center", transform: [{ rotate: "-3deg" }] }}>
+      <View style={{ borderRadius: radius.xl, backgroundColor: ui.card, paddingVertical: space[8], alignItems: "center", transform: [{ rotate: "-3deg" }] }}>
         <Logo size={60} />
         <Greeting />
       </View>

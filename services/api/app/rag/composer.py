@@ -51,7 +51,7 @@ class Passage:
     char_end: int
     text: str
 
-
+# 组装 compose - 从命中和父块生成上下文段落
 def compose(
     hits: Iterable[Hit], parents: Mapping[ParentKey, Chunk], *, max_tokens: int
 ) -> list[Passage]:
@@ -66,7 +66,7 @@ def compose(
         if key in parents:
             best[key] = max(hit.score, best.get(key, hit.score))
 
-    # ⑤ 分数从高到低往里装, 装不下的跳过 (后面更短的父块也许还装得下)
+    # ⑤ 按照max_tokens预算，分数从高到低往里装, 装不下的跳过 (后面更短的父块也许还装得下)
     chosen: list[ParentKey] = []
     used = 0
     for key in sorted(best, key=lambda k: best[k], reverse=True):
@@ -74,13 +74,13 @@ def compose(
             chosen.append(key)
             used += parents[key].tokens
 
-    # ③ 文档的先后按它最相关的那一段决定 (chosen 此时还是按分数排的), 同一文档内按原文位置
+    # ③ 按原文顺序排 - 文档的先后按它最相关的那一段决定 (chosen 此时还是按分数排的), 同一文档内按原文位置
     doc_rank: dict[str, int] = {}
     for doc_id, _ in chosen:
         doc_rank.setdefault(doc_id, len(doc_rank))
     chosen.sort(key=lambda k: (doc_rank[k[0]], k[1]))
 
-    # ④ 序号相邻的父块合并成一组
+    # ④ 合并序号相邻的父块 - 读起来是一段连贯的原文
     groups: list[list[ParentKey]] = []
     for key in chosen:
         if groups and groups[-1][-1] == (key[0], key[1] - 1):
@@ -88,7 +88,7 @@ def compose(
         else:
             groups.append([key])
 
-    # ⑥ 每组一段, 编号从 1 开始
+    # ⑥ 编号 - 每组一段, 编号从 1 开始
     return [
         Passage(
             n=n,

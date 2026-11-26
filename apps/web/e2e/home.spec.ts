@@ -35,7 +35,7 @@ test.describe("signed out", () => {
 test.describe("signed in", () => {
   test.beforeEach(async ({ request }) => resetUser(request));
 
-  test("shows starter ideas when there are no knowledge bases", async ({ page }) => {
+  test("shows starter ideas when there are no libraries", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByText("You don't have any yet.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Product handbook/ })).toBeVisible();

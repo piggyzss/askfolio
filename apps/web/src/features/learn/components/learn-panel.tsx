@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Learn 标签 (学习链路的第三步). 学习单位是 文档 → 章节 (见 docs/ideas/done/learning-loop.md 第三节).
+ * Learn 标签 (学习链路的第三步). 学习单位是 文档 → 章节 (见 docs/ideas/learn/learning-loop.md 第三节).
  * 每一层只回答一个问题 (docs/product/design-log.md), 切换都在浏览器里:
  *   首页 (home.tsx)            我现在该练什么? → 一个主角 (Continue 或 Next up) + 文档列表 + 题型设置
  *   文档页 (doc-view.tsx)       这份文档我学到哪了? → 进度 + Next up + 章节目录
@@ -20,6 +20,7 @@
 
 import { useCallback, useState } from "react";
 import { LearnArt } from "@/components/illustrations/scenes";
+import { LearnLocked } from "./learn-locked";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
@@ -74,7 +75,7 @@ function LearnViews({
   notify: (error: ActionError) => void;
 }) {
   const t = useT().learn;
-  const { view, setView, overview, preference, changePreference, loadError, reload, start, resume, practice, leave } = useLearnSession(kbId, summary.ready, notify);
+  const { view, setView, overview, preference, changePreference, loadError, locked, reload, start, resume, practice, leave } = useLearnSession(kbId, summary.ready, notify);
   // "去问一问": 跳到 Ask 标签, 把要问的填进提问框 (?ask=)
   const askAbout = (text: string) => routes.knowledgeBaseTab(kbId, "ask", { ask: text });
 
@@ -82,6 +83,8 @@ function LearnViews({
   if (summary.ready === 0) {
     return <NothingToLearn kbId={kbId} waiting={summary.total > 0} />;
   }
+
+  if (locked) return <LearnLocked redirectTo={routes.knowledgeBaseTab(kbId, "learn")} />;
 
   const banner = loadError && (
     <div className="px-4 pt-4 md:px-6">

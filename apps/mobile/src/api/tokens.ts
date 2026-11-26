@@ -3,7 +3,7 @@
  *
  * 续期必须**同一时间只有一个** (single-flight): 访问令牌过期时, 页面上可能同时有好几个请求失败.
  * 如果它们各自拿同一个刷新令牌去续, 后端会看到 "同一个令牌用了两次" = 被偷了, 把整个登录作废
- * (见 services/api/app/services/sessions.py 的 refresh). 所以第一个请求去续, 其余的等它的结果.
+ * (见 services/api/app/modules/auth/services/sessions.py 的 refresh). 所以第一个请求去续, 其余的等它的结果.
  */
 
 import { ErrorCode, isApiError, type SignedInUser, type TokenPair } from "@askfolio/core/api";

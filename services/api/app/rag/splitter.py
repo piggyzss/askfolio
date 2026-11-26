@@ -20,7 +20,8 @@
   不重叠还能保证 "子块恰好铺满父块", 测试更简单. 到底要不要重叠, Day 8 用评测数据来决定.
 
 已知的不足: 一个很长的小节被拆开时, 它的标题行可能被合并进上一个块的末尾, 和正文分开.
-  这也留给 Day 8 对比切分策略时一起处理.
+  对策 (heading_break, 默认关, 见 docs/ideas/rag/retrieval-tuning.md 第 1 节): 下一段以 Markdown 标题开头,
+  而当前块已经装到上限的 heading_break 比例以上, 就提前开新块, 让标题和它的正文待在一起.
 """
 
 import re
@@ -86,8 +87,16 @@ def _split(text: str, start: int, end: int, max_tokens: int, level: int = 0) -> 
     ]
 
 # 贪心合并
-def _pack(text: str, spans: list[Span], max_tokens: int) -> list[Span]:
+_HEADING = re.compile(r"#{1,6}\s")
+
+
+def _pack(
+    text: str, spans: list[Span], max_tokens: int, heading_break: float = 0.0
+) -> list[Span]:
     """相邻的小段按顺序往一个块里装, 装不下就开新块.
+
+    heading_break (0–1, 0 = 关): 下一段是标题、当前块已经装了上限的这个比例以上, 也开新块.
+    比例太低会切出很多小块 (每个标题一块), 所以只在「已经装了不少」时才提前断开.
 
     块的 token 数用各段之和来算, 不再把整块拼起来重新估算 - 估算是向上取整的,
     各段之和只会大于等于整块的估算值, 所以不会超上限, 而且不用反复扫描文本.
@@ -96,7 +105,13 @@ def _pack(text: str, spans: list[Span], max_tokens: int) -> list[Span]:
     start, end, tokens = spans[0][0], spans[0][0], 0
     for s, e in spans:
         t = estimate_tokens(text[s:e])
-        if tokens + t > max_tokens and end > start:
+        full = tokens + t > max_tokens
+        heading = (
+            heading_break > 0
+            and tokens >= heading_break * max_tokens
+            and _HEADING.match(text, s) is not None
+        )
+        if (full or heading) and end > start:
             packed.append((start, end))
             start, tokens = s, 0
         end, tokens = e, tokens + t
@@ -113,9 +128,12 @@ def _trim(text: str, start: int, end: int) -> Span:
     return start, end
 
 
-def _chunk_spans(text: str, start: int, end: int, max_tokens: int) -> list[Span]:
+def _chunk_spans(
+    text: str, start: int, end: int, max_tokens: int, heading_break: float = 0.0
+) -> list[Span]:
     spans = (
-        _trim(text, s, e) for s, e in _pack(text, _split(text, start, end, max_tokens), max_tokens)  # 先递归切，再贪心合并
+        _trim(text, s, e)
+        for s, e in _pack(text, _split(text, start, end, max_tokens), max_tokens, heading_break)  # 先递归切，再贪心合并
     )
     return [(s, e) for s, e in spans if s < e]  # 只有空白的段丢掉
 
@@ -125,6 +143,7 @@ def split(
     *,
     parent_max_tokens: int = PARENT_MAX_TOKENS,
     child_max_tokens: int = CHILD_MAX_TOKENS,
+    heading_break: float = 0.0,
 ) -> list[ParentChunk]:
     """切分一篇文档. 只有空白的文档返回空列表. 上限做成参数, 是为了 Day 8 对比不同的切分大小."""
 
@@ -137,9 +156,9 @@ def split(
     parents: list[ParentChunk] = []
     child_seq = 0  # 子块在整篇文档里连续编号, 不是每个父块从 0 开始
     # 外层：切父块，内层：切子块
-    for seq, (start, end) in enumerate(_chunk_spans(text, 0, len(text), parent_max_tokens)):
+    for seq, (start, end) in enumerate(_chunk_spans(text, 0, len(text), parent_max_tokens, heading_break)):
         children = []
-        for s, e in _chunk_spans(text, start, end, child_max_tokens):
+        for s, e in _chunk_spans(text, start, end, child_max_tokens, heading_break):
             children.append(chunk(child_seq, s, e))
             child_seq += 1
         parent = chunk(seq, start, end)

@@ -124,9 +124,9 @@ except asyncio.CancelledError:
 两处 `create_task`，目的都是「让一段工作在后台跑，自己不被它卡住」：
 
 - **lifespan 启动后台 worker**：`run_forever` 永远不会结束，直接 `await` 它的话，启动就卡在这里，应用永远收不了请求。用 `create_task` 交给事件循环，应用正常接请求，worker 在每次 `await` 的间隙里运行。关闭时 `cancel()` 再 `await`。
-- **worker 的心跳**（`services/worker.py` 的 `_run_with_heartbeat`）：把处理函数放进一个 Task，自己用 `asyncio.wait(timeout=1/3 个租约)` 每隔一段时间醒来一次：做完了就拿结果，没做完就续租。就是第四部分「一边干活，一边定期做别的事」的写法。
+- **worker 的心跳**（`documents/jobs/worker.py` 的 `_run_with_heartbeat`）：把处理函数放进一个 Task，自己用 `asyncio.wait(timeout=1/3 个租约)` 每隔一段时间醒来一次：做完了就拿结果，没做完就续租。就是第四部分「一边干活，一边定期做别的事」的写法。
 
-解析 PDF / DOCX 是 CPU 密集的同步代码，用 `asyncio.to_thread` 放进线程，避免卡住 API 请求（`services/indexing.py`）。
+解析 PDF / DOCX 是 CPU 密集的同步代码，用 `asyncio.to_thread` 放进线程，避免卡住 API 请求（`documents/index/services/indexing.py`）。
 
 ---
 

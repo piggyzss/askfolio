@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { LearnSectionDetail } from "../api";
 import { learn } from "../locales/en/learn";
 import {
+  CELEBRATIONS,
   documentState,
+  isPerfectRound,
+  pickCelebration,
+  practiceOrder,
   isKnown,
   type LearnDocument,
   nextSection,
@@ -91,4 +95,29 @@ describe("状态的依据", () => {
     expect(stateReason("new", [], learn.drawer.reason, day)).toBe("Not practiced yet");
   });
 
+});
+
+describe("perfect-round easter egg", () => {
+  it("only when every question was right", () => {
+    expect(isPerfectRound({ right: 10, total: 10 })).toBe(true);
+    expect(isPerfectRound({ right: 9, total: 10 })).toBe(false);
+    expect(isPerfectRound({ right: 0, total: 0 })).toBe(false);
+    expect(isPerfectRound(null)).toBe(false);
+  });
+  it("picks one of the scenes, edges included", () => {
+    expect(pickCelebration(() => 0)).toBe(CELEBRATIONS[0]);
+    expect(pickCelebration(() => 0.9999)).toBe(CELEBRATIONS[CELEBRATIONS.length - 1]);
+    expect(pickCelebration(() => 1)).toBe(CELEBRATIONS[CELEBRATIONS.length - 1]);
+  });
+});
+
+describe("practice order of the learn tab's document list", () => {
+  it("puts documents in progress first, then new ones, then known ones, then gold stars", () => {
+    const docs = [doc("star", ["star"]), doc("new", ["new", "new"]), doc("familiar", ["familiar", "star"]), doc("learning", ["familiar", "new"])];
+    expect(practiceOrder(docs).map((d) => d.id)).toEqual(["learning", "new", "familiar", "star"]);
+  });
+  it("keeps the upload order within the same group", () => {
+    const docs = [doc("a", ["new"]), doc("b", ["new"]), doc("c", ["new"])];
+    expect(practiceOrder(docs).map((d) => d.id)).toEqual(["a", "b", "c"]);
+  });
 });

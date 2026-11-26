@@ -16,17 +16,21 @@ from httpx import ASGITransport, AsyncClient, Response
 os.environ["ASKFOLIO_DB_NAME"] = "askfolio_test"
 # 后台 worker 不跑, 测试里手动调 run_once 推进状态机
 os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
+# 问答默认全走快路 (检索一次就回答): 测试里没有 embedder, 检索结果是空的, 按规则会交给智能体.
+# 测智能体的测试自己打开 (test_ask_agent.py)
+os.environ["ASKFOLIO_ASK_AGENT"] = "off"
 # 配置默认按线上处理 (缺服务间密钥会拒绝启动), 测试是开发环境
 os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
 
-from app import db as database  # noqa: E402
-from app.config import Settings, get_settings  # noqa: E402
+from app.core import db as database
+from app.core.config import Settings, get_settings
 
 # 测试不读 services/api/.env: 那是本地开发用的配置, 里面可能有真的 LLM key.
 # 读了的话, "没配平台 key" 这类测试会拿着真 key 去调模型 (花额度, 结果也不稳定).
 # 测试需要的配置都在上面用环境变量设, 或在测试里用 monkeypatch 设
 Settings.model_config["env_file"] = None
-from app.errors import LLMUnavailableError  # noqa: E402
+from app.core.errors import LLMUnavailableError  # noqa: E402
+from app.indexes import ensure_all_indexes  # noqa: E402
 from app.llm import (  # noqa: E402
     DEFAULT_OPTIONS,
     ChatMessage,
@@ -38,8 +42,7 @@ from app.llm import (  # noqa: E402
     get_llm,
 )
 from app.main import app  # noqa: E402
-from app.repositories import ensure_all_indexes  # noqa: E402
-from app.services import worker  # noqa: E402
+from app.modules.documents.jobs import worker  # noqa: E402
 
 
 @pytest.fixture
@@ -212,6 +215,25 @@ class FakeEmbedder:
 
 
 @pytest.fixture(autouse=True)
+def learn_open_to_everyone() -> Iterator[None]:
+    """测 Learn 本身的测试不关心「是不是 App 用户」: 默认放行.
+    测这道门的测试用 app_gate 把真的检查装回来 (见 test_app_unlock.py)."""
+    from app.modules.learn.router import require_app_user
+
+    app.dependency_overrides[require_app_user] = lambda: None
+    yield
+    app.dependency_overrides.pop(require_app_user, None)
+
+
+@pytest.fixture
+def app_gate() -> None:
+    """这个测试里 Learn 的门是真的: 只有 App 用户能进."""
+    from app.modules.learn.router import require_app_user
+
+    app.dependency_overrides.pop(require_app_user, None)
+
+
+@pytest.fixture(autouse=True)
 def no_embedder(monkeypatch) -> None:
     """默认没有 embedder: 测试绝不调真实的 embedding 接口 (哪怕本机环境变量里有 key).
     需要检索的测试用 use_embedder 换成假的."""
@@ -223,7 +245,7 @@ def no_embedder(monkeypatch) -> None:
 @pytest.fixture(autouse=True)
 def no_reranker(monkeypatch) -> None:
     """默认不重排: 测试绝不调真实的重排接口. 需要的测试自己换成假的 (见 test_retrieval.py)."""
-    from app.services import retriever
+    from app.modules.documents.services import retrieval as retriever
 
     monkeypatch.setattr(retriever, "get_reranker", lambda: None)
 

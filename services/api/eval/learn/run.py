@@ -25,11 +25,11 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from app.errors import DomainError
-from app.learn.sectioning import split_document
-from app.learn.state import Mode, Question
-from app.learn.tutor import LLMTutor
+from app.core.errors import DomainError
 from app.llm import Completion, get_llm
+from app.modules.documents.index.services.sectioning import split_document
+from app.modules.learn.graph.state import Mode, Question
+from app.modules.learn.graph.tutor import LLMTutor
 from app.rag.sections import MAX_SECTIONS, MIN_SECTIONS, SHORT_DOC
 from scripts.llm_costs import summarize
 
@@ -152,6 +152,7 @@ async def eval_grading(tutor: LLMTutor) -> tuple[dict[str, Any], list[str]]:
     cases = load_grading()
     pairs: list[tuple[str, str]] = []
     follow_ups: list[tuple[str, list[str]]] = []
+    separate = 0  # 批改没顺带写追问, 只好单独再调一次的次数 (越少越好: 每次多一个来回)
     rows = ["| 用例 | 应得 | 模型 | 讲到了 / 漏了 |", "|---|---|---|---|"]
     for case in cases:
         passage = passage_for(case.doc, case.section)
@@ -178,11 +179,15 @@ async def eval_grading(tutor: LLMTutor) -> tuple[dict[str, Any], list[str]]:
             f"| {case.id} | {case.expected} | {grade.verdict}{mark} "
             f"| {grade.covered[:40]} / {grade.missing[:40]} |"
         )
-        # 追问: 只看应得 missing, 模型也判了 missing 的 (会真的被追问的那些)
+        # 追问: 只看应得 missing, 模型也判了 missing 的 (会真的被追问的那些).
+        # 和线上一样: 先用批改时顺带写好的追问, 没给才单独调一次 (这时算一次 "单独追问")
         if case.expected == "missing" and grade.verdict == "missing":
-            ask = await retrying(
-                tutor.write_follow_up, question, [passage], case.answer, grade.missing
-            )
+            ask = grade.follow_up
+            if not ask:
+                separate += 1
+                ask = await retrying(
+                    tutor.write_follow_up, question, [passage], case.answer, grade.missing
+                )
             follow_ups.append((case.id, leaked(f"{ask} {grade.missing}", case.leak)))
             rows.append(f"| ↳ 追问 | | | {ask[:80]} |")
     leak_free = [not words for _, words in follow_ups]
@@ -191,6 +196,7 @@ async def eval_grading(tutor: LLMTutor) -> tuple[dict[str, Any], list[str]]:
         "confusion": confusion(pairs),
         "follow_ups": len(follow_ups),
         "follow_up_leak_free": sum(leak_free) / len(leak_free) if leak_free else None,
+        "follow_up_separate_calls": separate,
     }
     leaks = [f"- {cid}: 说出了 {words}" for cid, words in follow_ups if words]
     return metrics, rows + ([""] + ["**泄露答案的追问**："] + leaks if leaks else [])

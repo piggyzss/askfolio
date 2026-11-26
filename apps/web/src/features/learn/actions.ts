@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Learn 的 Server Actions: 浏览器里的 Learn 标签和学习报告页通过它们调后端 (后端的 app/routers/learn.py).
+ * Learn 的 Server Actions: 浏览器里的 Learn 标签和学习报告页通过它们调后端 (后端的 app/modules/learn/router.py).
  * 浏览器不直接碰 FastAPI: 和别的功能一样经过 Next.js 服务端 (带上登录用户和服务间密钥).
  *
  * 不抛错, 返回 { ok, data } 或 { ok: false, error }: 学习里的失败大多是预期内的
@@ -11,6 +11,17 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  createCodingExercise,
+  submitCode,
+  type CodingResult,
+  refreshToday,
+  reviewCard,
+  type ReviewAnswer,
+  type ReviewOutcome,
+  createExam,
+  type ExamBlueprint,
+  readExamBlueprint,
+  submitExam,
   answerLearnRound,
   fixDictation,
   generateReport,
@@ -85,3 +96,64 @@ export async function generateReportAction(kbId: string): Promise<ActionResult<n
   if (result.ok) revalidatePath(routes.knowledgeBaseReport(kbId));
   return result;
 }
+
+// - 按样卷出题 -
+
+export async function readBlueprintAction(kbId: string, sampleDocId: string): Promise<ActionResult<ExamBlueprint>> {
+  return attempt(async () => readExamBlueprint(kbId, sampleDocId, await getLocale()));
+}
+
+export async function createExamAction(
+  kbId: string,
+  blueprint: ExamBlueprint,
+  sampleDocId: string,
+): Promise<ActionResult<{ id: string }>> {
+  return attempt(async () => {
+    const exam = await createExam(kbId, blueprint, sampleDocId, await getLocale());
+    revalidatePath(routes.knowledgeBaseExams(kbId));
+    return { id: exam.id };
+  });
+}
+
+export async function submitExamAction(
+  kbId: string,
+  examId: string,
+  answers: Record<string, string>,
+): Promise<ActionResult<null>> {
+  const result = await attempt(async () => {
+    await submitExam(examId, answers);
+    return null;
+  });
+  if (result.ok) {
+    revalidatePath(routes.exam(kbId, examId));
+    revalidatePath(routes.knowledgeBaseExams(kbId));
+  }
+  return result;
+}
+
+// - 间隔重复复习 (复习页一张一张交) 和每日计划 -
+
+export async function reviewCardAction(cardId: string, body: ReviewAnswer): Promise<ActionResult<ReviewOutcome>> {
+  return attempt(() => reviewCard(cardId, body));
+}
+
+/** 首页「今天」的刷新: 今天的三步 (整理记忆 → 算到期 → 写提醒) 重新做一遍 */
+export async function refreshTodayAction(): Promise<ActionResult<null>> {
+  const result = await attempt(async () => {
+    await refreshToday();
+    return null;
+  });
+  if (result.ok) revalidatePath(routes.home);
+  return result;
+}
+
+// - 编程题: 出一道 (跳到它的页面), 交代码 (沙箱里跑测试) -
+
+export async function createCodingAction(kbId: string): Promise<ActionResult<{ id: string }>> {
+  return attempt(async () => ({ id: (await createCodingExercise(kbId)).id }));
+}
+
+export async function submitCodeAction(exerciseId: string, code: string): Promise<ActionResult<CodingResult>> {
+  return attempt(() => submitCode(exerciseId, code));
+}
+

@@ -372,7 +372,7 @@ res.body ──► TextDecoderStream ──► SseParserStream ──► reader.
 **Q&A**
 1. 为什么会有流开始前的错误？
 因为后端在开始发流之前要先做一系列检查，这些检查都可能失败。
-services/api/app/services/ 里的 start_answer 大致是这个顺序：
+services/api/app/modules/ask/services/ask.py 里的 start_answer 大致是这个顺序：
 ```js
 请求到达
      

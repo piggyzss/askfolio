@@ -63,3 +63,32 @@ export function TabIcon({ name, active = true, size = 30, color, accent, fill = 
     </Svg>
   );
 }
+
+export type HeaderIconName = "scan" | "history";
+
+/**
+ * 标签页头部右边圆钮里的图标 (ui/header-button.tsx), 和上面四个同一套画法:
+ *   scan     扫码框的四个角 + 中间一道紫色扫描线
+ *   history  往回转的时钟: 圆圈从左下角断开接一个小箭头, 指针里分针是紫色
+ */
+export function HeaderIcon({ name, size = 26 }: { name: HeaderIconName; size?: number }) {
+  const line = { fill: "none", stroke: ui.ink, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32">
+      {name === "scan" && (
+        <G>
+          <Path d="M5.5 12V9a3.5 3.5 0 0 1 3.5-3.5h3M20 5.5h3A3.5 3.5 0 0 1 26.5 9v3M26.5 20v3a3.5 3.5 0 0 1-3.5 3.5h-3M12 26.5H9A3.5 3.5 0 0 1 5.5 23v-3" {...line} />
+          <Path d="M9.5 16h13" {...line} stroke={ui.brand} />
+        </G>
+      )}
+      {name === "history" && (
+        <G>
+          <Path d="M7.3 20.6A10 10 0 1 0 6 15.6" {...line} />
+          <Path d="M3.6 13.4 6 16l2.7-2.3" {...line} />
+          <Path d="M16 10.4V16" {...line} stroke={ui.brand} />
+          <Path d="M16 16l3.6 2.4" {...line} />
+        </G>
+      )}
+    </Svg>
+  );
+}

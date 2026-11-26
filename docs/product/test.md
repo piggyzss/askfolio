@@ -14,7 +14,7 @@
 
 2. 后端的八步
 
-都在 services/ask.py 的 start_answer 里：
+都在 ask/services/ask.py 的 start_answer 里：
 
   ① require_owned          这个知识库是你的吗              [—]     不是 → 404
   ② ready documents        至少有一份处理完的文档吗         [—]     没有 → 409
@@ -31,7 +31,7 @@
 
 3. 第 ③ 步展开：检索
 
-在 services/retriever.py 的 retrieve 里：
+在 documents/services/retrieval.py 的 retrieve 里：
 
   question
     │

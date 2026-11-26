@@ -4,7 +4,9 @@ import { plural } from "../../format";
 
 export const ask = {
   panel: {
-    newQuestion: "New question",
+    newQuestion: "New conversation",
+    // 多轮对话: 追问被改写成独立的问题再检索时, 回答上方的一行
+    searchedFor: (query: string) => `Searched for “${query}”`,
     moreIdeas: "More ideas",
     quizMe: "Quiz me on this",
     // The answer failed: ask the same question again
@@ -17,6 +19,25 @@ export const ask = {
     introBlocked: "Nothing to answer from yet",
     introReady: (kbName: string) => `Answers about ${kbName} show up here`,
   },
+  // 「查找过程」: 复杂问题交给智能体时, 回答上面一个能收起的框, 每查一步一行
+  steps: {
+    title: (n: number) => `Search steps (${n})`,
+    plan: "Plan",
+    search: (query: string) => `Search “${query}”`,
+    listDocuments: "Look at the list of documents",
+    outline: (doc: string) => `Open the outline of ${doc}`,
+    readSection: (title: string) => `Read “${title}”`,
+    listTopics: "Look at the topics in the concept map",
+    conceptRelations: (name: string) => `Look up how “${name}” relates to other concepts`,
+    check: "Check",
+    limit: "Reached the search limit, answering with what was found",
+    failed: "didn’t work, trying another way",
+    found: (passages: number, docs: number) =>
+      passages === 0 ? "nothing found" : `${plural(passages, "passage")} · ${plural(docs, "doc")}`,
+    sections: (n: number) => plural(n, "section"),
+    docs: (n: number) => plural(n, "document"),
+    writing: "Writing the answer",
+  },
   // 建议问题: 几组, "More ideas" 在组之间换
   suggestions: [
     ["Summarize these documents", "What topics are covered?", "Where should I start reading?"],
@@ -27,7 +48,7 @@ export const ask = {
   blockers: {
     empty: {
       placeholder: "Upload a document to start asking…",
-      note: "This knowledge base has no documents yet. *Upload one* to start asking questions.",
+      note: "This library has no documents yet. *Upload one* to start asking questions.",
     },
     indexing: {
       placeholder: "Waiting for your documents to finish processing…",
@@ -38,7 +59,7 @@ export const ask = {
       note: "None of your documents could be processed. *Retry or replace them* in the documents list.",
     },
     ready: {
-      placeholder: "Ask anything about this knowledge base…",
+      placeholder: "Ask anything about this library…",
       note: "Answers come from your documents, with *sources you can open*.",
     },
   },
@@ -48,6 +69,8 @@ export const ask = {
     quotaLabel: "Free answers and model",
     stop: "Stop generating",
     send: "Send question",
+    // Mobile: the mic in the question box (system speech recognition; the words land in the box, edit before sending)
+    speak: "Say your question",
   },
   // 提问框 ⓘ 里的额度说明 (quota.ts)
   quota: {

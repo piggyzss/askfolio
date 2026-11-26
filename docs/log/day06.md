@@ -2,7 +2,7 @@
 
 > 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。原理细节在专题 [`docs/learning/rag.md`](../learning/rag.md)，这篇只记「今天做了什么、为什么这样选、踩了什么坑」。
 > 日期：2026-11-12 ｜ 阶段 A → B ｜ 加厚第 4、5、6 层
-> 开发内容：子块嵌入（Gemini）、向量检索（本地 / Atlas 两种实现）、`retriever.py` 接上 Composer、`sources` SSE 事件、引用角标和来源胶囊、原文高亮、两道拒答；前端顺带：回答的 Markdown 渲染和代码高亮、文档 Preview / Source 切换
+> 开发内容：子块嵌入（Gemini）、向量检索（本地 / Atlas 两种实现）、`documents/services/retrieval.py` 接上 Composer、`sources` SSE 事件、引用角标和来源胶囊、原文高亮、两道拒答；前端顺带：回答的 Markdown 渲染和代码高亮、文档 Preview / Source 切换
 > 学习重点：RAG 答不好时，沿着流水线一步一步查 —— **找到了没有？找到的进上下文了没有？进了上下文模型用了没有？**
 
 ---
@@ -14,8 +14,8 @@
 链路 B · 读取   提问 ✅ → 【🟡检索】 → 重排 ❌(Day 8) → 【🟡组装上下文】（接上检索）→ LLM 生成 ✅（提示词重写）→ 流式返回 ✅（先发来源）
 ```
 
-1. 索引任务多了一步：切完块之后给每个子块算向量，存在子块上（`services/indexing.py`、`llm/embeddings.py`）。
-2. 新增 `services/retriever.py`：问题 → 向量 → 找最相近的子块 → 取父块 → Composer 组装成带编号的段落。
+1. 索引任务多了一步：切完块之后给每个子块算向量，存在子块上（`documents/index/services/indexing.py`、`llm/embeddings.py`）。
+2. 新增 `documents/services/retrieval.py`：问题 → 向量 → 找最相近的子块 → 取父块 → Composer 组装成带编号的段落。
 3. 问答从「直接问模型」变成「带着检索到的段落问模型」：系统提示词重写，回答里用 `[n]` 标出处。
 4. SSE 流多了一个事件 `sources`，在回答之前发；历史记录连同来源一起存。
 5. 前端：`[n]` 变成可点的角标，回答下面列出被引用的文档；点了在抽屉里打开原文，被引用的那段高亮。
@@ -34,14 +34,14 @@
 | 文件 | 职责 |
 |---|---|
 | `llm/embeddings.py` | `OpenAICompatEmbedder`：调 embedding 接口、归一化、被限流时等一等（`patient=True`）；`get_embedder()` 按配置建实例 |
-| `repositories/chunks.py` | `set_embeddings` 写向量；`search_local` / `search_atlas` 两种检索；`get_parents` 按 `(doc_id, seq)` 取父块；`ensure_indexes` 在 Atlas 上建向量索引 |
-| `services/retriever.py` | `retrieve(db, owner_id, kb_id, question) -> Context`：算问题向量 → 检索 → 过阈值 → 取父块 → Composer → 查文件名 |
-| `services/indexing.py` | 切完块后算向量，写完复查文档还在，返回统计 |
-| `services/worker.py` | 心跳续租；带围栏收尾后才写 ready（见第六部分） |
-| `services/ask.py` | 新的 `SYSTEM_PROMPT` 和 `build_user_message`；`start_answer` 先检索再扣额度；流里先吐 `Sources` |
-| `routers/ask.py` | 把 `Sources` 翻译成 `event: sources` |
-| `repositories/ask_history.py` | 历史里存来源的快照（文件名、区间） |
-| `models.py` | `AnswerSource`；`AskHistoryItem.sources` |
+| `documents/index/repositories/chunks.py` | `set_embeddings` 写向量；`search_local` / `search_atlas` 两种检索；`get_parents` 按 `(doc_id, seq)` 取父块；`ensure_indexes` 在 Atlas 上建向量索引 |
+| `documents/services/retrieval.py` | `retrieve(db, owner_id, kb_id, question) -> Context`：算问题向量 → 检索 → 过阈值 → 取父块 → Composer → 查文件名 |
+| `documents/index/services/indexing.py` | 切完块后算向量，写完复查文档还在，返回统计 |
+| `documents/jobs/worker.py` | 心跳续租；带围栏收尾后才写 ready（见第六部分） |
+| `ask/services/ask.py` | 新的 `SYSTEM_PROMPT` 和 `build_user_message`；`start_answer` 先检索再扣额度；流里先吐 `Sources` |
+| `ask/router.py` | 把 `Sources` 翻译成 `event: sources` |
+| `ask/repository.py` | 历史里存来源的快照（文件名、区间） |
+| `documents/schemas.py`、`ask/schemas.py` | `AnswerSource`；`AskHistoryItem.sources` |
 | `config.py` | embedding 的服务商、模型、维数、key（开发环境以外没有 key 就拒绝启动）；`vector_search`；`retrieval_top_k=8`、`retrieval_min_score=0.60`、`context_max_tokens=8000` |
 
 ### 2.2 前端
@@ -119,7 +119,7 @@ Day 5 定下的 `text == 原文[char_start:char_end]` 今天兑现了：切分�
 
 `rag/composer.py` 不查库、不调模型：输入命中的子块、它们的父块和预算，输出带编号的段落。给定同样的命中，输出永远一样，所以能脱离数据库和模型单独测试（`tests/test_composer.py`）；评测时也能固定检索结果，只换组装策略，看指标怎么变。
 
-查文件名放在外面的 `retriever.py`：检索到组装之间文档可能刚被删掉，取不到文件名的段落就不要，编号重新排成连续的，保证回答里的 [n] 能对上。
+查文件名放在外面的 `documents/services/retrieval.py`：检索到组装之间文档可能刚被删掉，取不到文件名的段落就不要，编号重新排成连续的，保证回答里的 [n] 能对上。
 
 ---
 
@@ -275,9 +275,9 @@ Day 2 已经有围栏：`attempts` 每领一次 +1，收尾时带上它做条件
 
 ### 6.7 小一些的修正
 
-- 任务类型集中定义在 `repositories/jobs.py`（`JobKind`、`INDEX_JOB`），原来散在三个文件里，有一处还是裸字符串。`claim` 只领 `JobKind` 里登记着的类型：下线一种类型时，库里残留的旧任务不会被领走。
+- 任务类型集中定义在 `documents/jobs/repository.py`（`JobKind`、`INDEX_JOB`），原来散在三个文件里，有一处还是裸字符串。`claim` 只领 `JobKind` 里登记着的类型：下线一种类型时，库里残留的旧任务不会被领走。
 - 用户设置每次提问读一次（原来读两次），repository 直接返回带类型的 `UserSettings`，上层不再碰原始字典。
-- 文档的权限判断统一走 `services/knowledge_bases.py` 的 `require_readable` / `require_owned`，不在别处自己比较 `owner_id`：规则以后变了（比如加协作者），只改一处。
+- 文档的权限判断统一走 `knowledge_bases/service.py` 的 `require_readable` / `require_owned`，不在别处自己比较 `owner_id`：规则以后变了（比如加协作者），只改一处。
 
 ### 6.8 有意没改的
 
@@ -364,7 +364,7 @@ React 看到的是「上一帧的 `a` 和这一帧的 `a` 不是同一个函数�
 ## 第九部分 · 我们的提示词，以及漏标引用的修复
 
 > 通用的 prompt 工程知识（三要素、写作原则、迭代方法）见专题 [`prompt.md`](../learning/prompt.md)。这里只记本项目的写法和这次的排查。
-> 代码：`services/api/app/services/ask.py`（`SYSTEM_PROMPT`、`build_user_message`、`build_system_prompt`、`generation_options`）
+> 代码：`services/api/app/modules/ask/services/ask.py`（`SYSTEM_PROMPT`、`build_user_message`、`build_system_prompt`、`generation_options`）
 
 ### 9.1 一次请求的三块，分别由谁生成
 

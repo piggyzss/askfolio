@@ -20,10 +20,23 @@ dependencies = [
     "alibabacloud-dypnsapi20170525>=2.0.0",
     "langgraph-checkpoint-mongodb>=0.5.1",
     "pyjwt[crypto]>=2.10",
+    "pillow>=11",
+    "mcp>=1.20",
+    "fsrs>=5",
+    "e2b>=1.0",
+    "opentelemetry-sdk>=1.30",
+    "opentelemetry-exporter-otlp-proto-http>=1.30",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "httpx>=0.27", "ruff>=0.6", "mypy>=1.11"]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "import-linter>=2.17",
+]
 
 [tool.ruff]
 line-length = 100
@@ -37,7 +50,7 @@ python_version = "3.12"
 strict = true
 files = ["app", "eval"]
 
-# 阿里云 SDK 没有类型标注 (没带 py.typed): 当作 Any, 在 app/sms.py 里自己收口成有类型的函数
+# 阿里云 SDK 没有类型标注 (没带 py.typed): 当作 Any, 在 app/modules/auth/clients/sms.py 里自己收口成有类型的函数
 [[tool.mypy.overrides]]
 module = ["alibabacloud_dypnsapi20170525.*", "alibabacloud_tea_openapi.*", "alibabacloud_tea_util.*"]
 ignore_missing_imports = true
@@ -46,3 +59,102 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+
+# 代码分层检查 (lint-imports, CI 里也跑). 为什么这样分: docs/ideas/engineering/backend-modules.md
+[tool.importlinter]
+root_package = "app"
+
+# 规则一: 上层可以用下层, 下层不能用上层.
+#   接线 (main / deps / indexes: 把各模块拼起来) → 业务模块 → 通用能力 (llm / rag) → 基础设施 (core)
+[[tool.importlinter.contracts]]
+name = "分层: 接线 → 业务模块 → llm / rag → core"
+type = "layers"
+layers = [
+    "app.main : app.deps : app.indexes : app.mcp",
+    "app.modules",
+    "app.llm | app.rag | app.sandbox",
+    "app.core",
+]
+ignore_imports = [
+    # router 是接 HTTP 的一层, 用接线层提供的依赖 (Db, CurrentUser...) 是 FastAPI 的正常写法
+    "app.modules.*.router -> app.deps",
+    "app.modules.*.*.router -> app.deps",  # 子目录的接口 (learn/rounds、exams…)
+    "app.modules.auth.router_auth -> app.deps",
+    "app.modules.auth.router_sessions -> app.deps",
+    # 下面两处只用到 llm 里不依赖任何东西的纯数据文件 (服务商清单, 流式事件的类型)
+    # 启动时检查配置里的服务商写对了没有
+    "app.core.config -> app.llm.providers",
+    # 开发环境的故障开关要能伪造一段模型的流式输出
+    "app.core.faults -> app.llm.types",
+]
+
+# 规则二: 业务模块之间只能通过对方的 api.py (公开函数) 和 schemas.py (接口数据结构) 来往,
+# 不能直接碰对方的 repository / service: 每份数据只归一个模块.
+[[tool.importlinter.contracts]]
+name = "业务模块之间只通过 api / schemas"
+type = "independence"
+modules = [
+    "app.modules.ask",
+    "app.modules.auth",
+    "app.modules.documents",
+    "app.modules.knowledge_bases",
+    "app.modules.learn",
+    "app.modules.profile",
+    "app.modules.settings",
+    "app.modules.tools",
+    "app.modules.memory",
+    "app.modules.agenda",
+    "app.modules.knowledge_graph",
+]
+ignore_imports = [
+    "app.modules.** -> app.modules.*.api",
+    "app.modules.** -> app.modules.*.schemas",
+    # router 用接线层的依赖 (见上一条规则); deps 里引用了 auth, 不忽略的话会算成 "各模块经 deps 依赖 auth"
+    "app.modules.*.router -> app.deps",
+    "app.modules.*.*.router -> app.deps",  # 子目录的接口 (learn/rounds、exams…)
+    "app.modules.auth.router_auth -> app.deps",
+    "app.modules.auth.router_sessions -> app.deps",
+    # 例外一: 注销账号要硬删这个用户在所有集合里的数据, 所以要知道每个模块的集合名
+    "app.modules.auth.repositories.user_data -> app.modules.**",
+    # 例外二: users 集合一份文档三个模块共用 (auth 管登录字段, profile 管昵称头像, settings 管模型设置),
+    # 拆成三个集合要做数据迁移, 收益不大; 集合归 auth, 另外两个模块直接读写自己那几个字段
+    "app.modules.profile.service -> app.modules.auth.repositories.users",
+    "app.modules.settings.repositories.user_settings -> app.modules.auth.repositories.users",
+]
+
+# 规则三: 模块内部也分层, 从上到下 router → api → service → repository, 下层不能用上层.
+# 小模块平铺 (service.py / repository.py), 大模块先按子领域分目录 (documents/index, documents/photos ...),
+# 每个子目录里再按层放 (services/ / repositories/). 层名都带括号 = 可选, 一个模块没有某一层也行.
+# 不在这几层里的文件 (rag 的编排, LLM 适配, 纯函数) 不受这条约束.
+# containers 要手写: 新加模块或子目录忘了登记, tests/test_import_contracts.py 会失败.
+[[tool.importlinter.contracts]]
+name = "模块内部分层: router → api → service → repository"
+type = "layers"
+containers = [
+    "app.modules.agenda",
+    "app.modules.ask",
+    "app.modules.auth",
+    "app.modules.documents",
+    "app.modules.documents.index",
+    "app.modules.documents.jobs",
+    "app.modules.documents.photos",
+    "app.modules.knowledge_graph",
+    "app.modules.knowledge_bases",
+    "app.modules.learn",
+    "app.modules.learn.coding",
+    "app.modules.learn.exams",
+    "app.modules.learn.review",
+    "app.modules.learn.rounds",
+    "app.modules.memory",
+    "app.modules.profile",
+    "app.modules.settings",
+    "app.modules.tools",
+]
+layers = [
+    "(router) : (router_auth) : (router_sessions)",
+    "(api)",
+    # worker (documents/jobs 的后台循环) 也是业务这一层
+    "(service) : (services) : (worker)",
+    # clients/: 调外部服务 (短信, Apple 验签), 和读写数据库同在最下层
+    "(repository) : (repositories) : (clients)",
+]

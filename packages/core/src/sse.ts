@@ -39,28 +39,48 @@ function parseBlock(block: string): SseEvent | null {
 
 /**
  * 提问的流里的一个事件, 读成调用方要做的一件事 (两端的提问状态机都按它分支):
- *   sources  这次回答能引用的来源 (流的第一个事件; 回答里的 [n] 对应其中的 n)
+ *   step     「查找过程」的一步 (复杂问题才有, 在 sources 之前)
+ *   sources  这次回答能引用的来源 (回答前的最后一个准备事件; 回答里的 [n] 对应其中的 n);
+ *            多轮对话里追问被改写过时还带 query (检索用的独立问题)
  *   delta    又写出来一段字
  *   done     写完了; stopReason 不是正常结束时 (max_tokens 被截断 / refusal 拒答) 要告诉用户
  *   error    流开始以后出的错 (body 是后端的错误体)
  *   unreadable  data 不是 JSON (被截断, 代理改坏了): 后面的也不可信了, 调用方应该断开
  * 不认识的事件返回 null, 忽略.
  */
+/**
+ * 「查找过程」的一步 (只有复杂问题交给智能体时才有, 在 sources 之前; 后端 app/modules/ask/agent/graph.py 的 Step).
+ *   plan 计划 / tool 调了一个工具 / check 停之前的自查 / limit 查到了上限
+ * tool 的对象 (target) 是搜索的词 / 文档名 / 章节名; passages, docs, sections 是工具的结果.
+ */
+export type AskStep = {
+  kind: "plan" | "tool" | "check" | "limit";
+  tool: "search" | "list_documents" | "get_outline" | "read_section" | "list_topics" | "concept_relations" | null;
+  target: string;
+  passages: number | null;
+  docs: number | null;
+  sections: number | null;
+  text: string;
+  error: boolean;
+};
+
 export type AskEvent =
-  | { kind: "sources"; items: AnswerSource[] }
+  | { kind: "step"; step: AskStep }
+  | { kind: "sources"; items: AnswerSource[]; query: string | null }
   | { kind: "delta"; text: string }
   | { kind: "done"; stopReason: string | null }
   | { kind: "error"; body: unknown }
   | { kind: "unreadable" };
 
 export function readAskEvent({ event, data }: SseEvent): AskEvent | null {
-  let payload: { text?: string; stop_reason?: string; items?: AnswerSource[] };
+  let payload: { text?: string; stop_reason?: string; items?: AnswerSource[]; query?: string };
   try {
     payload = JSON.parse(data);
   } catch {
     return { kind: "unreadable" };
   }
-  if (event === "sources") return { kind: "sources", items: payload.items ?? [] };
+  if (event === "step") return { kind: "step", step: payload as unknown as AskStep };
+  if (event === "sources") return { kind: "sources", items: payload.items ?? [], query: payload.query ?? null };
   if (event === "delta") return { kind: "delta", text: payload.text ?? "" };
   if (event === "done") return { kind: "done", stopReason: payload.stop_reason ?? null };
   if (event === "error") return { kind: "error", body: payload };

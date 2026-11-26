@@ -14,13 +14,13 @@ export const common = {
 },
   /** 桌面 App 的外壳 (components/layout/desktop-chrome.tsx): 侧栏, 切换器, 还没有知识库时的欢迎页 */
   desktop: {
-    knowledgeBases: "Knowledge bases",
-    newKnowledgeBase: "New knowledge base",
-    search: "Search knowledge bases",
-    noMatch: "No knowledge base matches.",
+    knowledgeBases: "Libraries",
+    newKnowledgeBase: "New library",
+    search: "Search libraries",
+    noMatch: "No library matches.",
     docs: (n: number) => (n === 1 ? "1 doc" : `${n} docs`),
     newHint: "Put your files in, then ask and practice.",
-    welcomeTitle: "Start with a knowledge base",
+    welcomeTitle: "Start with a library",
     welcomeText: "Create one, upload your files, then ask and learn from them. Or start from an idea below.",
   },
 };

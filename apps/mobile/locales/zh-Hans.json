@@ -1,5 +1,6 @@
 {
   "NSMicrophoneUsageDescription": "选择用说的作答时，Askfolio 需要使用麦克风。",
   "NSSpeechRecognitionUsageDescription": "Askfolio 把你说的话转成文字，这样你可以用语音回答问题。",
-  "NSPhotoLibraryUsageDescription": "Askfolio 用你选的照片作为头像。"
+  "NSPhotoLibraryUsageDescription": "Askfolio 用你选的照片作为头像，或者作为笔记的页面放进知识库。",
+  "NSCameraUsageDescription": "Askfolio 用相机扫 askfolio 网页登录页上的二维码；你要拍课本、笔记放进知识库时，也用相机来拍。"
 }

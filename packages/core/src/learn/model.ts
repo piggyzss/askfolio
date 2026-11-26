@@ -1,14 +1,14 @@
 /**
  * Learn 的数据形状和规则 (纯函数): 章节的软状态, Next up, 自动选题型, 没做完的一轮, 状态的依据.
  * 数据来自后端 (GET /knowledge-bases/{id}/learn, 见 fromOverview); 规则有单元测试 (model.test.ts).
- * 产品上为什么这样定, 见 docs/ideas/done/learning-loop.md 和 docs/product/design-log.md;
- * 软状态本身由后端从作答记录算出来 (services/api/app/learn/progress.py), 这里只用它.
+ * 产品上为什么这样定, 见 docs/ideas/learn/learning-loop.md 和 docs/product/design-log.md;
+ * 软状态本身由后端从作答记录算出来 (services/api/app/modules/learn/graph/progress.py), 这里只用它.
  */
 
 import type { LearnOverview, LearnSectionDetail, LearnSource } from "../api";
 
 /**
- * 章节的软状态, 五档, 只看这一节最近的一轮 (后端 app/learn/progress.py 算, 这里只用):
+ * 章节的软状态, 五档, 只看这一节最近的一轮 (后端 app/modules/learn/graph/progress.py 算, 这里只用):
  *   new       一次都没练过                                         灰
  *   learning  最近一轮还没做完 (正在学, 可以 Continue)               天蓝
  *   review    最近一轮做完了, 正确率不到 60% - "Needs review"        橙
@@ -24,7 +24,7 @@ export const isKnown = (state: SectionState) => state === "familiar" || state ==
 export const isDone = (state: SectionState) => state === "review" || isKnown(state);
 
 /**
- * 学习单位: 文档 → 章节 (见 docs/ideas/done/learning-loop.md 第三节).
+ * 学习单位: 文档 → 章节 (见 docs/ideas/learn/learning-loop.md 第三节).
  * 章节: Markdown / Word 直接用前一两级标题; PDF / 纯文本没有标题时由模型切节起名 (对应原文的一段, 连续不重叠).
  * 每份文档 5–12 节; 太短的文档不分节, 整份算一节.
  */
@@ -53,6 +53,19 @@ export function documentState(doc: LearnDocument): SectionState {
 }
 
 /**
+ * 学习页「你的文档」的顺序: 最该练的在前 —— 还在学的 → 还没开始的 → 熟了的 → 金星. 同一档里保持原来的顺序 (上传顺序).
+ * 文档多的时候只先显示前几份, 这样露出来的基本就是接下来要练的.
+ */
+const PRACTICE_ORDER: Record<SectionState, number> = { learning: 0, review: 0, new: 1, familiar: 2, star: 3 };
+
+export function practiceOrder(docs: LearnDocument[]): LearnDocument[] {
+  return docs
+    .map((doc, i) => ({ doc, i, rank: PRACTICE_ORDER[documentState(doc)] }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.doc);
+}
+
+/**
  * 讲解的出处: 文件名 + 原文里的一句 (highlight 是这句里要标亮的那一段).
  * doc_id + char_start / char_end: 那一句在文档里的位置, 有就能点开文档抽屉高亮它 (后端没找到位置时为空)
  */
@@ -75,7 +88,7 @@ export type TypePreference = "auto" | Mode;
  */
 export type Unfinished = {
   roundId: string;
-  /** report: 从学习报告开的自适应的一轮 (每一步由模型决定, 见 docs/ideas/done/adaptive-tutor.md) */
+  /** report: 从学习报告开的自适应的一轮 (每一步由模型决定, 见 docs/ideas/agent/adaptive-tutor.md) */
   level: "section" | "document" | "mixed" | "question" | "report";
   docId: string | null;
   sectionId: string | null;
@@ -89,7 +102,7 @@ export function unfinishedAt(unfinished: Unfinished, docId: string, sectionId: s
 }
 
 /**
- * 一份文档里 "下一节" (Next up 的规则, 简单两条, 见 docs/ideas/done/learning-loop.md):
+ * 一份文档里 "下一节" (Next up 的规则, 简单两条, 见 docs/ideas/learn/learning-loop.md):
  *   1. 这份文档里有没做完的一轮 → 那一节 (Continue)
  *   2. 否则按文档顺序第一个还没熟的节 (New, Learning 或 Needs review)
  * 都熟了就没有 (undefined). 不看答对比例, 不看时间: 练薄弱处交给混合练习
@@ -187,4 +200,19 @@ export function stateReason(
   if (state === "learning") return copy.learning(right, total);
   const day = formatDay(latest.answered_at);
   return right === total ? copy.allRight(total, day) : copy.scored(right, total, day);
+}
+
+/**
+ * 全对通关的彩蛋: 一轮做完而且每题都对 (自适应的一轮也一样看 right / total).
+ * 网页在收获页上弹一张卡, 手机整屏冲出来; 场景每次随机挑一个 (动图在 apps/web/public/assets/celebrate/ 和 apps/mobile/assets/celebrate/).
+ */
+export const CELEBRATIONS = ["hula", "beach", "disco", "pool", "icecream"] as const;
+export type Celebration = (typeof CELEBRATIONS)[number];
+
+export function isPerfectRound(summary: { right: number; total: number } | null | undefined): boolean {
+  return !!summary && summary.total > 0 && summary.right === summary.total;
+}
+
+export function pickCelebration(random: () => number = Math.random): Celebration {
+  return CELEBRATIONS[Math.min(CELEBRATIONS.length - 1, Math.floor(random() * CELEBRATIONS.length))];
 }

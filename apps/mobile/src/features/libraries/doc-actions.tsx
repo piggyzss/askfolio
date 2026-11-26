@@ -1,5 +1,5 @@
 /**
- * 文档的删除和重试, 书架和知识库详情两页共用:
+ * 文档的删除和重试, 知识库标签和知识库详情两页共用:
  *   useDocActions   左滑「删除」先弹确认 (ui/confirm-sheet.tsx), 确认后删掉并刷新这个知识库; 失败的文档「再试一次」
  *   FailedCard      处理失败的文档不放进列表里标红, 而是列表上方一张白卡 (不用粉色底, 见样式规范 12.5):
  *                   为难的 Folio + 一句人话说原因 + 墨黑「再试一次」和灰字「删掉它」
@@ -14,7 +14,7 @@ import { deleteDocument, retryDocument } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { listCard } from "@/ui/blocks";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { T } from "@/ui/text";
@@ -86,17 +86,17 @@ function reason(doc: Document, f: ReturnType<typeof useT>["mobile"]["library"]["
 export function FailedCard({ doc, retrying, onRetry, onRemove }: { doc: Document; retrying: boolean; onRetry: () => void; onRemove: () => void }) {
   const f = useT().mobile.library.failed;
   return (
-    <View style={{ ...listCard, padding: 16, flexDirection: "row", gap: 14 }}>
+    <View style={{ ...listCard, padding: space[4], flexDirection: "row", gap: space[3] }}>
       <Art name="folio_peach_sad" width={46} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{f.title}</T>
-        <T variant="small" color={alpha(ui.ink, 0.65)} style={{ marginTop: 3, fontSize: 13, lineHeight: 19 }}>{reason(doc, f)}</T>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginTop: 12 }}>
+        <T variant="small" color={alpha(ui.ink, 0.65)} style={{ marginTop: space[0.5], fontSize: 13, lineHeight: 19 }}>{reason(doc, f)}</T>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[4], marginTop: space[3] }}>
           <Pressable
             accessibilityRole="button"
             disabled={retrying}
             onPress={onRetry}
-            style={({ pressed }) => ({ height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: ui.fill, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.85 : 1 })}
+            style={({ pressed }) => ({ height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.fill, flexDirection: "row", alignItems: "center", gap: space[1.5], opacity: pressed ? 0.85 : 1 })}
           >
             {retrying && <ActivityIndicator size="small" color={ui.onFill} />}
             <T variant="small" color={ui.onFill} style={{ fontSize: 13, fontFamily: font.medium }}>{retrying ? f.retrying : f.retry}</T>

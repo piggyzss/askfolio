@@ -4,12 +4,13 @@
  *   keyboard   页面里有输入框: 键盘弹出时把内容顶上去 (iOS)
  *   tab        标签页: 底部不另外让安全区 (标签栏已经让过了)
  *   onRefresh  下拉刷新
+ * 整页不另加进场动画: 页面进出交给系统的转场 (推入 / 从底部升起), 内容再自己动一次会和系统的动作叠在一起, 不像原生.
  */
 
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { column, ui } from "@/theme";
+import { column, space, ui } from "@/theme";
 
 export function Screen({
   children,
@@ -29,7 +30,7 @@ export function Screen({
     <ScrollView
       style={{ flex: 1, backgroundColor: ui.paper }}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ ...column, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: (tab ? 0 : insets.bottom) + 40 }}
+      contentContainerStyle={{ ...column, paddingTop: insets.top + space[3], paddingHorizontal: space[5], paddingBottom: (tab ? 0 : insets.bottom) + space[10] }}
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ui.brand} /> : undefined}
     >
       {children}

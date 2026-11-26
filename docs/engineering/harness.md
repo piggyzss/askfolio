@@ -71,7 +71,7 @@
 | 项 | 状态 | 现在是什么 |
 |---|---|---|
 | 整体架构和计划 | ✅ | `docs/architecture.md`：两条链路、五层、逐日计划表（Day 1–16）；`PLAN.md` 是最初的版本（已标明废弃，以 architecture 为准） |
-| 产品设计的决定和理由 | ✅ | `docs/product/design-log.md`：每个决定试过什么、为什么放弃；`docs/ideas/done/learning-loop.md`：学习链路现在的样子 |
+| 产品设计的决定和理由 | ✅ | `docs/product/design-log.md`：每个决定试过什么、为什么放弃；`docs/ideas/learn/learning-loop.md`：学习链路现在的样子 |
 | 每天做了什么 | ✅ | `docs/log/day01–09.md`，开头格式由 `.cursor/rules/learning-docs.mdc` 规定 |
 | 先出方案再动手（UI） | 🟡 | 主观的视觉改动先截 2–3 个方案让人选——但这条只存在于 AI 的个人记忆里，不在仓库里 |
 
@@ -101,6 +101,7 @@
 | 类型 | ✅ | 前端 `tsconfig` `strict: true`；后端 `mypy strict = true`（`pyproject.toml`） |
 | 目录依赖方向 | ✅ | `apps/web/eslint.config.mjs`：`app → features → components → lib` 只能往下依赖，feature 之间不能互相导入，lib 里不能有 JSX。这是本项目最像 harness 的一条：Day 9 新加的 `kb-nav` 一开始放进 `lib`，就是被它挡回来的 |
 | 后端 lint | ✅ | `ruff`（`select = E, F, I, UP, B`，行宽 100） |
+| 后端分层 | ✅ | 2026-11-24 起：`import-linter`（`uv run lint-imports`，规则在 `pyproject.toml`）：接线 → 业务模块 → llm / rag → core 只能往下引用；业务模块之间只通过 `api.py` / `schemas.py`；2026-11-25 起模块内部 router → api → service → repository 只能往下引用；例外逐条写了原因 |
 | 改完自动检查 | ✅ | 2026-11-17 起：`.claude/settings.json` 的 hooks。改完一个前端文件跑 eslint、后端文件跑 `ruff check`（暂时跳过 E501）；结束一轮前前端有改动就跑 `tsc`，不通过不让结束。脚本在 `.claude/hooks/` |
 | 组件库的使用有没有被检查 | 🟡 | 只有「目录依赖方向」由 ESLint 检查；「只用 token、不手写按钮类名、不写 `dark:`、不用 `font-semibold`」这些规则只写在 skill 里，**没有机器检查**。证据：Day 9 的代码精简一次找出三处各写了三遍的东西（搜索框、灰色链接、选项卡片），都是「组件库里没有，就各写各的」。skill 也会和代码脱节（精简时发现它还在讲已删掉的 `Tour`、`in-flight-pill`） |
 | 危险操作的拦截 | ✅ | 2026-11-17 起：执行命令前拦下 `pnpm build` / `next build` 和整个目录的 `ruff format`（`guard-bash.mjs`，有 13 条测试） |
@@ -137,7 +138,7 @@
 |---|---|---|
 | 健康检查 | ✅ | `/health`、`/health/ready` |
 | 统一错误格式 | ✅ | 后端统一的错误信封和错误码（`docs/learning/errors.md`），前端开发环境显示原文、线上只显示错误编号 |
-| LLM 用量 | 🟡 | `repositories/llm_usage.py`：每回答一次记一条（谁、用谁的 key、多少 token）。**缺**：没有汇总视图，没有告警 |
+| LLM 用量 | 🟡 | `settings/repositories/llm_usage.py`：每回答一次记一条（谁、用谁的 key、多少 token）。**缺**：没有汇总视图，没有告警 |
 | 错误监控 | ⬜ | 线上报错只能去平台日志里翻，没有聚合和通知 |
 | LLM / LangGraph 链路追踪 | ⬜ | 看不到一次回答（以后是一轮学习）每一步的输入、输出、耗时 |
 | 用户反馈回流 | ⬜ | 没有「这个回答有没有帮助」，线上的坏例子进不了评测集 |
@@ -190,7 +191,7 @@
 ## 命令
 - 本地开发：./scripts/dev.sh（MongoDB + FastAPI + Next，web 在 :3001）
 - 前端：pnpm typecheck / pnpm lint / pnpm test / pnpm test:e2e（e2e 需要 dev 服务器和 MongoDB 开着）
-- 后端（services/api）：uv run pytest / uv run ruff check / uv run mypy
+- 后端（services/api）：uv run pytest / uv run ruff check / uv run mypy / uv run lint-imports
 - 接口变了：pnpm gen:api（重新生成前端类型）
 - RAG 评测：uv run python -m eval.run（--answers 会调模型，要花钱）
 
@@ -231,7 +232,7 @@ hooks 是 Claude Code 在特定时刻**自动执行的命令**，由工具执行
 | job | 步骤 | 说明 |
 |---|---|---|
 | `web-static` | `pnpm install --frozen-lockfile` → `typecheck` → `lint` → `test`（vitest） | 最快，一两分钟 |
-| `api` | `uv sync` → `ruff check` → `mypy` → `pytest` | 需要 MongoDB：用 GitHub Actions 的 `services: mongo:7` |
+| `api` | `uv sync` → `pytest` → `ruff check` → `mypy` → `lint-imports` | 需要 MongoDB：用 GitHub Actions 的 `services: mongo:7` |
 | `contract` | 后端导出 OpenAPI → 重新生成前端类型 → `git diff --exit-code` | 有差异 = 改了接口没 `gen:api`，直接失败 |
 | `e2e` | 起 MongoDB → 起 FastAPI → `next build && next start`（CI 里没有 dev 服务器，可以 build）→ `playwright test` | 最慢；LLM 接口在测试里已经拦下，不需要密钥 |
 | `eval`（不进每次 PR） | `eval.run`（只评检索，embedding 有缓存）→ 和 `baseline.json` 比，R@3 或「该不该答」掉超过 3 个百分点就失败 | 每晚跑一次，或者 PR 改了 `app/rag/` 才跑；`--answers` 要调模型、花钱，只手动跑 |

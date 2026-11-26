@@ -12,25 +12,48 @@ import time
 from collections.abc import AsyncGenerator
 from dataclasses import replace
 
-from app import faults
+from app.core import faults, tracing
 from app.llm.types import Completion, Step, StreamEvent, TextDelta
 
 
-async def timed(events: AsyncGenerator[StreamEvent], step: Step) -> AsyncGenerator[StreamEvent]:
+async def timed(
+    events: AsyncGenerator[StreamEvent], step: Step, prompt: str | None = None
+) -> AsyncGenerator[StreamEvent]:
+    """prompt: 这次调用的输入 (只在允许记内容时进轨迹, 见 app/core/tracing.py).
+
+    同时开一个 span「llm.<step>」, 属性按 OpenTelemetry 的 GenAI 约定命名 (gen_ai.*):
+    看轨迹的工具 (Langfuse 等) 认得这些字段, 会显示成「一次模型调用」, 按 token 算费用.
+    """
     start = time.perf_counter()
     first: int | None = None
+    parts: list[str] = []
     # 故障演练 (只在开发环境): 这一步配了故障就按配置失败 / 变慢; 没配就原样转发
     events = faults.llm(events, step)
-    try:
-        async for event in events:
-            if isinstance(event, TextDelta) and first is None:
-                first = _since(start)
-            elif isinstance(event, Completion):
-                event = replace(event, step=step, first_token_ms=first, total_ms=_since(start))
-            yield event
-    finally:
-        # 调用方提前停下 (用户点了停止) 时, 也要关掉里面的流, 让 SDK 释放连接
-        await events.aclose()
+    with tracing.span(f"llm.{step}", **{"gen_ai.operation.name": "chat", "askfolio.step": step}) as span:
+        tracing.content(span, "gen_ai.prompt", prompt)
+        try:
+            async for event in events:
+                if isinstance(event, TextDelta):
+                    if first is None:
+                        first = _since(start)
+                    if tracing.content_enabled():
+                        parts.append(event.text)
+                elif isinstance(event, Completion):
+                    event = replace(event, step=step, first_token_ms=first, total_ms=_since(start))
+                    tracing.set_attributes(
+                        span,
+                        **{
+                            "gen_ai.response.model": event.model,
+                            "gen_ai.usage.input_tokens": event.input_tokens,
+                            "gen_ai.usage.output_tokens": event.output_tokens,
+                            "gen_ai.response.finish_reasons": event.stop_reason,
+                            "askfolio.first_token_ms": first,
+                        },
+                    )
+                yield event
+        finally:
+            tracing.content(span, "gen_ai.completion", "".join(parts))
+            await events.aclose()
 
 
 def _since(start: float) -> int:

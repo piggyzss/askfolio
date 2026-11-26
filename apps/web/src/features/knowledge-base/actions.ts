@@ -16,7 +16,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
-import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from "@/lib/api/client";
+import {
+  buildGraph,
+  createKnowledgeBase,
+  deleteKnowledgeBase,
+  getShare,
+  type KnowledgeBaseShare,
+  leaveShare,
+  startSharing,
+  stopSharing,
+  updateKnowledgeBase,
+} from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./utils/form-schema";
@@ -78,3 +88,58 @@ export async function deleteKnowledgeBaseAction(kbId: string): Promise<ConfirmRe
   revalidatePath(routes.home, "layout");
   redirect(routes.home);
 }
+
+// - 分享链接 -
+
+export async function getShareAction(kbId: string): Promise<KnowledgeBaseShare | null> {
+  try {
+    return await getShare(kbId);
+  } catch (e) {
+    if (isApiError(e)) return null;
+    throw e;
+  }
+}
+
+export async function startShareAction(kbId: string): Promise<KnowledgeBaseShare | { error: string }> {
+  try {
+    return await startSharing(kbId);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+}
+
+export async function stopShareAction(kbId: string): Promise<ConfirmResult> {
+  try {
+    await stopSharing(kbId);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+}
+
+/** 读者退出: 回首页 (这个知识库已经看不到了) */
+export async function leaveShareAction(kbId: string): Promise<ConfirmResult> {
+  try {
+    await leaveShare(kbId);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.home);
+  redirect(routes.home);
+}
+
+// - 知识点图谱 (GraphRAG): 开始生成, 页面随后轮询 -
+
+export async function buildGraphAction(kbId: string): Promise<{ error: string } | null> {
+  try {
+    await buildGraph(kbId);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.knowledgeBaseGraph(kbId));
+  return null;
+}
+

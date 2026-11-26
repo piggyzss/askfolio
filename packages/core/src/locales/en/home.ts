@@ -3,7 +3,7 @@ export const home = {
   eyebrow: "AI knowledge base",
   title: "Too much to read?\nJust ask {askfolio}",
   lead: [
-    "Create a knowledge base and *upload your files*.",
+    "Create a library and *upload your files*.",
     "*Ask questions* and get answers with sources, then *learn what's inside* in short rounds of questions.",
   ],
   howItWorks: {
@@ -18,7 +18,7 @@ export const home = {
   },
   /** 首页取不到知识库列表时 */
   loadError: {
-    title: "Couldn't load your knowledge bases",
+    title: "Couldn't load your libraries",
     body: "Something went wrong on our side. Refresh the page to try again.",
   },
   /**

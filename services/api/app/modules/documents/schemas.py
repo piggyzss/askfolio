@@ -1,0 +1,103 @@
+"""文档的请求 / 响应模型, 外加检索结果的来源 (AnswerSource) 和建议问题: 它们都从文档的索引数据来, 问答模块引用这里的定义."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+# 文档的状态是给**用户**看的: 上传了没, 能不能问了, 失败了为什么.
+# 任务 (Job) 的状态是给**系统**看的: 排队, 被谁领走, 试了几次.
+# 两套状态故意分开 - 用户不需要知道 "第 2 次重试正在退避", 只需要知道 "处理中".
+DocumentStatus = Literal["pending", "processing", "ready", "failed"]
+
+
+class IndexStats(BaseModel):
+    """索引完成后的统计, 文档 ready 时一起写入; 还没处理完时整个是 null.
+
+    chars     字符数 (不是字节数)
+    parents   切出了几个父块
+    chunks    切出了几个子块 - 检索的单位, 所以界面上说的 "块" 指它
+    """
+
+    chars: int
+    parents: int
+    chunks: int
+
+
+class Document(BaseModel):
+    """文档的元数据.
+
+    注意这里**没有**文件内容. 原始字节存在 document_blobs 集合里 (引用, 不是嵌入),
+    理由见 documents/repositories/documents.py 顶部的注释.
+    """
+
+    id: str
+    kb_id: str
+    owner_id: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    status: DocumentStatus
+    error: str | None = None
+    stats: IndexStats | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChunkSpan(BaseModel):
+    """块在原文里的位置, 不带文字: 前端已经有原文 (/content), 按区间去截就行, 不必再传一遍.
+
+    注意区间是按 Python 的字符 (Unicode 码点) 算的. JS 字符串按 UTF-16 编码单元计数,
+    😀 这类基本平面之外的字符占两个单元 - 前端截取前要先换算 (viewers/offsets.ts), 不能直接 text.slice.
+    """
+
+    seq: int
+    char_start: int
+    char_end: int
+    tokens: int
+
+
+class ParentChunkSpan(ChunkSpan):
+    children: list[ChunkSpan]
+
+
+class DocumentContent(BaseModel):
+    """文档的文本内容 (文档抽屉用).
+
+    只返回解码后的文本, 不提供原始文件下载. 很大的文件只返回前 max_chars 个字符,
+    truncated 告诉前端 "后面还有" - 页面渲染几 MB 的文本会卡, 而查看通常只需要看个大概.
+    """
+
+    id: str
+    filename: str
+    content_type: str
+    # 规范文本的格式: 前端按它决定怎么渲染 (md, docx 是 markdown; txt, pdf 是 plain),
+    # 不需要知道原文件是什么格式
+    text_format: Literal["markdown", "plain"]
+    text: str
+    total_chars: int
+    truncated: bool
+    # 只有 PDF: 第 i 页从规范文本的第几个字开始. 前端用引用的字符区间查出 "在原文件的第几页"
+    pages: list[int] | None = None
+
+
+class AnswerSource(BaseModel):
+    """回答引用的一段原文: 回答里的 [n] 对应这里的 n.
+
+    char_start / char_end 是这段在原文里的字符区间 (引用锚点): 前端打开文档时用它高亮.
+    deleted: 这份文档后来被删了 (历史里的回答): 前端显示成灰色, 点不开.
+    """
+
+    n: int
+    doc_id: str
+    filename: str
+    char_start: int
+    char_end: int
+    deleted: bool = False
+
+
+class AskSuggestion(BaseModel):
+    """一道建议问题 (Ask 里没提问时显示): 从这份文档里出, 检索验证过, 点了能拿到带引用的回答."""
+
+    question: str
+    document_id: str

@@ -1,13 +1,15 @@
 /**
  * 用户设置页: /settings (需要登录, middleware 会把没登录的人带去登录页).
  *
- * 四个标签 (地址里的 ?tab=, 见 TABS):
- *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换; 最下面是注销账号
+ * 六个标签 (地址里的 ?tab=, 见 TABS):
+ *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换; 登录方式 (账号绑定); 最下面是注销账号
  *   Model & usage   Free answers (平台的 key, 每天几次) + Your own model (用户自己的 key)
  *                   + This month (这个月的用量, 免费回答 / 自己的 key 分开)
  *   Answers         回答的语言, 长度 (写进系统提示词)
  *   Parameters      temperature, 回答长度上限 (免费回答另有平台上限)
- * 规则在后端 (services/api/app/services/llm_access.py, ask.py), 这里只负责展示和提交.
+ *   Memory          Folio 记得的事: 记忆的开关、按类别列出 (能改能删)、现在整理 (app/modules/memory/)
+ *   Connect         个人访问令牌: 让 Claude Code / Cursor 通过 MCP 查知识库 (services/api/app/mcp/server.py)
+ * 规则在后端 (services/api/app/modules/settings/services/llm_access.py, ask.py), 这里只负责展示和提交.
  * 头像和后三组改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
@@ -22,16 +24,31 @@ import { ModelParameters } from "@/features/settings/components/model-parameters
 import { OwnKey } from "@/features/settings/components/own-key";
 import { ProfileForm } from "@/features/settings/components/profile-form";
 import { Usage } from "@/features/settings/components/usage";
-import { getLlmSettings, getProfile, getUsage } from "@/lib/api/client";
+import {
+  getLlmSettings,
+  getProfile,
+  getMemorySettings,
+  getUsage,
+  listAccessTokens,
+  listKnowledgeBases,
+  listMemories,
+  listSignInMethods,
+  MCP_URL,
+} from "@/lib/api/client";
+import { AccessTokens } from "@/features/settings/components/access-tokens";
+import { Memories } from "@/features/settings/components/memories";
+import { BIND_RESULT_COOKIE, type BindResult } from "@/lib/auth/bind";
+import { SignInMethods } from "@/features/settings/components/sign-in-methods";
+import { cookies } from "next/headers";
 import { loadPage } from "@/lib/api/load-page";
 import { getT } from "@/lib/i18n-server";
 import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 
-// 四个标签, 当前哪个记在地址里 (?tab=). 不带 tab (页面顶部的设置按钮) = 第一个「个人资料」;
+// 六个标签, 当前哪个记在地址里 (?tab=). 不带 tab (页面顶部的设置按钮) = 第一个「个人资料」;
 // Ask 出错时的 "Open Settings" 要去填 key, 直接带 ?tab=model (routes.settingsModel).
 // 标签文字在 settings.tabs 里
-const TABS = ["profile", "model", "answers", "parameters"] as const;
+const TABS = ["profile", "model", "answers", "parameters", "memory", "connect"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -39,11 +56,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const tab: Tab = TABS.find((id) => id === requested) ?? "profile";
   const [t, desktop] = await Promise.all([getT().then((d) => d.settings), desktopPlatform()]);
   // 每个标签只请求自己用到的: 资料只有「个人资料」用, 用量只有「模型和用量」用; 互不依赖, 并发
-  const [profile, settings, usage] = await Promise.all([
+  const [profile, settings, usage, methods, tokens, memory] = await Promise.all([
     tab === "profile" ? loadPage(getProfile(), routes.settings) : null,
-    tab === "profile" ? null : loadPage(getLlmSettings(), routes.settings),
+    tab === "profile" || tab === "connect" || tab === "memory" ? null : loadPage(getLlmSettings(), routes.settings),
     tab === "model" ? loadPage(getUsage(), routes.settings) : null,
+    tab === "profile" ? loadPage(listSignInMethods(), routes.settings) : null,
+    tab === "connect" ? loadPage(listAccessTokens(), routes.settings) : null,
+    tab === "memory"
+      ? loadPage(Promise.all([listMemories(), getMemorySettings(), listKnowledgeBases()]), routes.settings)
+      : null,
   ]);
+  // 绑定 GitHub / Google 授权回来的结果 (lib/auth/config.ts 写的, 组件显示一次就删)
+  const bindResult = ((await cookies()).get(BIND_RESULT_COOKIE)?.value ?? null) as BindResult | null;
 
   return (
     <>
@@ -71,6 +95,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <SectionHeader title={t.sections.profile.title} description={t.sections.profile.description} />
             <div className="mt-5">
               <ProfileForm initial={profile} />
+            </div>
+          </section>
+        )}
+
+        {methods && (
+          <section className="mt-10">
+            <SectionHeader title={t.sections.signIn.title} description={t.sections.signIn.description} />
+            <div className="mt-5">
+              <SignInMethods methods={methods} result={bindResult} />
             </div>
           </section>
         )}
@@ -115,6 +148,28 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </section>
             )}
           </>
+        )}
+
+        {memory && (
+          <section className="mt-7">
+            <SectionHeader title={t.sections.memory.title} description={t.sections.memory.description} />
+            <div className="mt-5">
+              <Memories
+                memories={memory[0]}
+                settings={memory[1]}
+                kbNames={Object.fromEntries(memory[2].items.map((kb) => [kb.id, kb.name]))}
+              />
+            </div>
+          </section>
+        )}
+
+        {tokens && (
+          <section className="mt-7">
+            <SectionHeader title={t.sections.connect.title} description={t.sections.connect.description} />
+            <div className="mt-5">
+              <AccessTokens tokens={tokens} mcpUrl={MCP_URL} />
+            </div>
+          </section>
         )}
 
         {tab === "answers" && settings && (

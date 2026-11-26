@@ -27,7 +27,7 @@
 
 ### 1.1 要解决的问题
 
-Day 1 的时候，同一份数据形状写了两遍：后端 `models.py` 里一份 Pydantic 模型，前端 `lib/api.ts` 里一份手写的 TS 类型。
+Day 1 的时候，同一份数据形状写了两遍：后端一份 Pydantic 模型（现在放在各模块的 `schemas.py`），前端 `lib/api.ts` 里一份手写的 TS 类型。
 两边靠人工保持一致，迟早会对不上：
 
 - 后端把 `name` 改名为 `title`，前端类型没跟着改。
@@ -64,7 +64,7 @@ Day 1 的时候，同一份数据形状写了两遍：后端 `models.py` 里一�
 以「创建知识库」的请求体为例：
 
 ```python
-# ① 后端 models.py —— 手写
+# ① 后端 knowledge_bases/schemas.py —— 手写
 class KnowledgeBaseCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=500)
@@ -123,7 +123,7 @@ export type Document = components["schemas"]["Document"];
 ### 1.5 日常工作流：后端改了字段会怎样
 
 ```
-1. 改后端 models.py：name → title
+1. 改后端 knowledge_bases/schemas.py：name → title
 2. pnpm gen:api            → api-types.ts 里的 name 变成 title
 3. 前端所有用到 kb.name 的地方立刻编译报错，逐个指出要改的位置
 ```
@@ -135,7 +135,7 @@ export type Document = components["schemas"]["Document"];
 FastAPI 默认只把**成功响应**和 422 写进 OpenAPI。404、413、415 是 `main.py` 的异常处理器在运行时翻译出来的，
 FastAPI 从代码上看不出来，所以一开始生成的类型里**没有**这些状态码。
 
-解决办法是在路由上用 `responses=` 显式声明（见 `routers/documents.py`）：
+解决办法是在路由上用 `responses=` 显式声明（见 `documents/router.py`）：
 
 ```python
 router = APIRouter(

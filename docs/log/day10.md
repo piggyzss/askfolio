@@ -1,6 +1,6 @@
 # Day 10 · LangGraph 第一步：线性图 + 一轮里的循环
 
-> 先读 [`docs/ideas/done/learn-graph.md`](../ideas/done/learn-graph.md)（学习链路的 LangGraph 主流程），概念见 [`docs/learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
+> 先读 [`docs/ideas/agent/learn-graph.md`](../ideas/agent/learn-graph.md)（学习链路的 LangGraph 主流程），概念见 [`docs/learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
 > 日期：2026-11-17 ｜ 新功能 ｜ LangGraph 逐步实现的第 1 步（共 5 步，到 Day 14 接上界面）
 > 开发内容：学习一轮的图（State、5 个节点、普通边和条件边、编译、调用），取原文和出题写成接口、测试里用假的实现，一整轮能跑通
 > 学习重点：LangGraph 的 State 和 reducer、节点只返回要更新的字段、条件边做循环；工作流和 Agent 的区别
@@ -55,7 +55,7 @@ graph TD;
 | `record` | 记一条作答记录，题号 +1 | 纯函数；`results` 只返回新的一条，由 reducer 追加 |
 | `summarize` | 这一轮的收获：答对的收获句、答错的整道题（带讲解和原文出处） | 模板，不调模型 |
 
-代码在 `services/api/app/learn/`：`state.py`（状态）、`ports.py`（取原文、出题的接口）、`nodes.py`（节点）、`graph.py`（搭图）。测试 `tests/test_learn_graph.py`，7 个用例。
+代码在 `services/api/app/modules/learn/graph/`：`state.py`（状态）、`ports.py`（取原文、出题的接口）、`nodes.py`（节点）、`graph.py`（搭图）。测试 `tests/test_learn_graph.py`，7 个用例。
 
 ---
 
@@ -95,5 +95,5 @@ graph TD;
 写代码时，hooks（Day 9 加的自动检查）起了三次作用：
 
 - 改完文件当场报出 import 顺序和行太长，当场修掉；
-- 我想对新建的 `app/learn/` 目录跑 `ruff format`，被拦下（规则是「不对整个目录格式化」，哪怕这个目录全是新文件，规则照样执行）；
+- 我想对新建的 `app/modules/learn/graph/` 目录跑 `ruff format`，被拦下（规则是「不对整个目录格式化」，哪怕这个目录全是新文件，规则照样执行）；
 - 拦截脚本自己有一个误判：把 `>/dev/null` 当成了要格式化的目录。修好并补了测试（现在 15 条）。还有一个已知的限制：命令里用变量（`ruff format $FILES`）时，脚本看不到变量展开后是什么，会保守地拦下，写明文件名就行。

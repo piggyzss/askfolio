@@ -1,0 +1,8 @@
+{"id": "a1", "question": "从上传一份文档到能对它提问，中间经过哪些步骤？每一步在哪一天做的？", "expected_docs": ["day02.md", "day05.md"], "max_tools": 4}
+{"id": "a2", "question": "统一错误码的格式是什么？流式回答中途出错时，前端怎么拿到这个错误？", "expected_docs": ["errors.md", "sse.md"], "max_tools": 4}
+{"id": "a3", "question": "比较一下父块和子块各自负责什么，以及 Composer 怎么用它们拼上下文", "expected_docs": ["day05.md", "rag.md"], "max_tools": 3}
+{"id": "a4", "question": "GitHub 登录之后，后端怎么知道请求是哪个用户发的？没有可用文档时又返回什么错误？", "expected_docs": ["auth.md", "errors.md"], "max_tools": 4}
+{"id": "a5", "question": "列出系统的两条链路和它们穿过的五层", "expected_docs": ["architecture.md"], "max_tools": 3}
+{"id": "a6", "question": "提示词里为什么要把文档放在标签里？这和 RAG 的拒答有什么关系？", "expected_docs": ["prompt.md", "rag.md"], "max_tools": 4}
+{"id": "a7", "question": "异步任务的状态有哪些？worker 失败后怎么重试？", "expected_docs": ["day02.md"], "max_tools": 3}
+{"id": "a8", "question": "SSE 和轮询有什么区别？问答为什么选了 SSE，又是怎么在 Next.js 里转发的？", "expected_docs": ["sse.md"], "max_tools": 3}

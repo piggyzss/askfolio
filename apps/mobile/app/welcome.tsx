@@ -11,7 +11,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, useWindo
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IntroArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, radius, ui, column, COLUMN_MAX } from "@/theme";
+import { alpha, column, COLUMN_MAX, radius, space, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 
@@ -41,11 +41,11 @@ export default function Welcome() {
           {w.slides.map((slide, i) => (
             <View key={slide.title} style={{ width }}>
               <IntroArt page={i as 0 | 1 | 2} width={width} height={artHeight} />
-              <View style={{ paddingHorizontal: 28, paddingTop: 26, alignItems: "center" }}>
+              <View style={{ paddingHorizontal: space[6], paddingTop: space[6], alignItems: "center" }}>
                 <T variant="display" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 23, lineHeight: 30, letterSpacing: -0.4, textAlign: "center" }}>
                   {slide.title}
                 </T>
-                <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 8, fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 330 }}>
+                <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: space[2], fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 330 }}>
                   {slide.sub}
                 </T>
               </View>
@@ -53,9 +53,9 @@ export default function Welcome() {
           ))}
         </ScrollView>
 
-        <View style={{ flex: 1, justifyContent: "flex-end", paddingHorizontal: 22, paddingBottom: insets.bottom + 24 }}>
+        <View style={{ flex: 1, justifyContent: "flex-end", paddingHorizontal: space[5], paddingBottom: insets.bottom + space[6] }}>
           {/* 翻页圆点: 当前页是一小段横条 */}
-          <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 22 }}>
+          <View style={{ flexDirection: "row", gap: space[1.5], justifyContent: "center", marginBottom: space[5] }}>
             {w.slides.map((s, i) => (
               <View key={s.title} style={{ width: i === page ? 20 : 7, height: 7, borderRadius: radius.pill, backgroundColor: i === page ? ui.fill : alpha(ui.ink, 0.15) }} />
             ))}

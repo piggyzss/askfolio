@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 首页 "Your knowledge bases" 区块: 区块头右边是搜索框 (按名字和描述, 不分大小写), 聚焦时变宽.
+ * 首页 "Your libraries" 区块: 区块头右边是搜索框 (按名字和描述, 不分大小写), 聚焦时变宽.
  * 数据由页面在服务端取好传进来; 搜索只在浏览器里过滤, 不再请求.
  * 还没有知识库时不显示搜索, 网格的位置放示例想法 (StarterGrid).
  * 以前还有 All / Private / Public 筛选: 「私有 / 公开」在界面上收起来了 (知识库一律私有, 见 docs/product/design-log.md).

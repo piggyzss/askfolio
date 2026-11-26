@@ -6,12 +6,12 @@ import importlib
 import pkgutil
 from datetime import UTC, datetime
 
+import app
 import pytest
-from app import repositories
-from app.config import Settings
-from app.learn.checkpoint import CHECKPOINTS, WRITES
-from app.repositories import user_data
-from app.sms import FakeSms, ReviewSms
+from app.core.config import Settings
+from app.modules.auth.clients.sms import FakeSms, ReviewSms
+from app.modules.auth.repositories import user_data
+from app.modules.learn.graph.checkpoint import CHECKPOINTS, WRITES
 from pydantic import ValidationError
 from tests.conftest import BOB, as_user, make_kb, upload
 from tests.test_sessions import PHONE, bearer, phone_sign_in, sms  # noqa: F401 (sms 是 fixture)
@@ -132,8 +132,11 @@ def test_every_collection_is_accounted_for() -> None:
         | set(user_data.HANDLED_SEPARATELY)
     )
     declared = set()
-    for info in pkgutil.iter_modules(repositories.__path__):
-        module = importlib.import_module(f"app.repositories.{info.name}")
+    # 存储层分散在各模块里 (repository.py, 或 repositories/ 包): 把它们全找出来
+    for info in pkgutil.walk_packages(app.__path__, "app."):
+        if info.name.rsplit(".", 1)[-1] != "repository" and ".repositories." not in info.name:
+            continue
+        module = importlib.import_module(info.name)
         for name in ("COLLECTION", "PARENTS", "CHILDREN", "BLOBS"):
             value = getattr(module, name, None)
             if isinstance(value, str):

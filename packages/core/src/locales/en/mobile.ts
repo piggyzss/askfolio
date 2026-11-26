@@ -1,8 +1,8 @@
 /**
  * Mobile app only (apps/mobile): splash, welcome, the four tabs. Shared copy (sign-in methods, errors, Learn states,
- * Ask blockers and streams, knowledge base form, profile and answer settings) stays in its own file
+ * Ask blockers and streams, library form, profile and answer settings) stays in its own file
  */
-import { plural, pluralWord } from "../../format";
+import { plural } from "../../format";
 
 export const mobile = {
   /** 开屏: Folio + 字标, 下面一句招呼 */
@@ -35,7 +35,7 @@ export const mobile = {
     title: "Before you start",
     sub: "Askfolio uses AI to answer your questions and to quiz you. Here's what that means for your data.",
     items: [
-      { title: "What is sent", body: "The parts of your documents that match your question, and what you type." },
+      { title: "What is sent", body: "The parts of your documents that match your question, and what you type. If you scan pages, the whole photo is sent so the text can be read." },
       {
         title: "Who receives it",
         body: "Google Gemini, for free answers and for searching your documents. If you add your own API key, the provider you chose.",
@@ -72,22 +72,30 @@ export const mobile = {
     askTile: { title: "Ask", sub: "Every answer cites its source" },
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total: number) => ` / ${total} sections`,
-    librariesTile: (n: number) => pluralWord(n, "knowledge base"),
+    // Blue tile: title on top, big number below (same layout as the report tile)
+    librariesTitle: "Library", // same name as the tab
+    // 卡片窄, 放不下 "libraries": 标题已经是 Library, 这里只说「一共几个」
+    librariesUnit: " total",
     tryAsking: "Try asking",
     title: "Learn",
     greeting: { morning: "Good morning, ", afternoon: "Good afternoon, ", evening: "Good evening, " },
     continue: "Continue",
     start: "Start",
     // Eyebrow on the purple card
-    continueEyebrow: (doc: string) => `Continue · ${doc}`,
-    nextEyebrow: (doc: string) => `Next up · ${doc}`,
-    createFirst: "New knowledge base",
+    // Small line at the top of the purple card; the document and section names go in the big text below
+    continueEyebrow: "Continue",
+    nextEyebrow: "Next up",
+    createFirst: "New library",
     loadFailed: "Couldn't load. Pull down to try again.",
   },
   ask: {
     title: "Ask",
     greet: "Answers only from your documents.",
     placeholder: (kb: string) => `Ask about ${kb}…`,
+    // The library has documents, but none is ready yet: no composer, just this line
+    processing: "Still processing your documents. You can ask once they're ready.",
+    // Placeholder in the disabled composer when there's nothing to ask about yet
+    disabledPlaceholder: "Add documents to start asking",
     tryAsking: "Try asking",
     copy: "Copy",
     copied: "Copied",
@@ -102,14 +110,21 @@ export const mobile = {
   },
   library: {
     /** 书架: 一个知识库 + 它的文档 */
-    shelf: "Shelf",
-    switchTo: "Switch knowledge base",
-    shelfMeta: (docs: number, known: number, total: number) => `${plural(docs, "document")} · ${known} of ${total} sections known`,
+    shelf: "Library", // same name as the tab (was "Shelf" until 2026-11-25)
+    // 知识库卡片 (横滑切换): 大数字是几份文档, 后面跟单位; 下面一行: 有在处理的说几份在处理, 否则一共多大
+    // (知识库这边只说文件, 不说学得怎么样: 掌握几节在学习页)
+    carouselUnit: (n: number) => (n === 1 ? " document" : " documents"),
+    carouselSize: (size: string) => `${size} in total`,
+    carouselProcessing: (n: number) => `${n} processing`,
+    carouselDocs: (n: number) => `${n} ${n === 1 ? "document" : "documents"}`,
+    // 卡片下面那一行的两个小胶囊
+    kbActions: (name: string) => `More actions for ${name}`,
+    editKb: "Edit",
+    removeKbShort: "Delete",
+    switchTo: "Switch library",
     docsTitle: "Documents",
-    docMeta: (sections: number, review: number) => `${plural(sections, "section")}${review ? ` · ${review} to review` : ""}`,
     upload: "Upload a file",
     askIt: { title: "Ask it", sub: "Answers come only from these documents" },
-    report: (known: number, total: number) => `${known} of ${total} sections known`,
     /** 处理失败的文档: 列表上方一块提示, 说清楚原因, 给两个出路 */
     failed: {
       title: "One file didn't make it in",
@@ -141,8 +156,93 @@ export const mobile = {
   /** 文档页 (书架上点一份文档): 头部那一行 */
   doc: { eyebrow: (kb: string, sections: number) => `${kb} · ${plural(sections, "section")}` },
   newLibrary: { close: "Close" },
+  // 文档详情 (app/document/[id].tsx): 预览 / 索引文本 (和网页同一套) + 练习这份文档
+  document: {
+    // Small button next to the Preview / Indexed switch (short word); screen readers get the full sentence
+    practice: "Practice",
+    practiceLabel: "Practice this document",
+    openOriginal: "Open the PDF",
+    originalHint: "See the original pages: flip through and zoom in.",
+    openFailed: "Couldn't open the file. The Indexed tab shows its text.",
+    photosHint: "The photos this document was made from.",
+    photoCount: (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`,
+  },
+  // 学习页的「你的文档」: 每份一行, 点进去练这份文档
+  learnDocs: {
+    title: "Learning progress",
+    progress: (known: number, total: number) => `${known} of ${total} sections known`,
+    showAll: (n: number) => `Show all ${n}`,
+    showLess: "Show less",
+    next: (section: string) => `Next: ${section}`,
+    allKnown: "All sections known",
+  },
+  // 当前知识库还没有文档: 学习页和提问页都放这一块 (features/libraries/empty-prompt.tsx)
+  emptyKb: {
+    // 学习页、提问页上的一条淡紫胶囊, 点了去知识库标签直接选文件
+    prompt: (name: string) => `${name} is empty.`,
+    promptLink: "Add documents",
+  },
+  // 拍照上传 (app/photos.tsx): 扫描 / 从相册选 → 一页一页认字 → 逐页看一眼、能改 → 放进知识库
+  photos: {
+    entry: "Scan pages",
+    entrySub: "Textbooks, handouts, handwritten notes",
+    title: "Scan pages",
+    intro: "Snap textbook pages, handouts or handwritten notes. Askfolio reads the text, you check it against the photo, then it goes into your library.",
+    scan: "Scan pages",
+    album: "Choose from photos",
+    more: "Scan more",
+    noScanner: "This version of the app can't scan yet. Choose photos instead.",
+    docTitle: "Name",
+    titlePlaceholder: "e.g. Biology · Chapter 3 handout",
+    page: (n: number) => `Page ${n}`,
+    waiting: "Waiting…",
+    reading: "Reading the text…",
+    retry: "Try again",
+    remove: "Remove page",
+    earlier: "Move up",
+    later: "Move down",
+    checkHint: "Check it against the photo and fix anything it misread.",
+    confirm: (n: number) => `Add to library (${n} ${n === 1 ? "page" : "pages"})`,
+    skipped: (n: number) => `${n} ${n === 1 ? "page wasn't" : "pages weren't"} read and won't be added.`,
+    privacy: "Photos are sent to Google Gemini to read the text. The original photos are kept with your document.",
+    discardTitle: "Discard these pages?",
+    discardBody: "The text read so far will be lost.",
+    discard: "Discard",
+    keep: "Keep going",
+  },
+  // 从别的 App 分享进来 (微信 / 邮件 / 文件里的 PDF 分享给 Askfolio): 上传页 app/share.tsx
+  share: {
+    title: "Add to a library",
+    to: "Library",
+    upload: "Upload",
+    cancel: "Cancel",
+    noLibrary: "Create a library first, then share the file again.",
+    create: "Create a library",
+    unsupported: (formats: string) => `Askfolio can't read this kind of file. It takes ${formats}.`,
+    tooLarge: (mb: number) => `This file is too big. Files up to ${mb} MB.`,
+    failed: "Couldn't upload it. Check your connection and try again.",
+  },
+  // 扫码登录网页: 标签页右上角的扫码图标进来, 扫网页登录页上的二维码, 确认后网页就以这个账号登录 (entry 是扫码图标的读屏文字)
+  qr: {
+    entry: "Scan to sign in on the web",
+    scanTitle: "Scan the code on the web page",
+    scanHint: "Open askfolio on your computer, then point the camera at the QR code on the sign-in page.",
+    permission: "Askfolio needs the camera to scan the code on the web page.",
+    allow: "Allow camera",
+    needsUpdate: "This version of the app can't scan yet. Update to the latest version, or scan the code with your iPhone camera.",
+    notOurs: "That's not an Askfolio sign-in code.",
+    confirmTitle: "Sign in on the web?",
+    confirmBody: "Only confirm if you just opened the sign-in page yourself. Anyone you confirm for gets into your account.",
+    device: "Browser",
+    account: "Account",
+    confirm: "Sign in",
+    cancel: "Not me, cancel",
+    doneTitle: "Signed in on the web",
+    doneBody: "You can go back to your computer.",
+    done: "Done",
+  },
   me: {
-    librariesTile: "knowledge bases",
+    librariesTile: "libraries",
     freeTile: "free answers left today",
     title: "Me",
     signedIn: "Signed in",
@@ -159,14 +259,14 @@ export const mobile = {
     appLanguages: { auto: "Auto", en: "English", zh: "中文" },
     signOut: "Sign out",
   },
-  // Empty states (no knowledge base / no files yet): illustration, title, one line, three steps, a button
+  // Empty states (no library / no files yet): illustration, title, one line, three steps, a button
   empty: {
     learn: { title: "Practice starts with a document", body: "Upload notes, a book or a spec. Folio turns each section into a few questions." },
     ask: { title: "Nothing to ask yet", body: "Add a document first. Every answer comes from it and cites the source." },
-    askNoFiles: { title: "This knowledge base is empty", body: "Upload a file and you can ask about it right away." },
-    library: { title: "No knowledge bases yet", body: "A knowledge base is a folder of documents on one topic: a course, a project, a book." },
+    askNoFiles: { title: "This library is empty", body: "Upload a file and you can ask about it right away." },
+    library: { title: "No libraries yet", body: "A library is a folder of documents on one topic: a course, a project, a book." },
     files: { title: "No files yet", body: "Markdown, text, PDF or Word. Each file is split into sections you can ask about and practice." },
-    steps: ["Create a knowledge base", "Upload your first file", "Start asking or practicing"],
+    steps: ["Create a library", "Upload your first file", "Start asking or practicing"],
     upload: "Upload file",
   },
 };

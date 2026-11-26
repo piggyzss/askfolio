@@ -9,13 +9,13 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
-from app.apple import ISSUER, check_claims, nonce_hash
-from app.config import get_settings
-from app.errors import ErrorCode
+from app.core.config import get_settings
+from app.core.errors import ErrorCode
 from app.main import app
-from app.routers.sessions import get_apple_verifier
-from app.sms import FakeSms, get_sms
-from app.tokens import (
+from app.modules.auth.clients.apple import ISSUER, check_claims, nonce_hash
+from app.modules.auth.clients.sms import FakeSms, get_sms
+from app.modules.auth.router_sessions import get_apple_verifier
+from app.modules.auth.services.tokens import (
     DEV_SECRET,
     create_access_token,
     pkce_challenge,
@@ -164,8 +164,8 @@ async def test_without_token_secret_outside_development_token_sign_in_is_off(
 
 
 def test_empty_token_secret_counts_as_unset() -> None:
-    from app.config import Settings
-    from app.services.sessions import signing_secret
+    from app.core.config import Settings
+    from app.modules.auth.services.sessions import signing_secret
     from pydantic import SecretStr
 
     prod = Settings(
@@ -344,7 +344,7 @@ def apple() -> Iterator[None]:
 
 
 def test_apple_claims_are_all_checked() -> None:
-    from app.errors import AppleTokenInvalidError
+    from app.core.errors import AppleTokenInvalidError
 
     public = _KEY.public_key()
     nonce = "n" * 32

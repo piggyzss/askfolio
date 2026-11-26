@@ -9,11 +9,11 @@
 
 import sys
 
-from app.errors import ErrorCode
+from app.core.errors import ErrorCode
 
 lines = [
     "// 由 services/api/scripts/export_error_codes.py 生成，不要手改。",
-    "// 改错误码请改后端的 app/errors.py（编号规则也在那里），然后运行 pnpm gen:api。",
+    "// 改错误码请改后端的 app/core/errors.py（编号规则也在那里），然后运行 pnpm gen:api。",
     "",
     "export const ErrorCode = {",
     *(f"  {code.name}: {code.value}," for code in ErrorCode),

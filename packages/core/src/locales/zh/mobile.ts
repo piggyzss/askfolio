@@ -24,7 +24,7 @@ export const mobile: Dictionary["mobile"] = {
     title: "开始之前",
     sub: "Askfolio 用 AI 回答你的提问、给你出题。先说清楚你的数据会怎么用。",
     items: [
-      { title: "发出去什么", body: "文档里和你的问题相关的段落，以及你输入的内容。" },
+      { title: "发出去什么", body: "文档里和你的问题相关的段落，以及你输入的内容。如果你拍照上传，整页照片会发出去，用来识别上面的字。" },
       { title: "发给谁", body: "Google Gemini：免费回答和检索你的文档。如果你填了自己的 API key，就是你选的那一家。" },
       { title: "用来做什么", body: "只用来把结果返回给你，不用于广告，也不用于追踪。" },
     ],
@@ -57,14 +57,17 @@ export const mobile: Dictionary["mobile"] = {
     askTile: { title: "提问", sub: "回答都带出处" },
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total) => ` / ${total} 节`,
-    librariesTile: () => "个知识库",
+    // 蓝色小方块: 标题「知识库」在上, 下面大数字 + 单位 (和学习报告方块同一种排法)
+    librariesTitle: "知识库",
+    librariesUnit: " 个",
     tryAsking: "可以问问",
     title: "学习",
     greeting: { morning: "早上好，", afternoon: "下午好，", evening: "晚上好，" },
     continue: "继续",
     start: "开始",
-    continueEyebrow: (doc) => `接着做 · ${doc}`,
-    nextEyebrow: (doc) => `下一节 · ${doc}`,
+    // 紫色大方块最上面一行小字; 文档名和章节名写在下面的大字里
+    continueEyebrow: "接着做",
+    nextEyebrow: "下一节",
     createFirst: "新建知识库",
     loadFailed: "没加载出来，下拉再试一次。",
   },
@@ -72,6 +75,10 @@ export const mobile: Dictionary["mobile"] = {
     title: "提问",
     greet: "回答只来自你的文档。",
     placeholder: (kb) => `问问 ${kb}…`,
+    // 知识库里有文档, 但一份都还没处理好: 不显示提问框, 只放这一句
+    processing: "文档还在处理，好了就能提问",
+    // 没有能用的文档时, 禁用的提问框里的提示字
+    disabledPlaceholder: "上传资料后就能提问",
     tryAsking: "可以这样问",
     copy: "复制",
     copied: "已复制",
@@ -82,14 +89,21 @@ export const mobile: Dictionary["mobile"] = {
     historyMeta: (kb, count) => `${kb} · ${count}`,
   },
   library: {
-    shelf: "书架",
+    shelf: "知识库", // 和底部标签同名 (以前叫「书架」, 2026-11-25 统一)
+    // 知识库卡片 (横滑切换): 大数字是几份文档; 下面一行: 有在处理的说几份在处理, 否则一共多大 (掌握几节在学习页)
+    carouselUnit: () => " 份文档",
+    carouselSize: (size) => `共 ${size}`,
+    carouselProcessing: (n) => `${n} 份处理中`,
+    carouselDocs: (n) => `${n} 份文档`,
+    // 卡片下面那一行的两个小胶囊
+    // 下区标题右边「···」的读屏说明
+    kbActions: (name) => `${name} 的更多操作`,
+    editKb: "编辑",
+    removeKbShort: "删除",
     switchTo: "换一个知识库",
-    shelfMeta: (docs, known, total) => `${docs} 份文档 · 掌握 ${known} / ${total} 节`,
     docsTitle: "文档",
-    docMeta: (sections, review) => `${sections} 节${review ? ` · ${review} 节待巩固` : ""}`,
     upload: "上传文件",
     askIt: { title: "问问它", sub: "回答只来自这几份文档" },
-    report: (known, total) => `已掌握 ${known} / ${total} 节`,
     failed: {
       title: "有一份没读进来",
       reason: {
@@ -118,6 +132,90 @@ export const mobile: Dictionary["mobile"] = {
   /** 文档页 (书架上点一份文档): 头部那一行 */
   doc: { eyebrow: (kb, sections) => `${kb} · ${sections} 个章节` },
   newLibrary: { close: "关闭" },
+  // 文档详情 (app/document/[id].tsx): 预览 / 索引文本 (和网页同一套) + 练习这份文档
+  document: {
+    // 预览 / 索引文本切换旁边的小按钮 (短词); 读屏念完整的一句
+    practice: "练习",
+    practiceLabel: "练习这份文档",
+    openOriginal: "打开 PDF",
+    originalHint: "看原来的版面：可以翻页、放大。",
+    openFailed: "打不开这个文件，可以先看「索引文本」里的文字。",
+    photosHint: "这份文档是用这几张照片做的。",
+    photoCount: (n) => `${n} 张照片`,
+  },
+  // 学习页的「你的文档」: 每份一行, 点进去练这份文档
+  learnDocs: {
+    title: "学习进度",
+    progress: (known, total) => `掌握 ${known} / ${total} 节`,
+    showAll: (n) => `显示全部 ${n} 份`,
+    showLess: "收起",
+    next: (section) => `下一节 · ${section}`,
+    allKnown: "都练熟了",
+  },
+  // 当前知识库还没有文档: 学习页和提问页都放这一块 (features/libraries/empty-prompt.tsx)
+  emptyKb: {
+    // 学习页、提问页上的一条淡紫胶囊: 「『生物笔记』还是空的，去上传资料」, 点了去知识库标签直接选文件
+    prompt: (name) => `${name}还是空的，`,
+    promptLink: "去上传资料",
+  },
+  // 拍照上传 (app/photos.tsx): 扫描 / 从相册选 → 一页一页认字 → 逐页看一眼、能改 → 放进知识库
+  photos: {
+    entry: "拍照上传",
+    entrySub: "课本、讲义、手写笔记",
+    title: "拍照上传",
+    intro: "拍课本、讲义或手写笔记，Askfolio 把照片上的字认出来，你对照着看一眼、改一改，就放进知识库。",
+    scan: "扫描页面",
+    album: "从相册选",
+    more: "再扫几页",
+    noScanner: "这个版本的 App 还不能扫描，可以先从相册选。",
+    docTitle: "名字",
+    titlePlaceholder: "比如：生物 · 第三章讲义",
+    page: (n) => `第 ${n} 页`,
+    waiting: "排队中…",
+    reading: "正在认字…",
+    retry: "重试",
+    remove: "删掉这页",
+    earlier: "往前挪",
+    later: "往后挪",
+    checkHint: "对照照片看一眼，认错的地方直接改。",
+    confirm: (n) => `放进知识库（${n} 页）`,
+    skipped: (n) => `${n} 页没认出来，不会放进去。`,
+    privacy: "照片会发给 Google Gemini 识别文字，原照片和文档保存在一起。",
+    discardTitle: "不要这些照片了？",
+    discardBody: "已经认出来的字也会一起丢掉。",
+    discard: "不要了",
+    keep: "继续",
+  },
+  // 从别的 App 分享进来 (微信 / 邮件 / 文件里的 PDF 分享给 Askfolio): 上传页 app/share.tsx
+  share: {
+    title: "放进知识库",
+    to: "知识库",
+    upload: "上传",
+    cancel: "取消",
+    noLibrary: "先新建一个知识库，再分享一次这个文件。",
+    create: "新建知识库",
+    unsupported: (formats) => `Askfolio 读不了这种文件，支持 ${formats}。`,
+    tooLarge: (mb) => `文件太大了，最大 ${mb} MB。`,
+    failed: "没传上去，检查一下网络再试一次。",
+  },
+  qr: {
+    entry: "扫码登录网页",
+    scanTitle: "扫网页上的二维码",
+    scanHint: "在电脑上打开 askfolio，把相机对准登录页上的二维码。",
+    permission: "Askfolio 需要用相机扫网页上的二维码。",
+    allow: "允许使用相机",
+    needsUpdate: "这个版本的 App 还不能扫码。请更新到最新版，或者用 iPhone 自带的相机扫网页上的二维码。",
+    notOurs: "这不是 Askfolio 的登录二维码。",
+    confirmTitle: "在网页上登录？",
+    confirmBody: "只有你自己刚刚打开了登录页才点确认。你为谁确认，谁就能进你的账号。",
+    device: "浏览器",
+    account: "账号",
+    confirm: "确认登录",
+    cancel: "不是我，取消",
+    doneTitle: "网页已登录",
+    doneBody: "可以回到电脑上继续了。",
+    done: "完成",
+  },
   me: {
     librariesTile: "个知识库",
     freeTile: "今天还剩的免费回答",

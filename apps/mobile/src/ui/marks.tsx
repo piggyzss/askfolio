@@ -10,7 +10,8 @@ import type { SectionState } from "@askfolio/core/learn";
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import type { FolioColor } from "@/art/art";
-import { radius, ui } from "@/theme";
+import { radius, space, ui } from "@/theme";
+import { onTile, useOnTile } from "./on-tile";
 
 export const ART_COLORS: FolioColor[] = ["lilac", "sky", "mint", "peach", "butter"];
 
@@ -28,10 +29,12 @@ export function DocIcon({ color, width = 36, lines = true, outline }: { color: s
 }
 
 export function Segments({ states, height = 6 }: { states: SectionState[]; height?: number }) {
+  // 在彩色方块上: 「没开始」用浅色模式的浅灰 (其余几档两种模式本来就一样)
+  const onTileBg = useOnTile();
   return (
-    <View style={{ flexDirection: "row", gap: 3 }}>
+    <View style={{ flexDirection: "row", gap: space[0.5] }}>
       {states.map((s, i) => (
-        <View key={i} style={{ flex: 1, height, borderRadius: radius.pill, backgroundColor: ui.state[s] }} />
+        <View key={i} style={{ flex: 1, height, borderRadius: radius.pill, backgroundColor: s === "new" && onTileBg ? onTile.progressNew : ui.state[s] }} />
       ))}
     </View>
   );

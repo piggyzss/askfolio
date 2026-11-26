@@ -1,6 +1,6 @@
 /**
  * 新建 / 设置知识库的字段校验: 网页 (features/knowledge-base/utils/form-schema.ts) 和手机 App (app/new-library.tsx) 共用
- * 这里只是为了即时, 友好的提示; 真正的校验在后端 (models.py 的 KnowledgeBaseCreate, 上限和这里一样, 失败返回 422).
+ * 这里只是为了即时, 友好的提示; 真正的校验在后端 (knowledge_bases/schemas.py 的 KnowledgeBaseCreate, 上限和这里一样, 失败返回 422).
  */
 
 import type { Dictionary } from "./locales";

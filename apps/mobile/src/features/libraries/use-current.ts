@@ -1,8 +1,8 @@
 /**
- * 学习 / 提问 / 书架三个标签页共用的开头:
+ * 学习 / 提问 / 知识库标签三个标签页共用的开头:
  *   useCurrentLibrary  共用的知识库数据 + 现在选中的那一个 + 上手到哪一步 (还没有文档时的引导)
  *   useSuggestions     一个知识库的建议问题 (最多 3 个); 换知识库时先清空再取
- *   useProcessingPoll  还有文档在排队 / 处理时, 每 2 秒只重新取这一个知识库, 都好了就停 (书架, 知识库详情)
+ *   useProcessingPoll  还有文档在排队 / 处理时, 每 2 秒只重新取这一个知识库, 都好了就停 (知识库标签, 知识库详情)
  */
 
 import type { Document } from "@askfolio/core/api";

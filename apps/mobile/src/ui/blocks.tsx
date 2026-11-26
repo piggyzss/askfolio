@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
 import { Art, type ArtName, type FolioColor } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, mix, radius, shadow, ui } from "@/theme";
+import { alpha, font, mix, radius, shadow, space, ui } from "@/theme";
 import { OnTile, onTile } from "./on-tile";
 import { T } from "./text";
 
@@ -67,7 +67,8 @@ export function Tile({
 export function TileArrow() {
   return (
     <View style={{ position: "absolute", top: 13, right: 13, width: 24, height: 24, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, 0.7), alignItems: "center", justifyContent: "center" }}>
-      <Feather name="arrow-up-right" size={13} color={onTile.ink} />
+      {/* 和「编辑 / 删除」小胶囊的图标一样是石墨灰; 方块两种模式都是浅色粉彩, 用浅色模式的石墨灰 (onTile) */}
+      <Feather name="arrow-up-right" size={13} color={onTile.graphite} />
     </View>
   );
 }
@@ -80,7 +81,7 @@ export function TileText({ title, sub, big = false }: { title: string; sub?: str
         {title}
       </T>
       {sub ? (
-        <T variant="small" color={onTile.sub} numberOfLines={2} style={{ marginTop: 2, fontSize: 12.5 }}>
+        <T variant="small" color={onTile.sub} numberOfLines={2} style={{ marginTop: space[0.5], fontSize: 12.5 }}>
           {sub}
         </T>
       ) : null}
@@ -100,7 +101,7 @@ export function TileStat({ label, value, unit, note, size = "lg" }: { label: str
   return (
     <View>
       <T variant="small" color={onTile.sub} style={lg ? undefined : { fontSize: 12 }}>{label}</T>
-      <Text style={{ marginTop: lg ? 4 : 6, fontFamily: font.mono, fontSize: lg ? 46 : 26, lineHeight: lg ? 52 : 32, color: onTile.ink }}>
+      <Text style={{ marginTop: lg ? space[1] : space[1.5], fontFamily: font.mono, fontSize: lg ? 46 : 26, lineHeight: lg ? 52 : 32, color: onTile.ink }}>
         {value}
         {unit ? <Text style={{ fontSize: lg ? 18 : 13, color: alpha(onTile.ink, 0.5) }}>{unit}</Text> : null}
       </Text>
@@ -116,7 +117,7 @@ export function TileFigure({ value, unit, label }: { value: string | number; uni
         {value}
         {unit ? <Text style={{ fontSize: 14, color: alpha(onTile.ink, 0.5) }}>{unit}</Text> : null}
       </Text>
-      <T variant="small" color={onTile.sub} style={{ marginTop: 6, fontSize: 12 }}>{label}</T>
+      <T variant="small" color={onTile.sub} style={{ marginTop: space[1.5], fontSize: 12 }}>{label}</T>
     </View>
   );
 }
@@ -131,14 +132,14 @@ export function TileFigure({ value, unit, label }: { value: string | number; uni
  */
 export function Say({ children, footer, on = "paper", name }: { children: ReactNode; footer?: ReactNode; on?: "paper" | "card"; name?: string }) {
   return (
-    <View style={{ flexDirection: "row", gap: 10 }}>
+    <View style={{ flexDirection: "row", gap: space[2] }}>
       <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.3), alignItems: "center", justifyContent: "center" }}>
         <OnTile>
           <Art name="folioMark" width={14} />
         </OnTile>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        {name ? <Text style={{ marginTop: 7, marginBottom: 6, fontSize: 12, fontFamily: font.medium, color: ui.graphite }}>{name}</Text> : null}
+        {name ? <Text style={{ marginTop: space[1.5], marginBottom: space[1.5], fontSize: 12, fontFamily: font.medium, color: ui.graphite }}>{name}</Text> : null}
         <View
           style={{
             alignSelf: "flex-start",
@@ -147,13 +148,13 @@ export function Say({ children, footer, on = "paper", name }: { children: ReactN
             borderTopLeftRadius: radius.xs,
             backgroundColor: on === "paper" ? ui.card : ui.bubble,
             ...(on === "paper" ? { borderWidth: 1, borderColor: ui.line } : null),
-            paddingHorizontal: 16,
-            paddingVertical: 13,
+            paddingHorizontal: space[4],
+            paddingVertical: space[3],
           }}
         >
           {children}
         </View>
-        {footer ? <View style={{ marginTop: 10 }}>{footer}</View> : null}
+        {footer ? <View style={{ marginTop: space[2] }}>{footer}</View> : null}
       </View>
     </View>
   );
@@ -168,7 +169,7 @@ export function SayText({ children }: { children: ReactNode }) {
 export function Mine({ children }: { children: ReactNode }) {
   return (
     <View style={{ alignItems: "flex-end" }}>
-      <View style={{ maxWidth: "85%", borderRadius: radius.xl, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: 16, paddingVertical: 11 }}>
+      <View style={{ maxWidth: "85%", borderRadius: radius.xl, borderBottomRightRadius: radius.xs, backgroundColor: ui.brandWashStrong, paddingHorizontal: space[4], paddingVertical: space[3] }}>
         <Text style={{ fontSize: 15, lineHeight: 22, fontFamily: font.regular, color: ui.ink }}>{children}</Text>
       </View>
     </View>
@@ -198,7 +199,7 @@ export function StatePill({ state }: { state: SectionState }) {
   const t = useT().learn.states;
   const fg = STATE_FG[state];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: 8, paddingVertical: 3 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: space[2], paddingVertical: space[0.5] }}>
       <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />
       <Text style={{ fontSize: 11.5, fontFamily: font.medium, color: fg }}>{t[state]}</Text>
     </View>
@@ -213,8 +214,8 @@ export function Chip({ label, onPress, bordered = false }: { label: string; onPr
       onPress={onPress}
       style={({ pressed }) => ({
         borderRadius: radius.pill,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
+        paddingHorizontal: space[3],
+        paddingVertical: space[2],
         backgroundColor: ui.card,
         borderWidth: bordered ? 1 : 0,
         borderColor: ui.line,
