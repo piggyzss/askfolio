@@ -19,7 +19,7 @@ import { Pressable, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { Art, type ArtName } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, space, ui } from "@/theme";
+import { font, pressedOpacity, space, typo, ui } from "@/theme";
 import { listCard, StatePill } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { Item, Layout } from "@/ui/motion";
@@ -86,7 +86,7 @@ export function LearnDocuments({ docs, kbId }: { docs: LearnDocument[]; kbId: st
                 accessibilityRole="button"
                 accessibilityLabel={`${doc.title}, ${t.progress(known, total)}`}
                 onPress={() => router.push({ pathname: "/doc/[id]", params: { id: doc.id, kb: kbId } })}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[3], paddingHorizontal: space[3], opacity: pressed ? 0.6 : 1 })}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[3], paddingHorizontal: space[3], opacity: pressed ? pressedOpacity : 1 })}
               >
                 {i > 0 && <Divider inset={space[3]} />}
                 <Ring pct={known / total} color={ui.state[state]}>
@@ -96,12 +96,12 @@ export function LearnDocuments({ docs, kbId }: { docs: LearnDocument[]; kbId: st
                   <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium }}>{doc.title}</T>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                     {state !== "new" && <StatePill state={state} />}
-                    <T variant="small" numberOfLines={1} style={{ fontSize: 12.5, flexShrink: 1 }}>{next ? t.next(next.title) : t.allKnown}</T>
+                    <T variant="small" numberOfLines={1} style={{ ...typo[13], flexShrink: 1 }}>{next ? t.next(next.title) : t.allKnown}</T>
                   </View>
                 </View>
-                <Text style={{ fontFamily: font.mono, fontSize: 20, color: ui.ink }}>
+                <Text style={{ fontFamily: font.mono, ...typo[22], color: ui.ink }}>
                   {known}
-                  <Text style={{ fontSize: 12, color: ui.soft }}>/{total}</Text>
+                  <Text style={{ ...typo[12], color: ui.soft }}>/{total}</Text>
                 </Text>
               </Pressable>
             </Item>

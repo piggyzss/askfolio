@@ -18,7 +18,7 @@
 ## 第 1 项 · 上下文工程（多轮对话）
 
 **读**
-- [ ] `docs/learning/context-engineering.md`（全篇，约 15 分钟）：重点是第二部分「追问为什么卡在检索那一步」和第三部分「压缩」
+- [ ] `docs/learning/ai/context-engineering.md`（全篇，约 15 分钟）：重点是第二部分「追问为什么卡在检索那一步」和第三部分「压缩」
 
 **看**
 - [ ] 截图 `img/learner-agent-multi-turn.png`：追问时上一问一答留在上面，回答上方显示「按『…』查找」
@@ -37,7 +37,7 @@
 ## 第 2 项 · 记忆
 
 **读**
-- [ ] `docs/learning/memory.md`：重点是第三部分「什么时候写」（热路径 vs 后台整理）和第六部分「用户看得见、改得了」
+- [ ] `docs/learning/agent/memory.md`：重点是第三部分「什么时候写」（热路径 vs 后台整理）和第六部分「用户看得见、改得了」
 
 **看**
 - [ ] 截图 `img/learner-agent-memory-settings.png`：设置页「记忆」
@@ -57,8 +57,8 @@
 ## 第 3 项 · 后台 Agent + FSRS 间隔重复
 
 **读**
-- [ ] `docs/learning/spaced-repetition.md`：重点是第二部分 FSRS 的三个变量
-- [ ] `docs/learning/background-agents.md`：重点是第三部分「每一步记进度：幂等 + 断点续跑」
+- [ ] `docs/learning/learn/spaced-repetition.md`：重点是第二部分 FSRS 的三个变量
+- [ ] `docs/learning/agent/background-agents.md`：重点是第三部分「每一步记进度：幂等 + 断点续跑」
 
 **看**
 - [ ] 截图 `img/learner-agent-today-card.png`（首页「今天」）、`img/learner-agent-review-choice.png`（复习页）
@@ -79,7 +79,7 @@
 ## 第 4 项 · GraphRAG（知识点图谱）
 
 **读**
-- [ ] `docs/learning/graphrag.md`：重点是第一部分「普通 RAG 答不好的两类问题」和第二部分「建图四步」
+- [ ] `docs/learning/rag/graphrag.md`：重点是第一部分「普通 RAG 答不好的两类问题」和第二部分「建图四步」
 
 **看**
 - [ ] 截图 `img/learner-agent-concept-map.png`
@@ -99,7 +99,7 @@
 ## 第 5 项 · 沙箱（编程题自动判分）
 
 **读**
-- [ ] `docs/learning/sandbox.md`：重点是第二部分「隔离的五个层级」和第四部分「用沙箱判编程题」
+- [ ] `docs/learning/agent/sandbox.md`：重点是第二部分「隔离的五个层级」和第四部分「用沙箱判编程题」
 
 **看**
 - [ ] 截图 `img/learner-agent-coding.png`
@@ -119,8 +119,8 @@
 ## 第 6 项 · 可观测 + 轨迹评测
 
 **读**
-- [ ] `docs/learning/observability.md`：重点是第二部分「一条轨迹长什么样」和第三部分第 4 节「流式回答怎么接上父子关系」
-- [ ] `docs/learning/eval.md` 第八部分「智能体的评测」
+- [ ] `docs/learning/agent/observability.md`：重点是第二部分「一条轨迹长什么样」和第三部分第 4 节「流式回答怎么接上父子关系」
+- [ ] `docs/learning/rag/eval.md` 第八部分「智能体的评测」
 
 **看**
 - [ ] 代码：`services/api/app/core/tracing.py`（打点和内容开关）、`services/api/eval/agent/trajectory.py`（打分和失败归因，纯函数）

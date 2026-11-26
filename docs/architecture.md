@@ -43,7 +43,7 @@
 | 1 | 展示层 | 渲染、交互、加载/错误/空状态          | 业务规则 | `apps/web/src/app/` |
 | 2 | 传输层 | HTTP 契约：URL、方法、状态码、类型    | 业务规则 | `apps/web/src/lib/api/client.ts` ↔ FastAPI 的 OpenAPI |
 | 3 | 接口层 | 收参、校验、鉴权、把领域异常翻译成状态码 | 持久化细节 | 各业务模块的 `router.py`（`services/api/app/modules/*/`）+ `deps.py` |
-| 4 | 领域层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | 各业务模块的 `service.py`（规则、编排）+ `repository.py`（只有它碰数据库） |
+| 4 | 服务层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | 各业务模块的 `service.py`（规则、编排）+ `repository.py`（只有它碰数据库） |
 | 5 | 存储层 | 持久化、索引、查询性能                | 业务规则 | MongoDB   |
 | 6 | 外部依赖 | LLM / embedding / rerank         | 业务规则      | D4 起的 `app/llm/` |
 

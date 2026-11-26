@@ -41,6 +41,9 @@ export const routes = {
   codingExercise: (kbId: string, id: string) => `/kb/${kbId}/coding/${id}`,
   /** 知识点图谱 (GraphRAG): 概念、关系、各组主题 */
   knowledgeBaseGraph: (kbId: string) => `/kb/${kbId}/graph`,
+  /** 在图谱页上打开文档抽屉 (不离开图谱); range 同 document: 打开原文并高亮出处那一句. 链接同样用 replace */
+  graphDocument: (kbId: string, docId: string, range?: { from: number; to: number }) =>
+    `/kb/${kbId}/graph?doc=${docId}${range ? `&from=${range.from}&to=${range.to}` : ""}`,
   /** 间隔重复复习: 这个知识库今天到期的卡片 */
   knowledgeBaseReview: (kbId: string) => `/kb/${kbId}/review`,
   exam: (kbId: string, examId: string) => `/kb/${kbId}/exam/${examId}`,

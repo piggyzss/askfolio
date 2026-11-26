@@ -2,10 +2,10 @@
  * 学习 (首页, 理由见 docs/product/design-log.md):
  *   当前知识库还是空的: 最上面一块「还是空的」+ 上传文件 / 拍照上传 (features/libraries/empty-prompt.tsx, 提问页同一块)
  *   方块下面: 「学习进度」, 每份一行, 点进去练这份文档 (features/learn/documents-list.tsx)
- *   头部: 统一的 TabHeader: 标题是「晚上好，名字」(学习是首页, 打个招呼), 下面一行当前知识库 (点了切换), 右上角扫码
- *   下面的紫色大方块、学习报告方块、学习进度, 都只看当前知识库; 蓝色方块是一共几个知识库
+ *   头部: 统一的 TabHeader: 标题就是模块名「学习」(和其他标签一样; 以前是「晚上好，名字」, 2026-11-26 去掉), 下面一行当前知识库 (点了切换), 右上角扫码
+ *   下面的紫色大方块、学习报告方块、学习进度, 都只看当前知识库; 蓝色方块是「更多练法」(现在里面只有知识点图谱)
  *   紫色大方块: 没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
- *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 知识库 (标题在上, 下面几个; 和绿色同一种排法)
+ *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 更多练法 (点了进 app/more.tsx)
  *   还没有任何文档 (上手阶段, features/onboarding.ts): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
  * 数据分两份: 有哪些知识库、当前是哪个, 来自几个标签页共用的知识库数据 (features/libraries/use-current.ts);
  * 学习总览 (下一节、掌握几节、每份文档的进度) 是学习模块自己取的 (features/learn/store.ts). 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
@@ -16,13 +16,12 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { Art } from "@/art/art";
-import { displayName, useSession } from "@/auth/session";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
 import { QuestionTypesButton } from "@/features/learn/question-types";
 import { useLearnLibrary } from "@/features/learn/store";
 import { useCurrentLibrary } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, font, space } from "@/theme";
+import { alpha, alphas, font, iconSize, space, typo } from "@/theme";
 import { Tile, TileArrow, TileText } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty";
@@ -35,12 +34,8 @@ import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { onTile } from "@/ui/on-tile";
 
-function greetingKey(hour: number) {
-  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-}
-
 /** 紫色大方块里的大字 (和 TileText big 同一档) */
-const BIG = { fontSize: 26, lineHeight: 31, fontFamily: font.regular, letterSpacing: -0.6 } as const;
+const BIG = { ...typo[26], fontFamily: font.regular, letterSpacing: -0.6 } as const;
 
 /** 紫色大方块: 没做完的那一轮, 或者下一节 */
 function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
@@ -65,19 +60,19 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
     : h.nextEyebrow;
   return (
     <Tile color="lilac" height={196} padding={20}>
-      <T variant="eyebrow" color={alpha(onTile.ink, 0.6)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
+      <T variant="eyebrow" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
         {eyebrow}
       </T>
       <View style={{ marginTop: space[2], paddingRight: 120 }}>
         <T variant="body" color={onTile.ink} numberOfLines={1} style={BIG}>{docTitle}</T>
         {/* 章节名小一档 (字号用 text.tsx 的 section 档, 常规字重), 淡一点: 文档名是主角 */}
-        {sectionTitle && <T variant="section" color={alpha(onTile.ink, 0.55)} numberOfLines={1} style={{ fontFamily: font.regular, marginTop: space[0.5] }}>{sectionTitle}</T>}
+        {sectionTitle && <T variant="section" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ fontFamily: font.regular, marginTop: space[0.5] }}>{sectionTitle}</T>}
       </View>
       <View style={{ position: "absolute", right: -18, bottom: -10 }} pointerEvents="none">
         <Art name="learn" width={190} />
       </View>
       <View style={{ position: "absolute", left: 20, bottom: 20 }}>
-        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={15} color={onTile.onFill} />} onPress={go} />
+        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />} onPress={go} />
       </View>
       {/* 右上角: 题型设置, 只有图标 (features/learn/question-types.tsx) */}
       <View style={{ position: "absolute", top: 14, right: 14 }}>
@@ -90,7 +85,6 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
 export default function Learn() {
   const t = useT();
   const h = t.mobile.home;
-  const session = useSession();
   const libs = useCurrentLibrary();
   const { items, step } = libs;
   const kb = libs.current?.kb ?? null;
@@ -102,7 +96,6 @@ export default function Learn() {
     await Promise.all([libs.refresh(), learn.refresh()]);
   };
 
-  const name = session.status === "signedIn" ? displayName(session.user, t.common.header.phoneUser) : "";
   // 三页共用的当前知识库: 紫色大方块 / 报告方块 / 学习进度 都只看它
   const current = learn.library;
   const hero = current ? heroFor(current) : null;
@@ -110,7 +103,7 @@ export default function Learn() {
   return (
     <Screen tab refreshing={libs.refreshing} onRefresh={refresh}>
       <TabHeader
-        title={`${h.greeting[greetingKey(new Date().getHours())]}${name}`.replace(/[,，]\s*$/, "")}
+        title={t.mobile.tabs.learn}
         library={kb ? <LibraryPicker libraries={items ?? []} current={kb} /> : undefined}
       />
 
@@ -148,20 +141,23 @@ export default function Learn() {
                 onPress={() => current && router.push({ pathname: "/report", params: { kb: current.kb.id, title: current.kb.name } })}
               >
                 {/* 标题在上 (说明这块是什么) + 右上角小箭头 (说明能点), 下面是掌握了几节 */}
-                <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{t.learn.report.open}</T>
-                <Text style={{ marginTop: space[1], fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
+                <T variant="body" style={{ fontFamily: font.medium, ...typo[15] }}>{t.learn.report.open}</T>
+                <Text style={{ marginTop: space[1], ...typo[22], fontFamily: font.mono, color: onTile.ink }}>
                   {current?.known ?? 0}
-                  <Text style={{ fontSize: 13, color: alpha(onTile.ink, 0.5) }}>{h.reportUnit(current?.total ?? 0)}</Text>
+                  <Text style={{ ...typo[13], color: alpha(onTile.ink, alphas[45]) }}>{h.reportUnit(current?.total ?? 0)}</Text>
                 </Text>
                 <TileArrow />
               </Tile>
-              <Tile color="sky" height={82} padding={15} onPress={() => router.navigate("/library")}>
-                {/* 和学习报告方块同一种排法: 标题在上 + 右上角小箭头, 下面等宽大数字 */}
-                <T variant="body" style={{ fontFamily: font.medium, fontSize: 15 }}>{h.librariesTitle}</T>
-                <Text style={{ marginTop: space[1], fontSize: 22, fontFamily: font.mono, color: onTile.ink }}>
-                  {items?.length ?? 0}
-                  <Text style={{ fontSize: 13, color: alpha(onTile.ink, 0.5) }}>{h.librariesUnit}</Text>
-                </Text>
+              {/* 更多练法 (2026-11-26 代替「知识库」方块: 那块不属于学习过程). 点了进「更多练法」页 (app/more.tsx):
+                  现在只有知识点图谱能用, 模拟卷 / 编程练习写「即将推出」. 设计见 docs/ideas/learn/mobile-more-ways.md */}
+              <Tile
+                color="sky"
+                height={82}
+                padding={15}
+                onPress={() => current && router.push({ pathname: "/more", params: { kb: current.kb.id, title: current.kb.name } })}
+              >
+                <T variant="body" style={{ fontFamily: font.medium, ...typo[15] }}>{h.moreTile.title}</T>
+                <T variant="small" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ marginTop: space[1], ...typo[12], marginRight: space[6] }}>{h.moreTile.sub}</T>
                 <TileArrow />
               </Tile>
             </View>

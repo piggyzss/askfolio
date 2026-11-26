@@ -15,7 +15,7 @@ import { errorText } from "@/api/error-text";
 import type { FolioColor } from "@/art/art";
 import { refreshLearn } from "@/features/learn/store";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { selectable, tint } from "@/ui/blocks";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
@@ -58,9 +58,9 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
         accessibilityLabel={q.title}
         onPress={() => setOpen(true)}
         hitSlop={6}
-        style={({ pressed }) => ({ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, pressed ? 0.95 : 0.75), alignItems: "center", justifyContent: "center" })}
+        style={({ pressed }) => ({ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, pressed ? alphas[90] : alphas[75]), alignItems: "center", justifyContent: "center" })}
       >
-        <Feather name="sliders" size={14} color={onTile.ink} />
+        <Feather name="sliders" size={iconSize[14]} color={onTile.ink} />
       </Pressable>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={q.title} meta={q.switchHint.replace(/[。.]$/, "")}>
@@ -75,19 +75,19 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
                 accessibilityState={{ selected: on }}
                 disabled={saving !== null}
                 onPress={() => choose(o.value)}
-                style={({ pressed }) => ({ flexDirection: "row", gap: space[3], padding: space[3], borderRadius: radius.lg, ...selectable(on), opacity: pressed ? 0.8 : 1 })}
+                style={({ pressed }) => ({ flexDirection: "row", gap: space[3], padding: space[3], borderRadius: radius.lg, ...selectable(on), opacity: pressed ? pressedOpacity : 1 })}
               >
                 <View style={{ width: 34, height: 34, borderRadius: radius.sm, backgroundColor: tint(o.color, 0.4), alignItems: "center", justifyContent: "center" }}>
-                  <Feather name={o.icon} size={15} color={onTile.ink} />
+                  <Feather name={o.icon} size={iconSize[16]} color={onTile.ink} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T variant="body" style={{ fontFamily: font.medium }}>
                     {copy.label}
                     {o.value === "auto" ? <T variant="small" color={ui.brand}>{q.recommended}</T> : null}
                   </T>
-                  <T variant="small" style={{ marginTop: space[0.5], fontSize: 12.5, lineHeight: 18 }}>{copy.text}</T>
+                  <T variant="small" style={{ marginTop: space[0.5], ...typo[13] }}>{copy.text}</T>
                 </View>
-                {saving === o.value ? <ActivityIndicator size="small" color={ui.brand} /> : on ? <Feather name="check" size={16} color={ui.brand} /> : null}
+                {saving === o.value ? <ActivityIndicator size="small" color={ui.brand} /> : on ? <Feather name="check" size={iconSize[16]} color={ui.brand} /> : null}
               </Pressable>
             );
           })}

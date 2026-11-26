@@ -1,6 +1,6 @@
 # Day 07 · 评测：用数据回答「找到了没有、进上下文了没有、模型用了没有」
 
-> 先读 [`docs/learning/rag.md`](../learning/rag.md)，再读这篇。评测的通用知识（指标、理论、统计、LLM 裁判）见专题 [`docs/learning/eval.md`](../learning/eval.md)。
+> 先读 [`docs/learning/rag/rag.md`](../learning/rag/rag.md)，再读这篇。评测的通用知识（指标、理论、统计、LLM 裁判）见专题 [`docs/learning/rag/eval.md`](../learning/rag/eval.md)。
 > 日期：2026-11-13 ｜ 阶段 B ｜ 横切：评测
 > 开发内容：评测集（`services/api/eval/`：语料快照 + 33 个问题）、指标（Recall@K、MRR、拒答准确率、上下文命中率、引用率 / 引用准确率 / 拒答率）、评测脚本和报告、用数据复核三个检索参数
 > 学习重点：RAG 的每个参数都要能回答「凭什么是这个数」；评测先测「找到了没有」，再测「进上下文了没有」，最后才测「模型用了没有」

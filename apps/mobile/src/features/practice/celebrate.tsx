@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, Image, type ImageSourcePropType, Modal, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/i18n";
-import { space, ui } from "@/theme";
+import { space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Appear, motion, usePresence, useReducedMotion } from "@/ui/motion";
 import { OnTile, onTile } from "@/ui/on-tile";
@@ -131,7 +131,7 @@ export function Celebrate({ scene, total, name, onDone }: { scene: Celebration |
           {/* 3. 上面的天空里放字 (动图在这一段只有天空, 没有主角) */}
           <Appear delay={still ? 0 : 420} style={{ position: "absolute", top: insets.top + height * 0.06, left: 28, right: 28, alignItems: "center" }}>
             <T variant="eyebrow" color={ink} style={{ opacity: 0.7 }}>{t.score(total, name)}</T>
-            <T variant="display" color={ink} style={{ marginTop: space[2], fontSize: 38, lineHeight: 44, textAlign: "center" }}>{t.title}</T>
+            <T variant="display" color={ink} style={{ marginTop: space[2], ...typo[46], textAlign: "center" }}>{t.title}</T>
             <T variant="body" color={ink} style={{ marginTop: space[2], textAlign: "center", opacity: 0.8 }}>{t.lines[current]}</T>
           </Appear>
 

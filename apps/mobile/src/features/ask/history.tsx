@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { listAskHistory } from "@/api/client";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, space, ui } from "@/theme";
+import { font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { Mine, Say } from "@/ui/blocks";
 import { Item, Swap } from "@/ui/motion";
 import { Sheet } from "@/ui/sheet";
@@ -90,7 +90,7 @@ export function HistorySheet({ kbId, kbName, open, onClose }: { kbId: string; kb
           {days.map(({ day, items }, d) => (
             <Item key={day} index={d}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], marginTop: space[3], marginBottom: space[2] }}>
-                <T variant="small" style={{ fontSize: 12 }}>{day}</T>
+                <T variant="small" style={{ ...typo[12] }}>{day}</T>
                 <View style={{ flex: 1, height: 1, backgroundColor: ui.line }} />
               </View>
               <View style={{ gap: space[2] }}>
@@ -113,12 +113,12 @@ export function HistorySheet({ kbId, kbName, open, onClose }: { kbId: string; kb
               accessibilityRole="button"
               disabled={earlier === "loading"}
               onPress={loadEarlier}
-              style={({ pressed }) => ({ marginTop: space[4], alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ marginTop: space[4], alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? pressedOpacity : 1 })}
             >
               {earlier === "loading" ? (
                 <ActivityIndicator color={ui.brand} />
               ) : (
-                <T variant="small" color={earlier === "failed" ? ui.danger : ui.brand} style={{ fontSize: 13 }}>
+                <T variant="small" color={earlier === "failed" ? ui.danger : ui.brand} style={{ ...typo[13] }}>
                   {earlier === "failed" ? `${h.earlierFailed} ${h.tryAgain}` : h.showEarlier}
                 </T>
               )}
@@ -140,11 +140,11 @@ function Collapsed({ item, onPress }: { item: AskHistoryItem; onPress: () => voi
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ backgroundColor: ui.card, borderRadius: radius.lg, padding: space[3], opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ backgroundColor: ui.card, borderRadius: radius.lg, padding: space[3], opacity: pressed ? pressedOpacity : 1 })}
     >
       <View style={{ flexDirection: "row", gap: space[2] }}>
         <T variant="body" numberOfLines={2} style={{ flex: 1, fontFamily: font.medium }}>{item.question}</T>
-        <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
+        <T variant="small" style={{ ...typo[12], fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
       </View>
       <T variant="small" numberOfLines={1} style={{ marginTop: space[1] }}>{item.status === "stopped" && !first ? t.ask.history.stopped : first}</T>
     </Pressable>
@@ -164,7 +164,7 @@ function Expanded({ item, kbId, onCollapse, onLeave }: { item: AskHistoryItem; k
         footer={
           <View style={{ gap: space[2] }}>
             <SourceChips sources={cited} onOpen={onLeave} />
-            <T variant="small" style={{ fontSize: 11.5, fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
+            <T variant="small" style={{ ...typo[12], fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <ActionPill icon="copy" label={copied ? t.mobile.ask.copied : t.mobile.ask.copy} onPress={() => Clipboard.setStringAsync(item.answer).then(() => setCopied(true))} />
               {item.status === "completed" && (

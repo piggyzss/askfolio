@@ -14,7 +14,7 @@ import { deleteDocument, retryDocument } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { listCard } from "@/ui/blocks";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { T } from "@/ui/text";
@@ -90,19 +90,19 @@ export function FailedCard({ doc, retrying, onRetry, onRemove }: { doc: Document
       <Art name="folio_peach_sad" width={46} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{f.title}</T>
-        <T variant="small" color={alpha(ui.ink, 0.65)} style={{ marginTop: space[0.5], fontSize: 13, lineHeight: 19 }}>{reason(doc, f)}</T>
+        <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[0.5], ...typo[13] }}>{reason(doc, f)}</T>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[4], marginTop: space[3] }}>
           <Pressable
             accessibilityRole="button"
             disabled={retrying}
             onPress={onRetry}
-            style={({ pressed }) => ({ height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.fill, flexDirection: "row", alignItems: "center", gap: space[1.5], opacity: pressed ? 0.85 : 1 })}
+            style={({ pressed }) => ({ height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.fill, flexDirection: "row", alignItems: "center", gap: space[1.5], opacity: pressed ? pressedOpacity : 1 })}
           >
             {retrying && <ActivityIndicator size="small" color={ui.onFill} />}
-            <T variant="small" color={ui.onFill} style={{ fontSize: 13, fontFamily: font.medium }}>{retrying ? f.retrying : f.retry}</T>
+            <T variant="small" color={ui.onFill} style={{ ...typo[13], fontFamily: font.medium }}>{retrying ? f.retrying : f.retry}</T>
           </Pressable>
           <Pressable accessibilityRole="button" disabled={retrying} onPress={onRemove} hitSlop={8}>
-            <T variant="small" color={alpha(ui.ink, 0.6)} style={{ fontSize: 13 }}>{f.remove}</T>
+            <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ ...typo[13] }}>{f.remove}</T>
           </Pressable>
         </View>
       </View>

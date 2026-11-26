@@ -5,25 +5,25 @@
  *   title    卡片里的大字 (题目)
  *   section  页面里大一点的区块标题 (你自己的模型, 学习报告的每一块): 18px 中粗
  *   heading  页面里的小标题 (文档, 可以问问, 换一个知识库): 16px 中粗
- * 页面里直接用这些预设, 不再各写一遍字号.
+ * 页面里直接用这些预设, 不再各写一遍字号; 字号和行高都来自 theme.ts 的 typo (要别的大小就用 typo 里的另一档).
  *   body     正文; small 说明; eyebrow 等宽大写小字 (日期, 卡片上的 01 UPLOAD)
  */
 
 import { Text, type TextProps, type TextStyle } from "react-native";
-import { font, ui } from "@/theme";
+import { font, typo, ui } from "@/theme";
 import { onTile, useOnTile } from "./on-tile";
 
 type Variant = "display" | "greet" | "title" | "section" | "heading" | "body" | "small" | "eyebrow";
 
 const SIZES: Record<Variant, TextStyle> = {
-  display: { fontSize: 30, lineHeight: 36, fontFamily: font.regular, letterSpacing: -1 },
-  greet: { fontSize: 18, lineHeight: 24, fontFamily: font.regular, letterSpacing: -0.2 },
-  title: { fontSize: 21, lineHeight: 27, fontFamily: font.regular, letterSpacing: -0.4 },
-  section: { fontSize: 18, lineHeight: 24, fontFamily: font.medium, letterSpacing: -0.2 },
-  heading: { fontSize: 16, lineHeight: 22, fontFamily: font.medium },
-  body: { fontSize: 15, lineHeight: 22, fontFamily: font.regular },
-  small: { fontSize: 13, lineHeight: 18, fontFamily: font.regular },
-  eyebrow: { fontSize: 11, lineHeight: 15, fontFamily: font.mono, letterSpacing: 0.9, textTransform: "uppercase" },
+  display: { ...typo[30], fontFamily: font.regular, letterSpacing: -1 },
+  greet: { ...typo[18], fontFamily: font.regular, letterSpacing: -0.2 },
+  title: { ...typo[22], fontFamily: font.regular, letterSpacing: -0.4 },
+  section: { ...typo[18], fontFamily: font.medium, letterSpacing: -0.2 },
+  heading: { ...typo[16], fontFamily: font.medium },
+  body: { ...typo[15], fontFamily: font.regular },
+  small: { ...typo[13], fontFamily: font.regular },
+  eyebrow: { ...typo[11], fontFamily: font.mono, letterSpacing: 0.9, textTransform: "uppercase" },
 };
 
 const DEFAULT_COLOR: Record<Variant, string> = {

@@ -1,6 +1,6 @@
 # Day 08 · 用评测找短板，再对症加强检索：混合检索、重排、切分对比
 
-> 先读 [`docs/learning/rag.md`](../learning/rag.md)（尤其第五部分：混合检索和重排的原理），再读这篇。评测的方法见 [`day07.md`](./day07.md) 和 [`docs/learning/eval.md`](../learning/eval.md)。
+> 先读 [`docs/learning/rag/rag.md`](../learning/rag/rag.md)（尤其第五部分：混合检索和重排的原理），再读这篇。评测的方法见 [`day07.md`](./day07.md) 和 [`docs/learning/rag/eval.md`](../learning/rag/eval.md)。
 > 日期：2026-11-14 ｜ 阶段 B ｜ 加厚第 4、6 层
 > 开发内容：补 16 道难题并单独统计、关键词检索（BM25）和 RRF 融合、两种重排（专用接口 / LLM 打分）、拒答门槛按问题判断、标识符放行、上下文标签、切分 × 检索方案的对比矩阵，并用数据定下默认配置
 > 学习重点：优化不是「把听说过的手段都加上」，而是**先用评测找到是哪一层、哪种题失败，再选对应的手段，最后用数据决定要不要上线**

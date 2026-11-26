@@ -15,7 +15,7 @@ import { sendPhoneCode, signInWithPhone } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, column, COLUMN_MAX, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, column, COLUMN_MAX, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
@@ -79,12 +79,12 @@ export default function Phone() {
         </View>
 
         <View style={{ paddingHorizontal: space[5], paddingTop: space[6] }}>
-          <T variant="display" style={{ fontSize: 28, lineHeight: 34 }}>{m.title}</T>
-          <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: space[1.5], fontSize: 14 }}>{m.sub}</T>
+          <T variant="display" style={{ ...typo[30] }}>{m.title}</T>
+          <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[1.5], ...typo[15] }}>{m.sub}</T>
 
           {/* 号码: 白色大胶囊 */}
-          <View style={{ marginTop: space[5], height: 58, borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: space[5], paddingRight: space[1.5] }}>
-            <Text style={{ fontFamily: font.mono, fontSize: 15, color: ui.ink }}>{p.prefix}</Text>
+          <View style={{ marginTop: space[5], height: 58, borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: space[5], paddingRight: space[1.5] }}>
+            <Text style={{ fontFamily: font.mono, ...typo[15], color: ui.ink }}>{p.prefix}</Text>
             <View style={{ width: 1, height: 20, backgroundColor: ui.line, marginHorizontal: space[3] }} />
             <TextInput
               value={phone}
@@ -95,15 +95,15 @@ export default function Phone() {
               textContentType="telephoneNumber"
               autoComplete="tel"
               accessibilityLabel={p.label}
-              style={{ flex: 1, minWidth: 0, height: 56, fontFamily: font.mono, fontSize: 17, color: ui.ink, letterSpacing: 0.5 }}
+              style={{ flex: 1, minWidth: 0, height: 56, fontFamily: font.mono, ...typo[18], color: ui.ink, letterSpacing: 0.5 }}
             />
             <Pressable
               accessibilityRole="button"
               onPress={getCode}
               disabled={!canGetCode}
-              style={({ pressed }) => ({ height: 44, borderRadius: radius.pill, paddingHorizontal: space[3], justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? 0.8 : 1 })}
+              style={({ pressed }) => ({ height: 44, borderRadius: radius.pill, paddingHorizontal: space[3], justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? pressedOpacity : 1 })}
             >
-              <Text style={{ fontSize: 13, fontFamily: font.medium, color: canGetCode ? ui.onFill : ui.graphite }}>{wait > 0 ? p.resendIn(wait) : p.getCode}</Text>
+              <Text style={{ ...typo[13], fontFamily: font.medium, color: canGetCode ? ui.onFill : ui.graphite }}>{wait > 0 ? p.resendIn(wait) : p.getCode}</Text>
             </Pressable>
           </View>
 
@@ -125,7 +125,7 @@ export default function Phone() {
                       justifyContent: "center",
                     }}
                   >
-                    <Text style={{ fontFamily: font.mono, fontSize: 22, color: ui.ink }}>{code[i] ?? ""}</Text>
+                    <Text style={{ fontFamily: font.mono, ...typo[22], color: ui.ink }}>{code[i] ?? ""}</Text>
                   </View>
                 );
               })}
@@ -156,7 +156,7 @@ export default function Phone() {
               onPress={() => run("sign-in", () => signInWithPhone(number, code))}
             />
           </View>
-          <T variant="small" color={ui.soft} style={{ marginTop: space[3], textAlign: "center", fontSize: 12 }}>{t.mobile.login.privacy}</T>
+          <T variant="small" color={ui.soft} style={{ marginTop: space[3], textAlign: "center", ...typo[12] }}>{t.mobile.login.privacy}</T>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

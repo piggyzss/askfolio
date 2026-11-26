@@ -1,6 +1,6 @@
 # Day 20 · 新功能：自适应辅导——项目里第一个真正的智能体
 
-> 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。设计稿 [`ideas/agent/adaptive-tutor.md`](../ideas/agent/adaptive-tutor.md)，实现讲解 [`learn-loop.md`](../learn-loop.md) 十二点六，概念 [`learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
+> 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。设计稿 [`ideas/agent/adaptive-tutor.md`](../ideas/agent/adaptive-tutor.md)，实现讲解 [`learn-loop.md`](../learn-loop.md) 十二点六，概念 [`learning/agent/langgraph-agent.md`](../learning/agent/langgraph-agent.md)。
 > 日期：2026-11-19 ｜ 新功能 ｜ 第 3 层（服务）+ 第 6 层（外部模型）
 > 开发内容：从学习报告开一轮「自适应」的练习：每做完一道，由模型决定下一步（出什么题 / 先讲一讲），代码判断练熟和收尾；交答案仍然秒回，下一步在后台准备；练完自动生成新报告。先做网页 + 桌面
 > 学习重点：智能体和工作流的分界——只把「下一步做什么」交给模型，规则、进度、上限都留在代码里；`interrupt_before` 让一次请求只跑一半

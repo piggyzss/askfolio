@@ -1,4 +1,4 @@
-"""FSRS 排期 (纯函数, 包一层 py-fsrs). 通用知识见 docs/learning/spaced-repetition.md.
+"""FSRS 排期 (纯函数, 包一层 py-fsrs). 通用知识见 docs/learning/learn/spaced-repetition.md.
 
 FSRS 给每张卡记三个数:
   difficulty    难度 (1–10): 这张卡对这个人有多难

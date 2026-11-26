@@ -1,6 +1,6 @@
 # Day 06 · 链路 B 接通：检索 + 引用 + 拒答
 
-> 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。原理细节在专题 [`docs/learning/rag.md`](../learning/rag.md)，这篇只记「今天做了什么、为什么这样选、踩了什么坑」。
+> 先读 [`docs/architecture.md`](../architecture.md)，再读这篇。原理细节在专题 [`docs/learning/rag/rag.md`](../learning/rag/rag.md)，这篇只记「今天做了什么、为什么这样选、踩了什么坑」。
 > 日期：2026-11-12 ｜ 阶段 A → B ｜ 加厚第 4、5、6 层
 > 开发内容：子块嵌入（Gemini）、向量检索（本地 / Atlas 两种实现）、`documents/services/retrieval.py` 接上 Composer、`sources` SSE 事件、引用角标和来源胶囊、原文高亮、两道拒答；前端顺带：回答的 Markdown 渲染和代码高亮、文档 Preview / Source 切换
 > 学习重点：RAG 答不好时，沿着流水线一步一步查 —— **找到了没有？找到的进上下文了没有？进了上下文模型用了没有？**
@@ -189,7 +189,7 @@ worker 崩了     没人续了 → 最多 60 秒后过期 → 别人接手
 续租失败（返回「这个任务已经不是你的了」）说明别人已经接手，这边**主动停下**（取消处理函数），不再白算，也不再写任何结果。
 
 实现上，处理函数放进一个单独的 `asyncio.Task`，主协程每次最多等 1/3 个租约，没等到就续一次租（`worker._run_with_heartbeat`、`jobs.renew_lease`）。
-`create_task` 和 `asyncio.wait(timeout=...)` 的机制见 [`docs/learning/asyncio.md`](../learning/asyncio.md)。
+`create_task` 和 `asyncio.wait(timeout=...)` 的机制见 [`docs/learning/backend/asyncio.md`](../learning/backend/asyncio.md)。
 
 **耗时的任务会一直续租、一直占着吗？** 会，这正是想要的效果。「占着」只是说「别的 worker 不要来抢」：只要这个 worker 还在正常干活，任务就该归它做完，否则同一个文档会被处理两遍。心跳要区分的只有一件事：
 
@@ -363,7 +363,7 @@ React 看到的是「上一帧的 `a` 和这一帧的 `a` 不是同一个函数�
 
 ## 第九部分 · 我们的提示词，以及漏标引用的修复
 
-> 通用的 prompt 工程知识（三要素、写作原则、迭代方法）见专题 [`prompt.md`](../learning/prompt.md)。这里只记本项目的写法和这次的排查。
+> 通用的 prompt 工程知识（三要素、写作原则、迭代方法）见专题 [`prompt.md`](../learning/ai/prompt.md)。这里只记本项目的写法和这次的排查。
 > 代码：`services/api/app/modules/ask/services/ask.py`（`SYSTEM_PROMPT`、`build_user_message`、`build_system_prompt`、`generation_options`）
 
 ### 9.1 一次请求的三块，分别由谁生成
@@ -487,7 +487,7 @@ prompt 只能降低概率，代码保证必须成立的事。同类的兜底还�
 | 浅色模式下代码块没有颜色 | Tailwind v4 会删掉没被用到的 `@theme` 变量，代码高亮的颜色变量被删了 | 在浏览器里看计算后的样式，变量不存在 | 代码高亮的颜色变量放到 `:root` |
 | 线上回答没有来源胶囊 | 检索正常（3 段来自 React 笔记），是 `gemini-3.5-flash-lite` 不稳定地漏标 `[n]`，前端只列被引用的来源 | 本地同一问题跑多次：2 次里 1 次没标 | 问题后面紧挨着再提醒一次引用格式，并要求「每段、每个列表项至少一个引用」（5/5 次都标了）；前端兜底：一个 `[n]` 都没有时列出「Related documents」 |
 
-最后一条说明了一件事：**轻量模型对「格式要求」的遵守是概率性的。** 规则只写在系统提示词开头，离生成的位置太远；紧挨着问题再说一次，效果明显更稳。即使这样也不能保证 100%，所以前端要有兜底，不能假设模型一定照做。完整的排查过程见第九部分，通用的 prompt 写法见专题 [`prompt.md`](../learning/prompt.md)。
+最后一条说明了一件事：**轻量模型对「格式要求」的遵守是概率性的。** 规则只写在系统提示词开头，离生成的位置太远；紧挨着问题再说一次，效果明显更稳。即使这样也不能保证 100%，所以前端要有兜底，不能假设模型一定照做。完整的排查过程见第九部分，通用的 prompt 写法见专题 [`prompt.md`](../learning/ai/prompt.md)。
 
 ---
 

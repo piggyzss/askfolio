@@ -12,11 +12,12 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { CiteMark } from "@/ui/blocks";
 import { citedNumbers, type Inline, lines } from "./markdown";
+import { InlineCode } from "@/ui/inline-code";
 
-const ANSWER = { fontSize: 15, lineHeight: 26, fontFamily: font.regular, color: ui.ink } as const;
+const ANSWER = { ...typo.reading, fontFamily: font.regular, color: ui.ink } as const;
 
 function Parts({ parts }: { parts: Inline[] }) {
   return parts.map((p, i) =>
@@ -27,7 +28,7 @@ function Parts({ parts }: { parts: Inline[] }) {
     ) : p.kind === "bold" ? (
       <Text key={i} style={{ fontFamily: font.medium, color: ui.ink }}>{p.text}</Text>
     ) : p.kind === "code" ? (
-      <Text key={i} style={{ fontFamily: font.mono, fontSize: 13.5, backgroundColor: alpha(ui.ink, 0.06) }}>{p.text}</Text>
+      <InlineCode key={i} text={p.text} />
     ) : (
       p.text
     ),
@@ -42,14 +43,15 @@ export function AnswerText({ text }: { text: string }) {
         if (line.kind === "blank") return <View key={i} style={{ height: 8 }} />;
         if (line.kind === "heading")
           return (
-            <Text key={i} style={{ ...ANSWER, fontSize: 16, fontFamily: font.medium, marginTop: i ? space[1] : 0 }}>
+            <Text key={i} style={{ ...ANSWER, ...typo[16], fontFamily: font.medium, marginTop: i ? space[1] : 0 }}>
               <Parts parts={line.parts} />
             </Text>
           );
         if (line.kind === "bullet" || line.kind === "ordered")
           return (
-            <View key={i} style={{ flexDirection: "row", gap: space[2], marginTop: space[0.5] }}>
-              <Text style={{ ...ANSWER, color: ui.graphite, minWidth: line.kind === "bullet" ? 10 : 18 }}>{line.kind === "bullet" ? "•" : line.marker}</Text>
+            // 子项往里缩一层 (space[4] 一层), 圆点换成空心的, 一眼看出是上一项下面的
+            <View key={i} style={{ flexDirection: "row", gap: space[2], marginTop: space[0.5], marginLeft: line.level * space[4] }}>
+              <Text style={{ ...ANSWER, color: ui.graphite, minWidth: line.kind === "bullet" ? 10 : 18 }}>{line.kind === "bullet" ? (line.level ? "◦" : "•") : line.marker}</Text>
               <Text style={{ ...ANSWER, flex: 1 }}>
                 <Parts parts={line.parts} />
               </Text>
@@ -87,13 +89,13 @@ export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOp
             onOpen?.();
             router.push({ pathname: "/document/[id]", params: { id: src.doc_id, from: String(src.char_start), to: String(src.char_end), n: String(src.n) } });
           }}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: space[1], paddingRight: space[3], opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: space[1], paddingRight: space[3], opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
         >
-          <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, 0.12), alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: 10.5, fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
+          <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, alphas[12]), alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ ...typo[11], fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
           </View>
-          <Feather name="file-text" size={12} color={ui.graphite} />
-          <Text numberOfLines={1} style={{ maxWidth: 180, fontSize: 12.5, fontFamily: font.regular, color: src.deleted ? ui.graphite : ui.ink, textDecorationLine: src.deleted ? "line-through" : "none" }}>
+          <Feather name="file-text" size={iconSize[12]} color={ui.graphite} />
+          <Text numberOfLines={1} style={{ maxWidth: 180, ...typo[13], fontFamily: font.regular, color: src.deleted ? ui.graphite : ui.ink, textDecorationLine: src.deleted ? "line-through" : "none" }}>
             {src.deleted ? t.ask.citations.deleted : src.filename.replace(/\.(md|markdown|txt|pdf|docx)$/i, "")}
           </Text>
         </Pressable>
@@ -117,14 +119,14 @@ export function ActionPill({ icon, label, brand, onPress }: { icon: keyof typeof
         height: 30,
         paddingHorizontal: space[3],
         borderRadius: radius.pill,
-        backgroundColor: brand ? alpha(ui.brand, 0.1) : "transparent",
+        backgroundColor: brand ? alpha(ui.brand, alphas[12]) : "transparent",
         borderWidth: brand ? 0 : 1,
         borderColor: ui.line,
-        opacity: pressed ? 0.6 : 1,
+        opacity: pressed ? pressedOpacity : 1,
       })}
     >
-      <Feather name={icon} size={12.5} color={fg} />
-      <Text style={{ fontSize: 12.5, fontFamily: font.medium, color: fg }}>{label}</Text>
+      <Feather name={icon} size={iconSize[12]} color={fg} />
+      <Text style={{ ...typo[13], fontFamily: font.medium, color: fg }}>{label}</Text>
     </Pressable>
   );
 }

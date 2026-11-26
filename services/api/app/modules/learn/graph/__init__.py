@@ -5,6 +5,6 @@
     nodes.py   每个节点 (函数) 和条件边的判断函数
     graph.py   把节点和边搭成图, 编译
 
-设计: docs/ideas/agent/learn-graph.md. 基础概念: docs/learning/langgraph-agent.md.
+设计: docs/ideas/agent/learn-graph.md. 基础概念: docs/learning/agent/langgraph-agent.md.
 只用 LangGraph 做编排 (路线由代码决定, 模型只负责节点里的事), 代码里不用 LangChain 的接口.
 """

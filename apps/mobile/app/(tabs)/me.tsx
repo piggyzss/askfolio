@@ -29,7 +29,7 @@ import { displayName, useSession } from "@/auth/session";
 import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { listCard, Sparkle, Tile, TileFigure } from "@/ui/blocks";
@@ -64,8 +64,8 @@ function Row({ label, value, open, onPress, last, navigate, children }: { label:
         style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: space[2] }}
       >
         <T variant="body">{label}</T>
-        <T variant="small" numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14 }}>{value}</T>
-        {onPress && <Feather name={open ? "chevron-down" : "chevron-right"} size={16} color={ui.off} />}
+        <T variant="small" numberOfLines={1} style={{ flex: 1, textAlign: "right", ...typo[15] }}>{value}</T>
+        {onPress && <Feather name={open ? "chevron-down" : "chevron-right"} size={iconSize[16]} color={ui.off} />}
       </Pressable>
       {open && <View style={{ paddingBottom: space[3] }}>{children}</View>}
     </View>
@@ -84,9 +84,9 @@ function Choices<V extends string>({ options, value, onPick }: { options: { valu
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(o.value)}
-            style={{ height: 36, paddingHorizontal: space[3], borderRadius: radius.pill, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
+            style={{ height: 36, paddingHorizontal: space[3], borderRadius: radius.pill, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: border.hair, borderColor: on ? ui.fill : ui.line }}
           >
-            <T variant="small" color={on ? ui.onFill : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
+            <T variant="small" color={on ? ui.onFill : ui.ink} style={{ ...typo[13] }}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -208,7 +208,7 @@ export default function Me() {
               accessibilityLabel={m.editPhoto}
               disabled={!!busy}
               onPress={avatarMenu}
-              style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+              style={({ pressed }) => ({ opacity: pressed ? pressedOpacity : 1 })}
             >
               <UserAvatar avatar={user?.avatar} size={64} />
               <View
@@ -220,18 +220,18 @@ export default function Me() {
                   height: 26,
                   borderRadius: radius.pill,
                   backgroundColor: onTile.fill,
-                  borderWidth: 2.5,
+                  borderWidth: border.selected,
                   borderColor: onTile.card,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                {busy === "upload" ? <ActivityIndicator size="small" color={onTile.onFill} style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={12} color={onTile.onFill} />}
+                {busy === "upload" ? <ActivityIndicator size="small" color={onTile.onFill} style={{ transform: [{ scale: 0.6 }] }} /> : <Feather name="camera" size={iconSize[12]} color={onTile.onFill} />}
               </View>
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T variant="body" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
-              {user?.phone_last4 ? <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[0.5], fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[0.5] }}>{m.signedIn}</T>}
+              <T variant="body" numberOfLines={1} style={{ ...typo[18], fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
+              {user?.phone_last4 ? <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[0.5], fontFamily: font.mono, ...typo[11] }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[0.5] }}>{m.signedIn}</T>}
             </View>
           </View>
           <View style={{ position: "absolute", top: 16, right: 18 }} pointerEvents="none">
@@ -259,7 +259,7 @@ export default function Me() {
                   placeholderTextColor={ui.soft}
                   maxLength={40}
                   accessibilityLabel={m.nickname}
-                  style={{ flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
+                  style={{ flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.line, backgroundColor: ui.paper, ...typo[15], fontFamily: font.regular, color: ui.ink }}
                 />
                 <Button
                   label={p.save}

@@ -147,6 +147,7 @@ function LearnViews({
       <ViewIn key="home">
         {banner}
         <LearnHome
+          kbId={kbId}
           documents={overview.documents}
           unfinished={unfinished}
           preference={preference}

@@ -5,7 +5,7 @@
 
 import { Feather } from "@expo/vector-icons";
 import { Pressable, Text } from "react-native";
-import { font, radius, space, ui } from "@/theme";
+import { border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 
 export function PillButton({ icon, label, onPress }: { icon: React.ComponentProps<typeof Feather>["name"]; label: string; onPress: () => void }) {
   return (
@@ -14,10 +14,10 @@ export function PillButton({ icon, label, onPress }: { icon: React.ComponentProp
       accessibilityLabel={label}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], height: 30, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], height: 30, paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, opacity: pressed ? pressedOpacity : 1 })}
     >
-      <Feather name={icon} size={13} color={ui.graphite} />
-      <Text style={{ fontSize: 12.5, fontFamily: font.medium, color: ui.graphite }}>{label}</Text>
+      <Feather name={icon} size={iconSize[14]} color={ui.graphite} />
+      <Text style={{ ...typo[13], fontFamily: font.medium, color: ui.graphite }}>{label}</Text>
     </Pressable>
   );
 }

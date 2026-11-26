@@ -1,7 +1,7 @@
 /**
  * 四个标签页统一的头部 (各页头部不一样会很割裂). 一条规则:
  *   左边是「我在哪」: 大标题, 下面一行是当前知识库 (library, 点了切换; 学习 / 提问 / 知识库标签放, 我的不放) 或一行灰色小字 (sub)
- *   右边是「我能做什么」: 一排圆形图标按钮 (actions, 比如提问页的问答历史), 最右边固定是扫码 (扫网页登录页的二维码, 每页都有)
+ *   右边是「我能做什么」: 一排圆形图标按钮 (actions, 比如提问页的问答历史), 最右边固定是浅色 / 深色切换 + 扫码 (每页都有)
  * 右上角不再放知识库胶囊: 以前胶囊 + 历史 + 扫码挤在一起, 标题被挤短 (2026-11-25 改, 见 docs/product/design-log.md).
  */
 
@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useT } from "@/i18n";
 import { HeaderButton } from "./header-button";
+import { ThemeButton } from "./theme-button";
 import { T } from "./text";
 import { space } from "@/theme";
 
@@ -25,6 +26,7 @@ export function TabHeader({ title, sub, library, actions }: { title: string; sub
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: 40 }}>
         {actions}
+        <ThemeButton />
         <HeaderButton icon="scan" label={t.mobile.qr.entry} onPress={() => router.push("/scan")} />
       </View>
     </View>

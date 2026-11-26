@@ -96,7 +96,7 @@ StreamEvent = TextDelta | Completion
 
 # -------------------------- 工具调用 (tool calling) --------------------------
 # 智能体式检索用: 模型不直接回答, 而是说「我要调哪个工具, 参数是什么」, 我们执行完把结果发回去,
-# 它再决定下一步 (docs/learning/langgraph-agent.md 第一部分). 两种协议各实现一份 (chat/*.py).
+# 它再决定下一步 (docs/learning/agent/langgraph-agent.md 第一部分). 两种协议各实现一份 (chat/*.py).
 
 
 @dataclass(frozen=True)

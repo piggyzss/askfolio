@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { playbackSpeed } from "../utils/playback";
+import { playbackSpeed } from "@askfolio/core/playback";
 
 /** instant: 直接显示全文, 不播动画 (面板被隐藏时: 没人看, 不白白每帧刷新) */
 export function useTypewriter(target: string, done: boolean, instant = false): string {

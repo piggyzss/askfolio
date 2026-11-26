@@ -11,7 +11,7 @@
 import { Feather } from "@expo/vector-icons";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, Pressable, View } from "react-native";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { T } from "./text";
 
 const BUTTON = 82;
@@ -82,14 +82,14 @@ export function SwipeRow({ children, label, onAction }: { children: ReactNode; l
           style={({ pressed }) => ({
             flex: 1,
             borderRadius: radius.lg,
-            backgroundColor: alpha(ui.remove, pressed ? 0.16 : 0.09),
+            backgroundColor: alpha(ui.remove, pressed ? alphas[20] : alphas[8]),
             alignItems: "center",
             justifyContent: "center",
             gap: space[1],
           })}
         >
-          <Feather name="trash-2" size={17} color={ui.remove} />
-          <T variant="small" color={ui.remove} style={{ fontSize: 12, fontFamily: font.medium }}>{label}</T>
+          <Feather name="trash-2" size={iconSize[16]} color={ui.remove} />
+          <T variant="small" color={ui.remove} style={{ ...typo[12], fontFamily: font.medium }}>{label}</T>
         </Pressable>
       </View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>

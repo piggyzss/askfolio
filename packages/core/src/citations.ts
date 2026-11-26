@@ -29,3 +29,13 @@ export function splitCitations(text: string): CitePart[] {
   if (last < text.length) out.push({ text: text.slice(last) });
   return out;
 }
+
+/**
+ * 出处的原文是规范文本里切出来的一段 (Markdown), 前后文常常带着标题的 #, 加粗的 **, 代码的 `.
+ * 引用里只要文字: 去掉这些符号, 换行和连续空白并成一个空格 (高亮的那句同样处理, 才对得上)
+ */
+export const plainQuote = (text: string) =>
+  text
+    .replace(/^#{1,6}[ \t]+/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ");

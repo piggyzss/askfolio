@@ -18,7 +18,7 @@ import { SectionSheet } from "@/features/learn/section-sheet";
 import { useLearnLibrary } from "@/features/learn/store";
 import { useLibraryData } from "@/features/libraries/store";
 import { useT } from "@/i18n";
-import { alpha, font, mix, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, mix, radius, space, typo, ui } from "@/theme";
 import { FileTile, listCard, Tile } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { Segments } from "@/ui/marks";
@@ -70,11 +70,11 @@ export default function DocumentPage() {
       <RoundButton icon="chevron-left" label={t.ui.back} />
 
       <Tile color="lilac" padding={20} style={{ marginTop: space[4] }}>
-        <T variant="eyebrow" numberOfLines={1} color={alpha(onTile.ink, 0.6)} style={{ textTransform: "none", marginRight: 90 }}>
+        <T variant="eyebrow" numberOfLines={1} color={alpha(onTile.ink, alphas[60])} style={{ textTransform: "none", marginRight: 90 }}>
           {t.mobile.doc.eyebrow(library.kb.name, doc.sections.length)}
         </T>
-        <T variant="display" numberOfLines={2} style={{ marginTop: space[2], marginRight: 90, fontSize: 28, lineHeight: 33 }}>{doc.title}</T>
-        <T variant="small" color={alpha(onTile.ink, 0.65)} style={{ marginTop: space[1], marginRight: 90 }}>{progressText(doc.sections, t.learn.progress)}</T>
+        <T variant="display" numberOfLines={2} style={{ marginTop: space[2], marginRight: 90, ...typo[30] }}>{doc.title}</T>
+        <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1], marginRight: 90 }}>{progressText(doc.sections, t.learn.progress)}</T>
         <View style={{ marginTop: space[4], marginRight: 96 }}>
           <Segments states={doc.sections.map((s) => s.state)} height={8} />
         </View>
@@ -86,15 +86,15 @@ export default function DocumentPage() {
       <Tile color="butter" padding={18} style={{ marginTop: space[3] }}>
         {next ? (
           <>
-            <T variant="eyebrow" color={alpha(onTile.ink, 0.6)} style={{ textTransform: "none" }}>
+            <T variant="eyebrow" color={alpha(onTile.ink, alphas[60])} style={{ textTransform: "none" }}>
               {`${next.resume ? v.unfinished : v.nextUp} · ${number(doc.sections.indexOf(next.section))}`}
             </T>
-            <T variant="body" numberOfLines={2} style={{ marginTop: space[1.5], marginRight: 70, fontSize: 19, lineHeight: 25, fontFamily: font.medium }}>{next.section.title}</T>
+            <T variant="body" numberOfLines={2} style={{ marginTop: space[1.5], marginRight: 70, ...typo[18], fontFamily: font.medium }}>{next.section.title}</T>
           </>
         ) : (
           <>
-            <T variant="body" style={{ marginRight: 70, fontSize: 19, lineHeight: 25, fontFamily: font.medium }}>{v.caughtUpTitle}</T>
-            <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[1], marginRight: 70 }}>{v.caughtUpDetail}</T>
+            <T variant="body" style={{ marginRight: 70, ...typo[18], fontFamily: font.medium }}>{v.caughtUpTitle}</T>
+            <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1], marginRight: 70 }}>{v.caughtUpDetail}</T>
           </>
         )}
         <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", gap: space[4] }}>
@@ -102,7 +102,7 @@ export default function DocumentPage() {
             <Button
               label={next.resume && unfinished ? t.learn.continueAt(unfinished.answered + 1, ROUND_LENGTH) : v.start}
               height={40}
-              icon={<Feather name="arrow-right" size={14} color={onTile.onFill} />}
+              icon={<Feather name="arrow-right" size={iconSize[14]} color={onTile.onFill} />}
               onPress={practiceNext}
             />
           ) : (
@@ -110,7 +110,7 @@ export default function DocumentPage() {
           )}
           {next && (
             <Pressable accessibilityRole="button" onPress={practiceWhole} hitSlop={8}>
-              <T variant="small" color={onTile.ink} style={{ fontSize: 13 }}>{v.practiceWhole}</T>
+              <T variant="small" color={onTile.ink} style={{ ...typo[13] }}>{v.practiceWhole}</T>
             </Pressable>
           )}
         </View>
@@ -132,13 +132,13 @@ export default function DocumentPage() {
             {i > 0 && <Divider inset={space[3]} />}
             {/* 编号方块: 状态色混进浅色的纸里 (两种模式一样的粉彩, 字用浅色模式的墨色, 见 ui/on-tile.tsx); 没开始是页面的纸色 */}
             <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: s.state === "new" ? ui.paper : mix(ui.state[s.state], onTile.paper, 0.45), alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.mono, fontSize: 12, color: s.state === "new" ? ui.soft : onTile.ink }}>{number(i)}</Text>
+              <Text style={{ fontFamily: font.mono, ...typo[12], color: s.state === "new" ? ui.soft : onTile.ink }}>{number(i)}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 15 }}>{s.title}</T>
-              <T variant="small" style={{ fontSize: 12, marginTop: space[0.5] }}>{s.state === "new" ? t.learn.drawer.reason.new : t.learn.states[s.state]}</T>
+              <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium, ...typo[15] }}>{s.title}</T>
+              <T variant="small" style={{ ...typo[12], marginTop: space[0.5] }}>{s.state === "new" ? t.learn.drawer.reason.new : t.learn.states[s.state]}</T>
             </View>
-            <Feather name="chevron-right" size={15} color={ui.soft} />
+            <Feather name="chevron-right" size={iconSize[16]} color={ui.soft} />
           </Pressable>
           </Item>
         ))}

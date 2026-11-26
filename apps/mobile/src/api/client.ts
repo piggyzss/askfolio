@@ -329,6 +329,11 @@ export async function generateReport(kbId: string, locale: "en" | "zh") {
   return unwrap(await api.POST("/knowledge-bases/{kb_id}/learn/reports", { params: { path: { kb_id: kbId } }, body: { locale } }));
 }
 
+/** 知识点图谱 (能读这个知识库就能看; 还没生成时 status = "none") */
+export async function getGraph(kbId: string) {
+  return unwrap(await api.GET("/knowledge-bases/{kb_id}/graph", { params: { path: { kb_id: kbId } } }));
+}
+
 /** 一个知识库的 Learn 总览: 文档 → 章节 (带软状态), 没做完的那一轮 */
 export async function getLearnOverview(kbId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn", { params: { path: { kb_id: kbId } } }));

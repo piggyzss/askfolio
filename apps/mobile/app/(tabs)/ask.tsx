@@ -21,11 +21,13 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAsk } from "@/features/ask/use-ask";
+import { useTypewriter } from "@/features/ask/use-typewriter";
+import { TypingDots } from "@/ui/typing-dots";
 import { ActionPill, AnswerText, citedSources, SourceChips } from "@/features/ask/answer";
 import { HistorySheet } from "@/features/ask/history";
 import { isProcessing, useCurrentLibrary, useProcessingPoll, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, column, font, radius, shadow, space, ui } from "@/theme";
+import { alpha, alphas, border, column, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { useSession } from "@/auth/session";
 import { Mine, Say, tint } from "@/ui/blocks";
 import { OnTile, onTile } from "@/ui/on-tile";
@@ -72,6 +74,10 @@ export default function Ask() {
   }, [phase, question]);
 
   const streaming = phase === "streaming";
+  const shown = useTypewriter(answer, phase !== "streaming");
+  // 回答变长时跟着往下滚; 用户自己往上翻了就不跟 (翻回底部附近再跟)
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const follow = useRef(true);
   // 能不能提问看「有没有已就绪的文档」, 不看文档数: 有文档但都还在处理 / 都失败了, 也问不了.
   // 问不了时提问框照样在 (页面结构不变, 作者要求), 只是禁用: 变淡、不能输入、没有麦克风, 提示字说为什么
   const docs = current?.documents ?? [];
@@ -86,6 +92,7 @@ export default function Ask() {
     if (!q || streaming || !kb || empty) return;
     setInput("");
     setCopied(false);
+    follow.current = true;
     ask(q);
   }
 
@@ -93,10 +100,21 @@ export default function Ask() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingTop: insets.top + space[3], paddingHorizontal: space[5], paddingBottom: space[8] }}>
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={100}
+        onScrollBeginDrag={() => (follow.current = false)}
+        onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          if (contentSize.height - contentOffset.y - layoutMeasurement.height < 80) follow.current = true;
+        }}
+        onContentSizeChange={() => {
+          if (streaming && follow.current) scrollRef.current?.scrollToEnd({ animated: false });
+        }}
+        contentContainerStyle={{ ...column, paddingTop: insets.top + space[3], paddingHorizontal: space[5], paddingBottom: space[8] }}>
         <TabHeader
           title={a.title}
-          sub={kb ? undefined : a.greet.replace(/[。.]$/, "")}
           library={kb ? <LibraryPicker libraries={items ?? []} current={kb} /> : undefined}
           actions={kb && !empty ? <HeaderButton icon="history" label={t.ask.history.button} onPress={() => setHistoryOpen(true)} /> : undefined}
         />
@@ -125,7 +143,7 @@ export default function Ask() {
         {kb && !empty && !question && (
           <Swap id={`hello-${kb.id}`} style={{ marginTop: space[6] }}>
             <Say name="Folio">
-              <Text style={{ fontSize: 15, lineHeight: 23, fontFamily: font.regular, color: ui.ink }}>{a.hello(firstName, kb.name)}</Text>
+              <Text style={{ ...typo[15], fontFamily: font.regular, color: ui.ink }}>{a.hello(firstName, kb.name)}</Text>
             </Say>
             <T variant="eyebrow" style={{ marginTop: space[6], marginBottom: space[2] }}>{a.tryAsking}</T>
             <View style={{ gap: space[2] }}>
@@ -138,15 +156,15 @@ export default function Ask() {
                     setInput(idea);
                     inputRef.current?.focus();
                   }}
-                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], paddingHorizontal: space[3], paddingVertical: space[3], borderRadius: radius.lg, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, opacity: pressed ? 0.7 : 1 })}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], paddingHorizontal: space[3], paddingVertical: space[3], borderRadius: radius.lg, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, opacity: pressed ? pressedOpacity : 1 })}
                 >
                   <View style={{ width: 28, height: 28, borderRadius: radius.sm, backgroundColor: tint(IDEA_COLORS[i % IDEA_COLORS.length], 0.45), alignItems: "center", justifyContent: "center" }}>
                     <OnTile>
-                      <Feather name="message-circle" size={13} color={onTile.ink} />
+                      <Feather name="message-circle" size={iconSize[14]} color={onTile.ink} />
                     </OnTile>
                   </View>
-                  <T variant="body" style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>{idea}</T>
-                  <Feather name="arrow-up-right" size={15} color={ui.soft} />
+                  <T variant="body" style={{ flex: 1, ...typo[15] }}>{idea}</T>
+                  <Feather name="arrow-up-right" size={iconSize[16]} color={ui.soft} />
                 </Pressable>
                 </Item>
               ))}
@@ -163,7 +181,7 @@ export default function Ask() {
               name="Folio"
               footer={
                 <View style={{ gap: space[3] }}>
-                  <Reveal show={!streaming}>
+                  <Reveal show={!streaming && shown === answer}>
                     <SourceChips sources={cited} />
                   </Reveal>
                   <Reveal show={phase === "done" && !!answer}>
@@ -185,7 +203,15 @@ export default function Ask() {
                 </View>
               }
             >
-              {answer ? <AnswerText text={answer} /> : streaming ? <T variant="small" style={{ lineHeight: 26 }}>{t.ask.panel.thinking}…</T> : null}
+              {/* 回答匀速打出来 (use-typewriter); 还没出字时:「正在想」+ 三个依次亮起的小点 */}
+              {shown ? (
+                <AnswerText text={shown} />
+              ) : streaming ? (
+                <View style={{ flexDirection: "row", alignItems: "flex-end", height: typo.reading.lineHeight }}>
+                  <T variant="small">{t.ask.panel.thinking}</T>
+                  <TypingDots />
+                </View>
+              ) : null}
               <Reveal show={!!note}>
                 <T variant="small" color={phase === "error" ? ui.danger : ui.graphite} style={{ marginTop: answer ? space[2] : 0 }}>{note}</T>
               </Reveal>
@@ -193,10 +219,10 @@ export default function Ask() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => send(question)}
-                  style={({ pressed }) => ({ marginTop: space[2], alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: space[1.5], paddingVertical: space[1.5], paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, opacity: pressed ? 0.6 : 1 })}
+                  style={({ pressed }) => ({ marginTop: space[2], alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: space[1.5], paddingVertical: space[1.5], paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.line, backgroundColor: ui.card, opacity: pressed ? pressedOpacity : 1 })}
                 >
-                  <Feather name="rotate-cw" size={13} color={ui.ink} />
-                  <T variant="small" color={ui.ink} style={{ fontSize: 13.5 }}>{t.ask.panel.retry}</T>
+                  <Feather name="rotate-cw" size={iconSize[14]} color={ui.ink} />
+                  <T variant="small" color={ui.ink} style={{ ...typo[13] }}>{t.ask.panel.retry}</T>
                 </Pressable>
               </Reveal>
             </Say>
@@ -219,7 +245,7 @@ export default function Ask() {
           </Svg>
           <View style={{ ...column, paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[1] }}>
             {/* 胶囊提问框: 两头圆 + 细边框 + 浮起来的投影, 紫色圆形发送; 出字时变成淡紫底的停止 */}
-            <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, paddingLeft: space[5], paddingRight: space[1.5], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, boxShadow: shadow.composer }}>
+            <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, paddingLeft: space[5], paddingRight: space[1.5], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, boxShadow: shadow.composer }}>
               <TextInput
                 ref={inputRef}
                 value={input}
@@ -230,7 +256,7 @@ export default function Ask() {
                 accessibilityLabel={t.ask.composer.label}
                 returnKeyType="send"
                 onSubmitEditing={() => send(input)}
-                style={{ flex: 1, minWidth: 0, fontSize: 15, fontFamily: font.regular, color: ui.ink, paddingVertical: space[3] }}
+                style={{ flex: 1, minWidth: 0, ...typo[15], fontFamily: font.regular, color: ui.ink, paddingVertical: space[3] }}
               />
               {/* 语音提问: 和「用自己的话讲」同一个麦克风 (ui/mic.tsx); 字填进提问框, 不自动发. 没有语音识别模块时不显示 */}
               {!streaming && !empty && <MicButton value={input} onChange={setInput} label={t.ask.composer.speak} prompt={kb.name} size={36} />}
@@ -239,9 +265,9 @@ export default function Ask() {
                 accessibilityLabel={streaming ? t.ask.composer.stop : t.ask.composer.send}
                 disabled={empty || (!streaming && !input.trim())}
                 onPress={() => (streaming ? stop() : send(input))}
-                style={{ width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: streaming ? alpha(ui.brand, 0.12) : input.trim() ? ui.brand : ui.track }}
+                style={{ width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: streaming ? alpha(ui.brand, alphas[12]) : input.trim() ? ui.brand : ui.track }}
               >
-                {streaming ? <View style={{ width: 11, height: 11, borderRadius: radius.xs, backgroundColor: ui.brand }} /> : <Feather name="arrow-up" size={18} color={input.trim() ? ui.onFill : ui.soft} />}
+                {streaming ? <View style={{ width: 11, height: 11, borderRadius: radius.xs, backgroundColor: ui.brand }} /> : <Feather name="arrow-up" size={iconSize[20]} color={input.trim() ? ui.onFill : ui.soft} />}
               </Pressable>
             </View>
           </View>

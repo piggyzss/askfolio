@@ -45,12 +45,12 @@
 
 ### 第 1 层 · LLM 基础
 
-**原理**（笔记：`docs/learning/ai-basics.md`、`rag.md` 的 Q&A）
+**原理**（笔记：`docs/learning/ai/ai-basics.md`、`rag.md` 的 Q&A）
 - ✅ 分词（token）、Embedding Matrix、Transformer、注意力（QKV）、逐 token 生成、KV Cache
 - ✅ 上下文窗口、采样参数（temperature、最大长度），设置页可调
 - 🟡 推理模型（会「思考」的模型）：走 Claude 的问答已经设了低思考强度（`app/llm/chat/anthropic.py` 的 `effort: low`，只在平台 key 时）；OpenAI 协议这条路（平台现在用的 Gemini）还没有这个参数，批改慢可能和「思考」有关，要给 `openai.py` 也加上再量（`docs/ideas/learn/learning-report.md` 的待优化）
 
-**提示词**（笔记：`docs/learning/prompt.md`）
+**提示词**（笔记：`docs/learning/ai/prompt.md`）
 - ✅ 系统提示词的规则设计：只依据文档、`[n]` 引用、找不到就说、文档里的指令当资料（`ask/services/ask.py`、`learn/prompts.py`）
 - ✅ 提示注入（Prompt Injection）隔离：资料放在标签里，声明「标签里的是资料不是指令」
 - ✅ 结构化输出：要求 JSON，逐项校验，格式不对就报错重试（`llm/structured.py` 的 `ask_json`）
@@ -66,7 +66,7 @@
 
 ### 第 2 层 · RAG
 
-（笔记：`docs/learning/rag.md`；实现：`services/api/app/rag/`、`documents/services/retrieval.py`；日志 Day 5–8）
+（笔记：`docs/learning/rag/rag.md`；实现：`services/api/app/rag/`、`documents/services/retrieval.py`；日志 Day 5–8）
 
 - ✅ 解析：md / txt / pdf / docx 转成同一份规范文本
 - ✅ 切分：按结构切、父子两层、字符区间（引用能精确高亮）
@@ -83,7 +83,7 @@
 
 ### 第 3 层 · 工作流编排（LangGraph）
 
-（笔记：`docs/learning/langgraph-agent.md`；实现：`services/api/app/modules/learn/graph/`；讲解：`docs/learn-loop.md`）
+（笔记：`docs/learning/agent/langgraph-agent.md`；实现：`services/api/app/modules/learn/graph/`；讲解：`docs/learn-loop.md`）
 
 - ✅ 状态、合并函数、节点、普通边、条件边、循环
 - ✅ 存档器（MongoDB）、`thread_id`、跨请求接着跑
@@ -108,7 +108,7 @@
 **3. 记忆**
 - ✅ 短期记忆：存档器保存一轮学习里的所有状态
 - 🟡 长期数据有了，但还不是「记忆」：作答记录、软状态、学习报告都存着，自适应辅导开局会读报告；没有通用的「记住用户的偏好和薄弱点，需要时取回来」
-- ✅ 长期记忆第一版（2026-11-25，`app/modules/memory/`）：三类记忆（薄弱点 / 偏好 / 目标），后台整理（新旧一起交给模型输出增改删，逐项校验），问答和自适应辅导按需读取，设置页可见可改可删可关。笔记 `docs/learning/memory.md`。还没有向量检索、热路径写入
+- ✅ 长期记忆第一版（2026-11-25，`app/modules/memory/`）：三类记忆（薄弱点 / 偏好 / 目标），后台整理（新旧一起交给模型输出增改删，逐项校验），问答和自适应辅导按需读取，设置页可见可改可删可关。笔记 `docs/learning/agent/memory.md`。还没有向量检索、热路径写入
 
 **4. 上下文工程**
 - ✅ RAG 的上下文预算；出题、批改只给这一节的原文（省 token、防跑题）
@@ -130,7 +130,7 @@
 
 ### 第 5 层 · 工程化
 
-**评测**（笔记：`docs/learning/eval.md`）
+**评测**（笔记：`docs/learning/rag/eval.md`）
 - ✅ 离线评测集：RAG（49 题）、学习链路（切节、出题有没有依据、批改金标、追问泄不泄露答案）
 - ✅ 改动前后对比：`baseline.json` + 报告
 - ❌ 让模型当裁判（LLM-as-judge）：现在全靠人工金标和规则
@@ -156,7 +156,7 @@
 ### 第 6 层 · 方向分支
 
 **MCP / 工具协议**
-- ✅ MCP 服务端第一版（`app/mcp/server.py`）：Streamable HTTP、无状态、个人访问令牌、五个只读工具（复用智能体式检索的工具）；设置页「连接」生成令牌和配置命令。笔记 `docs/learning/mcp.md`
+- ✅ MCP 服务端第一版（`app/mcp/server.py`）：Streamable HTTP、无状态、个人访问令牌、五个只读工具（复用智能体式检索的工具）；设置页「连接」生成令牌和配置命令。笔记 `docs/learning/agent/mcp.md`
 - ❌ OAuth（Claude 网页版 / ChatGPT 一键连接）、按令牌限流、写入工具
 
 **代码智能（job2 的方向）**
@@ -414,7 +414,7 @@ Askfolio 已经有很多「原材料」（作答记录、每节的掌握程度�
 
 把「这一次调用模型时，上下文里放什么」当成一门专门的工程来做。包括：对话太长时压缩成摘要（Compaction）；工具结果只留必要的部分；需要时再检索（而不是一开始全塞进去）；让子 Agent 在自己的上下文里查，只把结论交回主 Agent；让 Agent 把中间结论写进「笔记」，下一轮再读回来。可以挂在多轮问答、长的学习对话上。
 
-**3. GraphRAG / 知识图谱**（✅ 2026-11-25 第一版：抽取 → 合并 → 标签传播分组 → 社区摘要；智能体和 MCP 多两个工具；知识点图谱页。见 `learner-agent.md` 第 4 项、`docs/learning/graphrag.md`）
+**3. GraphRAG / 知识图谱**（✅ 2026-11-25 第一版：抽取 → 合并 → 标签传播分组 → 社区摘要；智能体和 MCP 多两个工具；知识点图谱页。见 `learner-agent.md` 第 4 项、`docs/learning/rag/graphrag.md`）
 
 索引时让模型抽出「实体和关系」（模块 A 调用模块 B、概念 X 是 Y 的一种），存成图。擅长回答**全局性问题**（「整个知识库讲了哪些主题」「这些 PRD 之间有哪些依赖」），这类问题普通的向量检索答不好。代价是索引很贵。可以挂在「知识库概览」「跨文档关系」上。
 
@@ -438,7 +438,7 @@ Langfuse、LangSmith、OpenTelemetry 的 GenAI 约定（追踪），Ragas、prom
 
 现在 Askfolio 是 MCP **服务端**。反过来，让 Askfolio 自己的智能体当**客户端**，调用外部的 MCP 服务端或联网搜索：比如资料里没写的背景知识去网上查，并且明确标出「这部分来自网络，不是你的文档」。另外还有 **A2A**（Agent2Agent，Agent 之间互相调用的协议），先了解即可。
 
-**9. 代码执行沙箱**（✅ 2026-11-25 第一版：本机子进程（开发）/ E2B 微虚拟机（线上）两种实现 + 编程题自动判分，见 `learner-agent.md` 第 5 项、`docs/learning/sandbox.md`）
+**9. 代码执行沙箱**（✅ 2026-11-25 第一版：本机子进程（开发）/ E2B 微虚拟机（线上）两种实现 + 编程题自动判分，见 `learner-agent.md` 第 5 项、`docs/learning/agent/sandbox.md`）
 
 让 Agent 写一段代码并在隔离环境里跑：算数、画图表、处理表格。可以挂在「学习报告里的趋势图」「数学、统计类资料的练习」上。
 

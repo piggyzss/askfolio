@@ -10,9 +10,8 @@ test.beforeEach(async ({ request }) => resetUser(request));
 
 test("no concept map yet: the owner can start building one", async ({ page, request }) => {
   const kbId = await createKnowledgeBase(request, "Graph notes");
-  await page.goto(`/kb/${kbId}`);
-  await page.getByRole("link", { name: "Concept map" }).click();
-  await expect(page).toHaveURL(new RegExp(`/kb/${kbId}/graph$`));
+  // 入口在 Learn 标签的「更多练法」, 那里要有文档才显示; 这个知识库是空的, 直接打开图谱页
+  await page.goto(`/kb/${kbId}/graph`);
   await expect(page.getByText("No concept map yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Build concept map" })).toBeVisible();
 });

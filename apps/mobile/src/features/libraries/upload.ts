@@ -1,6 +1,6 @@
 /**
  * 往一个知识库里传一个文件: 系统的文件选择器 (expo-document-picker) 选一个 → 传给后端.
- * 知识库标签 (app/(tabs)/library.tsx) 和知识库详情 (app/kb/[id].tsx) 共用; 从别的 App 分享进来的文件 (app/share.tsx) 也走 uploadFile.
+ * 知识库标签 (app/(tabs)/library.tsx) 用; 从别的 App 分享进来的文件 (app/share.tsx) 也走 uploadFile.
  */
 
 import { UPLOAD_MIME_TYPES } from "@askfolio/core/formats";

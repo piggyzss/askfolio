@@ -2110,6 +2110,8 @@ export interface components {
             summary: string;
             /** Size */
             size: number;
+            /** Hub */
+            hub?: string | null;
         };
         /** GraphConcept */
         GraphConcept: {
@@ -2121,10 +2123,43 @@ export interface components {
             description: string;
             /** Community */
             community: number;
+            /**
+             * Hub
+             * @default false
+             */
+            hub: boolean;
             /** Degree */
             degree: number;
             /** Mentions */
             mentions: components["schemas"]["GraphMention"][];
+        };
+        /**
+         * GraphDocument
+         * @description 知识库里的一份文档: 图上每个知识点标出它来自哪几份 (按这个列表的顺序给颜色).
+         */
+        GraphDocument: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * GraphEvidence
+         * @description 一条联系的出处: 原文里的一句 (逐字核对过), 点了打开文档、在这个位置标亮.
+         */
+        GraphEvidence: {
+            /** Doc Id */
+            doc_id: string;
+            /** Section Id */
+            section_id: string;
+            /** Title */
+            title: string;
+            /** Quote */
+            quote: string;
+            /** Char Start */
+            char_start: number;
+            /** Char End */
+            char_end: number;
         };
         /**
          * GraphMention
@@ -2148,9 +2183,20 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "is_a" | "part_of" | "depends_on" | "confused_with" | "related_to";
+            type: "is_a" | "part_of" | "depends_on" | "confused_with" | "related_to" | "leads_to";
             /** Section Id */
             section_id?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Why */
+            why?: string | null;
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: components["schemas"]["GraphEvidence"][];
         };
         /**
          * IndexStats
@@ -2248,6 +2294,13 @@ export interface components {
             built_at?: string | null;
             /** Progress */
             progress?: string | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["GraphDocument"][];
+            /** Topic */
+            topic?: string | null;
             /**
              * Concepts
              * @default []

@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useT } from "@/components/layout/locale-provider";
 import { buttonClasses } from "@/components/ui/button";
 import { routes } from "@/lib/routes";
-import { pageAt } from "./pages";
+import { pageAt } from "@askfolio/core/pdf-pages";
 import { ViewerShell } from "./shell";
 import { validRange } from "./text-view";
 import type { ViewerProps } from "./types";

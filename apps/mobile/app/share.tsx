@@ -14,10 +14,11 @@ import { View } from "react-native";
 import { errorText } from "@/api/error-text";
 import { reloadLibraries } from "@/features/libraries/store";
 import { uploadFile } from "@/features/libraries/upload";
+import { setCurrentLibrary } from "@/features/libraries/current";
 import { useCurrentLibrary } from "@/features/libraries/use-current";
 import { discardIncoming, useIncoming } from "@/features/share/incoming";
 import { useT } from "@/i18n";
-import { font, space, ui } from "@/theme";
+import { font, space, typo, ui } from "@/theme";
 import { FileTile, listCard } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { LibraryPicker } from "@/ui/library-picker";
@@ -59,7 +60,9 @@ export default function Share() {
       discardIncoming();
       resetShareIntent();
       reloadLibraries();
-      router.replace({ pathname: "/kb/[id]", params: { id: current.kb.id } });
+      // 传完回到知识库标签, 选中这个知识库 (以前去单独的知识库详情页, 2026-11-26 删了那一页)
+      setCurrentLibrary(current.kb.id);
+      router.dismissTo("/library");
     } catch (e) {
       setError(errorText(e, t) || s.failed);
       setBusy(false);
@@ -75,7 +78,7 @@ export default function Share() {
         <FileTile name={file.name} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <T variant="body" numberOfLines={2} style={{ fontFamily: font.medium }}>{file.name}</T>
-          <T variant="small" style={{ marginTop: space[0.5], fontSize: 12 }}>
+          <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>
             {[supported ? format.ext : null, typeof file.size === "number" ? formatBytes(file.size) : null].filter(Boolean).join(" · ")}
           </T>
         </View>

@@ -13,7 +13,7 @@ import { Pressable, Text, View } from "react-native";
 import type { FolioColor } from "@/art/art";
 import type { LibraryData } from "@/features/libraries/store";
 import { useT } from "@/i18n";
-import { alpha, font, mix, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, font, iconSize, mix, radius, space, typo, ui } from "@/theme";
 import { ART_COLORS } from "@/ui/marks";
 import { PaleFolio } from "@/ui/pale-folio";
 import { T } from "@/ui/text";
@@ -32,7 +32,7 @@ export function LibraryCard({ library, color, onMore }: { library: LibraryData; 
   const size = documents.reduce((sum, d) => sum + d.size_bytes, 0);
   const sub = processing ? l.carouselProcessing(processing) : count ? l.carouselSize(formatBytes(size)) : " ";
   return (
-    <View style={{ minHeight: 148, borderRadius: radius.xl, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, overflow: "hidden", padding: space[4] }}>
+    <View style={{ minHeight: 148, borderRadius: radius.xl, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, overflow: "hidden", padding: space[4] }}>
       {/* 右上角: 斜着的淡色色块 + 淡色的大 Folio */}
       <View pointerEvents="none" style={{ position: "absolute", right: -24, top: -18, width: 128, height: 140, borderRadius: radius.xl, backgroundColor: mix(ui.art[color], ui.card, 0.16), transform: [{ rotate: "-12deg" }] }} />
       <View pointerEvents="none" style={{ position: "absolute", right: 30, top: 26, transform: [{ rotate: "-8deg" }] }}>
@@ -44,24 +44,24 @@ export function LibraryCard({ library, color, onMore }: { library: LibraryData; 
         accessibilityLabel={l.kbActions(kb.name)}
         hitSlop={8}
         onPress={onMore}
-        style={({ pressed }) => ({ position: "absolute", top: space[3], right: space[3], width: 30, height: 30, borderRadius: radius.pill, backgroundColor: alpha(ui.card, pressed ? 0.95 : 0.8), alignItems: "center", justifyContent: "center" })}
+        style={({ pressed }) => ({ position: "absolute", top: space[3], right: space[3], width: 30, height: 30, borderRadius: radius.pill, backgroundColor: alpha(ui.card, pressed ? alphas[90] : alphas[75]), alignItems: "center", justifyContent: "center" })}
       >
-        <Feather name="more-horizontal" size={15} color={ui.graphite} />
+        <Feather name="more-horizontal" size={iconSize[16]} color={ui.graphite} />
       </Pressable>
 
       {/* 左边的字: 宽度让开右边的插画 */}
       <View style={{ width: "62%" }}>
         <T variant="section" numberOfLines={2}>{kb.name}</T>
         {!!kb.description && (
-          <T variant="small" numberOfLines={2} style={{ marginTop: space[1], fontSize: 12.5, lineHeight: 18 }}>{kb.description}</T>
+          <T variant="small" numberOfLines={2} style={{ marginTop: space[1], ...typo[13] }}>{kb.description}</T>
         )}
       </View>
       <View style={{ marginTop: "auto", paddingTop: space[3] }}>
-        <Text style={{ fontFamily: font.mono, fontSize: 22, color: ui.ink }}>
+        <Text style={{ fontFamily: font.mono, ...typo[22], color: ui.ink }}>
           {count}
-          <Text style={{ fontFamily: font.regular, fontSize: 12, color: ui.soft }}>{l.carouselUnit(count)}</Text>
+          <Text style={{ fontFamily: font.regular, ...typo[12], color: ui.soft }}>{l.carouselUnit(count)}</Text>
         </Text>
-        <T variant="small" style={{ marginTop: space[0.5], fontSize: 11.5 }}>{sub}</T>
+        <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>{sub}</T>
       </View>
     </View>
   );

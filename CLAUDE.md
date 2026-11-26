@@ -18,7 +18,7 @@
 - `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：颜色（浅色 / 深色）三端只有这一份：手机直接用，网页的 `tokens.css` 由它生成（改完跑 `pnpm gen:tokens`，没重新生成测试会失败）
 - 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
-- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
+- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记，按方向分目录，总索引 `learning/README.md`）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
 
 ## 命令
 
@@ -65,7 +65,7 @@
 
 - `docs/log/dayNN.md`：开头的格式见 `.cursor/rules/learning-docs.mdc`；开头先画两条链路，今天完成的一步写成 `【🟡步骤名】`，之前的 `✅`、没做的 `❌`。**只记产品形态、架构、取舍和教训，不记 UI 小调整**
 - `docs/product/design-log.md`：产品决定的过程（试过什么、为什么放弃）
-- `docs/learning/*.md`：**只写通用知识**，不写本项目的参数和决定（那些进 log / codemap）
+- `docs/learning/<方向>/*.md`（`ai/` `rag/` `agent/` `backend/` `frontend/` `mobile/` `learn/`，新笔记放进对应目录并登记到 `learning/README.md`）：**只写通用知识**，不写本项目的参数和决定（那些进 log / codemap）
 - 措辞要降低阅读门槛：名词具体、术语先定义再用、一个概念只用一个叫法、逻辑讲完整但不啰嗦
 
 ## 自动检查（`.claude/settings.json` 的 hooks，脚本在 `.claude/hooks/`）

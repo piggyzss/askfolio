@@ -8,7 +8,7 @@ import { Tabs } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/i18n";
-import { column, font, space, ui } from "@/theme";
+import { border, column, font, space, typo, ui } from "@/theme";
 import { TabIcon, type TabName } from "@/ui/tab-icons";
 
 export default function TabsLayout() {
@@ -25,7 +25,7 @@ export default function TabsLayout() {
             paddingTop: space[2],
             paddingBottom: Math.max(insets.bottom, space[2]),
             backgroundColor: ui.card,
-            borderTopWidth: 1,
+            borderTopWidth: border.hair,
             borderTopColor: ui.line,
           }}
         >
@@ -44,7 +44,7 @@ export default function TabsLayout() {
                   style={{ width: 64, height: 50, alignItems: "center", justifyContent: "center", gap: space[0.5] }}
                 >
                   <TabIcon name={name} active={focused} size={28} fill={ui.card} />
-                  <Text style={{ fontSize: 11, fontFamily: focused ? font.medium : font.regular, color: focused ? ui.ink : ui.soft }}>{labels[name]}</Text>
+                  <Text style={{ ...typo[11], fontFamily: focused ? font.medium : font.regular, color: focused ? ui.ink : ui.soft }}>{labels[name]}</Text>
                 </Pressable>
               );
             })}

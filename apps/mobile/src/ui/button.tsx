@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, radius, space, typo, ui } from "@/theme";
 import { onTile, useOnTile } from "./on-tile";
 
 type Props = {
@@ -41,7 +41,7 @@ const LOOK = {
 const ON_TILE_LOOK: Record<keyof typeof LOOK, { bg: string; fg: string; border: string }> = {
   primary: { bg: onTile.fill, fg: onTile.onFill, border: onTile.fill },
   light: { bg: onTile.card, fg: onTile.ink, border: onTile.card },
-  outline: { bg: onTile.card, fg: onTile.ink, border: alpha(onTile.ink, 0.12) },
+  outline: { bg: onTile.card, fg: onTile.ink, border: alpha(onTile.ink, alphas[12]) },
   plain: { bg: "transparent", fg: onTile.graphite, border: "transparent" },
 };
 
@@ -78,7 +78,7 @@ export function Button({ label, onPress, variant = "primary", icon, leading, bus
     >
       {busy ? <ActivityIndicator color={fg} /> : null}
       {!busy && leading ? <View>{leading}</View> : null}
-      {!busy && label ? <Text style={{ fontSize: 15, fontFamily: font.medium, color: fg }}>{label}</Text> : null}
+      {!busy && label ? <Text style={{ ...typo[15], fontFamily: font.medium, color: fg }}>{label}</Text> : null}
       {!busy && icon ? <View>{icon}</View> : null}
     </Pressable>
   );

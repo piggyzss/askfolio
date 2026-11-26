@@ -1,20 +1,17 @@
-"""生成和读取知识点图谱 (GraphRAG). 设计见 docs/ideas/agent/learner-agent.md 第 4 项, 通用知识 docs/learning/graphrag.md.
+"""生成和读取知识点图谱 (GraphRAG). 第二版设计见 docs/ideas/rag/concept-map-v2.md, 通用知识 docs/learning/rag/graphrag.md.
 
-生成 (主人点「生成知识点图谱」, 在后台跑, 页面轮询状态):
+生成 (主人点「生成知识点图谱」, 在后台跑, 页面轮询状态): 流程在 pipeline.py (LangGraph)
 
-    各节原文 ──分批──▶ ① 抽取: 每批调一次模型, 抽出概念 (名字 + 一句解释 + 出现在哪几节)
-                              和关系 (source → target, 五种类型, 依据哪一节)
-                  ──▶ ② 合并: 同名概念 (规范化后) 合成一个; 关系两头都要是认识的概念, 去重
-                  ──▶ ③ 分组: 标签传播把联系紧密的概念分成几组 (communities.py)
-                  ──▶ ④ 摘要: 最大的几组各调一次模型, 写一个标题和一段摘要
-                  ──▶ 整份替换写库
+    各节原文 ─▶ 抽取 (分批, 每批一次模型) ─▶ 合并同名 ─▶ 整理 (一次模型: 中心主题、同义合并、分团 + 主干、
+               团间关系) ─▶ 检查 ⇄ 修正 (最多两轮) ─▶ 落成一张连通的关系网 ─▶ 整份替换写库
+    整理失败 → 退回第一版: 标签传播分组 + 最大的几组各写标题和摘要 (_summaries), 没有中心
 
-读取: 页面画图用全部; 智能体用两个工具 (modules/tools/knowledge_graph.py): 列出主题 (组的标题和摘要)、
+读取: 页面画图用全部; 智能体用两个工具 (modules/tools/knowledge_graph.py): 列出主题 (各团的标题和摘要)、
 查一个概念的关系 (邻居 + 关系类型 + 依据的那一节).
 
-提示词在 prompts.py, 分批和合并 (纯函数) 在 merge.py, 分组在 communities.py.
+提示词在 prompts.py, 分批和合并在 merge.py, 整理方案的检查和落地在 organize.py (都是纯函数).
 
-成本控制: 只有主人能生成; 最多 MAX_SECTIONS 节, 每批约 merge.BATCH_CHARS 字; 最多给 MAX_SUMMARIES 组写摘要;
+成本控制: 只有主人能生成; 最多 MAX_SECTIONS 节, 每批约 merge.BATCH_CHARS 字; 整理 1 次 + 修正最多 2 次;
 两次生成至少隔 REBUILD_AFTER. 用平台的模型, 记在后台用量里.
 """
 
@@ -25,18 +22,23 @@ from typing import Any
 
 from app.core import tracing
 from app.core.db import Database
-from app.core.errors import DomainError, GraphBuildingError, LLMNotConfiguredError
+from app.core.errors import (
+    DomainError,
+    GraphBuildingError,
+    LLMNotConfiguredError,
+    LLMUnavailableError,
+)
 from app.core.logs import LogEvent, log_event
 from app.llm import LLMGateway
 from app.llm.structured import UsageHook, ask_json
 from app.modules.documents import api as documents
 from app.modules.knowledge_bases.api import require_owned, require_readable
-from app.modules.knowledge_graph import merge, prompts
+from app.modules.knowledge_graph import pipeline, prompts
 from app.modules.knowledge_graph import repository as repo
-from app.modules.knowledge_graph.communities import label_propagation
 from app.modules.knowledge_graph.schemas import (
     GraphCommunity,
     GraphConcept,
+    GraphDocument,
     GraphMention,
     GraphRelation,
     KnowledgeGraph,
@@ -46,8 +48,9 @@ from app.modules.settings import api as llm_access
 MAX_SECTIONS = 60
 SECTION_MAX_CHARS = 2500
 MAX_SUMMARIES = 8
-PARALLEL = 3
 REBUILD_AFTER = timedelta(minutes=10)
+# 平台忙时等多久再试 (秒), 依次; 都不行就算这一次调用失败
+BUSY_WAITS = (10, 30)
 STALE_BUILD = timedelta(minutes=20)  # 「生成中」超过这么久还没完 (进程重启了): 当作失败, 可以重来
 
 _tasks: set[asyncio.Task[None]] = set()  # 正在后台生成的 (测试里等它们跑完)
@@ -71,12 +74,19 @@ async def get_graph(db: Database, user_id: str, kb_id: str) -> KnowledgeGraph:
         error=build.get("error") if status == "failed" else None,
         built_at=build.get("built_at"),
         progress=build.get("progress") if status == "building" else None,
+        topic=build.get("topic"),
+        documents=[
+            GraphDocument(id=d.id, name=d.filename)
+            for d in await documents.list_by_kb(db, kb_id)
+            if d.status == "ready"
+        ],
         concepts=[
             GraphConcept(
                 id=c["key"],
                 name=c["name"],
                 description=c["description"],
                 community=c["community"],
+                hub=c.get("hub", False),
                 degree=c["degree"],
                 mentions=[GraphMention(**m) for m in c["mentions"]],
             )
@@ -137,8 +147,9 @@ async def _build_safely(db: Database, gateway: LLMGateway, owner_id: str, kb_id:
         await repo.set_build(db, kb_id, {"status": "failed", "error": str(e)[:300]})
 
 
-async def _sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
-    """各节原文 (处理完成的文档), 最多 MAX_SECTIONS 节, 每节最多 SECTION_MAX_CHARS 字."""
+async def load_sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
+    """各节原文 (处理完成的文档), 最多 MAX_SECTIONS 节, 每节最多 SECTION_MAX_CHARS 字.
+    评测 (eval/graph/run.py) 也用它把一个知识库的输入存成快照."""
     ready = {d.id for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"}
     texts: dict[str, str] = {}
     out = []
@@ -150,7 +161,8 @@ async def _sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
             parsed = await documents.get_text(db, doc_id)
             texts[doc_id] = parsed.text if parsed else ""
         start = int(row["char_start"])
-        text = texts[doc_id][start : min(int(row["char_end"]), start + SECTION_MAX_CHARS)].strip()
+        raw = texts[doc_id][start : min(int(row["char_end"]), start + SECTION_MAX_CHARS)]
+        text = raw.strip()
         if len(text) < 40:
             continue
         out.append(
@@ -159,6 +171,8 @@ async def _sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
                 "section_id": documents.make_section_id(doc_id, row["seq"]),
                 "title": str(row.get("title") or ""),
                 "text": text,
+                # 这一节在全文里从第几个字开始 (去掉开头空白后): 证据引用换算成全文位置, 点了能在原文里标亮
+                "char_start": start + len(raw) - len(raw.lstrip()),
             }
         )
         if len(out) >= MAX_SECTIONS:
@@ -168,31 +182,29 @@ async def _sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
 
 @tracing.traced("graph.build")
 async def build(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) -> None:
-    sections = await _sections(db, kb_id)
+    kb = await require_owned(db, owner_id, kb_id)
+    sections = await load_sections(db, kb_id)
     usage = llm_access.platform_usage(db, owner_id, kb_id)
-    batches = merge.batches(sections)
-    done = 0
-    sem = asyncio.Semaphore(PARALLEL)
+    titles = [d.filename for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"]
 
-    async def one(batch: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], Any]:
-        nonlocal done
-        async with sem:
-            data = await _extract(gateway, usage, batch)
-        done += len(batch)
-        await repo.set_build(db, kb_id, {"progress": f"{done} / {len(sections)}"})
-        return batch, data
+    ask = asker(gateway, usage)
 
-    results = await asyncio.gather(*(one(b) for b in batches))
-    concepts, relations = merge.merge(results)
-    groups = label_propagation(concepts, [(r["source"], r["target"]) for r in relations])
-    degree: dict[str, int] = defaultdict(int)
-    for r in relations:
-        degree[r["source"]] += 1
-        degree[r["target"]] += 1
-    for key, c in concepts.items():
-        c["community"] = groups.get(key, -1)
-        c["degree"] = degree[key]
-    communities = await _summaries(gateway, usage, concepts, relations)
+    async def progress(done: int, total: int) -> None:
+        await repo.set_build(db, kb_id, {"progress": f"{done} / {total}"})
+
+    state = await pipeline.build_graph(ask=ask, progress=progress).ainvoke(
+        {
+            "kb_name": kb.name,
+            "kb_description": kb.description or "",
+            "doc_titles": titles,
+            "sections": sections,
+        }
+    )
+    concepts, relations = state["concepts"], state["relations"]
+    if state["organized"]:
+        communities = state["clusters"]
+    else:
+        communities = await _summaries(gateway, usage, concepts, relations)
     await repo.replace_graph(db, kb_id, list(concepts.values()), relations)
     await repo.set_build(
         db,
@@ -201,21 +213,10 @@ async def build(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) ->
             "status": "ready",
             "built_at": datetime.now(UTC),
             "progress": None,
+            "topic": state.get("topic") or None,
             "communities": communities,
         },
     )
-
-
-async def _extract(gateway: LLMGateway, usage: UsageHook, batch: list[dict[str, Any]]) -> Any:
-    message = "\n\n".join(
-        f'<section label="S{i}" title="{s["title"]}">\n{s["text"]}\n</section>'
-        for i, s in enumerate(batch, 1)
-    )
-    try:
-        return await ask_json(gateway, usage, prompts.EXTRACT_SYSTEM, message, 3000, step="graph")
-    except DomainError as e:  # 一批失败: 这批没有概念, 其他批照常 (图少一块, 比整个失败好)
-        log_event(LogEvent.GRAPH_BUILD_FAILED, error=str(e))
-        return None
 
 
 async def _summaries(
@@ -260,3 +261,25 @@ async def wait_for_builds() -> None:
     """等后台的生成跑完 (测试用)."""
     if _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
+
+
+def asker(gateway: LLMGateway, usage: UsageHook) -> pipeline.AskJson:
+    """生成图谱时调模型: 失败不抛出 (返回 None, 流程照常往下); 平台忙就等一会儿再试.
+    评测 (eval/graph/run.py) 在它外面再包一层缓存."""
+
+    async def ask(system: str, message: str, max_tokens: int) -> Any:
+        # 平台忙 (429 限流 / 5xx 过载) 是暂时的: 等一会儿再试 (SDK 自己的重试是紧挨着的, 限流时也一起失败).
+        # 生成是后台任务, 多等几十秒没关系; 丢一批的代价大: 找出处那一步丢一批, 那几条联系就整条不画了
+        for wait in (*BUSY_WAITS, None):
+            try:
+                return await ask_json(gateway, usage, system, message, max_tokens, step="graph")
+            except LLMUnavailableError as e:
+                if wait is None:
+                    log_event(LogEvent.GRAPH_BUILD_FAILED, error=str(e))
+                    return None
+                await asyncio.sleep(wait)
+            except DomainError as e:  # 一次调用失败: 这一步没有结果, 流程照常往下 (抽取少一批 / 整理退回第一版)
+                log_event(LogEvent.GRAPH_BUILD_FAILED, error=str(e))
+                return None
+
+    return ask

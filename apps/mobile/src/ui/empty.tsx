@@ -11,7 +11,7 @@ import { Feather } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { Art, type ArtName } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { listCard, Tile } from "./blocks";
 import { Button } from "./button";
 import { T } from "./text";
@@ -25,7 +25,7 @@ import { onTile } from "@/ui/on-tile";
 const STEP_LOOK = [
   { color: "butter", art: "newFolder", rot: "-3deg" },
   { color: "sky", art: "upload", rot: "2deg" },
-  { color: "lilac", art: "ask", rot: "-2deg" },
+  { color: "mint", art: "ask", rot: "-2deg" }, // 第三步用薄荷绿: 上面的大方块已经是淡紫, 不重复 (2026-11-26)
 ] as const;
 
 export function Steps({ step }: { step: number }) {
@@ -37,7 +37,7 @@ export function Steps({ step }: { step: number }) {
         const done = i < step;
         const now = i === step;
         // 黄色: 深 = 奶油黄, 浅 = 奶油黄叠 45% (插画黄太艳); 天蓝 / 淡紫: 浅 28%, 深 60%
-        const bg = look.color === "butter" ? (now ? ui.cream : alpha(ui.cream, 0.45)) : alpha(ui.art[look.color], now ? 0.6 : 0.28);
+        const bg = look.color === "butter" ? (now ? ui.cream : alpha(ui.cream, alphas[45])) : alpha(ui.art[look.color], now ? alphas[60] : alphas[30]);
         return (
           <View
             key={label}
@@ -58,9 +58,9 @@ export function Steps({ step }: { step: number }) {
             </View>
             <T
               variant="small"
-              color={done || now ? ui.ink : alpha(ui.ink, 0.55)}
+              color={done || now ? ui.ink : alpha(ui.ink, alphas[60])}
               numberOfLines={2}
-              style={{ marginTop: space[1.5], fontSize: 12.5, lineHeight: 16, textAlign: "center", fontFamily: now ? font.medium : font.regular }}
+              style={{ marginTop: space[1.5], ...typo[13], textAlign: "center", fontFamily: now ? font.medium : font.regular }}
             >
               {label}
             </T>
@@ -72,7 +72,7 @@ export function Steps({ step }: { step: number }) {
                 </View>
               ) : (
                 <View style={{ minWidth: 24, height: 24, borderRadius: radius.pill, paddingHorizontal: space[1.5], backgroundColor: now ? ui.fill : ui.card, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 11, fontFamily: font.mono, color: now ? ui.onFill : ui.graphite }}>{`0${i + 1}`}</Text>
+                  <Text style={{ ...typo[11], fontFamily: font.mono, color: now ? ui.onFill : ui.graphite }}>{`0${i + 1}`}</Text>
                 </View>
               )}
             </View>
@@ -101,15 +101,18 @@ export function EmptyState({
 }) {
   return (
     <View style={{ marginTop: space[5], gap: space[3] }}>
-      <Tile color="lilac" padding={22} style={{ alignItems: "center" }}>
-        <Art name={art} width={170} />
-        <T variant="body" style={{ marginTop: space[3], fontSize: 21, lineHeight: 27, letterSpacing: -0.4, textAlign: "center" }}>{title}</T>
-        <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 20, textAlign: "center", maxWidth: 290 }}>{body}</T>
+      {/* 三个标签页的空状态大方块一样高、内容一样位置 (插画放在固定高的一格里, 底边对齐; 字最多三行): 切标签时不跳 */}
+      <Tile color="lilac" padding={22} height={300} style={{ alignItems: "center", justifyContent: "center" }}>
+        <View style={{ height: 140, justifyContent: "flex-end", alignItems: "center" }}>
+          <Art name={art} width={170} />
+        </View>
+        <T variant="body" style={{ marginTop: space[3], ...typo[22], letterSpacing: -0.4, textAlign: "center" }}>{title}</T>
+        <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1.5], ...typo[15], textAlign: "center", maxWidth: 290 }}>{body}</T>
       </Tile>
       <Steps step={step} />
       {action && onAction ? (
         <View style={{ marginTop: space[1] }}>
-          <Button label={action} height={52} leading={<Feather name={step === 0 ? "plus" : "arrow-up"} size={17} color={ui.onFill} />} onPress={onAction} />
+          <Button label={action} height={52} leading={<Feather name={step === 0 ? "plus" : "arrow-up"} size={iconSize[16]} color={ui.onFill} />} onPress={onAction} />
         </View>
       ) : null}
     </View>
@@ -131,7 +134,7 @@ export function UploadTile({ onPress, busy, big = false }: { onPress: () => void
         <Art name="upload" width={big ? 140 : 96} />
       </View>
       <T variant="body" style={{ marginTop: big ? space[3] : space[2], fontFamily: font.medium }}>{busy ? t.documents.upload.uploading : t.mobile.library.upload}</T>
-      <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[1], fontSize: 12 }}>{t.documents.upload.formats}</T>
+      <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1], ...typo[12] }}>{t.documents.upload.formats}</T>
     </Tile>
   );
 }
@@ -147,16 +150,16 @@ export function PhotoEntry({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={p.entry}
       onPress={onPress}
-      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], opacity: pressed ? pressedOpacity : 1 })}
     >
-      <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: alpha(ui.art.mint, 0.35), alignItems: "center", justifyContent: "center" }}>
-        <Feather name="camera" size={18} color={ui.ink} />
+      <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: alpha(ui.art.mint, alphas[30]), alignItems: "center", justifyContent: "center" }}>
+        <Feather name="camera" size={iconSize[20]} color={ui.ink} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{p.entry}</T>
-        <T variant="small" style={{ marginTop: space[0.5], fontSize: 12 }}>{p.entrySub}</T>
+        <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>{p.entrySub}</T>
       </View>
-      <Feather name="chevron-right" size={18} color={ui.soft} />
+      <Feather name="chevron-right" size={iconSize[20]} color={ui.soft} />
     </Pressable>
   );
 }

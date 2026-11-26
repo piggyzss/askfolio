@@ -2,7 +2,7 @@
  * 根布局: 字体, 语言, 登录状态, 安全区; 然后按登录状态决定能进哪些页面.
  *   没登录: welcome (三页介绍), login (登录), phone (手机号登录)
  *   已登录、还没同意把数据发给 AI: 只有 ai-consent (第一次用 AI 前征得同意, 见 src/features/consent/ai-consent.tsx)
- *   已登录、同意过: (tabs) 四个标签 —— 学习, 提问, 知识库, 我的; new-library (新建知识库, 从底部滑上来), kb/[id] (一个知识库: 文档 + 上传), source (看原文, 出处标亮), model (模型和用量), practice (做题, 从底部滑上来), report (学习报告)
+ *   已登录、同意过: (tabs) 四个标签 —— 学习, 提问, 知识库, 我的; new-library (新建知识库, 从底部滑上来), document/[id] (文档详情, 从出处点进来时把引用那段标亮), model (模型和用量), practice (做题, 从底部滑上来), report (学习报告)
  * Stack.Protected: guard 为 false 的那组页面进不去, 会被带到第一个能进的页面.
  *
  * 开屏: 系统的启动画面 (纯白) 一直留到字体加载完, 然后显示我们自己的开屏 (纸底 + Folio + 字标),
@@ -90,11 +90,13 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="(tabs)" options={transition.fade} />
         <Stack.Screen name="new-library" options={transition.overlay} />
         <Stack.Screen name="edit-library" options={transition.overlay} />
-        <Stack.Screen name="kb/[id]" />
         <Stack.Screen name="doc/[id]" />
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
         <Stack.Screen name="report" />
+        <Stack.Screen name="more" />
+        <Stack.Screen name="graph/index" />
+        <Stack.Screen name="graph/[area]" />
         <Stack.Screen name="share" options={transition.sheet} />
         <Stack.Screen name="photos" options={{ ...transition.cover, gestureEnabled: false }} />
         <Stack.Screen name="practice" options={{ ...transition.cover, gestureEnabled: false }} />

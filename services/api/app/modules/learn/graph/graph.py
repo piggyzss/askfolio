@@ -8,7 +8,7 @@
                                  └─────────── 还有下一题 ────────────────────────┘        ↓
                                                                                           END
 
-和 docs/learning/langgraph-agent.md 里的 Agent 对照:
+和 docs/learning/agent/langgraph-agent.md 里的 Agent 对照:
 那张图的循环是模型驱动的 (模型说要工具才去 action);
 这张图的循环是代码驱动的 (after_record 看题号). 用的是同一套积木: StateGraph, add_node, add_edge,
 add_conditional_edges, compile.

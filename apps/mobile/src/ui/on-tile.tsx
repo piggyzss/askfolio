@@ -10,7 +10,7 @@
 
 import { colors } from "@askfolio/tokens";
 import { createContext, type ReactNode, useContext } from "react";
-import { alpha } from "@/theme";
+import { alpha, alphas } from "@/theme";
 
 const L = colors.light;
 
@@ -18,7 +18,7 @@ export const onTile = {
   ink: L.ink,
   graphite: L.graphite,
   soft: L.soft,
-  sub: alpha(L.ink, 0.6), // 方块上的说明文字
+  sub: alpha(L.ink, alphas[60]), // 方块上的说明文字
   fill: L.primary, // 方块上的主按钮: 墨黑胶囊
   onFill: L.onFill,
   card: L.surface, // 方块上半透明的白 (小胶囊, 小圆钮)

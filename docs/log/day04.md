@@ -191,7 +191,7 @@ for await (const event of events) {
 | `LLMUnavailableError` | 超时、断网、429 限流、5xx / 过载 | **有用**，稍后可能就好 | `5030302`（503） |
 | `LLMRequestError` | 401 key 无效、400 参数错、404 模型名错 | 没用，是我们的配置或代码有错 | `5020301`（502） |
 
-前两个状态码相同，前端靠错误码区分该说「还没配置」还是「稍后再试」。错误码的设计见 [`errors.md`](../learning/errors.md)。
+前两个状态码相同，前端靠错误码区分该说「还没配置」还是「稍后再试」。错误码的设计见 [`errors.md`](../learning/backend/errors.md)。
 
 **重试交给 SDK**（`max_retries=2`，指数退避），不自己写循环。
 但 SDK 只在**还没收到数据**的时候重试。流已经开始后断了不能自动重试：
@@ -264,7 +264,7 @@ WebSocket 适合双向、长期保持连接的场景，比如协同编辑、聊�
 所以前端用 `fetch` 读流，再用 `lib/sse.ts` 自己按空行切出事件。
 注意：网络传过来的「块」和 SSE 的「事件」不是一一对应的，所以要用 buffer 把数据攒到出现空行为止。
 
-关于 sse 更具体的见专题 [`sse.md`](../learning/sse.md)。）
+关于 sse 更具体的见专题 [`sse.md`](../learning/backend/sse.md)。）
 
 ---
 

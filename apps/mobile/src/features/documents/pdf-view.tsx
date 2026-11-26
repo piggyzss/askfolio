@@ -13,16 +13,17 @@ import { space, ui } from "@/theme";
 
 export const inlinePdf = Platform.OS === "ios";
 
-export function PdfView({ docId, fallback }: { docId: string; fallback: ReactNode }) {
+/** page: 翻到第几页 (从引用的「在 PDF 里查看」过来); iOS 的 WebView 认不认 #page=N 要看系统版本, 不认就停在第 1 页 */
+export function PdfView({ docId, page, fallback }: { docId: string; page?: number | null; fallback: ReactNode }) {
   const [source, setSource] = useState<{ uri: string; headers: Record<string, string> } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
     documentFileRequest(docId)
-      .then(({ url, headers }) => setSource({ uri: url, headers }))
+      .then(({ url, headers }) => setSource({ uri: page ? `${url}#page=${page}` : url, headers }))
       .catch(() => setFailed(true));
-  }, [docId]);
+  }, [docId, page]);
 
   if (failed) return <>{fallback}</>;
   return (

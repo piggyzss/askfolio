@@ -12,12 +12,5 @@ export const continueLabel = (t: Dictionary["learn"], answered: number) => t.con
 /** 练一节的按钮文字: 做完过一轮的节是 "Try again", 没做过的用调用处给的 (Practice / Start) */
 export const againLabel = (t: Dictionary["learn"], state: SectionState, otherwise: string) => (isDone(state) ? t.tryAgain : otherwise);
 
-/**
- * 出处的原文是规范文本里切出来的一段 (Markdown), 前后文常常带着标题的 #, 加粗的 **, 代码的 `.
- * 引用里只要文字: 去掉这些符号, 换行和连续空白并成一个空格 (高亮的那句同样处理, 才对得上)
- */
-export const plainQuote = (text: string) =>
-  text
-    .replace(/^#{1,6}[ \t]+/gm, "")
-    .replace(/\*\*|__|`/g, "")
-    .replace(/\s+/g, " ");
+// 引用转纯文字 (去掉 #、**、`): 规则在共享包, 知识点图谱的出处也用
+export { plainQuote } from "@askfolio/core/citations";

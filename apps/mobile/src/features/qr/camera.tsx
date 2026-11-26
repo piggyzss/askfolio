@@ -6,7 +6,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { View } from "react-native";
 import { useT } from "@/i18n";
-import { space, ui } from "@/theme";
+import { space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
 
@@ -20,7 +20,7 @@ export function QrCamera({ onScan }: { onScan: (data: string) => void }) {
   }
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space[6], backgroundColor: ui.card }}>
-      <T variant="small" style={{ textAlign: "center", fontSize: 14, lineHeight: 21 }}>{q.permission}</T>
+      <T variant="small" style={{ textAlign: "center", ...typo[15] }}>{q.permission}</T>
       <View style={{ marginTop: space[4] }}>
         <Button label={q.allow} onPress={() => void request()} />
       </View>

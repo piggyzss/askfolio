@@ -33,7 +33,7 @@ import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practic
 import { SourceQuote } from "@/features/practice/parts";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
-import { column, font, radius, space, ui } from "@/theme";
+import { column, font, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Swap } from "@/ui/motion";
 import { T } from "@/ui/text";
@@ -229,7 +229,7 @@ function Progress({ done, total }: { done: number; total: number }) {
       <View style={{ width: 120, height: 8, borderRadius: radius.pill, backgroundColor: ui.paper }}>
         <View style={{ width: `${Math.round(((done + 1) / Math.max(total, 1)) * 100)}%`, height: 8, borderRadius: radius.pill, backgroundColor: ui.brand }} />
       </View>
-      <T variant="eyebrow" style={{ fontSize: 10.5 }}>{`${done + 1}/${total}`}</T>
+      <T variant="eyebrow" style={{ ...typo[11] }}>{`${done + 1}/${total}`}</T>
     </View>
   );
 }
@@ -252,7 +252,7 @@ function Preparing({ scope, adaptive }: { scope: string; adaptive: boolean }) {
         <Art name="learn" width={150} />
       </Animated.View>
       <T variant="section" style={{ marginTop: space[6], textAlign: "center" }}>{copy.title}</T>
-      <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 20, textAlign: "center" }}>{copy.text}</T>
+      <T variant="small" style={{ marginTop: space[1.5], ...typo[15], textAlign: "center" }}>{copy.text}</T>
     </View>
   );
 }
@@ -263,7 +263,7 @@ function Failed({ message, onRetry }: { message: string; onRetry?: () => void })
   return (
     <View style={{ minHeight: 420, alignItems: "center", justifyContent: "center", paddingHorizontal: space[2] }}>
       <Art name="emptyBox" width={130} />
-      <T variant="body" style={{ marginTop: space[5], textAlign: "center", lineHeight: 22 }}>{message}</T>
+      <T variant="body" style={{ marginTop: space[5], textAlign: "center" }}>{message}</T>
       <View style={{ marginTop: space[4], alignItems: "center", gap: space[1.5] }}>
         {onRetry ? (
           <>
@@ -291,8 +291,8 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
       <T variant="display" style={{ marginTop: space[2] }}>{t.summary.title}</T>
       {/* 自适应的一轮: 目标练熟了几个, 哪些下次再看 */}
       {round.mode === "adaptive" && round.goals.length > 0 && (
-        <T variant="small" style={{ marginTop: space[2], fontSize: 14, lineHeight: 20 }}>
-          <T variant="small" color={ui.ink} style={{ fontSize: 14 }}>{t.summary.goals(round.goals.filter((g) => g.status === "known").length, round.goals.length)}</T>
+        <T variant="small" style={{ marginTop: space[2], ...typo[15] }}>
+          <T variant="small" color={ui.ink} style={{ ...typo[15] }}>{t.summary.goals(round.goals.filter((g) => g.status === "known").length, round.goals.length)}</T>
           {round.goals.some((g) => g.status !== "known")
             ? t.summary.goalsLater(round.goals.filter((g) => g.status !== "known").map((g) => g.title).join(" · "))
             : null}

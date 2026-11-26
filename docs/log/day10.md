@@ -1,6 +1,6 @@
 # Day 10 · LangGraph 第一步：线性图 + 一轮里的循环
 
-> 先读 [`docs/ideas/agent/learn-graph.md`](../ideas/agent/learn-graph.md)（学习链路的 LangGraph 主流程），概念见 [`docs/learning/langgraph-agent.md`](../learning/langgraph-agent.md)。
+> 先读 [`docs/ideas/agent/learn-graph.md`](../ideas/agent/learn-graph.md)（学习链路的 LangGraph 主流程），概念见 [`docs/learning/agent/langgraph-agent.md`](../learning/agent/langgraph-agent.md)。
 > 日期：2026-11-17 ｜ 新功能 ｜ LangGraph 逐步实现的第 1 步（共 5 步，到 Day 14 接上界面）
 > 开发内容：学习一轮的图（State、5 个节点、普通边和条件边、编译、调用），取原文和出题写成接口、测试里用假的实现，一整轮能跑通
 > 学习重点：LangGraph 的 State 和 reducer、节点只返回要更新的字段、条件边做循环；工作流和 Agent 的区别
