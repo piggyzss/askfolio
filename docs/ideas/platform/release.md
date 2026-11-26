@@ -52,7 +52,7 @@
 - [x] **Apple ID**：开了双重认证，名字和身份证一致，本人满 18 岁
 - [x] **报名苹果开发者计划**：在 iPhone 上的「Apple Developer」App 里报名（比网页顺）。2026-11-24 报名
 - [x] **付年费**：99 美元一年（国内 688 元；很多地区按当地货币标价，所以看到的不一定是 99）。在 App 里报名走的是 Apple ID 绑定的付款方式，国内可以用支付宝、微信支付或银联卡。2026-11-24 已付
-- [ ] **等苹果审核开通**：开通时会收到「Welcome to the Apple Developer Program」邮件，developer.apple.com/account 能看到 Membership 信息。2026-11-25 还没开通（`eas device:create` 报「You have no team associated with your Apple account」就是这个意思）
+- [x] **等苹果审核开通**：2026-11-26 已通过。
 - [x] **Expo 账号**（免费，expo.dev）：已注册（一个个人账号 + 一个同名团队）
 - [x] **电脑上装 eas-cli 并登录**：`npm install -g eas-cli`、`eas login`（2026-11-25）
 
