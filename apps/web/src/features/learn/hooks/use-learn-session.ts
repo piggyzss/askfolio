@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import type { LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
-import { errorMessage } from "@askfolio/core/api";
+import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { fromOverview, type LearnDocument, type TypePreference, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import { type ActionError, loadOverviewAction, loadRoundAction, savePreferenceAction, startRoundAction } from "../actions";
 import { reportScope, type Scope, sectionScope } from "../utils/scope";
@@ -44,6 +44,8 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
   const [overview, setOverview] = useState<Overview | null>(null);
   // 总览取不到: 面板上没别的可显示, 就在面板上说
   const [loadError, setLoadError] = useState<string | null>(null);
+  // 网页版的 Learn 只给 App 用户: 后端说「需要 App」时面板换成解锁说明 (LearnLocked), 不当成出错
+  const [locked, setLocked] = useState(false);
   const reload = useCallback(async () => {
     const result = await loadOverviewAction(kbId);
     if (result.ok) {
@@ -51,6 +53,7 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
       setOverview(next);
       setPreference(next.preference);
     }
+    else if (result.error.code === ErrorCode.LEARN_REQUIRES_APP) setLocked(true);
     else setLoadError(errorMessage(result.error, dict));
   }, [kbId, dict]);
 
@@ -132,5 +135,5 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report, ready]);
 
-  return { view, setView, overview, preference, changePreference, loadError, reload, start, resume, practice, leave };
+  return { view, setView, overview, preference, changePreference, loadError, locked, reload, start, resume, practice, leave };
 }

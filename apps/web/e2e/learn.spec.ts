@@ -2,7 +2,7 @@
  * Learn 标签, 接着真的后端跑 (docs/learn-loop.md). 每一层只回答一个问题:
  *   首页 (我现在该练什么) → 文档页 (学到哪了) → 章节抽屉 (掌握得怎样, 答过的题) → 一轮 (一次一道题) → 收获
  *
- * 出题和批改: e2e 测试用户在开发环境里用演示版 (services/api/app/learn/demo.py), 不调模型, 结果固定:
+ * 出题和批改: e2e 测试用户在开发环境里用演示版 (services/api/app/modules/learn/graph/demo.py), 不调模型, 结果固定:
  *   每节取第一句做材料; 快速检查的正确选项就是那一句; 用自己的话讲, 写够 20 个字算讲全, 不够就追问一次;
  *   闪卡正面是节名, 背面是那一句.
  * 文档是真的上传, 真的切节 (按标题分成 Topic 0 / 1 / 2 三节).
@@ -96,7 +96,7 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
   await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
 });
 
-test("the question type is saved for this knowledge base; flashcards show their back", async ({ page, request }) => {
+test("the question type is saved for this library; flashcards show their back", async ({ page, request }) => {
   await openLearn(page, request);
   await alwaysUse(page, "Always Flashcards");
   // 存在后端 (每个知识库各一份): 刷新以后还是闪卡
@@ -115,6 +115,13 @@ test("a whole round ends with what you picked up, and the section's state moves"
   // 练的是一节 (Topic 0): 10 道题都出自它
   for (let i = 0; i < 9; i++) await answerRight(page, 0);
   await answerRight(page, 0, "See what you picked up");
+
+  // 全对通关: 先弹庆祝卡 (彩蛋动图), 点按钮收起来再看收获
+  const celebrate = page.getByRole("dialog", { name: "Perfect round!" });
+  await expect(celebrate).toBeVisible();
+  await expect(celebrate.getByRole("img", { name: "Folio celebrating" })).toBeVisible();
+  await celebrate.getByRole("button", { name: "See what you picked up" }).click();
+  await expect(celebrate).toBeHidden();
 
   await expect(page.getByRole("heading", { name: "What you picked up" })).toBeVisible();
   await expect(page.getByText(point(0)).first()).toBeVisible();
@@ -198,7 +205,7 @@ test("switching tabs keeps a Learn round where it was, without asking the server
   });
   await expect(page.getByText("2 / 10")).toBeVisible();
 
-  const tabs = page.getByRole("navigation", { name: "Knowledge base sections" });
+  const tabs = page.getByRole("navigation", { name: "Library sections" });
   await tabs.getByRole("link", { name: "Documents" }).click();
   await expect(page).toHaveURL(/\?tab=documents$/);
   await tabs.getByRole("link", { name: "Learn" }).click();

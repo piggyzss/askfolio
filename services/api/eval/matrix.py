@@ -26,9 +26,9 @@ from dataclasses import dataclass
 # 必须在读配置之前: 评测用单独的库, 不碰开发库里的数据
 os.environ["ASKFOLIO_DB_NAME"] = "askfolio_eval"
 
-from app import db as database  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.repositories import chunks as chunk_repo  # noqa: E402
+from app.core import db as database
+from app.core.config import get_settings
+from app.modules.documents.index.repositories import chunks as chunk_repo
 
 from eval.dataset import ROOT, load_corpus, load_questions  # noqa: E402
 from eval.pipeline import (  # noqa: E402

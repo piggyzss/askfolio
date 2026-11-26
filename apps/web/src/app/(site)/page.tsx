@@ -22,8 +22,11 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { listKnowledgeBases } from "@/lib/api/client";
+import { getToday, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
+import { SectionHeader } from "@/components/ui/section-header";
 import { getUserId } from "@/lib/auth/session";
+import { TodayCard } from "@/features/learn/components/today-card";
 import { AnswerPreview } from "@/features/home/components/answer-preview";
 import { HowItWorks } from "@/features/home/components/how-it-works";
 import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";
@@ -45,12 +48,19 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const t = await getT();
 
   let mine;
+  let shared;
+  let today = null;
   // 加载失败时的原始错误: 只在开发环境显示 (线上不把内部细节给用户看, 异常本身照常进服务端日志)
   let error: { detail: string } | null = null;
 
   if (signedIn) {
     try {
-      mine = await listKnowledgeBases();
+      [mine, shared, today] = await Promise.all([
+        listKnowledgeBases(),
+        listSharedKnowledgeBases(),
+        // 「今天」取不到 (比如后端还没部署这个接口) 不影响首页
+        getToday().catch(() => null),
+      ]);
     } catch (e) {
       console.error(e);
       error = { detail: e instanceof Error ? e.message : String(e) };
@@ -98,6 +108,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           自己的知识库: 区块头右边是搜索框 (features/knowledge-base/components/browser.tsx) */}
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
+          {/* 今天到期的复习 + 后台 Agent 写的一句提醒 (没有到期的就不显示) */}
+          {today && today.due_total > 0 && (
+            <div className="mb-10">
+              <TodayCard today={today} />
+            </div>
+          )}
           {error ? (
             <Alert title={t.home.loadError.title}>
               <p>{t.home.loadError.body}</p>
@@ -114,6 +130,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           ) : (
             <YourKnowledgeBases items={mine?.items ?? []} />
           )}
+        </section>
+      )}
+
+      {/* 别人通过分享链接分享给我的 (docs/ideas/account/share-link.md): 没有就不显示这一块 */}
+      {signedIn && shared && shared.total > 0 && (
+        <section className="mt-14">
+          <SectionHeader title={t.kb.share.sharedWithYou} />
+          <div className="mt-6">
+            <KnowledgeBaseGrid items={shared.items} />
+          </div>
         </section>
       )}
 

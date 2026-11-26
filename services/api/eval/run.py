@@ -27,15 +27,15 @@ from pathlib import Path
 # 必须在读配置之前: 评测用单独的库, 不碰开发库里的数据
 os.environ["ASKFOLIO_DB_NAME"] = "askfolio_eval"
 
-from app import db as database  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.errors import LLMUnavailableError  # noqa: E402
+from app.core import db as database
+from app.core.config import get_settings
+from app.core.errors import LLMUnavailableError
 from app.llm import ChatMessage, TextDelta, embeddings, get_llm  # noqa: E402
 from app.llm.rerank import get_reranker  # noqa: E402
-from app.models import AnswerPreferences  # noqa: E402
-from app.repositories import chunks as chunk_repo  # noqa: E402
-from app.services.ask import build_system_prompt, build_user_message  # noqa: E402
-from app.services.retriever import Context  # noqa: E402
+from app.modules.ask.services.prompt import build_system_prompt, build_user_message
+from app.modules.documents.index.repositories import chunks as chunk_repo
+from app.modules.documents.services.retrieval import Context
+from app.modules.settings.schemas import AnswerPreferences
 
 from eval import metrics  # noqa: E402
 from eval.dataset import ROOT, load_corpus, load_questions  # noqa: E402

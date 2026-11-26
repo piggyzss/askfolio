@@ -18,7 +18,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
         "Things you create. Library names, the documents you upload and the text extracted from them, your questions and the answers, your practice answers and study reports, and the nickname and photo you set.",
         "Your own API key, if you add one. It is stored encrypted and is only used to call the model provider you chose.",
         "Usage records. How many answers and how many tokens you used each day, so we can apply the daily free limit and keep track of costs.",
-        "Error logs. When something fails on our servers we record technical details (time, which step failed, your user ID) to fix it.",
+        "Error reports. When something fails on our servers, or the iPhone app crashes, we record technical details (time, what failed, device and app version, your user ID) to fix it.",
         "Voice input. If you choose to answer by voice in the iPhone app, speech is turned into text by Apple's speech recognition. We never receive the audio, only the text you submit.",
       ],
     },
@@ -32,7 +32,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
     {
       title: "Who it is shared with",
       body: [
-        "AI model providers. To answer a question or run a practice session, the relevant passages from your documents and what you typed are sent to an AI model provider. For free answers this is the model Askfolio provides (currently Google Gemini); if you add your own key, it is the provider you chose (such as Anthropic, OpenAI, Google, DeepSeek, Alibaba Cloud or OpenRouter). To make documents searchable, their text is sent to Google (Gemini embeddings). These providers process the data to return a result for us.",
+        "AI model providers. To answer a question or run a practice session, the relevant passages from your documents and what you typed are sent to an AI model provider. For free answers this is the model Askfolio provides (currently Google Gemini); if you add your own key, it is the provider you chose (such as Anthropic, OpenAI, Google, DeepSeek, Alibaba Cloud or OpenRouter). To make documents searchable, their text is sent to Google (Gemini embeddings). If you scan pages with the app, each photo is sent to Google Gemini to read the text on it; the original photos are stored with the document and deleted with it. These providers process the data to return a result for us.",
         "Sign-in and messaging. Your phone number is sent to Alibaba Cloud to deliver the verification code. GitHub, Google and Apple handle their own sign-in.",
         "Hosting. Our servers and database run on cloud providers (Railway for the backend, Vercel for the website, and a managed MongoDB database). Error reports are sent to Sentry.",
         "We do not share your data with anyone else, unless the law requires it.",
@@ -77,7 +77,7 @@ const terms: { title: string; intro: string; sections: Section[] } = {
     {
       title: "The service",
       body: [
-        "Askfolio lets you build libraries from your own documents, ask questions about them and practice. A few free answers are included each day; you can also add your own API key from a supported model provider.",
+        "Askfolio lets you build libraries from your own documents, ask questions about them and practice. A daily allowance of answers and practice is included; when it runs out, you can add your own API key from a supported model provider. In the iPhone app, the price you pay is a one-time purchase handled by Apple, including refunds.",
       ],
     },
     {

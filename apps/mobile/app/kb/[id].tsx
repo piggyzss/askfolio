@@ -1,10 +1,10 @@
 /**
  * 一个知识库: 淡紫大方块写知识库名和说明 (右上角两个小圆钮: 编辑 → app/edit-library.tsx, 删除 → 确认后删掉整个知识库),
- * 下面两块小方块 (问问它 → 提问, 学习报告),
+ * 下面一块「问问它」(→ 提问; 学习报告只在学习页, 这里只管知识库和文件, 不取学习数据),
  * 再下面是文档列表 (文件小图块 + 名字 + 大小 + 处理状态), 标题右边「上传」.
  * 数据就是标签页共用的那份 (features/libraries/store.ts):
  * 上传后 reloadLibraries, 还有文档在排队 / 处理时每 2 秒只重新取这一个知识库 (useProcessingPoll).
- * 点一份已就绪的文档: 看原文 (app/source.tsx); 左滑一行删除, 处理失败的在列表上方单独一块 (features/libraries/doc-actions.tsx).
+ * 点一份已就绪的文档: 文档详情 (app/document/[id].tsx); 左滑一行删除, 处理失败的在列表上方单独一块 (features/libraries/doc-actions.tsx).
  */
 
 import { formatBytes, formatCalendarDate } from "@askfolio/core/format";
@@ -20,12 +20,13 @@ import { reloadLibraries, useLibraryData } from "@/features/libraries/store";
 import { pickAndUpload } from "@/features/libraries/upload";
 import { useProcessingPoll } from "@/features/libraries/use-current";
 import { useLocale, useT } from "@/i18n";
-import { alpha, radius, ui } from "@/theme";
+import { alpha, radius, space, ui } from "@/theme";
 import { Tile, TileText } from "@/ui/blocks";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
-import { DocRow, StatusDot } from "@/ui/doc-row";
+import { DocRow, StatusPill } from "@/ui/doc-row";
 import { SwipeRow } from "@/ui/swipe-row";
-import { UploadTile } from "@/ui/empty";
+import { PhotoEntry, UploadTile } from "@/ui/empty";
+import { Item, Reveal } from "@/ui/motion";
 import { RoundButton } from "@/ui/round-button";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
@@ -69,7 +70,7 @@ export default function KnowledgeBasePage() {
       await deleteKnowledgeBase(id);
       await reloadLibraries(); // 三个标签页共用的当前知识库会自己换成剩下的第一个
       setRemovingKb(false);
-      // 这一页已经没有了: 能返回就返回, 直接打开的 (没有上一页) 回书架
+      // 这一页已经没有了: 能返回就返回, 直接打开的 (没有上一页) 回知识库标签
       if (router.canGoBack()) router.back();
       else router.replace("/library");
     } catch (e) {
@@ -100,21 +101,21 @@ export default function KnowledgeBasePage() {
       <RoundButton icon="chevron-left" label={t.ui.back} />
 
       {/* 数据取到了却没有这个知识库 (删掉了, 或者换了账号): 只说一句, 不显示文档和上传 */}
-      {items && !kb && <T variant="body" color={ui.graphite} style={{ marginTop: 40, textAlign: "center" }}>{t.errors.codes.kbNotFound}</T>}
+      {items && !kb && <T variant="body" color={ui.graphite} style={{ marginTop: space[10], textAlign: "center" }}>{t.errors.codes.kbNotFound}</T>}
 
       {kb && (
-        <Tile color="lilac" height={176} padding={20} style={{ marginTop: 16 }}>
+        <Tile color="lilac" height={176} padding={20} style={{ marginTop: space[4] }}>
           <T variant="eyebrow" color={alpha(onTile.ink, 0.6)} style={{ textTransform: "none", letterSpacing: 0.2 }}>
             {formatCalendarDate(kb.created_at, locale)}
           </T>
-          <View style={{ marginTop: 8, paddingRight: 110 }}>
+          <View style={{ marginTop: space[2], paddingRight: 110 }}>
             <TileText title={kb.name} sub={kb.description || undefined} big />
           </View>
           <View style={{ position: "absolute", right: 16, bottom: 14 }} pointerEvents="none">
             <Art name={folder("lilac", docs?.length ?? 0)} width={120} />
           </View>
           {/* 右上角两个小圆钮: 编辑 (名字和描述) 和删除整个知识库; 只有图标, 不写字 */}
-          <View style={{ position: "absolute", top: 14, right: 14, flexDirection: "row", gap: 8 }}>
+          <View style={{ position: "absolute", top: 14, right: 14, flexDirection: "row", gap: space[2] }}>
             <TileIconButton icon="edit-2" label={t.kb.owner.settings} onPress={() => router.push({ pathname: "/edit-library", params: { id } })} />
             <TileIconButton icon="trash-2" label={t.kb.owner.deleteLabel} onPress={() => setRemovingKb(true)} />
           </View>
@@ -122,48 +123,54 @@ export default function KnowledgeBasePage() {
       )}
 
       {kb && (
-        <View style={{ marginTop: 12, flexDirection: "row", gap: 12 }}>
-          <Tile color="butter" padding={16} style={{ flex: 1 }} onPress={() => router.navigate("/ask")}>
-            <TileText title={m.askIt.title} sub={m.askIt.sub} />
-          </Tile>
-          <Tile color="mint" padding={16} style={{ flex: 1 }} onPress={() => router.push({ pathname: "/report", params: { kb: id, title: kb.name } })}>
-            <TileText title={t.learn.report.open} sub={library ? m.report(library.learn.known, library.learn.total) : " "} />
-          </Tile>
-        </View>
+        <Tile color="butter" padding={16} style={{ marginTop: space[3] }} onPress={() => router.navigate("/ask")}>
+          <TileText title={m.askIt.title} sub={m.askIt.sub} />
+        </Tile>
       )}
 
       {kb && (
         <>
-      <View style={{ marginTop: 26, marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ marginTop: space[6], marginBottom: space[3], flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <T variant="heading">{m.docsTitle}</T>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={upload} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed || busy ? 0.6 : 1 })}>
-          <Feather name="plus" size={14} color={ui.brand} />
-          <T variant="small" color={ui.brand}>{busy ? t.documents.upload.uploading : m.upload}</T>
-        </Pressable>
+        {/* 空知识库下面有黄色上传方块, 这里就不再放「+ 上传」(两个入口重复); 有文档了方块不显示, 才在这里放 */}
+        {(docs?.length ?? 0) > 0 && (
+          <Pressable accessibilityRole="button" disabled={busy} onPress={upload} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], opacity: pressed || busy ? 0.6 : 1 })}>
+            <Feather name="plus" size={14} color={ui.brand} />
+            <T variant="small" color={ui.brand}>{busy ? t.documents.upload.uploading : m.upload}</T>
+          </Pressable>
+        )}
       </View>
-      {note && <T variant="small" color={ui.danger} style={{ marginBottom: 8 }}>{note}</T>}
+      <Reveal show={!!note}>
+        <T variant="small" color={ui.danger} style={{ marginBottom: space[2] }}>{note}</T>
+      </Reveal>
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: space[1.5] }}>
         {failed.map((d) => (
-          <FailedCard key={d.id} doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+          <Item key={d.id}>
+            <FailedCard doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
+          </Item>
         ))}
-        {listed?.map((d) => (
-          <SwipeRow key={d.id} label={m.remove.action} onAction={() => actions.askRemove(d)}>
+        {/* 上传了一份: 那一行淡入, 下面的平滑挪下去; 删掉一份: 淡出, 下面的挪上来 */}
+        {listed?.map((d, i) => (
+          <Item key={d.id} index={i}>
+          <SwipeRow label={m.remove.action} onAction={() => actions.askRemove(d)}>
             <DocRow
               filename={d.filename}
               title={d.filename}
               meta={formatBytes(d.size_bytes)}
               mono
-              // 已就绪的右边什么都不放 (列表保持干净); 排队 / 处理中才有一个小点
-              right={d.status === "ready" ? undefined : <StatusDot status={d.status} />}
+              // 上传和索引的状态胶囊 (和知识库标签一样); 学习状态不在这里
+              right={<StatusPill status={d.status} />}
               disabled={d.status !== "ready"}
-              onPress={() => router.push({ pathname: "/source", params: { doc: d.id } })}
+              onPress={() => router.push({ pathname: "/document/[id]", params: { id: d.id, kb: id } })}
             />
           </SwipeRow>
+          </Item>
         ))}
-        {docs?.length === 0 && (
+        <Reveal show={docs?.length === 0} style={{ gap: space[2] }}>
           <UploadTile big busy={busy} onPress={upload} />
-        )}
+          <PhotoEntry onPress={() => router.push({ pathname: "/photos", params: { kb: id } })} />
+        </Reveal>
       </View>
         </>
       )}

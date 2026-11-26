@@ -1,6 +1,6 @@
 """按步骤汇总模型调用的成本和耗时: 每一步 (问答 / 出题 / 批改 ...) 调了几次、多慢、多少 token、多少钱.
 
-数据来自 llm_usage (每调一次模型记一条, 见 app/repositories/llm_usage.py), 单价在 app/llm/pricing.py.
+数据来自 llm_usage (每调一次模型记一条, 见 app/modules/settings/repositories/llm_usage.py), 单价在 app/llm/pricing.py.
 
     cd services/api && uv run python -m scripts.llm_costs            # 最近 7 天
     cd services/api && uv run python -m scripts.llm_costs --days 30
@@ -21,8 +21,8 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app import db as database
-from app.config import get_settings
+from app.core import db as database
+from app.core.config import get_settings
 from app.llm.pricing import cost_usd
 
 

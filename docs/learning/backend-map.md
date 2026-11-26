@@ -37,21 +37,30 @@
 ### 后端分层（`services/api/app/`）
 
 ```
-routers/        ③ 接口层：收参数、调 service、定状态码；不碰数据库
-services/       ④ 领域层：业务规则和编排；权限判断集中在 services/knowledge_bases.py
-repositories/   ⑤ 存储层：唯一直接操作 MongoDB 的地方，对外只用字符串 id
+main.py / deps.py / indexes.py   接线：把各模块拼起来（挂路由、依赖注入、启动时建索引、登记删除时谁跟着删）
+modules/        业务模块：auth、profile、settings、knowledge_bases、documents、ask、learn
+  └ 每个模块里：router.py   ③ 接口层：收参数、调 service、定状态码；不碰数据库
+               service.py  ④ 领域层：业务规则和编排；权限判断集中在 knowledge_bases/service.py
+               repository.py（多个时放 repositories/）⑤ 存储层：唯一直接操作 MongoDB 的地方，对外只用字符串 id
+               schemas.py  这个模块的请求 / 响应模型（Pydantic）
+               api.py      给别的模块用的公开函数；别的模块只能 import api.py 和 schemas.py
 rag/            纯函数：解析、切分、组装上下文；不碰数据库、不调模型，可以单独测
 llm/            ⑥ 外部依赖：LLM 网关，业务代码只认接口，不认任何 SDK
+core/           基础设施：配置、数据库连接、错误码、日志、响应外壳，不依赖任何业务模块
 ```
+
+依赖只能往下走：接线 → modules → llm / rag → core。`uv run lint-imports` 检查这条规则和「模块之间只通过 api / schemas」（规则在 `pyproject.toml`，CI 也跑）。
 
 | 文件 | 职责 |
 |---|---|
-| `main.py` | `lifespan`（连库、建索引、启动后台 worker）、挂路由、全局异常处理、健康检查 |
+| `main.py` | `lifespan`（连库、建索引、启动后台 worker）、挂路由、全局异常处理、健康检查、登记删除时的连带清理 |
 | `deps.py` | 依赖注入：数据库、当前用户、服务间密钥、平台 LLM 网关、用户网关工厂 |
-| `models.py` | Pydantic 模型（请求、响应、响应外壳 `Resp`） |
-| `errors.py` | 错误码和领域异常 |
-| `config.py` | 所有配置从环境变量来，启动时就校验 |
-| `crypto.py` | 用户 API key 的加密存储 |
+| `indexes.py` | 启动时建所有集合的索引 |
+| `core/schemas.py` | 响应外壳 `Resp`、分页 `Page`、错误响应体 |
+| `core/errors.py` | 错误码和领域异常 |
+| `core/config.py` | 所有配置从环境变量来，启动时就校验 |
+| `core/crypto.py` | 用户 API key 的加密存储 |
+| `core/cleanup.py` | 删除时的连带清理：被删的一方只发通知，谁跟着删由 `main.py` 登记 |
 
 **为什么要分层**：路由只管 HTTP，换存储只改 repository；领域异常不依赖 HTTP，同一个 service 被后台 worker 调用时抛出的仍然是有意义的异常。
 
@@ -63,8 +72,8 @@ llm/            ⑥ 外部依赖：LLM 网关，业务代码只认接口，不�
 
 ```
 POST /knowledge-bases/{id}/documents
-  → routers/documents.py
-    → services/documents.py upload()
+  → documents/router.py
+    → documents/services/documents.py upload()
         ├ require_owned()             只有主人能传
         ├ 校验类型和大小               扩展名白名单；只多读 1 个字节判断是否超限
         ├ sha256 去重                  同一文件传两次返回原来那条（200）
@@ -73,7 +82,7 @@ POST /knowledge-bases/{id}/documents
 
 后台 worker（和 API 同一个进程、同一个事件循环）
   → jobs.claim() 原子领取 + 租约
-  → services/indexing.py：rag/parser 解析 → rag/splitter 切成父块 / 子块 → 存块
+  → documents/index/services/indexing.py：rag/parser 解析 → rag/splitter 切成父块 / 子块 → 存块
   → 标记 ready / failed
 前端每 2 秒刷新一次，直到没有 pending / processing 的文档
 ```
@@ -84,11 +93,11 @@ POST /knowledge-bases/{id}/documents
 
 ```
 浏览器 → Next.js Route Handler（原样转发 SSE，带上取消信号）
-  → routers/ask.py                         把事件写成 SSE：delta* → done | error
-    → services/ask.py start_answer()
+  → ask/router.py                         把事件写成 SSE：delta* → done | error
+    → ask/services/ask.py start_answer()
         ├ require_owned()                  只有主人能问（花的是主人的额度或钱）
         ├ 至少一份文档已就绪                 否则 409，不花钱调模型
-        ├ services/llm_access.py acquire() 决定这次用谁的 key，必要时扣一次免费额度
+        ├ settings/services/llm_access.py acquire() 决定这次用谁的 key，必要时扣一次免费额度
         └ gateway.stream()                 先等到第一个事件，再开始返回响应
   ← 一段一段推回浏览器；最后一个 done 事件带 token 用量
 ```
@@ -118,7 +127,7 @@ POST /knowledge-bases/{id}/documents
 - **计数用 `$inc` 原子加减**，不是读出来加一再写回。
 - **切分结果只存区间**：文字从原文里截。以后做引用溯源时，引用就是一个区间，前端据此回到原文高亮。
 
-### 索引（都在各 repository 的 `ensure_indexes`，启动时由 `repositories/__init__.py` 的 `ensure_all_indexes` 统一创建）
+### 索引（都在各 repository 的 `ensure_indexes`，启动时由 `indexes.py` 的 `ensure_all_indexes` 统一创建）
 
 | 索引 | 服务于 |
 |---|---|
@@ -140,7 +149,7 @@ POST /knowledge-bases/{id}/documents
 
 ### 软删除
 
-`deleted` + `deleted_at` 两个标记，配 TTL 索引自动清理（`repositories/soft_delete.py`）。最大风险是「查询忘了带条件，删掉的数据就复活」，用统一的 `ALIVE` 常量加 `tests/test_soft_delete.py` 来防。
+`deleted` + `deleted_at` 两个标记，配 TTL 索引自动清理（`core/soft_delete.py`）。最大风险是「查询忘了带条件，删掉的数据就复活」，用统一的 `ALIVE` 常量加 `tests/test_soft_delete.py` 来防。
 
 ---
 
@@ -150,13 +159,13 @@ POST /knowledge-bases/{id}/documents
 
 | 要解决的问题 | 做法 | 位置 |
 |---|---|---|
-| 两个 worker 抢到同一个任务 | `find_one_and_update` 一步完成「找到并改成 running」 | `repositories/jobs.py` 的 `claim` |
+| 两个 worker 抢到同一个任务 | `find_one_and_update` 一步完成「找到并改成 running」 | `documents/jobs/repository.py` 的 `claim` |
 | worker 领了任务后崩溃，任务永远卡住 | 领取时写租约（默认 60 秒），过期后别人可以重新领 | `claim` 的第二个 `$or` 分支 |
 | 卡住的旧 worker 醒来后覆盖新结果 | `attempts` 兼当围栏令牌：收尾时条件里带上它，对不上就写不进去 | `jobs._finish` |
-| 下游临时故障 | 指数退避 2、4、8 秒，封顶 60 秒，最多 3 次 | `services/worker.py` 的 `backoff` |
+| 下游临时故障 | 指数退避 2、4、8 秒，封顶 60 秒，最多 3 次 | `documents/jobs/worker.py` 的 `backoff` |
 | 坏文件白白重试 | `PermanentJobError` 直接失败，不浪费重试次数 | `errors.py` |
 | 次数用完怎么办 | 进 `failed`（相当于死信），用户在页面上手动点重试 | `jobs.requeue_failed` |
-| 同一个任务被执行两次 | 入队用 upsert 去重；处理函数按文档整体覆盖写，跑两遍结果一样 | `services/indexing.py` |
+| 同一个任务被执行两次 | 入队用 upsert 去重；处理函数按文档整体覆盖写，跑两遍结果一样 | `documents/index/services/indexing.py` |
 
 一句话总结：**队列只能保证「至少执行一次」，加上幂等的处理函数，效果上就是「恰好一次」。**
 
@@ -169,8 +178,8 @@ POST /knowledge-bases/{id}/documents
 ### 6.1 网关抽象：业务代码不认任何 SDK
 
 ```
-services/ask.py         「回答这个问题」：只认 LLMGateway 接口
-services/llm_access.py  「这次用谁的 key」：平台免费额度 / 用户自己的
+ask/services/ask.py         「回答这个问题」：只认 LLMGateway 接口
+settings/services/llm_access.py  「这次用谁的 key」：平台免费额度 / 用户自己的
 llm/                    「怎么跟这家说话」：协议翻译、流解析、错误翻译
 ```
 
@@ -208,7 +217,7 @@ ASKFOLIO_LLM_API_KEY=sk-...
 
 从 Claude 换成千问或 Gemini 不用改代码。
 
-### 6.4 每次提问用谁的 key（`services/llm_access.py`）
+### 6.4 每次提问用谁的 key（`settings/services/llm_access.py`）
 
 ```
 1. 用户填了自己的 key，并选了「总是用我的 key」 → 用户的 key
@@ -218,18 +227,18 @@ ASKFOLIO_LLM_API_KEY=sk-...
 ```
 
 - **额度按「用户 + UTC 日期」计，不按会话**：按会话的话，开一个新会话就绕过去了。默认每人每天 6 次，另有全平台每天的总上限，防止用户量上来后账单失控。
-- **「检查还有没有 + 扣一次」必须原子**（`repositories/quota.py`）：带条件的 upsert，`filter = {_id, count < limit}`。额度用完时匹配不到，upsert 会尝试插入同一个 `_id`，被唯一索引拒绝（`DuplicateKeyError`），就知道用完了。整个判断由 MongoDB 在一个文档上完成，两个同时到达的请求不可能都拿到最后一次。
+- **「检查还有没有 + 扣一次」必须原子**（`settings/repositories/quota.py`）：带条件的 upsert，`filter = {_id, count < limit}`。额度用完时匹配不到，upsert 会尝试插入同一个 `_id`，被唯一索引拒绝（`DuplicateKeyError`），就知道用完了。整个判断由 MongoDB 在一个文档上完成，两个同时到达的请求不可能都拿到最后一次。
 - **失败退回**：请求在拿到第一段文字之前就失败（模型过载、key 无效），扣掉的次数退回去；全平台满了，也把用户那次退回去。
 - **用量流水**：每次回答结束时，用最后的 `Completion` 记一条 `llm_usage`（谁、平台的还是自己的 key、哪个模型、多少 token），为以后做用量页面、按 token 计费打基础。
 
 ### 6.5 用户自带 key（BYOK）
 
-- **先验证再保存**：保存前用这把 key 真请求一次（一句话的问题），key 错、没余额、模型名拼错当场就告诉用户，永远不会存下一把用不了的 key（`services/user_settings.py`）。
+- **先验证再保存**：保存前用这把 key 真请求一次（一句话的问题），key 错、没余额、模型名拼错当场就告诉用户，永远不会存下一把用不了的 key（`settings/services/settings.py`）。
 - **加密存储**：Fernet（AES + HMAC，`crypto.py`），主密钥在环境变量里，和数据库分开存放。数据库被拖走也解不开。任何接口都只回传 key 的后 4 位。
 - **主密钥换过怎么办**：解不开的 key 一律当作没存过。全项目「用户有没有 key」只在一个函数里判断（`llm_access.own_key`），设置页和提问的判断永远一致。
 - **错误分开**：同样是「请求被拒」，平台的 key 被拒是我们的配置问题（502）；用户的 key 被拒是用户的问题（422 `USER_LLM_REJECTED`），前端带他去设置页。
 
-### 6.6 流式回答的错误处理和取消（`services/ask.py`）
+### 6.6 流式回答的错误处理和取消（`ask/services/ask.py`）
 
 - **先等第一个事件再开始响应**：HTTP 状态码一发出去就改不了。先把第一段拿到手，开头就失败的错误（key 无效、模型过载）还能返回正常的 4xx / 5xx；流开始之后的错误，才走流里的 `error` 事件。
 - **取消一路传到模型**：用户点 Stop 或关掉页面 → 浏览器 abort → Next.js → FastAPI 取消生成器 → `aclose()` 关掉和模型服务商的连接，模型停止生成，后面的 token 不再计费。
@@ -276,7 +285,7 @@ PUT    /me/llm-settings/credential         保存自己的 key（先验证）
 
 **浅嵌套（shallow nesting）**：文档的集合操作（上传、列表）挂在知识库下面，因为「属于哪个知识库」必须出现在路径里；单个文档直接用 `/documents/{id}`，因为文档 id 全局唯一。如果全部嵌套成 `/knowledge-bases/{kb_id}/documents/{doc_id}`，每个接口都要多检查一次「这个文档真的属于这个知识库」，漏了就是越权漏洞。
 
-**router 按资源分，不按 URL 前缀分**：上传和列表的路径以 `/knowledge-bases` 开头，但它们创建、返回的都是文档，调的是 `services/documents.py`，所以放在 `routers/documents.py`（和 Rails 里 `/projects/:id/tasks` 归 `TasksController` 是同一个惯例）。文件里用两个带前缀的 router 区分两组路径：`kb_documents`（`prefix="/knowledge-bases/{kb_id}/documents"`）和 `documents`（`prefix="/documents/{doc_id}"`）。这样 routers → services → repositories 三层保持一一对应。
+**router 按资源分，不按 URL 前缀分**：上传和列表的路径以 `/knowledge-bases` 开头，但它们创建、返回的都是文档，调的是 `documents/services/documents.py`，所以放在 `documents/router.py`（和 Rails 里 `/projects/:id/tasks` 归 `TasksController` 是同一个惯例）。文件里用两个带前缀的 router 区分两组路径：`kb_documents`（`prefix="/knowledge-bases/{kb_id}/documents"`）和 `documents`（`prefix="/documents/{doc_id}"`）。这样 routers → services → repositories 三层保持一一对应。
 
 ### 统一响应外壳
 
@@ -290,7 +299,7 @@ PUT    /me/llm-settings/credential         保存自己的 key（先验证）
 ```
 
 - **HTTP 状态码照常用真实的**：前端的 openapi-fetch、浏览器开发者工具、线上监控都按它区分成功和失败，`code` 只是在 body 里再说一遍。
-- **实现**：泛型模型 `Resp[T]`（`models.py`）。路由的返回类型写 `Resp[KnowledgeBase]`，函数体 `return ok(...)`，FastAPI 按返回类型生成响应和 OpenAPI。这比「自定义路由类自动包装」更直白，不依赖框架内部实现，mypy 还会检查每个接口都包了。
+- **实现**：泛型模型 `Resp[T]`（`core/schemas.py`）。路由的返回类型写 `Resp[KnowledgeBase]`，函数体 `return ok(...)`，FastAPI 按返回类型生成响应和 OpenAPI。这比「自定义路由类自动包装」更直白，不依赖框架内部实现，mypy 还会检查每个接口都包了。
 - **不包外壳的只有三种**：204 删除（没有 body）、SSE 流（事件有自己的格式）、`/health`（给平台探活用）。
 - **失败一侧不用碰路由**：4 个全局异常处理器（领域异常、框架的 404 / 405、请求校验失败、未捕获的异常）统一生成失败的形状。业务代码只管 `raise`。
 
@@ -418,13 +427,13 @@ Pydantic 模型 → FastAPI 生成 OpenAPI → pnpm gen:api → api-types.ts + e
 
 | NestJS | 本项目 | 位置 |
 |---|---|---|
-| Module / `main.ts` | `main.py` 挂路由 + `lifespan`（连库、建索引、启动 worker） | `main.py` |
+| Module / `main.ts` | 每个 `modules/<名字>/` 文件夹相当于一个 Module，`api.py` 相当于 `exports`（别的模块只能用它导出的）；`main.py` 相当于根模块：挂路由 + `lifespan`（连库、建索引、启动 worker） | `modules/`、`main.py` |
 | Middleware | `CORSMiddleware` | `main.py` |
 | Guard | `Depends(require_internal_key)` 挂在整组路由上；`CurrentUserId` 读用户 id | `deps.py` |
-| Pipe / ValidationPipe | 参数的类型标注 + Pydantic，校验失败自动 422 | `models.py` |
-| Controller | `routers/*.py` | `routers/` |
-| Service / Repository | `services/` / `repositories/` | 同名目录 |
-| DTO | `XxxCreate` / `XxxUpdate` / 返回模型 | `models.py` |
-| Interceptor（统一包装响应） | 没有现成的拦截器，用泛型模型 `Resp[T]` + `ok()` 显式包装 | `models.py`、`routers/` |
+| Pipe / ValidationPipe | 参数的类型标注 + Pydantic，校验失败自动 422 | 各模块的 `schemas.py` |
+| Controller | `router.py` | 各模块的 `router.py` |
+| Service / Repository | `service.py` / `repository.py` | 各模块里 |
+| DTO | `XxxCreate` / `XxxUpdate` / 返回模型 | 各模块的 `schemas.py` |
+| Interceptor（统一包装响应） | 没有现成的拦截器，用泛型模型 `Resp[T]` + `ok()` 显式包装 | `core/schemas.py`、各模块的 `router.py` |
 | Exception Filter | 4 个 `@app.exception_handler` | `main.py` |
 | `@nestjs/swagger` | 不需要：类型标注本身就生成 OpenAPI | — |

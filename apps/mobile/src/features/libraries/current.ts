@@ -1,6 +1,6 @@
 /**
- * 当前知识库: 学习、提问、书架三个标签页共用一个 (在哪一页换, 另外两页跟着变), 记在本机.
- * 新建完知识库也写成新的那个 (app/new-library.tsx), 跳到书架就选中它.
+ * 当前知识库: 学习、提问、知识库标签三个标签页共用一个 (在哪一页换, 另外两页跟着变), 记在本机.
+ * 新建完知识库也写成新的那个 (app/new-library.tsx), 跳到知识库标签就选中它.
  * 用法: const id = useCurrentLibraryId(); const kb = pickCurrent(kbs, id); 换的时候 setCurrentLibrary(kb.id).
  */
 

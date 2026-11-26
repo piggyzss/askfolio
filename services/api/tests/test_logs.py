@@ -4,9 +4,9 @@ import logging
 import re
 
 import pytest
-from app.errors import PhoneSignInUnavailableError
-from app.logs import LogEvent, log_event
-from app.sms import AliyunSms
+from app.core.errors import PhoneSignInUnavailableError
+from app.core.logs import LogEvent, log_event
+from app.modules.auth.clients.sms import AliyunSms
 
 
 def test_codes_are_unique_and_follow_the_pattern() -> None:

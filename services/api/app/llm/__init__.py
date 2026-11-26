@@ -18,23 +18,32 @@
 from collections.abc import Callable
 from functools import lru_cache
 
-from app.config import get_settings
+from app.core.config import get_settings
 from app.llm.chat import LLMGateway
 from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
 from app.llm.timing import timed
 from app.llm.types import (
     DEFAULT_OPTIONS,
+    AgentMessage,
+    AssistantTurn,
     ChatMessage,
     Completion,
     GenerationOptions,
     Step,
     StreamEvent,
     TextDelta,
+    ToolCall,
+    ToolResult,
+    ToolResults,
+    ToolSchema,
+    ToolTurn,
 )
 
 __all__ = [
     "DEFAULT_OPTIONS",
     "PROVIDERS",
+    "AgentMessage",
+    "AssistantTurn",
     "ChatMessage",
     "Completion",
     "GenerationOptions",
@@ -44,6 +53,11 @@ __all__ = [
     "Step",
     "StreamEvent",
     "TextDelta",
+    "ToolCall",
+    "ToolResult",
+    "ToolResults",
+    "ToolSchema",
+    "ToolTurn",
     "build_gateway",
     "get_gateway_factory",
     "get_llm",

@@ -2,10 +2,10 @@
 
 from types import SimpleNamespace
 
+from app.modules.documents.index.repositories import chunks as chunk_repo
+from app.modules.documents.index.services.indexing import index_document
+from app.modules.documents.repositories import documents as doc_repo
 from app.rag.splitter import split
-from app.repositories import chunks as chunk_repo
-from app.repositories import documents as doc_repo
-from app.services.indexing import index_document
 from tests.conftest import ALICE, BOB, as_user, code, make_kb, run_worker, upload
 
 # 足够长, 默认上限下也能切出好几个父块

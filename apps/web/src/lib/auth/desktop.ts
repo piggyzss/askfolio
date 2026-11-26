@@ -1,5 +1,5 @@
 /**
- * 桌面端登录的交接 (设计见 docs/ideas/done/multi-platform.md "登录"):
+ * 桌面端登录的交接 (设计见 docs/ideas/platform/multi-platform.md "登录"):
  * GitHub / Google 在系统浏览器里登录, 登录完把 "这是哪个用户" 交回桌面 App 的窗口.
  *
  *   桌面 App   生成随机的 code_verifier 留在本机, 算出 code_challenge = sha256(verifier)

@@ -34,6 +34,18 @@ export const routes = {
   },
   /** 一个知识库的学习报告 (手动生成; 桌面 App 里同一页) */
   knowledgeBaseReport: (kbId: string) => `/kb/${kbId}/report`,
+  /** 按样卷出题: 选样卷、确认格式、出卷 (exam/[examId] 是一套卷子: 作答或看分数) */
+  knowledgeBaseExams: (kbId: string) => `/kb/${kbId}/exam`,
+  /** 编程题: 出题入口; coding/[exerciseId] 是一道题 (写代码、在沙箱里跑测试) */
+  knowledgeBaseCoding: (kbId: string) => `/kb/${kbId}/coding`,
+  codingExercise: (kbId: string, id: string) => `/kb/${kbId}/coding/${id}`,
+  /** 知识点图谱 (GraphRAG): 概念、关系、各组主题 */
+  knowledgeBaseGraph: (kbId: string) => `/kb/${kbId}/graph`,
+  /** 间隔重复复习: 这个知识库今天到期的卡片 */
+  knowledgeBaseReview: (kbId: string) => `/kb/${kbId}/review`,
+  exam: (kbId: string, examId: string) => `/kb/${kbId}/exam/${examId}`,
+  // 分享链接: 登录的人打开就加入成读者, 再跳到知识库 (app/(site)/share/[token])
+  share: (token: string) => `/share/${token}`,
   /**
    * 在知识库页上打开文档抽屉; 带 range 时打开原文并高亮这一段 (回答里的引用点过来).
    * 链到这里的 <Link> 一律加 replace: 抽屉和标签页一样是页面上的一个视图, 不占浏览器历史.
@@ -45,7 +57,7 @@ export const routes = {
   /** 单独一页看文档 (抽屉里 Preview 时的「Open in new tab」): 只有文档的预览, 周围深色 */
   documentView: (docId: string) => `/documents/${docId}`,
   /**
-   * 桌面端登录的交接 (Route Handler, 见 app/desktop/ 和 docs/ideas/done/multi-platform.md):
+   * 桌面端登录的交接 (Route Handler, 见 app/desktop/ 和 docs/ideas/platform/multi-platform.md):
    * signIn   在系统浏览器里打开: 发起 GitHub / Google 登录, 登录完到 handoff
    * handoff  系统浏览器里已登录: 签一次性凭证, 跳回桌面 App 在本机开的端口
    * exchange 在桌面窗口里打开: 用凭证登录, 然后到 next

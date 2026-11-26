@@ -11,7 +11,7 @@ import type { APIRequestContext } from "@playwright/test";
 
 export const E2E_USER = { id: "github:e2e-user", name: "E2E Tester", email: "e2e@example.com" };
 
-/** 手机号登录用的测试号码. 开发环境是假短信, 验证码固定 000000 (services/api/app/sms.py 的 FakeSms) */
+/** 手机号登录用的测试号码. 开发环境是假短信, 验证码固定 000000 (services/api/app/modules/auth/clients/sms.py 的 FakeSms) */
 export const E2E_PHONE = { number: "13900000000", code: "000000" };
 
 /**
@@ -22,8 +22,8 @@ export function resetPhoneUser(phone: string): void {
   const script = [
     "import asyncio, sys",
     "from pymongo import AsyncMongoClient",
-    "from app.config import get_settings",
-    "from app.services.auth import _phone_key",
+    "from app.core.config import get_settings",
+    "from app.modules.auth.services.auth import _phone_key",
     "async def main(phone):",
     "    s = get_settings()",
     "    db = AsyncMongoClient(s.mongo_url)[s.db_name]",

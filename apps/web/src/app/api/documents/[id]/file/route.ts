@@ -5,7 +5,7 @@
  * 后端的响应体原样流给浏览器, 不读进内存. 权限由后端判断 (和查看文本同一条规则).
  *
  * 注意 Vercel 的响应体也有约 4.5 MB 的上限. 现在上传上限是 4 MB, 不会超;
- * 以后改成存储桶直传 (docs/ideas/infra/upload-storage.md), 这里改成跳转到存储桶的临时下载地址.
+ * 以后改成存储桶直传 (docs/ideas/engineering/upload-storage.md), 这里改成跳转到存储桶的临时下载地址.
  */
 
 import { getDocumentFile } from "@/lib/api/client";

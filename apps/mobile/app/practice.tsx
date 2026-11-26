@@ -1,10 +1,11 @@
 /**
- * 做题 (Day 18): 一轮 10 道题, 一次一道. 从学习首页的紫色题卡 (接着做 / 开始下一节)、书架上的文档、提问页的「Quiz me」进来,
+ * 做题 (Day 18): 一轮 10 道题, 一次一道. 从学习首页的紫色题卡 (接着做 / 开始下一节)、知识库标签上的文档、提问页的「Quiz me」进来,
  * 从底部滑上来, 左上角 × 随时离开 (状态在后端: 下次从首页「继续」接着做).
  *
  *   出题中   开一轮时后端当场出题, 要几秒: Folio + 「正在出题」
  *   做题     头部: × · 练的是什么 · 进度短条 + 第几题; 下面是这一题 (三种题型见 features/practice/steps.tsx)
- *   收获     这一轮弄清楚了什么 (绿勾), 哪里值得再看看 (黄色箭头, 带原文)
+ *   收获     这一轮弄清楚了什么 (绿勾), 哪里值得再看看 (黄色箭头, 带原文); 全对通关时先整屏放一段彩蛋 (features/practice/celebrate.tsx)
+ *   这几块之间换的时候 (出题中 → 每一题 → 收获) 新内容淡入上浮 (ui/motion.tsx 的 Swap)
  *
  * 自适应的一轮 (从学习报告「按这份报告练一轮」进来, level=report): 每一步由模型决定 (features/practice/adaptive.tsx)
  *   头部下面一排目标小卡 (代替进度条, 题数不固定); 每题上面 Folio 说一句为什么出这道题;
@@ -18,7 +19,7 @@
 
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
 import { ErrorCode, isApiError } from "@askfolio/core/api";
-import { modeOfKind } from "@askfolio/core/learn";
+import { type Celebration, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -27,12 +28,14 @@ import { answerRound, fixDictation, getLearnOverview, getRound, startRound } fro
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
+import { Celebrate } from "@/features/practice/celebrate";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, ui, column } from "@/theme";
+import { column, font, radius, space, ui } from "@/theme";
 import { Button } from "@/ui/button";
+import { Swap } from "@/ui/motion";
 import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
 
@@ -108,6 +111,15 @@ export default function Practice() {
     };
   }, [roundId, preparing, index]);
 
+  // 全对通关: 做完的这一刻放一次彩蛋 (随机挑一段动图), 点「看看这一轮的收获」收起来
+  const [scene, setScene] = useState<Celebration | null>(null);
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (round?.status !== "finished" || celebrated.current || !isPerfectRound(round.summary)) return;
+    celebrated.current = true;
+    setScene(pickCelebration());
+  }, [round]);
+
   // 讲解卡的「懂了，继续」: 和交答案同一个接口, lesson=true
   const ack = async () => {
     if (!round) return;
@@ -138,23 +150,26 @@ export default function Practice() {
   const title = p.title ?? "";
   const finished = round?.status === "finished";
   const adaptive = round?.mode === "adaptive" || p.level === "report";
+  // 现在是哪一块 (换块时淡入上浮; 追问还是同一道题, 不算换)
+  const stage = !round ? (error ? "failed" : "preparing") : finished ? "summary" : round.preparing ? `next-${round.index}` : round.lesson ? `lesson-${round.index}` : `q-${round.question?.id}`;
 
   return (
     // 白底: 批改是对话, 浅灰的气泡要放在白底上才看得出来 (和网页一样)
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.card }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* 头部: × · 练的是什么 · 进度 */}
-      <View style={{ ...column, paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ ...column, paddingTop: insets.top + space[2], paddingHorizontal: space[4], paddingBottom: space[2], flexDirection: "row", alignItems: "center", gap: space[3] }}>
         <RoundButton icon="x" label={t.learn.round.end} tone="paper" />
         <T variant="body" numberOfLines={1} style={{ flex: 1, fontFamily: font.medium }}>{title}</T>
         {round && !finished && round.mode !== "adaptive" ? <Progress done={round.index} total={round.total} /> : null}
       </View>
       {round && !finished && round.mode === "adaptive" && round.goals.length > 0 && (
-        <View style={{ ...column, paddingHorizontal: 18, paddingBottom: 12 }}>
+        <View style={{ ...column, paddingHorizontal: space[4], paddingBottom: space[3] }}>
           <GoalsStrip goals={round.goals} current={(round.question ?? round.lesson)?.section_id} />
         </View>
       )}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingHorizontal: space[5], paddingBottom: insets.bottom + space[10] }}>
+        <Swap id={stage}>
         {!round && !error && <Preparing scope={title} adaptive={adaptive} />}
         {!round && error && (
           <Failed
@@ -179,8 +194,10 @@ export default function Practice() {
         )}
         {round && !finished && !round.preparing && !round.lesson && <Step round={round} send={send} setRound={setRound} />}
         {round && finished && <Summary round={round} title={title} />}
-        {round && error && <T variant="small" color={ui.danger} style={{ marginTop: 14 }}>{error.message}</T>}
+        </Swap>
+        {round && error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error.message}</T>}
       </ScrollView>
+      <Celebrate scene={scene} total={round?.summary?.total ?? 0} name={title} onDone={() => setScene(null)} />
     </KeyboardAvoidingView>
   );
 }
@@ -208,7 +225,7 @@ function Step({ round, send, setRound }: { round: LearnRound; send: Send; setRou
 function Progress({ done, total }: { done: number; total: number }) {
   const t = useT().learn.round;
   return (
-    <View accessibilityLabel={t.progress(done + 1, total)} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View accessibilityLabel={t.progress(done + 1, total)} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View style={{ width: 120, height: 8, borderRadius: radius.pill, backgroundColor: ui.paper }}>
         <View style={{ width: `${Math.round(((done + 1) / Math.max(total, 1)) * 100)}%`, height: 8, borderRadius: radius.pill, backgroundColor: ui.brand }} />
       </View>
@@ -230,12 +247,12 @@ function Preparing({ scope, adaptive }: { scope: string; adaptive: boolean }) {
     return () => loop.stop();
   }, [bob]);
   return (
-    <View style={{ minHeight: 480, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }}>
+    <View style={{ minHeight: 480, alignItems: "center", justifyContent: "center", paddingHorizontal: space[2] }}>
       <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
         <Art name="learn" width={150} />
       </Animated.View>
-      <T variant="section" style={{ marginTop: 24, textAlign: "center" }}>{copy.title}</T>
-      <T variant="small" style={{ marginTop: 6, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{copy.text}</T>
+      <T variant="section" style={{ marginTop: space[6], textAlign: "center" }}>{copy.title}</T>
+      <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 20, textAlign: "center" }}>{copy.text}</T>
     </View>
   );
 }
@@ -244,10 +261,10 @@ function Preparing({ scope, adaptive }: { scope: string; adaptive: boolean }) {
 function Failed({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const t = useT();
   return (
-    <View style={{ minHeight: 420, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }}>
+    <View style={{ minHeight: 420, alignItems: "center", justifyContent: "center", paddingHorizontal: space[2] }}>
       <Art name="emptyBox" width={130} />
-      <T variant="body" style={{ marginTop: 20, textAlign: "center", lineHeight: 22 }}>{message}</T>
-      <View style={{ marginTop: 18, alignItems: "center", gap: 6 }}>
+      <T variant="body" style={{ marginTop: space[5], textAlign: "center", lineHeight: 22 }}>{message}</T>
+      <View style={{ marginTop: space[4], alignItems: "center", gap: space[1.5] }}>
         {onRetry ? (
           <>
             <Button label={t.learn.round.tryAgain} height={44} onPress={onRetry} />
@@ -266,15 +283,15 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
   const t = useT().learn;
   const s = round.summary ?? { right: 0, total: 0, understood: [], review: [], section_state: null };
   return (
-    <View style={{ marginTop: 14 }}>
+    <View style={{ marginTop: space[3] }}>
       <View style={{ alignItems: "center" }}>
         <Art name="learnWow" width={140} />
       </View>
-      <T variant="eyebrow" style={{ marginTop: 18 }}>{t.summary.roundDone(title)}</T>
-      <T variant="display" style={{ marginTop: 8 }}>{t.summary.title}</T>
+      <T variant="eyebrow" style={{ marginTop: space[4] }}>{t.summary.roundDone(title)}</T>
+      <T variant="display" style={{ marginTop: space[2] }}>{t.summary.title}</T>
       {/* 自适应的一轮: 目标练熟了几个, 哪些下次再看 */}
       {round.mode === "adaptive" && round.goals.length > 0 && (
-        <T variant="small" style={{ marginTop: 8, fontSize: 14, lineHeight: 20 }}>
+        <T variant="small" style={{ marginTop: space[2], fontSize: 14, lineHeight: 20 }}>
           <T variant="small" color={ui.ink} style={{ fontSize: 14 }}>{t.summary.goals(round.goals.filter((g) => g.status === "known").length, round.goals.length)}</T>
           {round.goals.some((g) => g.status !== "known")
             ? t.summary.goalsLater(round.goals.filter((g) => g.status !== "known").map((g) => g.title).join(" · "))
@@ -282,18 +299,18 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
         </T>
       )}
 
-      <View style={{ marginTop: 20, padding: 16, borderRadius: radius.md, backgroundColor: ui.paper }}>
-        <View style={{ gap: 14 }}>
+      <View style={{ marginTop: space[5], padding: space[4], borderRadius: radius.md, backgroundColor: ui.paper }}>
+        <View style={{ gap: space[3] }}>
           {s.understood.map((takeaway, i) => (
-            <View key={`u${i}`} style={{ flexDirection: "row", gap: 10 }}>
+            <View key={`u${i}`} style={{ flexDirection: "row", gap: space[2] }}>
               <ResultMark right />
               <T variant="body" style={{ flex: 1 }}>{takeaway}</T>
             </View>
           ))}
           {s.review.map((item, i) => (
-            <View key={`r${i}`} style={{ flexDirection: "row", gap: 10 }}>
+            <View key={`r${i}`} style={{ flexDirection: "row", gap: space[2] }}>
               <ResultMark right={false} />
-              <View style={{ flex: 1, gap: 8 }}>
+              <View style={{ flex: 1, gap: space[2] }}>
                 <T variant="body">
                   <T variant="body" color={ui.graphite}>{t.summary.worthAnotherLook}</T>
                   {item.takeaway}
@@ -307,7 +324,7 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
         </View>
       </View>
 
-      <View style={{ marginTop: 22, flexDirection: "row", gap: 10 }}>
+      <View style={{ marginTop: space[5], flexDirection: "row", gap: space[2] }}>
         {/* 从报告开的一轮: 练完后端已经生成了新报告, 主按钮去看它 */}
         {round.mode === "adaptive" ? (
           <>

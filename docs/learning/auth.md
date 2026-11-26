@@ -268,8 +268,8 @@ client.use({
 
 ### 首页不强制登录
 
-进入首页不会被拦到登录页：未登录时首页只展示介绍和「New knowledge base」按钮（不去后端取列表），
-右上角有 Sign in 入口；点「New knowledge base」时才弹出登录弹窗。
+进入首页不会被拦到登录页：未登录时首页只展示介绍和「New library」按钮（不去后端取列表），
+右上角有 Sign in 入口；点「New library」时才弹出登录弹窗。
 登录完带着 `?create=1` 回到首页，新建弹窗自动打开（`src/features/knowledge-base/components/new-knowledge-base.tsx`）。
 知识库详情页仍然需要登录（数据是私有的）。
 

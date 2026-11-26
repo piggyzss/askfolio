@@ -1,7 +1,7 @@
 """Day2 验收测试: 上传 → 入队 → worker 处理 → 状态可见."""
 
 
-from app.config import get_settings
+from app.core.config import get_settings
 from tests.conftest import ALICE, BOB, as_user, make_kb, run_worker, upload
 
 
@@ -25,7 +25,7 @@ async def test_percent_encoded_filename_is_decoded(client):
 
 
 def test_readable_filename_keeps_names_that_only_look_encoded():
-    from app.services.documents import readable_filename
+    from app.modules.documents.services.documents import readable_filename
 
     assert readable_filename("100%.md") == "100%.md"
     assert readable_filename("bad%FF%FE.md") == "bad%FF%FE.md"  # 解不成 UTF-8: 原样
@@ -134,7 +134,7 @@ async def test_bad_encoding_fails_without_retry_then_manual_retry(client, db):
 
 async def test_retry_is_not_overwritten_when_worker_finishes_first(client, db, monkeypatch):
     """重试时 worker 抢先处理完: 文档应该是 ready, 不能被改回 pending."""
-    from app.repositories import jobs as job_repo
+    from app.modules.documents.jobs import repository as job_repo
 
     kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id, "gbk.txt", "中文".encode("gbk"))).json()["data"]["id"]
@@ -208,7 +208,7 @@ async def test_non_utf8_content_is_422_with_code(client):
 
 
 async def test_very_long_content_is_truncated(client, monkeypatch):
-    from app.services import documents as service
+    from app.modules.documents.services import documents as service
 
     monkeypatch.setattr(service, "MAX_VIEW_CHARS", 10)
     kb_id = await make_kb(client)
@@ -217,3 +217,19 @@ async def test_very_long_content_is_truncated(client, monkeypatch):
     assert body["text"] == "0123456789"
     assert body["total_chars"] == 16
     assert body["truncated"] is True
+
+
+async def test_too_much_text_fails_with_a_clear_reason(client, db, monkeypatch):
+    """文字量上限 (docs/ideas/engineering/upload-storage.md 第四节): 超了在解析那一步永久失败, 说清楚怎么办."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "max_document_chars", 50)
+    kb_id = await make_kb(client)
+    doc_id = (await upload(client, kb_id, "long.md", b"# Long\n\n" + b"word " * 40)).json()["data"]["id"]
+    await run_worker(db)
+    body = (await client.get(f"/documents/{doc_id}", headers=as_user(ALICE))).json()["data"]
+    assert body["status"] == "failed"
+    assert "Too much text" in body["error"] and "Split the file" in body["error"]
+    assert (await db["jobs"].find_one({"doc_id": doc_id}))["attempts"] == 1  # 不重试
+    # 规范文本和块都没有写进去
+    assert await db["document_texts"].count_documents({}) == 0

@@ -87,7 +87,7 @@ cd services/api && uv run python -m eval.learn.run --only grading --repeat 2
 2. **漏了要点时要等两次。** 先批改、再写追问，中位数加起来约 4.7 秒，慢的时候超过 13 秒。这是「有点慢」的主要来源。
 3. **批改很便宜。** 一次约 0.0003 美元，带追问约 0.0005 美元，一千次不到 0.5 美元。给练习定价时，批改的模型成本几乎可以不算；要算的是出题（一轮 10 题，输出长得多）。
 
-据此把优化顺序改成：先试关掉或调低批改时的思考（改动最小）；再把批改和追问合成一次调用（漏了要点时省一次来回）。都还没做，记在 [`docs/ideas/product/learning-report.md`](../ideas/product/learning-report.md) 的「待优化」。
+据此把优化顺序改成：先试关掉或调低批改时的思考（改动最小）；再把批改和追问合成一次调用（漏了要点时省一次来回）。都还没做，记在 [`docs/ideas/learn/learning-report.md`](../ideas/learn/learning-report.md) 的「待优化」。
 
 ---
 
@@ -121,7 +121,7 @@ cd services/api && uv run python -m eval.learn.run --only grading --repeat 2
 
 单元测试回答「这个函数出错时返回什么」；用户关心的是「出错时我看到什么、次数退没退、写的东西丢没丢」。这要在真的服务上、把一整条路走一遍才知道。
 
-**故障开关**（`app/faults.py`，只许在开发环境开）：`ASKFOLIO_FAULTS="grade=error,ask=midway"` 让指定步骤失败、流到一半断、变慢或卡住；`sms=account` 让发验证码时返回阿里云的「欠费停机」。它挂在 `timed()` 上——每次调模型都经过那里、而且知道是哪一步，所以不用改任何业务代码。
+**故障开关**（`app/core/faults.py`，只许在开发环境开）：`ASKFOLIO_FAULTS="grade=error,ask=midway"` 让指定步骤失败、流到一半断、变慢或卡住；`sms=account` 让发验证码时返回阿里云的「欠费停机」。它挂在 `timed()` 上——每次调模型都经过那里、而且知道是哪一步，所以不用改任何业务代码。
 
 在自己起的 :8010 后端 + 手机网页预览上走了三轮：批改失败、批改卡住、出题失败、问答流到一半断、报告点评失败、短信欠费。完整的表和截图结论在 [`docs/engineering/fault-drills.md`](../engineering/fault-drills.md)。
 

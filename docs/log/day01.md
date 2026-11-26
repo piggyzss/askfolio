@@ -54,7 +54,7 @@
            {"name": "我的知识库", "description": ""}
                 │
                 ▼
-3、接口层：FastAPI - main.py / routers/ / deps.py - 收请求的一方
+3、接口层：FastAPI - main.py / 各模块的 router.py / deps.py - 收请求的一方
    ④  路由匹配：POST /knowledge-bases → create_knowledge_base     找不到 → 404
    ⑤  准备参数（调用路由函数之前）：
         payload  ← Pydantic 校验请求体                             不合法 → 422
@@ -63,7 +63,7 @@
    ⑥  调用 create_knowledge_base，转交 repo.create(db, owner_id, payload)
                 │
                 ▼
-4、领域层：Repository - repositories/knowledge_bases.py
+4、领域层：Repository - knowledge_bases/repository.py
    ⑦  组装 Mongo 文档：owner_id + name + description + document_count + created_at
         通过 Motor 调用 insert_one
                 │
@@ -168,7 +168,7 @@ useEffect、没有 useState、没有 loading 三件套。因为它只在服务�
 **这一层明天会变**：D2 接 `openapi-typescript`，这个文件从手写改成从 OpenAPI 规范生成。
 今天手写一遍，是为了让你知道生成器到底替你省了什么。
 
-### 2.3 接口层（`services/api/app/routers/` + `deps.py`）
+### 2.3 接口层（各模块的 `router.py` + `deps.py`）
 
 **负责**：收参、校验、鉴权、把领域异常翻译成 HTTP 状态码。不碰持久化细节。
 
@@ -187,7 +187,7 @@ useEffect、没有 useState、没有 loading 三件套。因为它只在服务�
 
 **一个安全认知**：Server Action 看起来像本地函数调用，实际上 Next.js 给它生成了一个公开的 POST 端点，任何人都能构造请求直接打。所以鉴权和校验必须在 action 内部自己做。
 
-### 2.4 领域层（`services/api/app/repositories/`）
+### 2.4 领域层（各模块的 `service.py` + `repository.py`）
 
 **负责**：业务规则、数据隔离。不碰 HTTP，也不把数据库泄露出去。
 

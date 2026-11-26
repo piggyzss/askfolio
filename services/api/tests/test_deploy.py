@@ -1,6 +1,6 @@
 """Day3 上线相关: 服务间密钥, 就绪检查."""
 
-from app.config import get_settings
+from app.core.config import get_settings
 from tests.conftest import ALICE, as_user
 
 
@@ -35,7 +35,7 @@ async def test_health_endpoints_need_no_key(client, monkeypatch):
 def test_production_refuses_to_start_without_internal_key(monkeypatch):
     """配置默认按线上处理: 不是开发环境又没配服务间密钥, 启动就失败, 而不是带着漏洞上线."""
     import pytest
-    from app.config import Settings
+    from app.core.config import Settings
     from pydantic import ValidationError
 
     monkeypatch.delenv("ASKFOLIO_ENVIRONMENT")
@@ -51,7 +51,7 @@ def test_production_refuses_to_start_without_internal_key(monkeypatch):
 def test_production_refuses_to_start_without_embedding_key(monkeypatch):
     """不是开发环境又没有 embedding 的 key: 启动就失败. 否则文档显示 ready, 却永远检索不到."""
     import pytest
-    from app.config import Settings
+    from app.core.config import Settings
     from pydantic import ValidationError
 
     monkeypatch.delenv("ASKFOLIO_ENVIRONMENT")
@@ -70,7 +70,7 @@ def test_production_refuses_to_start_without_embedding_key(monkeypatch):
 def test_unsupported_embedding_provider_fails_at_startup(monkeypatch):
     """embedding 服务商拼错或不支持 (Claude 没有 embedding 接口): 启动时就报错, 不要悄悄检索不到."""
     import pytest
-    from app.config import Settings
+    from app.core.config import Settings
     from pydantic import ValidationError
 
     for provider in ("gemni", "anthropic"):

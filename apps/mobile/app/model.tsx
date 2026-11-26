@@ -21,7 +21,7 @@ import { getLlmSettings, getUsage, removeCredential, saveCredential, setGenerati
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { listCard, selectable, Tile, TileStat, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { Rich, T } from "@/ui/text";
@@ -34,7 +34,7 @@ type ProviderId = LlmSettings["providers"][number]["id"];
 type Provider = LlmSettings["providers"][number];
 
 
-const INPUT = { height: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
+const INPUT = { height: 48, paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink } as const;
 
 // 服务商的小色块: 名字的第一个字母, 颜色按顺序轮着用
 const MARK_COLORS = ["peach", "mint", "sky", "lilac", "butter"] as const;
@@ -51,7 +51,7 @@ function ProviderMark({ provider, index, size = 22 }: { provider: Provider; inde
 function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} hitSlop={8}>
-      <View style={{ width: 46, height: 28, borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.track, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
+      <View style={{ width: 46, height: 28, borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.track, padding: space[0.5], alignItems: on ? "flex-end" : "flex-start" }}>
         <View style={{ width: 22, height: 22, borderRadius: radius.pill, backgroundColor: ui.card }} />
       </View>
     </Pressable>
@@ -93,21 +93,21 @@ export default function ModelSettings() {
   return (
       <Screen keyboard>
         <RoundButton icon="chevron-left" label={t.ui.back} />
-        <T variant="display" style={{ marginTop: 18 }}>{t.mobile.me.modelUsage}</T>
+        <T variant="display" style={{ marginTop: space[4] }}>{t.mobile.me.modelUsage}</T>
 
         {/* 免费回答: 奶油黄大方块 */}
         {free && (
-          <Tile color="butter" padding={20} style={{ marginTop: 18 }}>
+          <Tile color="butter" padding={20} style={{ marginTop: space[4] }}>
             {!free.available ? (
               <Rich text={s.freeTurns.unavailable} style={{ fontSize: 14, lineHeight: 21, paddingRight: 60 }} />
             ) : (
               <>
                 <TileStat label={m.today} value={left} unit={m.ofLimit(free.limit)} />
-                <View style={{ marginTop: 12, height: 9, borderRadius: radius.pill, backgroundColor: alpha(onTile.ink, 0.08) }}>
+                <View style={{ marginTop: space[3], height: 9, borderRadius: radius.pill, backgroundColor: alpha(onTile.ink, 0.08) }}>
                   <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: radius.pill, backgroundColor: onTile.fill }} />
                 </View>
-                <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: alpha(onTile.card, 0.7) }}>
+                <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space[2] }}>
+                  <View style={{ paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.pill, backgroundColor: alpha(onTile.card, 0.7) }}>
                     <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: onTile.ink }}>{free.model}</Text>
                   </View>
                   <T variant="small" color={alpha(onTile.ink, 0.55)} style={{ fontSize: 12 }}>
@@ -124,7 +124,7 @@ export default function ModelSettings() {
 
         {/* 本月用量: 两块并排 */}
         {usage && (
-          <View style={{ marginTop: 12, flexDirection: "row", gap: 12 }}>
+          <View style={{ marginTop: space[3], flexDirection: "row", gap: space[3] }}>
             {([["lilac", m.monthFree, usage.free], ["sky", m.monthOwn, usage.own_key]] as const).map(([color, label, data]) => (
               <Tile key={label} color={color} padding={16} style={{ flex: 1 }}>
                 <TileStat size="md" label={label} value={data.answers} unit={m.times} note={m.tokens(formatCompact(data.input_tokens + data.output_tokens))} />
@@ -134,12 +134,12 @@ export default function ModelSettings() {
         )}
 
         {/* 自己的模型 */}
-        <T variant="section" style={{ marginTop: 30 }}>{s.sections.ownModel.title}</T>
-        <T variant="small" style={{ marginTop: 4, fontSize: 13.5, lineHeight: 20 }}>{s.sections.ownModel.description}</T>
+        <T variant="section" style={{ marginTop: space[8] }}>{s.sections.ownModel.title}</T>
+        <T variant="small" style={{ marginTop: space[1], fontSize: 13.5, lineHeight: 20 }}>{s.sections.ownModel.description}</T>
 
         {cred && llm && (
-          <View style={{ ...listCard, marginTop: 14, padding: 14, gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ ...listCard, marginTop: space[3], padding: space[3], gap: space[3] }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
               <ProviderMark provider={llm.providers.find((p) => p.id === cred.provider) ?? llm.providers[0]} index={Math.max(0, llm.providers.findIndex((p) => p.id === cred.provider))} size={40} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T variant="body" style={{ fontFamily: font.medium }}>{llm.providers.find((p) => p.id === cred.provider)?.name ?? cred.provider}</T>
@@ -153,10 +153,10 @@ export default function ModelSettings() {
             </View>
             <View style={{ height: 1, backgroundColor: ui.line }} />
             {/* 先用谁: 开 = 始终用我的 key, 关 = 先用免费回答 */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
               <View style={{ flex: 1 }}>
                 <T variant="body" style={{ fontSize: 14.5 }}>{s.ownKey.preferences.own.label}</T>
-                <T variant="small" style={{ marginTop: 2, fontSize: 12, lineHeight: 17 }}>
+                <T variant="small" style={{ marginTop: space[0.5], fontSize: 12, lineHeight: 17 }}>
                   {llm.prefer_own_key ? s.ownKey.preferences.own.description : s.ownKey.preferences.free.description}
                 </T>
               </View>
@@ -164,7 +164,7 @@ export default function ModelSettings() {
             </View>
           </View>
         )}
-        {note && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{note}</T>}
+        {note && <T variant="small" color={ui.danger} style={{ marginTop: space[2] }}>{note}</T>}
         {/* key: 存了新的 (updated_at 变了) 就重新挂载, 清空输入框 */}
         {llm && <CredentialForm key={cred?.updated_at ?? "none"} settings={llm} onSaved={setLlm} />}
 
@@ -212,9 +212,9 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
 
   return (
     <View>
-      <T variant="small" color={ui.ink} style={{ marginTop: 22, marginBottom: 10, fontFamily: font.medium }}>{credential ? m.switchProvider : m.addProvider}</T>
+      <T variant="small" color={ui.ink} style={{ marginTop: space[5], marginBottom: space[2], fontFamily: font.medium }}>{credential ? m.switchProvider : m.addProvider}</T>
       {/* 服务商: 一排自动换行的胶囊, 前面一个小色块字母; 选中 = 淡紫底 + 紫边 + 勾 */}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
         {providers.map((p, i) => {
           const on = p.id === providerId;
           return (
@@ -226,10 +226,10 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
               style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 7,
+                gap: space[1.5],
                 height: 40,
-                paddingLeft: 8,
-                paddingRight: 13,
+                paddingLeft: space[2],
+                paddingRight: space[3],
                 borderRadius: radius.pill,
                 ...selectable(on),
                 opacity: pressed ? 0.8 : 1,
@@ -243,13 +243,13 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
         })}
       </View>
 
-      <View style={{ ...listCard, marginTop: 14, padding: 16 }}>
+      <View style={{ ...listCard, marginTop: space[3], padding: space[4] }}>
         <T variant="small" style={{ fontSize: 12 }}>{o.model}</T>
-        <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+        <View style={{ marginTop: space[2], flexDirection: "row", flexWrap: "wrap", gap: space[1.5] }}>
           {provider.models.map((name) => {
             const on = model === name;
             return (
-              <Pressable key={name} onPress={() => setModel(name)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.paper }}>
+              <Pressable key={name} onPress={() => setModel(name)} style={{ paddingHorizontal: space[3], paddingVertical: space[1.5], borderRadius: radius.pill, backgroundColor: on ? ui.fill : ui.paper }}>
                 <Text style={{ fontFamily: font.mono, fontSize: 12, color: on ? ui.onFill : ui.ink }}>{name}</Text>
               </Pressable>
             );
@@ -262,10 +262,10 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel={o.model}
-          style={[INPUT, { marginTop: 10, fontFamily: font.mono, fontSize: 13.5 }]}
+          style={[INPUT, { marginTop: space[2], fontFamily: font.mono, fontSize: 13.5 }]}
         />
 
-        <T variant="small" style={{ marginTop: 16, fontSize: 12 }}>{o.apiKey}</T>
+        <T variant="small" style={{ marginTop: space[4], fontSize: 12 }}>{o.apiKey}</T>
         <TextInput
           value={key}
           onChangeText={setKey}
@@ -276,15 +276,15 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
           placeholder={keepsKey ? o.keepPlaceholder(credential.key_last4) : o.pastePlaceholder}
           placeholderTextColor={ui.soft}
           accessibilityLabel={o.apiKey}
-          style={[INPUT, { marginTop: 8 }]}
+          style={[INPUT, { marginTop: space[2] }]}
         />
-        <T variant="small" style={{ marginTop: 8, fontSize: 12, lineHeight: 18 }}>{o.keyHint}</T>
+        <T variant="small" style={{ marginTop: space[2], fontSize: 12, lineHeight: 18 }}>{o.keyHint}</T>
 
-        {error && <T variant="small" color={ui.danger} style={{ marginTop: 10 }}>{error}</T>}
-        <View style={{ marginTop: 16 }}>
+        {error && <T variant="small" color={ui.danger} style={{ marginTop: space[2] }}>{error}</T>}
+        <View style={{ marginTop: space[4] }}>
           <Button label={busy ? o.verifying : o.save} busy={busy} disabled={busy || (!keepsKey && !key.trim())} height={50} onPress={save} />
         </View>
-        <T variant="small" color={ui.brand} style={{ marginTop: 12, textAlign: "center", fontSize: 13 }} onPress={() => Linking.openURL(provider.key_url)}>
+        <T variant="small" color={ui.brand} style={{ marginTop: space[3], textAlign: "center", fontSize: 13 }} onPress={() => Linking.openURL(provider.key_url)}>
           {o.getKey}
         </T>
       </View>
@@ -332,12 +332,12 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
   }
 
   return (
-    <View style={{ marginTop: 30 }}>
+    <View style={{ marginTop: space[8] }}>
       <T variant="section">{section.title}</T>
-      <T variant="small" style={{ marginTop: 4, fontSize: 13.5, lineHeight: 20 }}>{section.description}</T>
-      <View style={{ ...listCard, marginTop: 14, padding: 16 }}>
+      <T variant="small" style={{ marginTop: space[1], fontSize: 13.5, lineHeight: 20 }}>{section.description}</T>
+      <View style={{ ...listCard, marginTop: space[3], padding: space[4] }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{p.temperature}</T>
-        <T variant="small" style={{ marginTop: 2, marginBottom: 14, fontSize: 12.5, lineHeight: 18 }}>{p.temperatureDescription}</T>
+        <T variant="small" style={{ marginTop: space[0.5], marginBottom: space[3], fontSize: 12.5, lineHeight: 18 }}>{p.temperatureDescription}</T>
         <StopSlider
           label={p.temperature}
           stops={TEMPERATURES.map((v) => ({ value: v, label: v === null ? p.modelDefault : String(v) }))}
@@ -345,18 +345,18 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
           onChange={(temperature) => temperature !== nearestTemperature(gen.temperature) && save({ ...gen, temperature })}
         />
         {ignoredBy.length > 0 && (
-          <T variant="small" style={{ marginTop: 10, fontSize: 12, lineHeight: 17 }}>
+          <T variant="small" style={{ marginTop: space[2], fontSize: 12, lineHeight: 17 }}>
             <Text style={{ fontFamily: font.mono }}>{ignoredBy.join(", ")}</Text> {p.ignoresTemperature(ignoredBy.length)}
           </T>
         )}
 
-        <View style={{ height: 1, backgroundColor: ui.line, marginVertical: 16 }} />
+        <View style={{ height: 1, backgroundColor: ui.line, marginVertical: space[4] }} />
         <T variant="body" style={{ fontFamily: font.medium }}>{p.maxLength}</T>
-        <T variant="small" style={{ marginTop: 2, fontSize: 12.5, lineHeight: 18 }}>
+        <T variant="small" style={{ marginTop: space[0.5], fontSize: 12.5, lineHeight: 18 }}>
           {p.maxLengthDescription}
           {free.available ? p.freeCap(free.max_output_tokens) : ""}
         </T>
-        <View style={{ flexDirection: "row", gap: 6, marginTop: 12 }}>
+        <View style={{ flexDirection: "row", gap: space[1.5], marginTop: space[3] }}>
           {LENGTHS.map((v) => {
             const on = gen.max_output_tokens === v;
             return (
@@ -376,7 +376,7 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
         </View>
       </View>
       {status !== "idle" && (
-        <T variant="small" color={status === "failed" ? ui.danger : alpha(ui.ink, 0.5)} style={{ marginTop: 10, fontSize: 12 }}>
+        <T variant="small" color={status === "failed" ? ui.danger : alpha(ui.ink, 0.5)} style={{ marginTop: space[2], fontSize: 12 }}>
           {status === "saving" ? t.settings.saving : status === "saved" ? t.settings.saved : t.mobile.failed}
         </T>
       )}

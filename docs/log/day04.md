@@ -51,7 +51,7 @@ Claude 走 `chat/anthropic.py`，其他几家走 `chat/openai.py`；业务代码
 - **返回的数据格式**
 各家流式事件长得都不一样，网关统一转成两种：一段段文字 `TextDelta`，最后一个「账单」`Completion`（模型名、结束原因、token 用量）。
 - **报错**
-各家 SDK 的异常统一转成 `app/errors.py` 里的 `LLMError` 子类，业务代码只 catch 这些。
+各家 SDK 的异常统一转成 `app/core/errors.py` 里的 `LLMError` 子类，业务代码只 catch 这些。
 
 **换模型供应商，业务代码一行都不用改** —— 这就是分层表里那把尺子。
 
@@ -139,9 +139,9 @@ Python 里也有字面量，但写法 {"name": "Tom", "age": 18} 得到的是一
 ##### 两个需要注意的点
 
 **1. Python 的类在运行时真实存在，TS 的类型编译后就没了**
-Python: 类在运行时真实存在, 直接用 isinstance 判断 (services/ask.py)
+Python: 类在运行时真实存在, 直接用 isinstance 判断 (ask/services/ask.py)
 ```python
-# Python: 类在运行时真实存在, 直接用 isinstance 判断 (services/ask.py)
+# Python: 类在运行时真实存在, 直接用 isinstance 判断 (ask/services/ask.py)
 async for event in events:
     if isinstance(event, TextDelta):
         parts.append(event.text)          # 类型检查器知道 event 是 TextDelta
@@ -178,12 +178,12 @@ for await (const event of events) {
 `ChatMessage(role="admin", content=123)` 运行时不会报错，只能依赖 mypy 这类独立的检查工具检查。
 这一点和 TS 靠 `tsc` 检查一样，tsc 检查时报错，但编译成 JS 后类型全被删掉，运行时同样不会核对。
 
-运行时真要校验时用 Pydantic（`models.py` 里的请求模型，传错直接 422），相当于 TS 里的 zod。
+运行时真要校验时用 Pydantic（各模块 `schemas.py` 里的请求模型，传错直接 422），相当于 TS 里的 zod。
 所以分工是：**外面进来的数据用 Pydantic，内部自己构造的数据用 dataclass**。
 
 ### 2.4 错误分三类
 
-网关把 SDK 的各种异常翻译成三种领域异常（`app/errors.py`）：
+网关把 SDK 的各种异常翻译成三种领域异常（`app/core/errors.py`）：
 
 | 异常 | 来源 | 重试有用吗 | 错误码（状态码） |
 |---|---|---|---|
@@ -308,5 +308,5 @@ WebSocket 适合双向、长期保持连接的场景，比如协同编辑、聊�
 
 | 现象 | 原因 | 怎么定位的 | 结论 |
 |---|---|---|---|
-| 生成的前端类型里，404/502/503 的 content-type 变成了 `text/event-stream` | 路由设置了 `response_class=EventStreamResponse`，`{"model": ErrorResponse}` 会套用这个 media type | 检查导出的 openapi.json | 错误响应手写 `content: {"application/json": ...}`（见 `models.py` 的 `error_response_doc`） |
+| 生成的前端类型里，404/502/503 的 content-type 变成了 `text/event-stream` | 路由设置了 `response_class=EventStreamResponse`，`{"model": ErrorResponse}` 会套用这个 media type | 检查导出的 openapi.json | 错误响应手写 `content: {"application/json": ...}`（见 `core/schemas.py` 的 `error_response_doc`） |
 |  |  |  |  |

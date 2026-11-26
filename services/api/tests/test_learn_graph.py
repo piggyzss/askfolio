@@ -8,10 +8,10 @@
 
 
 import pytest
-from app.errors import LearnGenerationError, NothingToLearnError
-from app.learn import nodes
-from app.learn.graph import ROUND_LENGTH, build_round_graph, initial_state
-from app.learn.state import Preference, Scope
+from app.core.errors import LearnGenerationError, NothingToLearnError
+from app.modules.learn.graph import nodes
+from app.modules.learn.graph.graph import ROUND_LENGTH, build_round_graph, initial_state
+from app.modules.learn.graph.state import Preference, Scope
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from tests.learn_fakes import FakeGrader, FakeSource, FakeWriter, passage
@@ -135,6 +135,20 @@ async def test_a_missing_point_gets_one_follow_up() -> None:
     assert snapshot.values["follow_up"] is None  # 新的一题, 追问清掉了
     result = snapshot.values["results"][0]
     assert (result["right"], result["followed_up"]) == (True, True)
+
+
+async def test_follow_up_written_while_grading_saves_a_call() -> None:
+    """批改时顺带写好了追问 (真的模型会这样): 追问节点直接用, 不再调一次模型 (少等一次来回)."""
+    grader = FakeGrader(["missing"], prepared="Which other point does the passage make?")
+    graph = make_graph(FakeSource([passage("s1")]), FakeWriter(), grader)
+    snapshot = await play(graph, ["only A"], preference="explain")
+    assert snapshot.values["follow_up"] == "Which other point does the passage make?"
+    assert grader.follow_ups == 0  # write_follow_up 没被调用
+    # 下一题开始时, 上一题顺带写好的追问也清掉
+    await graph.ainvoke(Command(resume="and B"), CONFIG)
+    snapshot = await graph.aget_state(CONFIG)
+    assert snapshot.values["index"] == 1
+    assert snapshot.values.get("prepared_follow_up") is None
 
 
 async def test_only_one_follow_up_per_question() -> None:

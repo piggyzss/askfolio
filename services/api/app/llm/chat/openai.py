@@ -16,6 +16,7 @@
     传错了直接 400 - 所以用哪个名字写在服务商目录里 (providers.py 的 max_tokens_param)
 """
 
+import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import Any
 
@@ -23,15 +24,20 @@ import openai
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 
-from app.errors import LLMUnavailableError, llm_status_error
+from app.core.errors import LLMUnavailableError, llm_status_error
 from app.llm.providers import MaxTokensParam
 from app.llm.types import (
     DEFAULT_OPTIONS,
+    AgentMessage,
+    AssistantTurn,
     ChatMessage,
     Completion,
     GenerationOptions,
     StreamEvent,
     TextDelta,
+    ToolCall,
+    ToolSchema,
+    ToolTurn,
 )
 
 # Chat Completions 的 finish_reason → 我们统一用的 stop_reason (和 Claude 的取值一致),
@@ -135,3 +141,83 @@ class OpenAIGateway:
         yield Completion(
             model=model, stop_reason=stop_reason, input_tokens=tokens_in, output_tokens=tokens_out
         ) # 把最后一块拼成一个 Completion 发给调用方
+
+    async def tool_turn(
+        self,
+        *,
+        system: str,
+        messages: Sequence[AgentMessage],
+        tools: Sequence[ToolSchema],
+        max_tokens: int,
+    ) -> ToolTurn:
+        specs: list[Any] = [
+            {
+                "type": "function",
+                "function": {"name": t.name, "description": t.description, "parameters": t.parameters},
+            }
+            for t in tools
+        ]
+        extra: dict[str, Any] = {self._max_tokens_param: max_tokens}
+        try:
+            response = await self._client.chat.completions.create(
+                model=self._model,
+                messages=[{"role": "system", "content": system}, *_agent_messages(messages)],
+                tools=specs,
+                **extra,
+            )
+        except openai.APIConnectionError as e:
+            raise LLMUnavailableError("LLM request timed out or could not connect") from e
+        except openai.APIStatusError as e:
+            raise llm_status_error(e.status_code) from e
+
+        choice = response.choices[0]
+        message = choice.message
+        calls = [
+            ToolCall(id=c.id, name=c.function.name, arguments=_arguments(c.function.arguments))
+            for c in message.tool_calls or []
+            if c.type == "function"
+        ]
+        # 整条回复原样留着下次发回去: Gemini 3 把「思考签名」放在 tool_calls 的扩展字段里,
+        # 要求下一轮带回去, 只挑 content / tool_calls 两个字段会把它丢掉 (exclude_none 去掉空字段)
+        raw = message.model_dump(exclude_none=True)
+        usage = response.usage
+        return ToolTurn(
+            text=message.content or "",
+            calls=calls,
+            turn=AssistantTurn(raw=raw),
+            completion=Completion(
+                model=response.model or self._model,
+                stop_reason=_STOP_REASONS.get(choice.finish_reason, choice.finish_reason),
+                input_tokens=usage.prompt_tokens if usage else 0,
+                output_tokens=usage.completion_tokens if usage else 0,
+            ),
+        )
+
+
+def _agent_messages(messages: Sequence[AgentMessage]) -> list[Any]:
+    """带工具的对话 → OpenAI 的消息列表. 工具结果每个一条 role=tool 的消息, 用 tool_call_id 对上."""
+    out: list[Any] = []
+    for m in messages:
+        if isinstance(m, ChatMessage):
+            out.append({"role": m.role, "content": m.content})
+        elif isinstance(m, AssistantTurn):
+            out.append(m.raw)
+        else:
+            out.extend(
+                {
+                    "role": "tool",
+                    "tool_call_id": r.call_id,
+                    "content": f"Error: {r.content}" if r.is_error else r.content,
+                }
+                for r in m.results
+            )
+    return out
+
+
+def _arguments(raw: str | None) -> dict[str, Any]:
+    """工具参数是一段 JSON 字符串. 解析不了 / 不是对象: 当作空参数, 由工具层报「参数不对」给模型."""
+    try:
+        value = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}

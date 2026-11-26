@@ -26,9 +26,18 @@ describe("readAskEvent", () => {
   it("turns each event into one action; bad JSON is unreadable; unknown events are ignored", () => {
     expect(readAskEvent({ event: "delta", data: '{"text":"hi"}' })).toEqual({ kind: "delta", text: "hi" });
     expect(readAskEvent({ event: "done", data: '{"stop_reason":"max_tokens"}' })).toEqual({ kind: "done", stopReason: "max_tokens" });
-    expect(readAskEvent({ event: "sources", data: "{}" })).toEqual({ kind: "sources", items: [] });
+    expect(readAskEvent({ event: "sources", data: "{}" })).toEqual({ kind: "sources", items: [], query: null });
+    // 多轮对话里追问被改写过: 带上检索用的独立问题
+    expect(readAskEvent({ event: "sources", data: '{"items": [], "query": "default retries"}' })).toEqual({
+      kind: "sources",
+      items: [],
+      query: "default retries",
+    });
     expect(readAskEvent({ event: "delta", data: "{bad" })).toEqual({ kind: "unreadable" });
     expect(readAskEvent({ event: "ping", data: "{}" })).toBeNull();
+    // 「查找过程」的一步 (智能体式检索): 原样交给调用方, 文案由界面按 kind / tool 选
+    const step = { kind: "tool", tool: "search", target: "refund", passages: 2, docs: 1, sections: null, text: "", error: false };
+    expect(readAskEvent({ event: "step", data: JSON.stringify(step) })).toEqual({ kind: "step", step });
     expect(stopNote("refusal", { cutOff: "cut", refused: "no" })).toBe("no");
     expect(stopNote("end_turn", { cutOff: "cut", refused: "no" })).toBeNull();
   });

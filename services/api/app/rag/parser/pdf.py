@@ -16,7 +16,7 @@ import logging
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from app.errors import UnreadableContentError
+from app.core.errors import UnreadableContentError
 from app.rag.parser.types import Extracted
 
 # pypdf 遇到不规范 (但还能读) 的 PDF 会打很多 warning, 不是错误, 不要刷屏

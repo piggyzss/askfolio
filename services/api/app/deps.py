@@ -14,13 +14,13 @@ from typing import Annotated
 
 from fastapi import Depends, Header
 
-from app.config import get_settings
-from app.db import Database, get_db
-from app.errors import AccessTokenInvalidError, PhoneSignInUnavailableError, UnauthorizedError
+from app.core.config import get_settings
+from app.core.db import Database, get_db
+from app.core.errors import AccessTokenInvalidError, PhoneSignInUnavailableError, UnauthorizedError
 from app.llm import GatewayFactory, LLMGateway, get_gateway_factory, get_llm
-from app.services.sessions import signing_secret
-from app.sms import SmsVerifier, get_sms
-from app.tokens import read_access_token
+from app.modules.auth.clients.sms import SmsVerifier, get_sms
+from app.modules.auth.services.sessions import signing_secret
+from app.modules.auth.services.tokens import read_access_token
 
 # 对应Express中step3: 自己拿数据库连接
 Db = Annotated[Database, Depends(get_db)]
@@ -37,7 +37,7 @@ async def authenticate(
           后端只确认请求确实来自 Next.js (服务间密钥, 见 require_internal_key).
       手机 App                      Authorization: Bearer <访问令牌>
           App 直接调后端, 中间没有 Next.js, 密钥也不能放进 App (安装包能被拆开).
-          令牌是后端自己签的 (app/tokens.py), 验签名就知道是谁.
+          令牌是后端自己签的 (app/modules/auth/services/tokens.py), 验签名就知道是谁.
 
     带了 Authorization 就只按令牌认: 令牌不对直接 401, 不会退回去读 X-User-Id
     (否则伪造一个坏令牌 + 一个 X-User-Id, 在没配密钥的环境里就能冒充别人).
@@ -57,6 +57,15 @@ async def authenticate(
         return user_id
     await require_internal_key(x_internal_key)
     return x_user_id
+
+
+def called_from_app(authorization: Annotated[str | None, Header()] = None) -> bool:
+    """这个请求是不是手机 App 直接发来的 (带访问令牌). 令牌对不对由 authenticate 负责,
+    这里只看来源: 业务接口都在 authenticate 后面, 令牌不对的请求走不到用它的地方."""
+    return authorization is not None
+
+
+FromApp = Annotated[bool, Depends(called_from_app)]
 
 
 async def get_current_user_id(

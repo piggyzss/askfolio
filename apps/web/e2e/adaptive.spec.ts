@@ -1,7 +1,7 @@
 /**
- * 自适应辅导 (docs/ideas/done/adaptive-tutor.md): 学习报告 →「按这份报告练一轮」→ 每一步由模型决定 → 收尾, 新报告.
+ * 自适应辅导 (docs/ideas/agent/adaptive-tutor.md): 学习报告 →「按这份报告练一轮」→ 每一步由模型决定 → 收尾, 新报告.
  *
- * e2e 测试用户用演示版 (services/api/app/learn/demo.py), 不调模型, 决定按固定规则走:
+ * e2e 测试用户用演示版 (services/api/app/modules/learn/graph/demo.py), 不调模型, 决定按固定规则走:
  *   第一个还在练的目标出一道快速检查 (正确选项是这一节的第一句), Folio 说 "Practicing “节名”.";
  *   这个目标最近两道都错了、还没讲过 → 先讲一讲.
  * 练熟 = 连续答对 2 道, 而且这一轮在这一节的正确率到 60% (错错对对是 50%, 还要再对一道).

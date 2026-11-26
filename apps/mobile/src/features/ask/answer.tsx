@@ -12,7 +12,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { CiteMark } from "@/ui/blocks";
 import { citedNumbers, type Inline, lines } from "./markdown";
 
@@ -42,13 +42,13 @@ export function AnswerText({ text }: { text: string }) {
         if (line.kind === "blank") return <View key={i} style={{ height: 8 }} />;
         if (line.kind === "heading")
           return (
-            <Text key={i} style={{ ...ANSWER, fontSize: 16, fontFamily: font.medium, marginTop: i ? 4 : 0 }}>
+            <Text key={i} style={{ ...ANSWER, fontSize: 16, fontFamily: font.medium, marginTop: i ? space[1] : 0 }}>
               <Parts parts={line.parts} />
             </Text>
           );
         if (line.kind === "bullet" || line.kind === "ordered")
           return (
-            <View key={i} style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+            <View key={i} style={{ flexDirection: "row", gap: space[2], marginTop: space[0.5] }}>
               <Text style={{ ...ANSWER, color: ui.graphite, minWidth: line.kind === "bullet" ? 10 : 18 }}>{line.kind === "bullet" ? "•" : line.marker}</Text>
               <Text style={{ ...ANSWER, flex: 1 }}>
                 <Parts parts={line.parts} />
@@ -76,7 +76,7 @@ export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOp
   const t = useT();
   if (!sources.length) return null;
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1.5] }}>
       {sources.map((src) => (
         <Pressable
           key={src.n}
@@ -85,9 +85,9 @@ export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOp
           disabled={src.deleted}
           onPress={() => {
             onOpen?.();
-            router.push({ pathname: "/source", params: { doc: src.doc_id, from: String(src.char_start), to: String(src.char_end), n: String(src.n) } });
+            router.push({ pathname: "/document/[id]", params: { id: src.doc_id, from: String(src.char_start), to: String(src.char_end), n: String(src.n) } });
           }}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: 4, paddingRight: 11, opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: space[1], paddingRight: space[3], opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
         >
           <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, 0.12), alignItems: "center", justifyContent: "center" }}>
             <Text style={{ fontSize: 10.5, fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
@@ -113,9 +113,9 @@ export function ActionPill({ icon, label, brand, onPress }: { icon: keyof typeof
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
-        gap: 5,
+        gap: space[1],
         height: 30,
-        paddingHorizontal: 11,
+        paddingHorizontal: space[3],
         borderRadius: radius.pill,
         backgroundColor: brand ? alpha(ui.brand, 0.1) : "transparent",
         borderWidth: brand ? 0 : 1,

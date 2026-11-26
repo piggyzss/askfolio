@@ -27,6 +27,7 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.import_linter_cache/
 .coverage
 htmlcov/
 *.egg-info/
@@ -49,3 +50,10 @@ docs/learning/sources/
 # Expo (apps/mobile): 打包服务的本地状态和自动生成的类型声明
 .expo/
 expo-env.d.ts
+
+# 本地数据库导出的文件 (README「本地数据怎么搬」): 里面是全部数据, 不提交
+*.archive
+
+# 拍照识别评测: 照片 (课本有版权, 笔记可能有个人信息) 和模型输出缓存不进 git
+services/api/eval/ocr/photos/
+services/api/eval/ocr/.cache/

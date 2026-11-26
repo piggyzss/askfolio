@@ -1,5 +1,5 @@
 /**
- * 通过 Apple 登录 (只在 iPhone 上): 系统弹窗 (面容 ID 确认) → Apple 签的身份令牌 → 后端验 (app/apple.py).
+ * 通过 Apple 登录 (只在 iPhone 上): 系统弹窗 (面容 ID 确认) → Apple 签的身份令牌 → 后端验 (app/modules/auth/clients/apple.py).
  * nonce: 随机串的 sha256 交给 Apple (写进令牌), 原文交给后端, 后端核对两者 —— 防止偷来的旧令牌被重放.
  * 名字只有第一次授权时 iPhone 才给, 之后是 null (后端只在还没有名字时写入).
  */

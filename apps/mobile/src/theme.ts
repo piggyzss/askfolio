@@ -62,6 +62,8 @@ export const ui = {
   stateText: { new: L.graphite, learning: L.stateLearning, review: L.stateReview, familiar: L.ok, star: L.stateStar },
   // 字标的三个彩色字母 (网页 mark-*)
   mark: { lilac: L.markLilac, butter: L.markButter, sky: L.markSky },
+  // 代码块的语法高亮 (网页 --color-code-*; 哪些词用哪种颜色见 @askfolio/core/code)
+  code: { keyword: L.codeKeyword, string: L.codeString, function: L.codeFunction, number: L.codeNumber, type: L.codeType, comment: L.codeComment, punctuation: L.codePunctuation },
   // 没上传照片时的默认头像 (ui/marks.tsx 的 DefaultAvatar, 和网页同一个)
   avatar: { bg: L.avatarBg, paper: L.avatarPaper, fold: L.avatarFold, face: L.avatarFace },
 } as const;
@@ -83,6 +85,23 @@ export const font = {
  *   pill     胶囊和圆: 按钮, 标签, 圆形图标底, 进度条 (React Native 里大数就是 "高度的一半")
  */
 export const radius = { xs: 3, sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
+
+/**
+ * 间距 (margin / padding / gap): 手机端只用这几档, 组件里不写数字 (规则见样式规范的 12.5; 测试 src/ui/tokens.test.ts 会拦).
+ * 和网页 Tailwind 的间距同一套 (键就是 Tailwind 的档位: space[1.5] = 6px = 网页的 space-y-1.5), 两端节奏一样:
+ *   0.5   2  发丝级: 分段按钮的内边, 文字和紧贴它的小字
+ *   1     4  图标和字之间 (很紧的), 标题和下面一行说明
+ *   1.5   6  列表行之间, 小胶囊里的图标和字
+ *   2     8  一组小按钮之间, 卡片里的小块之间
+ *   3    12  卡片的内边, 组内的间距, 标题 → 内容
+ *   4    16  大一点的卡片内边, 抽屉里的内容
+ *   5    20  页面左右, 彩色方块的内边
+ *   6    24  区块之间
+ *   8    32  大区块之间
+ *   10   40  页面顶部 / 底部留白
+ * 比 40 大的是「给别的东西让位」(绕开右下角的插画、底部浮着的按钮), 不是节奏, 可以写数字.
+ */
+export const space = { 0.5: 2, 1: 4, 1.5: 6, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40 } as const;
 
 /**
  * 宽屏 (iPad) 上的一栏: 内容最宽 640, 居中. 手机屏幕本来就比它窄, 不起作用.

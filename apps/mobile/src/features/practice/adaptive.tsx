@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, radius, ui } from "@/theme";
+import { font, radius, space, ui } from "@/theme";
 import { listCard, Say, SayText, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
@@ -24,7 +24,7 @@ import { OnTile, onTile } from "@/ui/on-tile";
 export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: string }) {
   const t = useT().learn.adaptive;
   return (
-    <View accessibilityLabel={t.goals} style={{ flexDirection: "row", gap: 8 }}>
+    <View accessibilityLabel={t.goals} style={{ flexDirection: "row", gap: space[2] }}>
       {goals.map((g) => {
         const active = g.section_id === current && g.status === "practicing";
         return (
@@ -35,17 +35,17 @@ export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: s
               ...listCard,
               flex: 1,
               minWidth: 0,
-              paddingHorizontal: 10,
-              paddingVertical: 9,
+              paddingHorizontal: space[2],
+              paddingVertical: space[2],
               borderRadius: radius.md,
               ...selectable(active),
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
               <GoalMark status={g.status} />
               <T variant="small" color={ui.ink} numberOfLines={1} style={{ flex: 1, fontSize: 12.5 }}>{g.title}</T>
             </View>
-            <View style={{ marginTop: 7, height: 4, flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <View style={{ marginTop: space[1.5], height: 4, flexDirection: "row", alignItems: "center", gap: space[0.5] }}>
               {g.attempts.length === 0 ? (
                 <T variant="small" style={{ fontSize: 10.5, lineHeight: 12 }}>{t.notStarted}</T>
               ) : (
@@ -80,7 +80,7 @@ function GoalMark({ status }: { status: LearnGoal["status"] }) {
 export function TutorNote({ note }: { note: string | null | undefined }) {
   if (!note) return null;
   return (
-    <View style={{ marginBottom: 16 }}>
+    <View style={{ marginBottom: space[4] }}>
       <Say on="card">
         <SayText>{note}</SayText>
       </Say>
@@ -94,20 +94,20 @@ export function LessonStep({ lesson, goal, onAck }: { lesson: LearnLesson; goal:
   const [busy, setBusy] = useState(false);
   return (
     <View>
-      <View style={{ borderRadius: radius.xl, backgroundColor: tint("lilac", 0.3), padding: 18 }}>
+      <View style={{ borderRadius: radius.xl, backgroundColor: tint("lilac", 0.3), padding: space[4] }}>
         <OnTile>
           <T variant="eyebrow" color={onTile.brand} style={{ textTransform: "none", fontFamily: font.mono }}>{t.lesson(goal)}</T>
-          <View style={{ marginTop: 10 }}>
+          <View style={{ marginTop: space[2] }}>
             <CitedText text={lesson.text} size={16} />
           </View>
         </OnTile>
       </View>
-      <View style={{ marginTop: 12, gap: 8 }}>
+      <View style={{ marginTop: space[3], gap: space[2] }}>
         {lesson.sources.map((s, i) => (
           <SourceQuote key={s.name + i} index={i + 1} source={s} />
         ))}
       </View>
-      <View style={{ marginTop: 20, flexDirection: "row", justifyContent: "flex-end" }}>
+      <View style={{ marginTop: space[5], flexDirection: "row", justifyContent: "flex-end" }}>
         <Button
           label={t.gotIt}
           height={46}
@@ -133,7 +133,7 @@ function Dots() {
     return () => loop.stop();
   }, [v]);
   return (
-    <View style={{ flexDirection: "row", gap: 4, alignItems: "flex-end", height: 10 }}>
+    <View style={{ flexDirection: "row", gap: space[1], alignItems: "flex-end", height: 10 }}>
       {[0, 1, 2].map((i) => (
         <Animated.View
           key={i}
@@ -155,7 +155,7 @@ function Dots() {
 export function PreparingNext() {
   const t = useT().learn.adaptive;
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={t.preparing} style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.lg, backgroundColor: ui.brandWash, paddingHorizontal: 18, paddingVertical: 16 }}>
+    <View accessibilityRole="progressbar" accessibilityLabel={t.preparing} style={{ marginTop: space[1.5], flexDirection: "row", alignItems: "center", gap: space[3], borderRadius: radius.lg, backgroundColor: ui.brandWash, paddingHorizontal: space[4], paddingVertical: space[4] }}>
       <Art name="folio_lilac_happy" width={30} />
       <T variant="body" color={ui.graphite} style={{ flexShrink: 1 }}>{t.preparing}</T>
       <Dots />

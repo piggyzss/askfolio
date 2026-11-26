@@ -3,7 +3,8 @@ import type { Dictionary } from "..";
 /** 提问. 按中文习惯重写, 不逐句翻译; 重点用 *星号* 标出 */
 export const ask: Dictionary["ask"] = {
   panel: {
-    newQuestion: "新问题",
+    newQuestion: "新对话",
+    searchedFor: (query: string) => `按「${query}」查找`,
     moreIdeas: "换一组",
     quizMe: "就这个出几道题",
     retry: "重试",
@@ -13,6 +14,23 @@ export const ask: Dictionary["ask"] = {
     uploadFile: "上传文件",
     introBlocked: "还没有可以用来回答的文档",
     introReady: (kbName) => `关于「${kbName}」的回答会显示在这里`,
+  },
+  steps: {
+    title: (n: number) => `查找过程（${n} 步）`,
+    plan: "计划",
+    search: (query: string) => `搜索「${query}」`,
+    listDocuments: "看看有哪些文档",
+    outline: (doc: string) => `打开《${doc}》的目录`,
+    readSection: (title: string) => `读「${title}」`,
+    listTopics: "看知识点图谱里的主题",
+    conceptRelations: (name: string) => `查「${name}」和其他概念的关系`,
+    check: "自查",
+    limit: "查到上限了，用已经找到的内容回答",
+    failed: "没成功，换个方法",
+    found: (passages: number, docs: number) => (passages === 0 ? "没找到" : `${passages} 段 · ${docs} 份文档`),
+    sections: (n: number) => `${n} 节`,
+    docs: (n: number) => `${n} 份文档`,
+    writing: "正在写回答",
   },
   suggestions: [
     ["总结一下这些文档", "都讲了哪些主题？", "应该从哪里开始读？"],
@@ -43,6 +61,8 @@ export const ask: Dictionary["ask"] = {
     quotaLabel: "免费额度和模型",
     stop: "停止生成",
     send: "发送问题",
+    // 手机: 提问框里的麦克风 (系统语音识别, 字填进提问框, 看一眼能改, 再发)
+    speak: "说出你的问题",
   },
   quota: {
     ownKey: (model) => `使用你自己的 API key 回答（${model}）。`,

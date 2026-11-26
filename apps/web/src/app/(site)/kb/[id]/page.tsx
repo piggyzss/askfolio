@@ -5,7 +5,7 @@
  * 只有需要浏览器能力的部分才拆成客户端组件: 提问框, 上传表单, 自动刷新, 主人的操作按钮.
  *
  * 主人和访客看到的不一样: 这里只取数, 再选一种布局 -
- *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/done/learning-loop.md);
+ *   主人   三个标签 Documents / Ask / Learn (学习链路: 上传 → 提问 → 学习, 见 docs/ideas/learn/learning-loop.md);
  *          打开哪个标签见 lib/kb-tab.ts (?tab= → 上次停在的标签 → 空知识库 Documents, 否则 Ask);
  *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/components/kb-workspace.tsx)
  *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/components/read-only-documents.tsx)
@@ -44,7 +44,7 @@ import { statusKey, summarizeDocuments } from "@/features/documents/utils/summar
 import { KbWorkspace } from "@/features/knowledge-base/components/kb-workspace";
 import { LearnPanel } from "@/features/learn/components/learn-panel";
 import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";
-import { KnowledgeBaseActions } from "@/features/knowledge-base/components/owner-actions";
+import { KnowledgeBaseActions, ReaderActions } from "@/features/knowledge-base/components/owner-actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -70,6 +70,8 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
     routes.knowledgeBase(id),
   );
   const owner = await isOwner(kb);
+  // 不是主人又能看到私有知识库: 是通过分享链接加入的读者 (公开的另算访客)
+  const reader = !owner && kb.visibility === "private";
   const [t, locale, desktop] = await Promise.all([getT(), getLocale(), desktopPlatform()]);
   const summary = summarizeDocuments(docs.items);
   const empty = summary.total === 0;
@@ -90,9 +92,9 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
       <section className={`${desktop ? "" : "mt-5"} animate-rise`}>
         <PageHeader
           compact={owner}
-          eyebrow={owner ? undefined : t.kb.page.publicEyebrow}
+          eyebrow={owner ? undefined : reader ? t.kb.share.sharedEyebrow : t.kb.page.publicEyebrow}
           title={kb.name}
-          actions={owner && <KnowledgeBaseActions kb={kb} />}
+          actions={owner ? <KnowledgeBaseActions kb={kb} /> : reader && <ReaderActions kbId={kb.id} />}
           description={kb.description}
           // 知识库的概况都在这一行: 文档统计, 创建时间. 和前面的描述同一种字体, 字号 (13px 灰色),
           // 只有文档数, 块数大一点 (MetaFigure), 颜色不变; 日期不强调
@@ -106,7 +108,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
 
         {!owner && (
           <Alert tone="info" className="mt-8">
-            {t.kb.page.visitorAlert}
+            {reader ? t.kb.share.sharedAlert : t.kb.page.visitorAlert}
           </Alert>
         )}
       </section>

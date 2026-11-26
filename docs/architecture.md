@@ -42,8 +42,8 @@
 |---|-------|----------------------------------|---------------|--------|
 | 1 | 展示层 | 渲染、交互、加载/错误/空状态          | 业务规则 | `apps/web/src/app/` |
 | 2 | 传输层 | HTTP 契约：URL、方法、状态码、类型    | 业务规则 | `apps/web/src/lib/api/client.ts` ↔ FastAPI 的 OpenAPI |
-| 3 | 接口层 | 收参、校验、鉴权、把领域异常翻译成状态码 | 持久化细节 | `services/api/app/routers/` + `deps.py` |
-| 4 | 领域层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | `services/api/app/services/`（规则、编排）+ `repositories/`（只有它碰数据库） |
+| 3 | 接口层 | 收参、校验、鉴权、把领域异常翻译成状态码 | 持久化细节 | 各业务模块的 `router.py`（`services/api/app/modules/*/`）+ `deps.py` |
+| 4 | 领域层 | 业务规则、数据隔离、任务编排           | HTTP、数据库方言 | 各业务模块的 `service.py`（规则、编排）+ `repository.py`（只有它碰数据库） |
 | 5 | 存储层 | 持久化、索引、查询性能                | 业务规则 | MongoDB   |
 | 6 | 外部依赖 | LLM / embedding / rerank         | 业务规则      | D4 起的 `app/llm/` |
 
@@ -138,16 +138,16 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 6 | A → B | 4、5、6 | 嵌入、向量检索、父块组装、引用溯源、拒答 ✅ |
 | 7 | 评估 | — | 标注评测集 + Recall@K / 引用准确性 评估脚本 ✅ |
 | 8 | B 的质量 | 4、6 | Reranking + 切分策略对比矩阵，**用数据选型** ✅ |
-| 9 | 新功能 | 3 | 学习链路的界面：知识库页三个标签 Documents › Ask › Learn，Learn 先用假数据（设计见 [`ideas/done/learning-loop.md`](ideas/done/learning-loop.md)） ✅ |
-| 10 | 新功能 | 3、6 | LangGraph 线性图（设计见 [`ideas/done/learn-graph.md`](ideas/done/learn-graph.md)） ✅ |
+| 9 | 新功能 | 3 | 学习链路的界面：知识库页三个标签 Documents › Ask › Learn，Learn 先用假数据（设计见 [`ideas/learn/learning-loop.md`](ideas/learn/learning-loop.md)） ✅ |
+| 10 | 新功能 | 3、6 | LangGraph 线性图（设计见 [`ideas/agent/learn-graph.md`](ideas/agent/learn-graph.md)） ✅ |
 | 11 | 支撑设施 + 新功能 | 2、3、5、6 | 驱动换成 PyMongo 异步客户端；`users` / `accounts` 集合；手机号验证码登录（阿里云短信认证）；LangGraph：interrupt + MongoDB checkpointer + 追问循环 + 三种题型 + 真模型出题批改 + 开始 / 作答 / 读取接口（设计讲解见 [`learn-loop.md`](learn-loop.md)） ✅ |
 | 12 | 新功能 | 3、5、6 | 切节（有标题按标题，没标题由模型按段落分、代码检查）+ 学习链路的评测（`eval/learn/`） ✅ |
 | 13 | 新功能 | 3、5 | 学习链路接上界面：作答记录、软状态、总览和章节接口，前端换成真接口（一轮由后端驱动）；题型设置按知识库存；Ask 的建议问题从文档里出（检索验证过） ✅ |
-| 14 | 新客户端 | 1 | 桌面端（Electron 外壳加载网页；GitHub / Google 在系统浏览器里登录，再交回桌面窗口）（设计见 [`ideas/done/multi-platform.md`](ideas/done/multi-platform.md)） ✅ |
+| 14 | 新客户端 | 1 | 桌面端（Electron 外壳加载网页；GitHub / Google 在系统浏览器里登录，再交回桌面窗口）（设计见 [`ideas/platform/multi-platform.md`](ideas/platform/multi-platform.md)） ✅ |
 | 15 | 支撑设施 | 2、3、5 | 给手机端铺路：后端令牌登录（手机号；GitHub / Google 在网页登录后用一次性登录码 + PKCE 交回 App；Apple 验身份令牌；刷新令牌轮换 + 被偷检测）；前端改成 pnpm 工作区，共享包 `packages/core`（接口类型、错误文案、中英文案、Learn 规则、格式化）和 `packages/tokens`（设计变量） ✅ |
 | 16–18 | 新客户端 | 1 | 手机端（Expo：iOS + 安卓一套代码）：登录、Learn、Ask，界面单独打磨得更精致。Day 16 骨架 + 登录 ✅；Day 17 视觉定稿（11-19 换成「学习笔记本」）+ 开屏 / 欢迎 / 学习 / 提问 / 知识库 / 我的 ✅；Day 18 做题 ✅ |
 | 19 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph）。11-19 定：这天做成本统计 ✅、CI 静态检查 ✅（H4–H6）、故障演练 ✅（见 `engineering/fault-drills.md`）；链路追踪、e2e 进 CI、截图对比、组件库 lint 留在 `harness-plan.md` 慢慢做 |
-| 20 | 新功能 | 3、6 | 自适应辅导：从学习报告进入，模型决定下一步（出题 / 讲一讲），代码判断目标和上限；先做网页 + 桌面（设计见 [`ideas/done/adaptive-tutor.md`](ideas/done/adaptive-tutor.md)，实现讲解见 [`learn-loop.md`](learn-loop.md) 十二点六） ✅ |
+| 20 | 新功能 | 3、6 | 自适应辅导：从学习报告进入，模型决定下一步（出题 / 讲一讲），代码判断目标和上限；先做网页 + 桌面（设计见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)，实现讲解见 [`learn-loop.md`](learn-loop.md) 十二点六） ✅ |
 | 21 | 验收 | — | 整体复盘与讲解演练 |
 
 这张表是项目的实际计划（`PLAN.md` 里最初的 28 天周期表已废弃）。

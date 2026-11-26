@@ -6,7 +6,7 @@
 差异抹平在这一层: 每种格式一个解析函数, 都输出一份规范文本; 后面切块的字符区间、查看原文、引用都以它为准.
 加一种格式 = 在 FORMATS 里加一行 + 写一个解析函数, 其余代码不用改.
 
-规范文本在索引时解析**一次**, 存进 document_texts (repositories/texts.py):
+规范文本在索引时解析**一次**, 存进 document_texts (documents/index/repositories/texts.py):
 切块的 char_start / char_end 指的就是这份文本里的位置, 查看页显示的也是它.
 不在查看时重新解析: PDF 解析慢, 而且解析库升级后抽出来的文字可能有细微差别,
 重新解析出来的文本和索引时的对不上, 引用的高亮就会悄悄错位.
@@ -19,7 +19,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.errors import UnreadableContentError
+from app.core.errors import UnreadableContentError
 from app.rag.parser.docx import parse_docx
 from app.rag.parser.pdf import parse_pdf
 from app.rag.parser.types import Extracted, Parsed, TextFormat

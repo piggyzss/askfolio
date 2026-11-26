@@ -80,6 +80,21 @@ export const BookIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
   </svg>
 );
+// 编程题: 尖括号
+export const CodeIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+  </svg>
+);
+// 知识点图谱: 三个点连成的小图
+export const GraphIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <circle cx="6" cy="6" r="2.5" />
+    <circle cx="18" cy="9" r="2.5" />
+    <circle cx="9" cy="18" r="2.5" />
+    <path d="M8.3 7 15.6 8.4M7 8.4l1.4 7.2M16.3 11 10.8 16.3" />
+  </svg>
+);
 // Learn 的题型: 闪电 = Quick check, 两张叠着的卡 = Flashcards (Explain it 用 EditIcon)
 export const BoltIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
@@ -125,6 +140,13 @@ export const SearchIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <circle cx="11" cy="11" r="6.5" />
     <path d="m20 20-4.4-4.4" />
+  </svg>
+);
+// 分享: 两节相扣的链条 (分享链接)
+export const LinkIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
   </svg>
 );
 export const CopyIcon = ({ className = "size-4" }: IconProps) => (

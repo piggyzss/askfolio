@@ -2,10 +2,11 @@
 
 from datetime import UTC, datetime, timedelta
 
-from app.models import AnswerSource
+from app.modules.documents.index.services import suggestions
+from app.modules.documents.schemas import AnswerSource
+from app.modules.documents.services import retrieval as retriever
+from app.modules.documents.services.retrieval import Context
 from app.rag.sections import SectionSpan
-from app.services import retriever, suggestions
-from app.services.retriever import Context
 from tests.conftest import ALICE, BOB, as_user, make_kb, run_worker, upload
 from tests.learn_fakes import tutor_for
 

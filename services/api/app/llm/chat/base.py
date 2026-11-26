@@ -14,7 +14,15 @@ Protocol 是 "结构化类型": 任何类只要有一个签名对得上的 strea
 from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
-from app.llm.types import DEFAULT_OPTIONS, ChatMessage, GenerationOptions, StreamEvent
+from app.llm.types import (
+    DEFAULT_OPTIONS,
+    AgentMessage,
+    ChatMessage,
+    GenerationOptions,
+    StreamEvent,
+    ToolSchema,
+    ToolTurn,
+)
 
 
 class LLMGateway(Protocol):
@@ -29,7 +37,23 @@ class LLMGateway(Protocol):
 
         options: 用户调的生成参数. 某家不支持的参数由各自的网关决定不传, 调用方不用管.
 
-        出错时抛 app.errors 里的 LLMError 子类, 而不是 SDK 自己的异常 -
+        出错时抛 app.core.errors 里的 LLMError 子类, 而不是 SDK 自己的异常 -
         调用方不应该知道底下用的是哪家 SDK.
+        """
+        ...
+
+    async def tool_turn(
+        self,
+        *,
+        system: str,
+        messages: Sequence[AgentMessage],
+        tools: Sequence[ToolSchema],
+        max_tokens: int,
+    ) -> ToolTurn:
+        """带工具调用一次 (不流式): 模型要么要调工具 (calls 不为空), 要么说它够了.
+
+        智能体式检索的每一步都用它 (app/modules/ask/agent/). 不流式: 中间这几步用户只看
+        「查找过程」里的一行行, 不看模型的原话; 等完整回复再解析工具参数也更稳.
+        出错的约定和 stream 一样.
         """
         ...

@@ -13,9 +13,9 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { saveLearnPreference } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import type { FolioColor } from "@/art/art";
-import { reloadLibrary } from "@/features/libraries/store";
+import { refreshLearn } from "@/features/learn/store";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { selectable, tint } from "@/ui/blocks";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
@@ -42,7 +42,7 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
     setError(null);
     try {
       await saveLearnPreference(kbId, value);
-      await reloadLibrary(kbId);
+      await refreshLearn(kbId);
       setOpen(false);
     } catch (e) {
       setError(errorText(e, t));
@@ -64,7 +64,7 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
       </Pressable>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={q.title} meta={q.switchHint.replace(/[。.]$/, "")}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: space[2] }}>
           {OPTIONS.map((o) => {
             const on = o.value === preference;
             const copy = q.options[o.value];
@@ -75,7 +75,7 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
                 accessibilityState={{ selected: on }}
                 disabled={saving !== null}
                 onPress={() => choose(o.value)}
-                style={({ pressed }) => ({ flexDirection: "row", gap: 12, padding: 14, borderRadius: radius.lg, ...selectable(on), opacity: pressed ? 0.8 : 1 })}
+                style={({ pressed }) => ({ flexDirection: "row", gap: space[3], padding: space[3], borderRadius: radius.lg, ...selectable(on), opacity: pressed ? 0.8 : 1 })}
               >
                 <View style={{ width: 34, height: 34, borderRadius: radius.sm, backgroundColor: tint(o.color, 0.4), alignItems: "center", justifyContent: "center" }}>
                   <Feather name={o.icon} size={15} color={onTile.ink} />
@@ -85,14 +85,14 @@ export function QuestionTypesButton({ kbId, preference }: { kbId: string; prefer
                     {copy.label}
                     {o.value === "auto" ? <T variant="small" color={ui.brand}>{q.recommended}</T> : null}
                   </T>
-                  <T variant="small" style={{ marginTop: 2, fontSize: 12.5, lineHeight: 18 }}>{copy.text}</T>
+                  <T variant="small" style={{ marginTop: space[0.5], fontSize: 12.5, lineHeight: 18 }}>{copy.text}</T>
                 </View>
                 {saving === o.value ? <ActivityIndicator size="small" color={ui.brand} /> : on ? <Feather name="check" size={16} color={ui.brand} /> : null}
               </Pressable>
             );
           })}
         </View>
-        {error ? <T variant="small" color={ui.danger} style={{ marginTop: 12 }}>{error}</T> : null}
+        {error ? <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error}</T> : null}
       </Sheet>
     </>
   );

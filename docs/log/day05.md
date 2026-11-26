@@ -14,7 +14,7 @@
 链路 B · 读取   提问 ✅ → 检索 ❌ → 重排 ❌ → 【🟡组装上下文】(只有函数，Day 6 接上) → LLM 生成 ✅ → 流式返回 ✅
 ```
 
-1. 索引任务从「解码 + 数字符」长成三步：**解析 → 切分 → 存储**（`services/indexing.py`）。
+1. 索引任务从「解码 + 数字符」长成三步：**解析 → 切分 → 存储**（`documents/index/services/indexing.py`）。
 2. 新增 `app/rag/`：parser、splitter、composer 都是纯函数，不碰数据库、不调模型。
 3. 新增两个集合 `parent_chunks` / `child_chunks`，删除文档、删除知识库时一起删掉。
 4. 文档上多了 `stats`（字符数、父块数、子块数），替换掉原来的 `char_count`。
@@ -151,9 +151,9 @@ worker A 卡住 → 租约过期 → worker B 接手 → A 又醒了。围栏能
 ### 5.1 三层结构：越往下越不知道是哪一家
 
 ```
-业务层  services/ask.py          「回答这个问题」：只认 LLMGateway 接口
+业务层  ask/services/ask.py          「回答这个问题」：只认 LLMGateway 接口
    │
-决策层  services/llm_access.py   「这次用谁的 key」：平台的免费额度 / 用户自己的
+决策层  settings/services/llm_access.py   「这次用谁的 key」：平台的免费额度 / 用户自己的
    │
 网关层  app/llm/                 「怎么跟这家说话」：协议翻译、流的解析、错误翻译
           ├ providers.py         服务商目录（6 家）
@@ -198,10 +198,10 @@ def stream(self, *, system: str, messages: Sequence[ChatMessage]) -> AsyncGenera
 | `llm/__init__.py` | `build_gateway()` 按协议挑网关并缓存；`get_llm()` 按配置建平台的网关 |
 | `errors.py` 的 `llm_status_error` | 两个网关共用的 HTTP 状态码 → 我们的异常 |
 | `config.py` | 平台用哪家、哪个模型、哪把 key（`llm_provider` / `llm_model` / `llm_api_key`），启动时校验服务商拼对了没有 |
-| `services/llm_access.py` | 每次提问用谁的 key；免费额度的扣减和退回 |
-| `services/user_settings.py` + `routers/settings.py` | 保存用户的 key 之前，先用它真请求一次 |
+| `settings/services/llm_access.py` | 每次提问用谁的 key；免费额度的扣减和退回 |
+| `settings/services/settings.py` + `settings/router.py` | 保存用户的 key 之前，先用它真请求一次 |
 | `crypto.py` | 用户 key 的加密存储（Fernet），接口只返回后 4 位 |
-| `services/ask.py` | 拿决策层给的网关去调用，回答结束时记一条用量 |
+| `ask/services/ask.py` | 拿决策层给的网关去调用，回答结束时记一条用量 |
 
 ### 5.4 这次用谁的 key（`llm_access.acquire`）
 

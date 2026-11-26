@@ -24,7 +24,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from app.errors import UnreadableContentError
+from app.core.errors import UnreadableContentError
 from app.rag.parser.types import Extracted
 
 _HEADING = re.compile(r"^Heading (\d)$")

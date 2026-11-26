@@ -28,6 +28,7 @@ export const onTile = {
   paper: L.canvas, // tint 混色用的「纸」
   artPaper: L.artPaper,
   artRule: L.artRule,
+  progressNew: L.progressNew, // 分段进度条上「没开始」那几段: 深色模式的是深灰, 压在亮色方块上太重
 } as const;
 
 const OnTileContext = createContext(false);

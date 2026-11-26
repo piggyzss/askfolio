@@ -40,7 +40,7 @@ export const documents = {
     label: (filename: string) => `Delete ${filename}`,
     title: "Delete document",
     /** 前面是文件名 (单独的小框), 这里是后半句 */
-    body: " will be removed from this knowledge base.",
+    body: " will be removed from this library.",
   },
   retryLabel: (filename: string) => `Retry ${filename}`,
   /** 访客看到的只读列表 */
@@ -48,7 +48,7 @@ export const documents = {
     title: "Documents",
     summary: (ready: number, total: number) => `${ready} of ${plural(total, "document")} ready.`,
     emptyTitle: "No documents yet",
-    emptyBody: "The owner hasn't uploaded anything to this knowledge base.",
+    emptyBody: "The owner hasn't uploaded anything to this library.",
   },
   upload: {
     button: "Upload file",

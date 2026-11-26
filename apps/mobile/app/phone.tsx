@@ -15,7 +15,7 @@ import { sendPhoneCode, signInWithPhone } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, ui, column, COLUMN_MAX } from "@/theme";
+import { alpha, column, COLUMN_MAX, font, radius, space, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
@@ -72,20 +72,20 @@ export default function Phone() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingBottom: insets.bottom + 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingBottom: insets.bottom + space[6] }}>
         <View>
           <PhoneArt width={width} height={insets.top + 210} />
           <RoundButton icon="chevron-down" label={t.ui.back} style={{ position: "absolute", top: insets.top + 10, left: 20 }} />
         </View>
 
-        <View style={{ paddingHorizontal: 22, paddingTop: 26 }}>
+        <View style={{ paddingHorizontal: space[5], paddingTop: space[6] }}>
           <T variant="display" style={{ fontSize: 28, lineHeight: 34 }}>{m.title}</T>
-          <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: 6, fontSize: 14 }}>{m.sub}</T>
+          <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: space[1.5], fontSize: 14 }}>{m.sub}</T>
 
           {/* 号码: 白色大胶囊 */}
-          <View style={{ marginTop: 22, height: 58, borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 7 }}>
+          <View style={{ marginTop: space[5], height: 58, borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, flexDirection: "row", alignItems: "center", paddingLeft: space[5], paddingRight: space[1.5] }}>
             <Text style={{ fontFamily: font.mono, fontSize: 15, color: ui.ink }}>{p.prefix}</Text>
-            <View style={{ width: 1, height: 20, backgroundColor: ui.line, marginHorizontal: 12 }} />
+            <View style={{ width: 1, height: 20, backgroundColor: ui.line, marginHorizontal: space[3] }} />
             <TextInput
               value={phone}
               onChangeText={setPhone}
@@ -101,16 +101,16 @@ export default function Phone() {
               accessibilityRole="button"
               onPress={getCode}
               disabled={!canGetCode}
-              style={({ pressed }) => ({ height: 44, borderRadius: radius.pill, paddingHorizontal: 14, justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? 0.8 : 1 })}
+              style={({ pressed }) => ({ height: 44, borderRadius: radius.pill, paddingHorizontal: space[3], justifyContent: "center", backgroundColor: canGetCode ? ui.fill : ui.paper, opacity: pressed ? 0.8 : 1 })}
             >
               <Text style={{ fontSize: 13, fontFamily: font.medium, color: canGetCode ? ui.onFill : ui.graphite }}>{wait > 0 ? p.resendIn(wait) : p.getCode}</Text>
             </Pressable>
           </View>
 
           {/* 验证码: 6 个格子, 下面压着一个看不见的输入框 */}
-          <T variant="small" style={{ marginTop: 22, marginBottom: 10 }}>{sent ? m.sentTo(phone.trim()) : p.codeLabel}</T>
+          <T variant="small" style={{ marginTop: space[5], marginBottom: space[2] }}>{sent ? m.sentTo(phone.trim()) : p.codeLabel}</T>
           <Pressable onPress={() => codeInput.current?.focus()} accessibilityLabel={p.codeLabel}>
-            <View style={{ flexDirection: "row", gap: 8 }} pointerEvents="none">
+            <View style={{ flexDirection: "row", gap: space[2] }} pointerEvents="none">
               {Array.from({ length: CODE_LENGTH }, (_, i) => {
                 const now = codeFocused && i === Math.min(code.length, CODE_LENGTH - 1);
                 return (
@@ -145,9 +145,9 @@ export default function Phone() {
             />
           </Pressable>
 
-          {error && <T variant="small" color={ui.danger} style={{ marginTop: 12 }}>{error}</T>}
+          {error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error}</T>}
 
-          <View style={{ marginTop: 26 }}>
+          <View style={{ marginTop: space[6] }}>
             <Button
               label={p.submit}
               height={54}
@@ -156,7 +156,7 @@ export default function Phone() {
               onPress={() => run("sign-in", () => signInWithPhone(number, code))}
             />
           </View>
-          <T variant="small" color={ui.soft} style={{ marginTop: 14, textAlign: "center", fontSize: 12 }}>{t.mobile.login.privacy}</T>
+          <T variant="small" color={ui.soft} style={{ marginTop: space[3], textAlign: "center", fontSize: 12 }}>{t.mobile.login.privacy}</T>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

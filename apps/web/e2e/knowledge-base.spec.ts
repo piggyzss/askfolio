@@ -7,11 +7,11 @@ import { createKnowledgeBase, resetUser } from "./helpers";
 
 test.beforeEach(async ({ request }) => resetUser(request));
 
-test("create a knowledge base from the home page", async ({ page }) => {
+test("create a library from the home page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New knowledge base" }).click();
+  await page.getByRole("button", { name: "New library" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "New knowledge base" });
+  const dialog = page.getByRole("dialog", { name: "New library" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Name").fill("E2E notes");
   await dialog.getByRole("button", { name: "Create" }).click();
@@ -21,12 +21,12 @@ test("create a knowledge base from the home page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "E2E notes", level: 1 })).toBeVisible();
 });
 
-test("rename a knowledge base", async ({ page, request }) => {
+test("rename a library", async ({ page, request }) => {
   const id = await createKnowledgeBase(request, "Old name");
   await page.goto(`/kb/${id}`);
 
   await page.getByRole("button", { name: "Settings" }).click();
-  const dialog = page.getByRole("dialog", { name: "Knowledge base settings" });
+  const dialog = page.getByRole("dialog", { name: "Library settings" });
   await dialog.getByLabel("Name").fill("New name");
   await dialog.getByRole("button", { name: "Save changes" }).click();
 
@@ -34,12 +34,12 @@ test("rename a knowledge base", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "New name", level: 1 })).toBeVisible();
 });
 
-test("delete a knowledge base after confirming", async ({ page, request }) => {
+test("delete a library after confirming", async ({ page, request }) => {
   const id = await createKnowledgeBase(request, "To be deleted");
   await page.goto(`/kb/${id}`);
 
-  await page.getByRole("button", { name: "Delete knowledge base" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete knowledge base" });
+  await page.getByRole("button", { name: "Delete library" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete library" });
   // 危险操作默认停在 "取消" 上: 误按回车不会删东西
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
 

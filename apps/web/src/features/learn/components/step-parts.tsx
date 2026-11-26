@@ -76,7 +76,7 @@ export function Footer({ children }: { children: React.ReactNode }) {
 
 /**
  * 批改比平时慢: 交了以后过了 SLOW_MS 还没结果, 下面出一条淡紫小条 (Folio + 一句「再等几秒」).
- * 平时批改 2 秒左右 (docs/ideas/product/learning-report.md 量到的数字), 正常情况看不到它;
+ * 平时批改 2 秒左右 (docs/ideas/learn/learning-report.md 量到的数字), 正常情况看不到它;
  * 最长等多久由后端的总时限管 (超时报「模型这会儿忙」). 和手机端 features/practice/parts.tsx 的 SlowHint 一样.
  * onTint: 放在淡紫底 (追问框) 里时用白底, 不然看不出来.
  */

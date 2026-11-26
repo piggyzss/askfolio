@@ -2,7 +2,7 @@
  * 后端错误在前端的唯一入口: 解析错误响应, 决定给用户看什么.
  *
  * 后端所有失败响应都是同一个形状 {code, message, data: null, retryable, details}
- * (和成功响应同一个外壳, 见后端 models.py; 流式问答中途出错时, error 事件的 data 是去掉 data 字段的同一个形状).
+ * (和成功响应同一个外壳, 见后端 core/schemas.py; 流式问答中途出错时, error 事件的 data 是去掉 data 字段的同一个形状).
  * 分工是:
  *   code      判断发生了什么 - 只看它, 不看 HTTP 状态码 (同一个 503 可能是 "没配置" 也可能是 "暂时忙")
  *   message   写给开发者的英文, 进日志, 不展示给用户
@@ -132,8 +132,26 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.APPLE_TOKEN_INVALID]: (_, m) => m.appleSignInFailed,
   [ErrorCode.TOKEN_SIGN_IN_UNAVAILABLE]: (_, m) => m.signInUnavailable,
   [ErrorCode.APPLE_SIGN_IN_UNAVAILABLE]: (_, m) => m.appleSignInUnavailable,
+  // 扫码登录网页
+  [ErrorCode.QR_LOGIN_NOT_FOUND]: (_, m) => m.qrLoginNotFound,
+  [ErrorCode.APP_REQUIRED]: (_, m) => m.appRequired,
+  // 账号绑定 (设置页「登录方式」)
+  [ErrorCode.SIGN_IN_METHOD_IN_USE]: (_, m) => m.signInMethodInUse,
+  [ErrorCode.LAST_SIGN_IN_METHOD]: (_, m) => m.lastSignInMethod,
+  [ErrorCode.SIGN_IN_METHOD_EXISTS]: (_, m) => m.signInMethodExists,
+  [ErrorCode.WEB_ONLY]: (_, m) => m.webOnly,
+  // 个人访问令牌 (设置页「连接」: Claude Code / Cursor 通过 MCP 查知识库)
+  [ErrorCode.ACCESS_TOKEN_LIMIT]: (_, m) => m.accessTokenLimit,
 
+  // 网页上一般不弹这条: Learn 标签和报告页认出这个错误码, 直接换成解锁说明
+  [ErrorCode.LEARN_REQUIRES_APP]: (_, m) => m.learnRequiresApp,
   [ErrorCode.ROUND_NOT_FOUND]: (_, m) => m.roundNotFound,
+  [ErrorCode.EXAM_NOT_FOUND]: (_, m) => m.examNotFound,
+  [ErrorCode.EXAM_SUBMITTED]: (_, m) => m.examSubmitted,
+  [ErrorCode.REVIEW_CARD_NOT_FOUND]: (_, m) => m.reviewCardNotFound,
+  [ErrorCode.GRAPH_BUILDING]: (_, m) => m.graphBuilding,
+  [ErrorCode.CODING_EXERCISE_NOT_FOUND]: (_, m) => m.codingNotFound,
+  [ErrorCode.SANDBOX_UNAVAILABLE]: (_, m) => m.sandboxUnavailable,
   [ErrorCode.ROUND_ANSWER_CONFLICT]: (_, m) => m.roundAnswerConflict,
   [ErrorCode.NOTHING_TO_LEARN]: (_, m) => m.nothingToLearn,
   [ErrorCode.LEARN_ROUNDS_EXHAUSTED]: (_, m) => m.learnRoundsExhausted,
@@ -145,4 +163,11 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.AVATAR_NOT_FOUND]: (_, m) => m.avatarNotFound,
   [ErrorCode.AVATAR_TOO_LARGE]: (_, m) => m.avatarTooLarge,
   [ErrorCode.AVATAR_UNSUPPORTED]: (_, m) => m.avatarUnsupported,
+
+  [ErrorCode.PHOTO_PAGE_NOT_FOUND]: (_, m) => m.photoPageNotFound,
+  [ErrorCode.PHOTO_UNSUPPORTED]: (_, m) => m.photoUnsupported,
+  [ErrorCode.PHOTO_TOO_BLURRY]: (_, m) => m.photoTooBlurry,
+  [ErrorCode.PHOTO_UNREADABLE]: (_, m) => m.photoUnreadable,
+  [ErrorCode.PHOTO_PAGES_EXHAUSTED]: (d, m) => (typeof d.limit === "number" ? m.photoPagesExhaustedMax(d.limit) : m.photoPagesExhausted),
+  [ErrorCode.PHOTOS_UNAVAILABLE]: (_, m) => m.photosUnavailable,
 };

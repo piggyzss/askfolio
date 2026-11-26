@@ -1,6 +1,6 @@
 """Embedding: 把一段文字变成一个向量 (一串数字), 意思相近的文字, 向量也相近.
 
-链路 A 索引时给每个子块算向量存起来; 链路 B 提问时给问题算向量, 去找最相近的子块 (retriever.py).
+链路 A 索引时给每个子块算向量存起来; 链路 B 提问时给问题算向量, 去找最相近的子块 (documents/services/retrieval.py).
 两边必须用**同一个模型, 同一个维数** - 不同模型的向量不在同一个 "坐标系" 里, 比不了.
 所以 embedding 由平台固定 (config.py 的 embedding_*), 和回答问题的模型 (用户可以换) 分开.
 
@@ -24,10 +24,10 @@ from typing import Protocol, cast
 import openai
 from openai import AsyncOpenAI
 
-from app.config import get_settings
-from app.errors import LLMUnavailableError, llm_status_error
+from app.core.config import get_settings
+from app.core.errors import LLMUnavailableError, llm_status_error
+from app.core.logs import LogEvent, log_event
 from app.llm.providers import PROVIDERS, ProviderId
-from app.logs import LogEvent, log_event
 
 Vector = list[float]
 
@@ -57,13 +57,14 @@ def _retry_after(error: openai.RateLimitError) -> float:
     found = re.search(r"retry in ([\d.]+)s", str(error))
     return float(found.group(1)) if found else 30.0
 
-
+# 归一化：长度变成 1
 def normalize(v: Sequence[float]) -> Vector:
     norm = math.sqrt(sum(x * x for x in v))
     return [x / norm for x in v] if norm else list(v)
 
 
 class OpenAICompatEmbedder:
+    #  建好 OpenAI SDK 的客户端
     def __init__(
         self, *, api_key: str, base_url: str | None, model: str, dimensions: int, timeout: float
     ) -> None:
@@ -77,6 +78,7 @@ class OpenAICompatEmbedder:
         self._model = model
         self._dimensions = dimensions
 
+    # 批量_embed_batch计算向量：顺序和输入一致, 归一化
     async def embed(self, texts: Sequence[str], *, patient: bool = False) -> list[Vector]:
         vectors: list[Vector] = []
         for start in range(0, len(texts), BATCH_SIZE):

@@ -17,7 +17,7 @@
 Day 1 链路 A 只到「建一个空知识库」。今天让它真正收进资料，并且把架构文档里说的
 「慢、可以异步、允许失败重试」落成代码：**任务队列 + 状态机**。
 
-**解析、切分、嵌入**以后都长在同一个位置 —— `app/services/indexing.py` 的 `index_document`。
+**解析、切分、嵌入**以后都长在同一个位置 —— `app/modules/documents/index/services/indexing.py` 的 `index_document`。
 今天把这个位置的外壳（谁调用它、失败了怎么办、崩了怎么办）一次做对，后面只往里填内容。
 
 两个集合：knowledge_bases知识库 + documents文档
@@ -28,19 +28,19 @@ Day 1 链路 A 只到「建一个空知识库」。今天让它真正收进资�
 |---|---|---|
 | 1 展示层 | `apps/web/src/app/kb/[id]/` | 知识库详情页：上传表单、文档列表 + 状态、失败重试、自动刷新 |
 | 2 传输层 | `apps/web/src/lib/api/client.ts` | 新增 `ApiError`（带状态码）和 4 个函数 |
-| 3 接口层 | `routers/documents.py` | 4 个接口；`main.py` 新增领域异常 → 状态码的统一翻译 |
-| 4 领域层 | `services/documents.py` | 上传的编排：校验 → 存字节 → 写元数据 → 入队 |
-| 4 领域层 | `services/worker.py` | 领任务、执行、按错误类型决定重试还是放弃 |
-| 4 领域层 | `services/indexing.py` | 任务本身干的活（今天：解码 + 计数） |
+| 3 接口层 | `documents/router.py` | 4 个接口；`main.py` 新增领域异常 → 状态码的统一翻译 |
+| 4 领域层 | `documents/services/documents.py` | 上传的编排：校验 → 存字节 → 写元数据 → 入队 |
+| 4 领域层 | `documents/jobs/worker.py` | 领任务、执行、按错误类型决定重试还是放弃 |
+| 4 领域层 | `documents/index/services/indexing.py` | 任务本身干的活（今天：解码 + 计数） |
 | 4 领域层 | `errors.py` | 领域异常，不知道 HTTP 的存在 |
-| 4/5 | `repositories/documents.py`、`repositories/jobs.py` | 两个新集合的存取与索引 |
+| 4/5 | `documents/repositories/documents.py`、`documents/jobs/repository.py` | 两个新集合的存取与索引 |
 | — | `scripts/explain_indexes.py` | 索引顺序实验 |
 ---
 
 重点：
-services/documents.py - 它负责把多个 repository 组合成一个完整的业务动作
-repositories/jobs.py - 它是「任务队列 + 状态机」这个主题的核心
-services/worker.py - 它是jobs.py文件的使用者：一个循环不停地「领单 → 执行 → 按失败类型决定重试还是放弃」
+documents/services/documents.py - 它负责把多个 repository 组合成一个完整的业务动作
+documents/jobs/repository.py - 它是「任务队列 + 状态机」这个主题的核心
+documents/jobs/worker.py - 它是jobs.py文件的使用者：一个循环不停地「领单 → 执行 → 按失败类型决定重试还是放弃」
 
 ## 第 1 层 · 主干：一次上传的完整生命周期
 
@@ -54,7 +54,7 @@ services/worker.py - 它是jobs.py文件的使用者：一个循环不停地「�
 
 【3 接口层】POST /knowledge-bases/{kb_id}/documents（multipart）
     ①  file.read(max + 1)          只多读 1 字节就能判断超限，不把 2GB 读进内存
-【4 领域层】services/documents.upload
+【4 领域层】documents/services/documents.py 的 upload
     ②  校验上传是否合法             知识库不归你 → 404；扩展名不在白名单 → 415；超过大小 → 413
     ③  sha256 → 同库已有同内容？    是 → 再入队一次（幂等），返回已有的 → 200
     ④  写 document_blobs           原始字节
@@ -84,7 +84,7 @@ services/worker.py - 它是jobs.py文件的使用者：一个循环不停地「�
 ```
 
 
-**对于 ⑨ claim 的展开说明 - repositories/jobs.py**
+**对于 ⑨ claim 的展开说明 - documents/jobs/repository.py**
 claim 就是 worker 去 jobs 集合里「领一张任务单」。这一步会同时做三件事：找到一张能领的单子，把它标成「我在做了」，再把这张单子交给 worker
 
 领之前，jobs 里有这样一条记录（第 ⑦ 步「jobs upsert」插入）：
@@ -140,14 +140,14 @@ await db.jobs.update_one({"_id": job["_id"]}, {"$set": {"status": "running"}})  
 
 总流程图
 ```ts
-routers/documents.py   （HTTP：收参数、定状态码）
+documents/router.py   （HTTP：收参数、定状态码）
         │
         ▼
-services/documents.py  （编排：先做什么、后做什么、出错怎么办）
+documents/services/documents.py  （编排：先做什么、后做什么、出错怎么办）
         │
-        ├──► repositories/knowledge_bases.py   knowledge_bases 集合
-        ├──► repositories/documents.py         documents + document_blobs 集合
-        └──► repositories/jobs.py              jobs 集合
+        ├──► knowledge_bases/repository.py   knowledge_bases 集合
+        ├──► documents/repositories/documents.py         documents + document_blobs 集合
+        └──► documents/jobs/repository.py              jobs 集合
 ```
 
 ### 2.1 建模：三个决定
@@ -294,7 +294,7 @@ SORT	    在内存里排序：说明索引没帮上排序的忙
 
 上传请求只负责「安全地收下文件」，真正的处理（解析、切分、嵌入）交给后台 worker。
 两边靠 jobs 集合里的一张任务单交接。
-`repositories/jobs.py`这个文件就是管任务单的：怎么开单、怎么领单、怎么结单。
+`documents/jobs/repository.py`这个文件就是管任务单的：怎么开单、怎么领单、怎么结单。
 
 一张任务单长这样：
 ```json
@@ -354,10 +354,10 @@ SORT	    在内存里排序：说明索引没帮上排序的忙
 
   | 写什么 | 怎么写 | 代码位置 |
   |---|---|---|
-  | 规范文本 | 按文档 id `replace_one`（整条替换），没有就插入 | `repositories/texts.py` 的 `save` |
-  | 父块 / 子块 | 每个块按 `(doc_id, seq)` `ReplaceOne`，没有就插入；然后删掉序号超出这次块数的旧块 | `repositories/chunks.py` 的 `replace_for_document` |
+  | 规范文本 | 按文档 id `replace_one`（整条替换），没有就插入 | `documents/index/repositories/texts.py` 的 `save` |
+  | 父块 / 子块 | 每个块按 `(doc_id, seq)` `ReplaceOne`，没有就插入；然后删掉序号超出这次块数的旧块 | `documents/index/repositories/chunks.py` 的 `replace_for_document` |
   | 向量 | 按 `(doc_id, seq)` `$set` 写到对应的子块上 | `chunks.py` 的 `set_embeddings` |
-  | 文档状态和统计 | `$set` 成 ready、`$set` 统计数字 | `repositories/documents.py` 的 `set_status` |
+  | 文档状态和统计 | `$set` 成 ready、`$set` 统计数字 | `documents/repositories/documents.py` 的 `set_status` |
 
   **为什么覆盖是安全的，累加不安全**
   - 覆盖：「把块数设成 12」，执行两遍，结果还是 12。
@@ -405,7 +405,7 @@ doc = await db[COLLECTION].find_one_and_update( ... )
 
 可以类比图书馆借书：借书时写上归还日期，过期不还，图书馆就当作这本书可以再借给别人。
 
-**租约 + 心跳**（Day 6 加的心跳，代码在 `services/worker.py` 的 `_run_with_heartbeat`）：
+**租约 + 心跳**（Day 6 加的心跳，代码在 `documents/jobs/worker.py` 的 `_run_with_heartbeat`）：
 
 租约只有 60 秒，但一个大 PDF 可能要处理好几分钟。如果只有租约，worker 明明还活着，60 秒一到任务就会被别人领走，同一个文档被处理两遍。所以 worker 一边执行处理函数，一边每 20 秒（1/3 个租约）续一次租，把 `lease_until` 往后延。
 
@@ -504,7 +504,7 @@ PS：「handler」是什么？
 「handler」就是「处理函数」，泛指接到一件事后负责处理它的那个函数
 1. 后台任务的 handler（worker.py 里的 handler 就是这个意思）
 2. 请求的 handler，也就是上面说的接口函数
-routers/*.py 里那些 create_knowledge_base、upload_document 等。英文里也常叫 route handler
+各模块 router.py 里那些 create_knowledge_base、upload_document 等。英文里也常叫 route handler
 
 ### 2.6 前端：让链路在页面上串起来
 

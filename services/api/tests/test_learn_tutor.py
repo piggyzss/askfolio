@@ -3,11 +3,12 @@
 import json
 
 import pytest
-from app.errors import LearnGenerationError
-from app.learn.state import Passage
-from app.learn.tutor import locate, shuffle_choices
+from app.core.errors import LearnGenerationError
 from app.llm import Completion
 from app.llm.structured import parse_json
+from app.llm.types import TextDelta
+from app.modules.learn.graph.state import Passage
+from app.modules.learn.graph.tutor import locate, shuffle_choices
 from tests.learn_fakes import tutor_for
 
 PASSAGE: Passage = {
@@ -99,6 +100,16 @@ async def test_grade_and_follow_up() -> None:
     tutor, _, usage = tutor_for({"verdict": "missing", "covered": "You said A.", "missing": "B"})
     grade = await tutor.grade_explanation(question, [PASSAGE], "A")  # type: ignore[arg-type]
     assert (grade.verdict, grade.covered, grade.missing) == ("missing", "You said A.", "B")
+    assert grade.follow_up == ""  # 模型没顺带写追问: 不算错, 追问节点会单独再要
+
+    # 漏了要点时顺带写好追问; 判对时就算模型多写了, 也不要
+    reply = {"verdict": "missing", "covered": "A.", "missing": "B", "follow_up": "And B?"}
+    tutor, _, _ = tutor_for(reply)
+    grade = await tutor.grade_explanation(question, [PASSAGE], "A")  # type: ignore[arg-type]
+    assert grade.follow_up == "And B?"
+    tutor, _, _ = tutor_for({**reply, "verdict": "right"})
+    grade = await tutor.grade_explanation(question, [PASSAGE], "A")  # type: ignore[arg-type]
+    assert grade.follow_up == ""
     # 用量上标着是哪一步, 带着耗时 (成本统计按步骤分组)
     assert usage[0].step == "grade"
     assert usage[0].total_ms is not None and usage[0].first_token_ms is not None
@@ -150,3 +161,36 @@ def test_shuffled_choices_are_stable_and_keep_the_answer() -> None:
 
 def test_parse_json_takes_the_outermost_object() -> None:
     assert parse_json('Here you go: {"a": {"b": 1}} hope it helps') == {"a": {"b": 1}}
+
+
+async def test_invalid_json_is_asked_again_once() -> None:
+    """小模型偶尔漏个逗号: 再问一次就好, 用户不用自己点重试. 两次都坏才报错."""
+    tutor, llm, usage = tutor_for({"questions": [QUICK]})
+    good = json.dumps({"questions": [QUICK]})
+    replies = ['{"questions": [{"type": "quick" "prompt": "x"}]}', good]
+    original = llm.stream
+
+    async def flaky(**kwargs):
+        text = replies.pop(0)
+        # 原来的假模型吐的字换成这次的回复, 用量 (Completion) 照旧
+        async for event in original(**kwargs):
+            if isinstance(event, Completion):
+                yield TextDelta(text=text)
+                yield event
+
+    llm.stream = flaky  # type: ignore[method-assign]
+    assert len(await tutor.write_batch([(PASSAGE, "quick")])) == 1
+    assert len(usage) == 2  # 两次调用都记了用量
+
+    tutor, llm, usage = tutor_for("not json at all")
+    with pytest.raises(LearnGenerationError, match="no JSON"):
+        await tutor.write_batch([(PASSAGE, "quick")])
+    assert len(usage) == 2  # 问了两次才放弃
+
+
+async def test_leaked_section_id_becomes_a_citation_mark() -> None:
+    """自适应辅导里模型会把提示中的 section_id 当出处写进讲解: 换成 [1], 用户不该看到一串编号."""
+    leaked = {**QUICK, "explanation": "Hooks bring state to function components. [6b0578d7804a7243c488325c:3]"}
+    tutor, _, _ = tutor_for({"questions": [leaked]})
+    question = (await tutor.write_batch([(PASSAGE, "quick")]))[0]
+    assert question["explanation"] == "Hooks bring state to function components. [1]"

@@ -1,8 +1,8 @@
 """回答偏好, 模型参数, 用量: 存得住, 提问时真的用上, 免费回答有长度上限."""
 
-from app.config import get_settings
-from app.models import AnswerPreferences, GenerationSettings
-from app.services.ask import SYSTEM_PROMPT, generation_options
+from app.core.config import get_settings
+from app.modules.ask.services.prompt import SYSTEM_PROMPT, generation_options
+from app.modules.settings.schemas import AnswerPreferences, GenerationSettings
 from tests.ask_helpers import ask, make_ready_kb
 from tests.conftest import ALICE, BOB, FakeLLM, as_user
 
@@ -87,7 +87,7 @@ def test_free_answers_are_capped_but_own_key_is_not():
 
 
 def test_language_rule_changes_with_the_preference():
-    from app.services.ask import build_system_prompt
+    from app.modules.ask.services.prompt import build_system_prompt
 
     assert "language the user writes in" in build_system_prompt(AnswerPreferences())
     assert "Always reply in English" in build_system_prompt(AnswerPreferences(language="en"))

@@ -7,6 +7,9 @@
  *   浏览器 fetch ──► Next.js route handler ──► FastAPI ──► LLM 服务商
  *        ◄── SSE ──────── 原样转发 ◄──────── SSE ◄──────── 流式 token
  *
+ * 多轮对话: 一段对话用同一个会话 id (conversationId), 追问时后端取出前几轮, 先把追问改写成独立的问题再检索
+ * (后端 app/modules/ask/services/conversation.py). 「新对话」换一个新的 id.
+ *
  * 错误分两种时机:
  *   流开始之前 - 普通 JSON + 错误状态码 (404 / 409 / 503 ...)
  *   流开始之后 - 状态码已经是 200, 只能是流里的 error 事件; data 和普通错误响应里的 error 字段同一个形状
@@ -15,7 +18,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
-import { readAskEvent, stopNote } from "@askfolio/core/sse";
+import { type AskStep, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { readSse } from "@/lib/sse";
 import { routes } from "@/lib/routes";
 import type { AnswerSource } from "@/lib/api/client";
@@ -40,6 +43,12 @@ export function useAskStream(kbId: string) {
   const [answer, setAnswer] = useState("");
   // 这次回答能引用的来源: 流的第一个事件 (sources). 回答里的 [n] 对应其中的 n
   const [sources, setSources] = useState<AnswerSource[]>([]);
+  // 「查找过程」: 复杂问题交给智能体时, 回答之前一步一步发过来 (step 事件); 简单问题是空的
+  const [steps, setSteps] = useState<AskStep[]>([]);
+  // 追问被改写成的独立问题 (检索用的就是它): 回答上方显示「按 … 查找」; 没改写时为 null
+  const [query, setQuery] = useState<string | null>(null);
+  // 这段对话的会话 id: 打开页面时一个, 点「新对话」换一个
+  const conversationRef = useRef(newConversationId());
   const [phase, setPhase] = useState<AskPhase>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [fixInSettings, setFixInSettings] = useState(false);
@@ -85,6 +94,8 @@ export function useAskStream(kbId: string) {
     controllerRef.current = controller;
     setAnswer("");
     setSources([]);
+    setSteps([]);
+    setQuery(null);
     finish("streaming", null);
     const pace = createStreamPace(); // 开发环境: 结束时在控制台打出收字的节奏 (见 stream-pace.ts)
 
@@ -92,7 +103,7 @@ export function useAskStream(kbId: string) {
       const res = await fetch(routes.api.ask(kbId), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, conversationId: conversationRef.current }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) return fail(toErrorBody(await res.json().catch(() => null), res.status));
@@ -105,7 +116,11 @@ export function useAskStream(kbId: string) {
           controller.abort(); // 后面的也不可信了: 断开, 上游跟着停下
           return finish("error", t.unreadable);
         }
-        if (e?.kind === "sources") setSources(e.items);
+        if (e?.kind === "step") setSteps((prev) => [...prev, e.step]);
+        else if (e?.kind === "sources") {
+          setSources(e.items);
+          setQuery(e.query);
+        }
         else if (e?.kind === "delta") {
           pace?.delta(e.text);
           setAnswer((prev) => prev + e.text);
@@ -127,5 +142,27 @@ export function useAskStream(kbId: string) {
     }
   }
 
-  return { answer, sources, phase, message, fixInSettings, ask, stop: () => controllerRef.current?.abort() };
+  // 新对话: 停下正在生成的, 换一个会话 id. 页面上的问答由 ask-panel 清掉
+  function newConversation() {
+    controllerRef.current?.abort();
+    conversationRef.current = newConversationId();
+  }
+
+  return {
+    answer,
+    sources,
+    steps,
+    query,
+    phase,
+    message,
+    fixInSettings,
+    ask,
+    newConversation,
+    stop: () => controllerRef.current?.abort(),
+  };
+}
+
+/** 会话 id: 32 位十六进制 (后端只认字母、数字、- 和 _, 8–64 位) */
+function newConversationId(): string {
+  return crypto.randomUUID().replaceAll("-", "");
 }

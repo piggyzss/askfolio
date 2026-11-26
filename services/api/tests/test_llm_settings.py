@@ -4,7 +4,7 @@
 断言 "这次用的是谁的", 就看哪个假网关被调用了.
 """
 
-from app.errors import ErrorCode, LLMRequestError
+from app.core.errors import ErrorCode, LLMRequestError
 from tests.ask_helpers import ask, make_ready_kb
 from tests.conftest import ALICE, BOB, FakeLLM, as_user
 
@@ -76,7 +76,7 @@ async def test_failure_mid_stream_refunds_the_turn(client, db, use_llm):
 
 
 async def test_platform_daily_cap_protects_the_bill(client, db, use_llm, monkeypatch):
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.setenv("ASKFOLIO_PLATFORM_DAILY_TURN_CAP", "1")
     get_settings.cache_clear()
@@ -210,7 +210,7 @@ async def test_deleting_the_key_turns_off_prefer_own_key(client, use_own_llm):
 
 
 async def test_no_platform_key_but_own_key_still_answers(client, db, use_own_llm, monkeypatch):
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.delenv("ASKFOLIO_ANTHROPIC_API_KEY", raising=False)
     get_settings.cache_clear()
@@ -286,7 +286,7 @@ async def test_undecryptable_key_counts_as_not_saved(client, db, use_llm, use_ow
 
 def test_unknown_platform_provider_fails_at_startup(monkeypatch):
     import pytest
-    from app.config import Settings
+    from app.core.config import Settings
     from pydantic import ValidationError
 
     monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "not-a-provider")
@@ -296,7 +296,7 @@ def test_unknown_platform_provider_fails_at_startup(monkeypatch):
 
 def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     """换平台模型只改环境变量: 千问走 OpenAI 兼容网关, 用目录里千问的地址."""
-    from app.config import get_settings
+    from app.core.config import get_settings
     from app.llm import build_gateway, get_llm
     from app.llm.chat.openai import OpenAIGateway
 
@@ -332,7 +332,7 @@ def test_reasoning_models_do_not_receive_temperature():
 
 
 async def test_usage_records_the_configured_platform_provider(client, db, use_llm, monkeypatch):
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "gemini")
     get_settings.cache_clear()

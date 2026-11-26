@@ -1,5 +1,5 @@
 /**
- * 桌面端的主进程: 一个窗口, 里面加载 Askfolio 的网页 (设计见 docs/ideas/done/multi-platform.md).
+ * 桌面端的主进程: 一个窗口, 里面加载 Askfolio 的网页 (设计见 docs/ideas/platform/multi-platform.md).
  *
  * 窗口里就是网页本身; 网页从 User-Agent 里的 "AskfolioDesktop/版本 (平台)" 认出自己在桌面 App 里,
  * 换成桌面布局 (左侧知识库列表 + 工作区, 见 apps/web/src/components/layout/desktop-chrome.tsx).

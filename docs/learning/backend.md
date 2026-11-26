@@ -74,14 +74,14 @@ class OrderService {
 同样的接口，FastAPI 这样写：
 
 ```python
-# routers/orders.py：相当于 Controller
+# orders/router.py：相当于 Controller
 router = APIRouter(prefix="/orders")          # 相当于 @Controller('orders')
 
 @router.get("/{order_id}")                    # 相当于 @Get(':id')
 async def find_one(order_id: int, db: Db):    # order_id: int 相当于 ParseIntPipe
     return await service.find_one(db, order_id)
 
-# services/orders.py：相当于 Service，就是普通的模块和函数
+# orders/service.py：相当于 Service，就是普通的模块和函数
 async def find_one(db: Database, order_id: int) -> Order:
     order = await orders_repo.find_by_id(db, order_id)
     if order is None:
@@ -94,7 +94,7 @@ async def find_one(db: Database, order_id: int) -> Order:
 - **Service 一般是普通函数**，不是类：没有需要 `new` 的东西，也就不需要容器。需要的资源（数据库连接）作为参数传进来。
 - 分层的思路和 Nest 一样：路由层只管 HTTP，业务在 service，读写数据库在 repository。
 
-**对照代码（本项目）**：`services/api/app/routers/knowledge_bases.py`（路由）→ `app/services/knowledge_bases.py`（业务）→ `app/repositories/knowledge_bases.py`（数据库）。
+**对照代码（本项目）**：`services/api/app/modules/knowledge_bases/router.py`（路由）→ `app/modules/knowledge_bases/service.py`（业务）→ `app/modules/knowledge_bases/repository.py`（数据库）。
 
 ---
 
@@ -523,7 +523,7 @@ async def domain_error(request: Request, exc: DomainError):
 @app.exception_handler(Exception)                 # 没接住的：只回一句固定的话，细节进日志
 ```
 
-**对照代码（本项目）**：`services/api/app/main.py` 里：`add_middleware(CORSMiddleware)`，三组路由各自的 `dependencies=[Depends(...)]`（相当于三个 Controller 级的 Guard），四个 `exception_handler`；鉴权依赖在 `app/deps.py` 的 `authenticate`；统一信封 `Resp[T]` / `ok()` 在 `app/models.py`。
+**对照代码（本项目）**：`services/api/app/main.py` 里：`add_middleware(CORSMiddleware)`，三组路由各自的 `dependencies=[Depends(...)]`（相当于三个 Controller 级的 Guard），四个 `exception_handler`；鉴权依赖在 `app/deps.py` 的 `authenticate`；统一信封 `Resp[T]` / `ok()` 在 `app/core/schemas.py`。
 
 ---
 

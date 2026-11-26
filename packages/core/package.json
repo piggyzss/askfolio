@@ -8,6 +8,7 @@
     "./api": "./src/api/index.ts",
     "./api/openapi.json": "./src/api/openapi.json",
     "./citations": "./src/citations.ts",
+    "./code": "./src/code.ts",
     "./format": "./src/format.ts",
     "./formats": "./src/formats.ts",
     "./i18n": "./src/i18n.ts",

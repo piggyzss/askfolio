@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.learn.state import Passage, Source
+from app.modules.learn.graph.state import Passage, Source
 from app.rag.sections import SectionSpan, check, from_headings
 
 HERE = Path(__file__).parent

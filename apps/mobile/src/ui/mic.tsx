@@ -15,7 +15,7 @@ import { defaultSpeechLang, SPEECH_LANG_LABEL, SPEECH_LANG_NAME, type SpeechLang
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
 import { loadSetting, saveSetting } from "@/auth/storage";
 import { useLocale, useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 
 type SpeechModule = typeof import("expo-speech-recognition").ExpoSpeechRecognitionModule;
 
@@ -170,14 +170,14 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
   }
 
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
       {/* 听哪种语言: 猜得不对时点一下 */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t.speechLanguage(SPEECH_LANG_NAME[lang])}
         disabled={disabled || listening}
         onPress={switchLang}
-        style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: disabled || listening ? 0.4 : 1 }}
+        style={{ minWidth: 30, height: 30, paddingHorizontal: space[1.5], borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: disabled || listening ? 0.4 : 1 }}
       >
         <Text style={{ fontSize: 12, fontFamily: font.mono, color: ui.graphite }}>{SPEECH_LANG_LABEL[lang]}</Text>
       </Pressable>

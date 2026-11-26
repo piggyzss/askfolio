@@ -2,7 +2,7 @@
  * 我的:
  *   「我的」大标题
  *   淡紫方块: 头像 (没上传照片是默认头像, 右下角一个小相机: 点了换照片; 有照片时可以选移除) + 名字 + 手机尾号
- *   两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去书架)
+ *   两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去知识库标签)
  *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
  *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
  *   关于卡: 隐私政策 / 用户协议 / 帮助与支持 (网页上的公开页面, 在 App 里的浏览器打开)
@@ -29,7 +29,7 @@ import { displayName, useSession } from "@/auth/session";
 import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { listCard, Sparkle, Tile, TileFigure } from "@/ui/blocks";
@@ -61,13 +61,13 @@ function Row({ label, value, open, onPress, last, navigate, children }: { label:
         accessibilityState={onPress && !navigate ? { expanded: !!open } : undefined}
         disabled={!onPress}
         onPress={onPress}
-        style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8 }}
+        style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: space[2] }}
       >
         <T variant="body">{label}</T>
         <T variant="small" numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14 }}>{value}</T>
         {onPress && <Feather name={open ? "chevron-down" : "chevron-right"} size={16} color={ui.off} />}
       </Pressable>
-      {open && <View style={{ paddingBottom: 14 }}>{children}</View>}
+      {open && <View style={{ paddingBottom: space[3] }}>{children}</View>}
     </View>
   );
 }
@@ -75,7 +75,7 @@ function Row({ label, value, open, onPress, last, navigate, children }: { label:
 /** 几个选项排成一行的胶囊 (语言) */
 function Choices<V extends string>({ options, value, onPick }: { options: { value: V; label: string }[]; value: V; onPick: (v: V) => void }) {
   return (
-    <View style={{ flexDirection: "row", gap: 8 }}>
+    <View style={{ flexDirection: "row", gap: space[2] }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -84,7 +84,7 @@ function Choices<V extends string>({ options, value, onPick }: { options: { valu
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(o.value)}
-            style={{ height: 36, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
+            style={{ height: 36, paddingHorizontal: space[3], borderRadius: radius.pill, justifyContent: "center", backgroundColor: on ? ui.fill : ui.paper, borderWidth: 1, borderColor: on ? ui.fill : ui.line }}
           >
             <T variant="small" color={on ? ui.onFill : ui.ink} style={{ fontSize: 13.5 }}>{o.label}</T>
           </Pressable>
@@ -200,8 +200,8 @@ export default function Me() {
         <TabHeader title={m.title} />
 
         {/* 头像和名字放在淡紫方块里 */}
-        <Tile color="lilac" padding={18} style={{ marginTop: 18 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <Tile color="lilac" padding={18} style={{ marginTop: space[4] }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
             {/* 头像可以点: 右下角一个小相机表示能换; 点了弹出 换照片 / 移除 / 取消 */}
             <Pressable
               accessibilityRole="button"
@@ -231,7 +231,7 @@ export default function Me() {
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="body" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.medium, letterSpacing: -0.2 }}>{name}</T>
-              {user?.phone_last4 ? <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 2, fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: 2 }}>{m.signedIn}</T>}
+              {user?.phone_last4 ? <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[0.5], fontFamily: font.mono, fontSize: 11 }}>{`+86 ••• •••• ${user.phone_last4}`}</T> : <T variant="small" color={alpha(onTile.ink, 0.6)} style={{ marginTop: space[0.5] }}>{m.signedIn}</T>}
             </View>
           </View>
           <View style={{ position: "absolute", top: 16, right: 18 }} pointerEvents="none">
@@ -239,7 +239,7 @@ export default function Me() {
           </View>
         </Tile>
 
-        <View style={{ marginTop: 12, flexDirection: "row", gap: 12 }}>
+        <View style={{ marginTop: space[3], flexDirection: "row", gap: space[3] }}>
           <Tile color="butter" padding={16} style={{ flex: 1 }} onPress={() => router.push("/model")}>
             <TileFigure value={free?.available ? freeLeft(free) : "–"} unit={free?.available ? ` / ${free.limit}` : undefined} label={m.freeTile} />
           </Tile>
@@ -248,10 +248,10 @@ export default function Me() {
           </Tile>
         </View>
 
-        <View style={{ ...listCard, marginTop: 12 }}>
-          <View style={{ paddingHorizontal: 16 }}>
+        <View style={{ ...listCard, marginTop: space[3] }}>
+          <View style={{ paddingHorizontal: space[4] }}>
             <Row label={m.nickname} value={profile ? shownName(profile) : ""} open={open === "nickname"} onPress={() => toggle("nickname")}>
-              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+              <View style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>
                 <TextInput
                   value={nickname}
                   onChangeText={setNicknameText}
@@ -259,7 +259,7 @@ export default function Me() {
                   placeholderTextColor={ui.soft}
                   maxLength={40}
                   accessibilityLabel={m.nickname}
-                  style={{ flex: 1, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
+                  style={{ flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.paper, fontSize: 15, fontFamily: font.regular, color: ui.ink }}
                 />
                 <Button
                   label={p.save}
@@ -287,7 +287,7 @@ export default function Me() {
                 value={llm?.answer.language ?? "auto"}
                 onPick={(language) => saveAnswer({ language })}
               />
-              <T variant="small" style={{ marginTop: 8 }}>
+              <T variant="small" style={{ marginTop: space[2] }}>
                 {llm?.answer.language === "auto" ? t.settings.answerPrefs.languageAuto : t.settings.answerPrefs.languageFixed}
               </T>
             </Row>
@@ -297,7 +297,7 @@ export default function Me() {
                 value={llm?.answer.length ?? "balanced"}
                 onPick={(length) => saveAnswer({ length })}
               />
-              <T variant="small" style={{ marginTop: 8 }}>{t.settings.answerPrefs.lengths[llm?.answer.length ?? "balanced"].hint}</T>
+              <T variant="small" style={{ marginTop: space[2] }}>{t.settings.answerPrefs.lengths[llm?.answer.length ?? "balanced"].hint}</T>
             </Row>
             <Row label={m.appLanguage} value={m.appLanguages[choice]} open={open === "app"} onPress={() => toggle("app")} last>
               <Choices<LocaleChoice>
@@ -309,18 +309,18 @@ export default function Me() {
           </View>
         </View>
 
-        {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: 12, textAlign: "center" }}>{note.text}</T>}
+        {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: space[3], textAlign: "center" }}>{note.text}</T>}
 
         {/* 隐私政策 / 用户协议 / 帮助与支持: 网页上的公开页面 (App Store Connect 填的也是这三个网址) */}
-        <View style={{ ...listCard, marginTop: 12 }}>
-          <View style={{ paddingHorizontal: 16 }}>
+        <View style={{ ...listCard, marginTop: space[3] }}>
+          <View style={{ paddingHorizontal: space[4] }}>
             {(["privacy", "terms", "support"] as const).map((page, i) => (
               <Row key={page} label={legal[page]} value="" onPress={() => WebBrowser.openBrowserAsync(`${WEB_URL}/${page}`)} navigate last={i === 2} />
             ))}
           </View>
         </View>
 
-        <View style={{ marginTop: 18, alignItems: "center" }}>
+        <View style={{ marginTop: space[4], alignItems: "center" }}>
           <Button variant="plain" label={m.signOut} onPress={signOut} />
           <Button variant="plain" label={t.settings.account.delete} color={ui.remove} onPress={() => setRemoving({ busy: false, error: null })} />
         </View>

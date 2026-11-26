@@ -6,5 +6,5 @@
 
 这里的代码**不碰数据库, 不调模型**: 输入确定, 输出就确定.
 所以它们可以脱离 MongoDB 和 LLM 单独测试, Day 8 换切分策略做对比时也只动这里.
-读写数据库在 repositories/chunks.py, 编排在 services/indexing.py.
+读写数据库在 documents/index/repositories/chunks.py, 编排在 documents/index/services/indexing.py.
 """

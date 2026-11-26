@@ -1,25 +1,27 @@
 /**
- * 文档列表的一行 (书架, 知识库详情共用):
- * 白卡片 + 文件小图块 + 名字 (中粗) + 一行小字, 右边一个槽 (处理状态 StatusDot, 或者掌握状态的胶囊).
+ * 文档列表的一行 (知识库标签, 知识库详情共用):
+ * 白卡片 + 文件小图块 + 名字 (中粗) + 一行小字, 右边一个槽 (上传和索引的状态胶囊 StatusPill).
+ * 知识库这边只关心文件: 传上去了没有、能不能用了; 学得怎么样 (在学 / 熟悉 / 金星) 是学习页的事, 不在这里显示.
  */
 
 import type { DocumentStatus } from "@askfolio/core/api";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
-import { font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { FileTile, listCard } from "./blocks";
 import { T } from "./text";
 
 const STATUS_COLOR: Record<DocumentStatus, string> = { pending: ui.warn, processing: ui.brand, ready: ui.ok, failed: ui.danger };
 
-/** 处理状态: 一个小圆点 + 一个词 (排队中 / 处理中 / 已就绪 / 失败), 同一个颜色 */
-export function StatusDot({ status }: { status: DocumentStatus }) {
+/** 上传和索引的状态: 小胶囊 (排队中 / 处理中 / 已就绪 / 失败), 样子和学习状态的胶囊 (blocks.tsx 的 StatePill) 一样 */
+export function StatusPill({ status }: { status: DocumentStatus }) {
   const t = useT();
+  const fg = STATUS_COLOR[status];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-      <View style={{ width: 6, height: 6, borderRadius: radius.xs, backgroundColor: STATUS_COLOR[status] }} />
-      <T variant="small" color={STATUS_COLOR[status]} style={{ fontSize: 12 }}>{t.ui.status[status]}</T>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: space[2], paddingVertical: space[0.5] }}>
+      <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />
+      <Text style={{ fontSize: 11.5, fontFamily: font.medium, color: fg }}>{t.ui.status[status]}</Text>
     </View>
   );
 }
@@ -47,12 +49,13 @@ export function DocRow({
       accessibilityRole="button"
       disabled={disabled || !onPress}
       onPress={onPress}
-      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? 0.8 : 1 })}
     >
-      <FileTile name={filename} size={42} />
+      {/* 图标 34、上下留 9: 一行约 54 高 (以前 42 + 12, 约 66; 作者要稍小一点) */}
+      <FileTile name={filename} size={34} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium }}>{title}</T>
-        <T variant="small" numberOfLines={2} style={{ marginTop: 1, fontSize: 12, fontFamily: mono ? font.mono : undefined }}>{meta}</T>
+        <T variant="small" numberOfLines={2} style={{ marginTop: space[0.5], fontSize: 12, fontFamily: mono ? font.mono : undefined }}>{meta}</T>
       </View>
       {right}
     </Pressable>

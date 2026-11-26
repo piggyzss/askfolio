@@ -20,7 +20,7 @@
 
 ## 第二部分 · 切节：怎么分，谁来保证分得对
 
-学习的单位是「文档 → 章节」（`docs/ideas/done/learning-loop.md` 第三节）。一节 = 规范文本里连续的一段 `[char_start, char_end)`。
+学习的单位是「文档 → 章节」（`docs/ideas/learn/learning-loop.md` 第三节）。一节 = 规范文本里连续的一段 `[char_start, char_end)`。
 
 | 文档 | 怎么分 | 调模型？ |
 |---|---|---|

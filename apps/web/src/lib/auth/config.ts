@@ -21,15 +21,20 @@
  *    验证码的发送和核对都在后端 (阿里云短信认证), 这里只把用户填的号码和验证码转过去.
  * 5. 桌面端 (Electron) 的 GitHub / Google 在系统浏览器里登录, 再用一次性凭证交回桌面窗口:
  *    窗口里用 "desktop" 这个 Credentials 登录方式校验凭证、签发会话 (见 desktop.ts, app/desktop/).
+ * 7. 绑定 GitHub / Google (设置页「登录方式」): 已经登录时再走一次授权. 授权回来时如果有签过名的绑定 cookie (bind.ts),
+ *    不换人: 把这个第三方账号挂到原来的用户名下, 会话仍是原来的人.
+ * 6. 扫码登录 ("qr"): 手机 App 扫网页上的二维码确认后, 网页拿到同一种一次性登录码, 兑换方式和桌面端一样 (见 qr.ts).
  */
 
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
+import { cookies } from "next/headers";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { routes } from "@/lib/routes";
-import { redeemAppSignInCode, resolveOAuthUser, verifyPhoneCode } from "./backend";
+import { bindOAuthAccount, getSignedInUser, redeemAppSignInCode, resolveOAuthUser, verifyPhoneCode } from "./backend";
+import { BIND_COOKIE, BIND_RESULT_COOKIE, type BindResult, readBind } from "./bind";
 import { avatarSrc } from "./avatar";
 
 declare module "next-auth" {
@@ -50,20 +55,23 @@ export class PhoneSignInError extends CredentialsSignin {
   }
 }
 
-// 桌面端的交接: 拿桌面 App 交回的一次性登录码 + verifier 去后端兑换出用户 (流程见 desktop.ts). 码不对 / 用过了: 登录失败
-const desktop = Credentials({
-  id: "desktop",
-  credentials: { code: {}, verifier: {} },
-  async authorize(input) {
-    try {
-      const user = await redeemAppSignInCode(String(input.code ?? ""), String(input.verifier ?? ""));
-      return { id: user.id, name: user.name, image: avatarSrc(user.avatar), phoneLast4: user.phone_last4 };
-    } catch (e) {
-      if (e instanceof ApiError) return null;
-      throw e;
-    }
-  },
-});
+// 一次性登录码 + verifier 去后端兑换出用户. 码不对 / 用过了: 登录失败. 两个地方用:
+//   desktop  桌面 App 交回桌面窗口的 (流程见 desktop.ts)
+//   qr       扫码登录: App 确认后网页拿到的 (流程见 qr.ts)
+const codeSignIn = (id: "desktop" | "qr") =>
+  Credentials({
+    id,
+    credentials: { code: {}, verifier: {} },
+    async authorize(input) {
+      try {
+        const user = await redeemAppSignInCode(String(input.code ?? ""), String(input.verifier ?? ""));
+        return { id: user.id, name: user.name, image: avatarSrc(user.avatar), phoneLast4: user.phone_last4 };
+      } catch (e) {
+        if (e instanceof ApiError) return null;
+        throw e;
+      }
+    },
+  });
 
 const phone = Credentials({
   id: "phone",
@@ -85,7 +93,7 @@ const phone = Credentials({
 export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   // Client ID / Secret 按约定从环境变量读: AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET.
   // 会话加密密钥读 AUTH_SECRET. 代码里不出现任何密钥.
-  providers: [GitHub, Google, phone, desktop],
+  providers: [GitHub, Google, phone, codeSignIn("desktop"), codeSignIn("qr")],
   pages: { signIn: routes.login() },
   callbacks: {
     // 只在登录那一刻有 account: 把用户 id 写进 token, 之后每次请求都从 token 里读 (不再问后端)
@@ -96,10 +104,19 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
         token.picture = session.user.image ?? null;
         return token;
       }
-      if (account?.provider === "phone" || account?.provider === "desktop") {
+      if (account?.provider === "phone" || account?.provider === "desktop" || account?.provider === "qr") {
         token.uid = user.id; // authorize 里已经认好了 (问过后端 / 凭证里带着)
         token.phoneLast4 = user.phoneLast4 ?? null;
       } else if (account) {
+        // 设置页发起的「绑定」: 不换人, 把这个第三方账号挂到原来的用户名下 (流程见 bind.ts)
+        const bound = await bindIfRequested(account.provider, account.providerAccountId);
+        if (bound) {
+          token.uid = bound.id;
+          token.name = bound.name;
+          token.picture = avatarSrc(bound.avatar);
+          token.phoneLast4 = bound.phone_last4;
+          return token;
+        }
         // GitHub / Google: 问后端这个第三方账号是哪个用户 (顺便存名字和头像; 不传邮箱).
         // 后端连不上就登录失败 (登录页显示 "登录失败, 请重试"), 不发一个没有对应用户的会话
         const resolved = await resolveOAuthUser({
@@ -140,3 +157,28 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
     },
   },
 });
+
+/**
+ * 授权回来时看一眼有没有绑定 cookie: 有而且对得上 (签名、没过期、是这一家) → 请后端挂上, 返回原来那个用户;
+ * 没有 → null, 照常登录. 挂不上 (属于别的有数据的账号, 已经绑了一个) 也不换人, 把结果留给设置页显示.
+ */
+async function bindIfRequested(provider: string, providerAccountId: string) {
+  const jar = await cookies();
+  const uid = await readBind(jar.get(BIND_COOKIE)?.value, provider, Date.now(), process.env.AUTH_SECRET ?? "");
+  if (!uid || (provider !== "github" && provider !== "google")) return null;
+  jar.delete(BIND_COOKIE);
+  let result: BindResult = "ok";
+  try {
+    await bindOAuthAccount(uid, { provider, provider_account_id: providerAccountId });
+  } catch (e) {
+    result =
+      e instanceof ApiError && e.code === ErrorCode.SIGN_IN_METHOD_IN_USE
+        ? "in_use"
+        : e instanceof ApiError && e.code === ErrorCode.SIGN_IN_METHOD_EXISTS
+          ? "exists"
+          : "failed";
+  }
+  jar.set(BIND_RESULT_COOKIE, result, { path: "/", maxAge: 60, sameSite: "lax" });
+  return getSignedInUser(uid);
+}
+

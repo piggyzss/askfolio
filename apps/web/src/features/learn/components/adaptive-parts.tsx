@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 自适应的一轮 (从学习报告开, 每一步由模型决定, 见 docs/ideas/done/adaptive-tutor.md) 用到的几块:
+ * 自适应的一轮 (从学习报告开, 每一步由模型决定, 见 docs/ideas/agent/adaptive-tutor.md) 用到的几块:
  *   GoalsStrip     头部下面一排目标小卡: 状态 + 这一轮在它上面的对错 (代替题号进度)
  *   TutorNote      Folio 说一句: 模型为什么出这道题 / 先讲一讲 (代替题型那一行)
  *   LessonStep     讲解卡: 同一个目标连错两次时, 先用原文讲一讲, 点「懂了，继续」

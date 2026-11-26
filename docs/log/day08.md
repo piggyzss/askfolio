@@ -91,14 +91,14 @@ Day 1–6 是把 RAG **搭起来**，Day 7 做了一把**尺子**，Day 8 是**�
   - `chat/`：回答问题的 LLM 网关
   - `embeddings.py`：向量
   - `rerank.py`（新）：重排
-- **`app/repositories/chunks.py` · 数据库**
+- **`app/modules/documents/index/repositories/chunks.py` · 数据库**
   - 存块、存向量
   - 向量检索：`search_local`（本地暴力检索）、`search_atlas`（线上 Atlas）
   - `search_keyword`（新）：关键词检索
-- **`app/services/` · 编排**（按顺序调用上面三块）
-  - `indexing.py`：链路 A。解析 → 切分 → 存块 →（标签）→ 嵌入 → 存向量
-  - `retriever.py`：链路 B 的检索部分。两路候选 → 门槛 → 融合 → 重排 → 组装
-  - `ask.py`：链路 B 的其余部分。检查 → 检索 → 选 key → 生成 → 先发来源再流式回答
+- **`app/modules/` · 编排**（按顺序调用上面三块）
+  - `documents/index/services/indexing.py`：链路 A。解析 → 切分 → 存块 →（标签）→ 嵌入 → 存向量
+  - `documents/services/retrieval.py`：链路 B 的检索部分。两路候选 → 门槛 → 融合 → 重排 → 组装
+  - `ask/services/ask.py`：链路 B 的其余部分。检查 → 检索 → 选 key → 生成 → 先发来源再流式回答
 - **`eval/` · 尺子**
   - `questions.jsonl`、`corpus/`：题和语料
   - `metrics.py`：指标（纯函数）
@@ -117,7 +117,7 @@ Day 8 只是把链路 B「检索」这一步的内部，从原来的「向量检
 
 **为什么 `ranking.py` 不直接调重排模型**：`app/rag/` 的约定是「不碰数据库、不调模型」。
 我一开始把「调用重排模型」也写进了 `ranking.py`，破坏了这个约定。改成：
-`ranking.py` 只负责「拿到重排分数以后怎么排」（`reorder`），调模型、失败时退回原顺序放在 `services/retriever.py`。
+`ranking.py` 只负责「拿到重排分数以后怎么排」（`reorder`），调模型、失败时退回原顺序放在 `documents/services/retrieval.py`。
 
 ---
 
@@ -249,10 +249,10 @@ Day 7 的 33 道原题已经接近满分（Recall@5 100%，答案进上下文 96
 | `app/rag/ranking.py` | `Candidate`；门槛 `passes_gate`；`first_stage`（门槛 + 融合）；`reorder`；`to_hits`（按名次换算分数交给 composer） |
 | `app/rag/headers.py` | 找出 Markdown 标题（跳过代码块），算出某个位置所在的各级标题，拼成标签 |
 | `app/llm/rerank.py` | `Reranker` 接口；`ApiReranker`（Jina / Cohere / Voyage）；`LLMReranker`（打 0–10 分并校验个数）；`get_reranker` |
-| `app/repositories/chunks.py` | 向量检索返回 `Candidate`（带子块序号和原文）；新增 `search_keyword`、`mentions_any`（知识库里有没有原样出现某个标识符） |
-| `app/services/retriever.py` | 两路候选 → 门槛 → 融合 → 重排（失败退回）→ 组装 |
-| `app/services/indexing.py` | 切分大小读配置；打开上下文标签时，算向量用带标签的文字 |
-| `app/config.py` | `retrieval_mode`、`retrieval_min_score_scope`、`retrieval_exact_match`、`retrieval_candidates`、`rerank_*`、`chunk_*`；hybrid 必须配按问题判断；每项注释里写着评测数据 |
+| `app/modules/documents/index/repositories/chunks.py` | 向量检索返回 `Candidate`（带子块序号和原文）；新增 `search_keyword`、`mentions_any`（知识库里有没有原样出现某个标识符） |
+| `app/modules/documents/services/retrieval.py` | 两路候选 → 门槛 → 融合 → 重排（失败退回）→ 组装 |
+| `app/modules/documents/index/services/indexing.py` | 切分大小读配置；打开上下文标签时，算向量用带标签的文字 |
+| `app/core/config.py` | `retrieval_mode`、`retrieval_min_score_scope`、`retrieval_exact_match`、`retrieval_candidates`、`rerank_*`、`chunk_*`；hybrid 必须配按问题判断；每项注释里写着评测数据 |
 | `eval/pipeline.py` | 评测的公共部分：缓存（向量、重排）、建索引、用线上同一套函数跑一个方案、汇总 |
 | `eval/run.py` | 评当前配置，原题和难题分开统计 |
 | `eval/matrix.py` | 切分 × 检索方案的对比矩阵 |
@@ -348,7 +348,7 @@ DOCX 从「用 Markdown 查看器」换成「Word 查看器」，就是写了 `d
 
 改动范围：
 
-- **新增**：`rag/parser/`（登记表 + `pdf.py` + `docx.py` + `types.py`）、`repositories/texts.py`、原文件接口、`tests/test_parser.py`、前端 `lib/file-types.ts`、`features/documents/components/viewers/`、原文件的 Route Handler、PDF 和 Word 的 e2e 测试
+- **新增**：`rag/parser/`（登记表 + `pdf.py` + `docx.py` + `types.py`）、`documents/index/repositories/texts.py`、原文件接口、`tests/test_parser.py`、前端 `lib/file-types.ts`、`features/documents/components/viewers/`、原文件的 Route Handler、PDF 和 Word 的 e2e 测试
 - **小改**：索引任务（线程里解析、先存文本）、文档服务（上传校验、查看页读存下的文本）、删除文档 / 知识库时一起删文本、`DocumentContent` 加 `text_format`、前端几处展示
 - **没动**：切分、嵌入、检索、重排、组装、引用、高亮、评测
 
@@ -356,7 +356,7 @@ DOCX 从「用 Markdown 查看器」换成「Word 查看器」，就是写了 `d
 
 ## 我踩的坑
 
-- **在纯函数层里调了模型**：`ranking.py` 第一版直接调重排模型，破坏了 `app/rag/`「不碰数据库、不调模型」的约定。拆成纯函数 `reorder` + `retriever.py` 里的调用。
+- **在纯函数层里调了模型**：`ranking.py` 第一版直接调重排模型，破坏了 `app/rag/`「不碰数据库、不调模型」的约定。拆成纯函数 `reorder` + `documents/services/retrieval.py` 里的调用。
 - **测试的预期写错了三次，实现是对的**：BM25 的例子里两块各对上一个稀有词，分数本来就相同；标题路径取的位置落在了标题行里面；上下文标签测试里，块本身就从 `# Deploy` 开始，标签只有文件名。教训：测试失败时先看实际输出，再判断是实现错还是测试错。
 - **Recall@5 从 100% 变成 96%，不是变差了**：Recall 现在按「过了门槛之后」的排名算（模型实际能看到的），Day 7 不带门槛。差的那一道就是 Day 7 已知的跨语言题，它的答案块被阈值挡掉了。
 - **想当然的假设被数据推翻**：加混合检索的理由是「向量对专有名词不敏感」，结果这份语料里的专有名词题只用向量就排第 1。真正的问题在门槛，不在检索。教训：先看逐题结果，找到题到底卡在哪一步，再选手段。
@@ -383,7 +383,7 @@ DOCX 从「用 Markdown 查看器」换成「Word 查看器」，就是写了 `d
 
 ## 后续
 
-- Day 9–10：LangGraph 学习链路最小版（见 [`docs/ideas/done/learning-loop.md`](../ideas/done/learning-loop.md)）。
+- Day 9–10：LangGraph 学习链路最小版（见 [`docs/ideas/learn/learning-loop.md`](../ideas/learn/learning-loop.md)）。
 
 ---
 

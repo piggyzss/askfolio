@@ -83,18 +83,18 @@ test("GitHub sign-in happens in the system browser and comes back to the window"
 
   // 桌面窗口自己登录了: 桌面布局, 左边是知识库列表 (没登录看不到).
   // 不查名字: 用户资料来自后端, 而 e2e 用户的名字只写在测试签的会话里, 后端里没有
-  const sidebar = page.getByRole("navigation", { name: "Knowledge bases" });
+  const sidebar = page.getByRole("navigation", { name: "Libraries" });
   await expect(sidebar).toBeVisible();
   // ⌘K / Ctrl+K 把光标放进侧栏的搜索框 (刚登录完页面还在水合, 快捷键还没挂上: 重试到光标进去为止)
-  const search = sidebar.getByRole("searchbox", { name: "Search knowledge bases" });
+  const search = sidebar.getByRole("searchbox", { name: "Search libraries" });
   await expect(async () => {
     await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
     await expect(search).toBeFocused({ timeout: 1000 });
   }).toPass();
   // 输入就筛选: 一个都对不上时说一声
-  await search.fill("no such knowledge base");
-  await expect(sidebar.getByText("No knowledge base matches.")).toBeVisible();
+  await search.fill("no such library");
+  await expect(sidebar.getByText("No library matches.")).toBeVisible();
   // 侧栏底部的新建角: 打开新建弹窗
-  await sidebar.getByRole("button", { name: "New knowledge base" }).click();
+  await sidebar.getByRole("button", { name: "New library" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });

@@ -105,3 +105,31 @@ def test_offsets_count_characters_not_bytes():
 def test_split_is_deterministic():
     text = "# Guide\n\n" + "".join(SECTION.format(n=n) for n in range(10))
     assert split_small(text) == split_small(text)
+
+
+def test_heading_break_keeps_a_heading_with_its_section():
+    """heading_break (默认关): 当前块已经装了不少时, 下一节的标题另起一块, 不挂在上一块的末尾."""
+    text = (
+        "# One\n\n"
+        + "alpha " * 80  # 约 120 token
+        + "\n\n# Two\n\n"
+        + "beta " * 20  # 约 30 token
+        + "\n\n# Three\n\n"
+        + "gamma " * 80
+    )
+    # 关着 (现在的行为): 第一块装满前会顺手装进「# Two」这一小节, 第二节被夹在块中间
+    off = [
+        c.text
+        for p in split(text, parent_max_tokens=1000, child_max_tokens=200)
+        for c in p.children
+    ]
+    assert [t.split("\n")[0] for t in off] == ["# One", "# Three"]
+    on = [
+        c
+        for p in split(text, parent_max_tokens=1000, child_max_tokens=200, heading_break=0.5)
+        for c in p.children
+    ]
+    assert [c.text.split("\n")[0] for c in on] == ["# One", "# Two"]
+    assert all(c.tokens <= 200 for c in on)
+    # 块还很空时不提前断开: 每个标题一块会切出太多小块 (「# Three」跟在「# Two」后面, 没有另起一块)
+    assert "# Three" in on[1].text

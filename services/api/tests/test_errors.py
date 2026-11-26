@@ -6,7 +6,7 @@
 from http import HTTPStatus
 
 import pytest
-from app.errors import ErrorCode
+from app.core.errors import ErrorCode
 from tests.conftest import ALICE, as_user, make_kb
 
 
@@ -48,7 +48,7 @@ async def test_unsupported_file_type_lists_allowed_types(client):
 
 
 async def test_file_too_large_carries_the_limit(client, monkeypatch):
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     monkeypatch.setenv("ASKFOLIO_MAX_UPLOAD_BYTES", "10")
     get_settings.cache_clear()

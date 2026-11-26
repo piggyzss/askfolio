@@ -5,7 +5,7 @@
 """
 
 
-from app.repositories import documents as doc_repo
+from app.modules.documents.repositories import documents as doc_repo
 from bson import ObjectId
 from tests.conftest import ALICE, BOB, as_user, code, make_kb, run_worker, upload
 

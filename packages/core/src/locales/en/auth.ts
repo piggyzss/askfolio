@@ -20,10 +20,25 @@ export const auth = {
     invalidPhone: "Enter an 11-digit mainland China mobile number.",
     newAccount: "First time with this number? We'll create your account.",
   },
+  // 扫码登录: 用已经登录的手机 App 扫网页上的二维码
+  qr: {
+    title: "Scan with the Askfolio app",
+    hint: "In the app, tap the *scan icon* in the top-right corner, or point your iPhone camera at the code.",
+    scanned: "Scanned. Confirm on your phone.",
+    rejected: "Cancelled on your phone.",
+    expired: "This code has expired.",
+    failed: "Sign-in didn't finish.",
+    refresh: "Get a new code",
+    unavailable: "QR sign-in isn't available right now.",
+    switchToQr: "Sign in with the app",
+    switchBack: "Other ways to sign in",
+    eyebrow: "Askfolio app",
+    panelTitle: "Signed in on your phone?",
+  },
   login: {
     eyebrow: "Welcome",
     title: "Sign in to Askfolio",
-    description: "Your knowledge bases are *private to your account*. Choose how to sign in.",
+    description: "Your libraries are *private to your account*. Choose how to sign in.",
     privacy:
       "We keep only what sign-in needs: your phone number, or your name and avatar from GitHub / Google. Never your email. Each sign-in method is a separate account.",
   },

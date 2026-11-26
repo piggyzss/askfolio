@@ -16,40 +16,19 @@
 import "./prism-setup";
 import "prismjs/components/prism-bash";
 import "prismjs/components/prism-java";
+import { CODE_TOKEN_GROUPS, codeLanguage } from "@askfolio/core/code";
 import { Highlight, Prism, type PrismTheme } from "prism-react-renderer";
 
 const v = (name: string) => `var(--color-code-${name})`;
 
+// 哪些 Prism 词类用哪种颜色、语言名怎么统一: 和手机端共用一份 (@askfolio/core/code)
 const theme: PrismTheme = {
   plain: { color: "var(--color-ink)", backgroundColor: "transparent" },
-  styles: [
-    { types: ["comment", "prolog", "doctype", "cdata"], style: { color: v("comment") } },
-    { types: ["punctuation", "operator"], style: { color: v("punctuation") } },
-    { types: ["keyword", "atrule", "important", "selector", "builtin"], style: { color: v("keyword") } },
-    { types: ["string", "char", "attr-value", "regex", "inserted"], style: { color: v("string") } },
-    { types: ["function", "function-variable", "method"], style: { color: v("function") } },
-    { types: ["number", "boolean", "constant", "symbol", "unit"], style: { color: v("number") } },
-    { types: ["tag", "class-name", "property", "attr-name", "namespace", "deleted"], style: { color: v("type") } },
-  ],
-};
-
-// 模型写的语言名五花八门, 统一成 Prism 认识的名字; 认不出来就按纯文本显示 (不会报错)
-const ALIASES: Record<string, string> = {
-  sh: "bash",
-  shell: "bash",
-  zsh: "bash",
-  console: "bash",
-  javascript: "js",
-  typescript: "ts",
-  html: "markup",
-  vue: "markup",
-  py: "python",
-  yml: "yaml",
-  golang: "go",
+  styles: CODE_TOKEN_GROUPS.map(([color, types]) => ({ types: [...types], style: { color: v(color) } })),
 };
 
 export default function CodeHighlight({ code, lang }: { code: string; lang?: string }) {
-  const name = lang ? (ALIASES[lang.toLowerCase()] ?? lang.toLowerCase()) : "text";
+  const name = codeLanguage(lang);
   const language = Prism.languages[name] ? name : "text";
 
   return (

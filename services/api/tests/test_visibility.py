@@ -1,6 +1,6 @@
 """可见性的权限矩阵: 每个接口, "主人" 和 "其他登录用户" 分别能做什么, 不能做什么.
 
-规则 (见 repositories/knowledge_bases.py 的 get_readable / get_owned):
+规则 (见 knowledge_bases/repository.py 的 get_readable / get_owned):
   读 (详情, 文档列表, 单个文档): 主人, 或知识库是 public
   写 (改设置, 删除, 上传, 重试, 删文档, 提问): 只有主人
 越权一律 404, 不是 403 - 不泄露 "这个 id 存在, 你只是没权限".

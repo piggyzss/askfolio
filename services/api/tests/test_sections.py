@@ -8,6 +8,7 @@ import json
 import pytest
 from app.llm import Completion, get_llm
 from app.main import app
+from app.modules.documents.index.services.sectioning import split_document
 from app.rag.sections import (
     MAX_PARAGRAPH,
     MAX_SECTIONS,
@@ -19,7 +20,6 @@ from app.rag.sections import (
     is_toc,
     paragraphs,
 )
-from app.services.sectioning import split_document
 from tests.conftest import ALICE, as_user, make_kb, run_worker, upload
 from tests.learn_fakes import tutor_for
 

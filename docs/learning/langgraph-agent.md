@@ -1098,6 +1098,195 @@ app.get_state(config).next      # ()：结束了
 
 ---
 
+## 第十部分 · 原生工具调用：协议细节和工程要点
+
+第一部分第 2 节讲了工具调用的四步。真要自己接（不经过 LangChain 的 `bind_tools`），会碰到很多那四步里没说的细节：每家接口的消息长什么样、一次回复里有好几个调用怎么办、模型的「思考」要不要发回去、工具出错了怎么告诉模型、循环什么时候停。这一部分把这些讲清楚。
+
+先定义两个词：
+
+- **原生工具调用**（Native Tool Calling）：模型接口本身支持工具。请求里有专门的 `tools` 字段，回复里有专门的「调用」结构。和它相对的做法是**提示词模拟**：在提示词里要求模型「想调工具时输出这样一段 JSON」，应用自己解析。原生的更可靠：模型专门训练过这种格式，接口还会告诉你「这次停下来是因为要调工具」。
+- **一轮**（Turn）：应用发一次请求、模型回一次。一个智能体的任务通常要好几轮。
+
+### 1. 一次完整的往返：两种主流协议
+
+现在的模型接口基本是两种协议：**Anthropic 的 Messages API**（Claude），和 **OpenAI 的 Chat Completions**（OpenAI，以及很多家「兼容 OpenAI」的接口，比如 Gemini、DeepSeek、通义千问）。概念一样，字段不同。
+
+**第一步：请求里带上工具说明**
+
+```text
+Anthropic                                   OpenAI-compatible
+tools: [{                                   tools: [{
+  name: "search",                             type: "function",
+  description: "...",                         function: {
+  input_schema: { JSON Schema }                 name: "search",
+}]                                              description: "...",
+                                                parameters: { JSON Schema } } }]
+```
+
+参数格式都用 **JSON Schema**（一种描述 JSON 长什么样的标准：有哪些字段、什么类型、哪些必填）。手写容易错，一般从代码里的类型生成，比如 Python 的 Pydantic 模型调 `model_json_schema()`，名字、说明、类型只写一处。
+
+**第二步：模型的回复里带着调用**
+
+```text
+Anthropic                                   OpenAI-compatible
+stop_reason: "tool_use"                     finish_reason: "tool_calls"
+content: [                                  message: {
+  { type: "text", text: "先查..." },           content: "先查...",
+  { type: "tool_use", id: "tu_1",             tool_calls: [{ id: "call_1",
+    name: "search",                             function: { name: "search",
+    input: { query: "退款" } }                    arguments: "{\"query\":\"退款\"}" } }] }
+]
+```
+
+两处要注意：
+
+- **停止原因**（stop reason / finish reason）告诉你模型为什么停：是要调工具（`tool_use` / `tool_calls`），还是写完了（`end_turn` / `stop`），还是被长度上限截断了（`max_tokens` / `length`）。循环靠它判断要不要继续。被截断时调用的参数可能不完整，不要执行。
+- **参数的形式不同**：Anthropic 给的是已经解析好的对象（`input`）；OpenAI 给的是一段**字符串**（`arguments`），要自己 `json.loads`，而且它可能不是合法的 JSON（模型写坏了）。解析失败要当成一次「工具出错」处理（见第 4 节），不能让程序崩掉。
+
+**第三步：执行，把结果发回去**
+
+下一次请求要带上**完整的历史**：原来的消息 + 模型刚才那条回复（原样）+ 工具结果。
+
+```text
+Anthropic                                   OpenAI-compatible
+messages: [                                 messages: [
+  { role: "user", ... },                      { role: "user", ... },
+  { role: "assistant",                        { role: "assistant", content: "...",
+    content: [ ...reply, unchanged... ] },      tool_calls: [ ...unchanged... ] },
+  { role: "user", content: [                  { role: "tool", tool_call_id: "call_1",
+    { type: "tool_result",                      content: "Found 4 passages..." }
+      tool_use_id: "tu_1",                  ]
+      content: "Found 4 passages...",
+      is_error: false } ] }
+]
+```
+
+- 工具结果靠 **id 对上**是哪一次调用：Anthropic 用 `tool_use_id`，OpenAI 用 `tool_call_id`。
+- Anthropic 把工具结果放在一条 `user` 消息里；OpenAI 用专门的 `tool` 角色，每个结果一条。
+- 模型看到结果后，可能再要调工具（回到第二步），也可能直接写回答。这就是第一部分 3-1 说的循环。
+
+### 2. 一次回复里有好几个调用：并行调用
+
+模型可以在一次回复里要求调好几个工具（比如同时搜「退款状态」和「退款时限」）。这叫**并行工具调用**（Parallel Tool Calls）。处理规则：
+
+- 每个调用都要执行，并且**每个都要回一个结果**。漏了一个，下一次请求会被接口拒绝（Anthropic 要求每个 `tool_use` 都有对应的 `tool_result`）。
+- 互不依赖的调用可以真的并发执行（比如 `asyncio.gather`）；有写操作或有先后依赖的，按顺序执行更稳。
+- 结果的顺序跟着调用的顺序走，方便模型对照。
+
+### 3. 「思考」要原样发回去
+
+推理模型（会先「思考」再回答的模型，见 `ai-basics.md` 第六部分第 8 节）在工具调用时，回复里除了文字和调用，还有一段**思考内容**：
+
+- Anthropic 打开扩展思考后，回复的 `content` 里有 `thinking` 块，带一个 `signature`（签名，证明这段思考确实是模型产出的、没被改过）；
+- Gemini 的回复里有 **thought signature**（思考签名），走 OpenAI 兼容接口时藏在额外的字段里。
+
+**规则：下一轮请求时，模型上一条回复要原样发回去，包括思考块和签名。** 原因是模型要接着自己之前的推理往下想；删掉或改动思考块，接口会报错，或者模型「忘了」为什么要调这个工具，表现变差。
+
+所以工程上最省心的做法是：**把模型的回复当成一个不透明的整体保存下来，下一轮原封不动地放回去**，不要只挑出文字和调用、自己重新拼一条。用 SDK 时，就是把返回对象里的 `content`（Anthropic），或者整条 `message` 转成字典（OpenAI 兼容，比如 Pydantic 的 `model_dump()`）存起来。
+
+### 4. 工具出错了：告诉模型，而不是中断
+
+工具会出错：参数不合格式、id 抄错了、要查的文档不存在、外部接口超时。两种处理方式：
+
+```text
+  ┌─────────────┐   raise    ┌──────────────────┐
+  │ tool error  │ ─────────▶ │ whole task fails │      bad: one typo kills the run
+  └─────────────┘            └──────────────────┘
+
+  ┌─────────────┐  result    ┌──────────────────┐
+  │ tool error  │ ─────────▶ │ model reads it,  │      good: the model can fix it
+  └─────────────┘ is_error   │ tries again      │
+                             └──────────────────┘
+```
+
+**做法：把错误作为这次调用的结果交回模型**，标上「出错」（Anthropic 的 `is_error: true`；OpenAI 没有专门字段，在内容里写清楚），内容写**哪里错了、该怎么改**。比如：
+
+> `no document "doc_9x" in this knowledge base; call list_documents to see valid ids`
+
+模型读到后，多半会先调 `list_documents`，再用正确的 id 重试。这比报一句「出错了」有用得多：**错误信息也是写给模型的提示词**。
+
+区分两类错误：
+
+- **模型能改的**（参数不对、id 不存在）：交回给模型。
+- **模型改不了的**（数据库挂了、没有权限、钱花完了）：中断任务，按正常的错误处理给用户看。
+
+### 5. 循环什么时候停：上限和兜底
+
+模型自己决定什么时候停，但不能完全信它：它可能一直换着说法搜、两个工具之间来回绕。必须有代码层面的**上限**：
+
+| 上限 | 管什么 | 到了怎么办 |
+|---|---|---|
+| 工具调用次数 | 防止绕圈，控制成本 | 不再给它调工具的机会，直接进入写回答 |
+| 证据总量（字数 / token） | 防止上下文撑爆，控制成本 | 新找到的不再收，告诉模型「够了」 |
+| 总时长 | 用户等不了太久 | 同上 |
+| 单次模型调用失败 | 网络、限流 | 用已经找到的东西继续，而不是整个失败 |
+
+到了上限时，要**让后面写回答的那一步知道**「查找没有做完」，回答里如实说明哪部分没找到，而不是装作查全了。
+
+还可以用接口的 **`tool_choice`** 控制模型：`auto`（自己决定调不调，默认）、`any` / `required`（必须调一个）、指定某个工具（必须调它）、`none`（不许调）。比如到了上限，下一次请求就不带工具或设成 `none`，模型只能写回答。
+
+### 6. 「查」和「写」分开
+
+一个常见的结构：智能体循环只负责**找资料**，找完以后，再用一次普通的（流式）模型调用**写回答**。
+
+```text
+  question
+     │
+     ▼
+ ┌──────────────────────────┐        ┌──────────────────────────┐
+ │ research loop            │        │ answer call (streaming)  │
+ │ model + tools, N turns   │ ─────▶ │ numbered evidence [1]... │ ──▶ answer with [n]
+ │ collects evidence pool   │        │ + question               │
+ └──────────────────────────┘        └──────────────────────────┘
+```
+
+好处：
+
+- **回答能流式输出**：工具循环里的每一轮都要等完整回复（要看里面有没有调用）；单独的回答调用可以一个字一个字地推给用户。
+- **引用好做**：找到的原文先放进**证据池**（Evidence Pool：去重、按顺序编号），回答时模型只能引用这些编号，每个 `[n]` 都能对回原文。
+- **写回答那一步看到的东西干净**：只有问题和证据，没有中间那些试错的搜索和报错，不容易被带偏。
+- **可以用不同的模型**：查用便宜快的，写用强的（或者反过来）。
+
+代价是多一次模型调用。
+
+### 7. 规划和反思：在循环里怎么落地
+
+第四层 Agent 能力里常说的**规划**（Planning：先想清楚要查哪几样，再动手）和**反思**（Reflection：做完检查一遍够不够），在工具循环里不需要额外的框架，用提示词加循环本身就能做：
+
+- **规划**：系统提示词要求模型第一轮先用一两句话写出要找的几样东西（「需要：① 有哪些状态 ② 每个状态由谁处理」），再开始调工具。这句话本身也可以显示给用户。
+- **反思**：要求模型在停止调工具之前，对照计划检查每一样有没有找到证据；缺了就换个说法再找，或者明确说「没找到」。
+
+这比「先单独调一次模型做计划、再按计划执行」（Plan-and-Execute）简单，适合几步就能完成的任务；任务很长、计划要中途修改时，才值得把规划拆成单独的步骤。
+
+### 8. 成本和时延
+
+- **每一轮都把完整历史重新发一遍**。第 5 轮请求里包含前 4 轮的全部内容，所以总 token 数大约随轮数的平方增长。控制方法：限制轮数；工具结果只给必要的部分（比如原文放进证据池，消息里只写「找到 4 段，编号 E3–E6」）；打开接口的**提示词缓存**（Prompt Caching：不变的前缀只算一次全价）。
+- **每一轮都是一次完整的等待**：模型要把回复写完，应用才知道要调什么。所以智能体比一次检索慢很多。常见的做法是**先判断难度**：简单问题走「检索一次就回答」的快路，复杂问题才走智能体（见 `rag.md` 第六部分）。
+- 记用量时**按步骤记**（这一次是「智能体的一轮」还是「写回答」），事后才能算清楚智能体多花了多少。
+
+### 9. 让用户看得到过程
+
+智能体一跑就是十几秒。把每一步实时推给前端（「搜索『退款状态』→ 找到 4 段」），用户知道系统在干什么，也能判断回答可不可信。在 LangGraph 里，节点内用 `get_stream_writer()` 写自定义事件，运行时用 `stream_mode=["custom", "values"]` 同时拿到这些事件和最终状态；不用 LangGraph 时，循环里每执行完一个工具就 `yield` 一个事件。
+
+### 10. 怎么测
+
+真模型每次的选择都不一样，测不稳定，还花钱。测循环本身的逻辑（停不停、上限、出错怎么办、证据怎么编号），用一个**按剧本回答的假模型**：第 1 轮返回「调 search」，第 2 轮返回「调 read_section」，第 3 轮返回「不调了」。断言的是「到了上限有没有停」「错误有没有交回给模型」「发给写回答那一步的证据对不对」。模型选得好不好，是评测的事（`eval.md`），不是单元测试的事。
+
+### 11. 什么时候不需要 LangGraph
+
+工具循环本身就是一个 `while`（第一部分 4-1）。LangGraph 的价值在于**存档、停下等人、出错后从中间接着走**（第八、九部分）。判断标准：
+
+| 流程的样子 | 用什么 |
+|---|---|
+| 一次请求内跑完，不需要停下等人，中途失败重来一遍也无所谓 | 普通代码：`while` 循环，或者 `asyncio.gather` 并发几个调用 |
+| 要跨请求（等用户作答）、要能从中间恢复、要回放历史 | LangGraph（或者别的带存档的编排框架） |
+
+例子：「按一份样卷出一整套题」是**几部分各调一次模型、并发执行、全部完成再组卷**，一次请求就做完，用 `asyncio.gather` 就够了；而「出一道题 → 等用户作答 → 批改 → 追问」要跨好几次请求，才值得用图和存档器。
+
+**一句话**：原生工具调用的循环 = 发工具说明 → 模型回调用 → 执行（并行的都要回结果、出错也交回）→ 带着原样的回复和结果再发一轮；代码负责上限和兜底，「查」和「写」最好分开，过程推给用户看。
+
+---
+
 ## 小结：一条主线
 
 ```js
@@ -1109,6 +1298,7 @@ LLM 只生成文本，不能执行动作；无状态
   → 下一步谁决定？模型 → 智能体；代码 → 工作流
   → 存档器 + thread_id：跨请求、跨进程、出错后接着跑；多轮对话靠它保管历史
   → interrupt 停下等人，Command(resume) 接着走，节点从头重跑
+  → 自己接原生工具调用：回复原样发回（含思考块），每个调用都回结果，出错交回模型，代码管上限，查和写分开
 ```
 
 ---
@@ -1124,6 +1314,11 @@ LLM 只生成文本，不能执行动作；无状态
 7. 不传存档器，`interrupt` 停下以后能恢复吗？为什么？
 8. 某个节点先调模型生成题目，再调 `interrupt` 等作答。恢复时会发生什么？怎么改？
 9. 同一个用户开了两轮测验，怎么保证它们的状态互不干扰？
+10. 模型一次回复里要调 3 个工具，你只执行了 2 个就发下一轮请求，会怎样？
+11. 为什么下一轮要把模型上一条回复「原样」发回去，而不是只挑出文字和调用重新拼？
+12. 模型传来的文档 id 不存在，应该抛异常还是返回给模型？返回什么内容最有用？
+13. 智能体到了工具调用上限，后面写回答的那一步要知道什么？为什么？
+14. 「查资料的循环」和「写回答」分成两次调用，换来了什么、付出了什么？
 
 ---
 
@@ -1132,6 +1327,8 @@ LLM 只生成文本，不能执行动作；无状态
 - LangGraph 官方文档：<https://docs.langchain.com/oss/python/langgraph/overview>（Graph API、Persistence、Interrupts 三篇最相关）
 - LangGraph 源码：<https://github.com/langchain-ai/langgraph>（执行模型的说明在 `langgraph/pregel/main.py` 的 `Pregel` 类注释里）
 - Pregel 论文：Malewicz et al., *Pregel: A System for Large-Scale Graph Processing*, SIGMOD 2010
+- 工具调用协议：Anthropic Tool use 文档 <https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview>；OpenAI Function calling 文档 <https://platform.openai.com/docs/guides/function-calling>
+- 推理模型与工具调用（思考块要原样回传）：Anthropic Extended thinking 文档的 tool use 一节；Gemini 的 Thought signatures 文档
 - ReAct 论文：Yao et al., *ReAct: Synergizing Reasoning and Acting in Language Models*, 2022，<https://arxiv.org/abs/2210.03629>
 - 智能体和工作流的区分：Anthropic, *Building Effective Agents*, 2024，<https://www.anthropic.com/engineering/building-effective-agents>
 - 多智能体调研系统：Anthropic 工程博客, *How we built our multi-agent research system*, 2025（anthropic.com/engineering）

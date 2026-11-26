@@ -1,5 +1,5 @@
 /**
- * 桌面端登录的交接 (docs/ideas/done/multi-platform.md "登录"), 只测网页这一侧:
+ * 桌面端登录的交接 (docs/ideas/platform/multi-platform.md "登录"), 只测网页这一侧:
  *   已登录的浏览器 (= 系统浏览器) 打开 /desktop/handoff → 跳到本机端口, 带着后端发的一次性登录码
  *   另一个没登录的浏览器 (= 桌面窗口) 打开 /desktop/exchange → 用登录码 + code_verifier 登录; 码只能用一次
  * GitHub / Google 授权页点不了, 所以从 "已经登录" 开始测 (e2e 用户的会话是 auth.setup.ts 签的).

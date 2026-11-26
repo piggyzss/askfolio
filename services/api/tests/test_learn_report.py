@@ -6,8 +6,8 @@
 
 from datetime import UTC, datetime, timedelta
 
-from app.models import LearnDocumentView, LearnOverview, LearnSectionView
-from app.services.learn_report import build
+from app.modules.learn.schemas import LearnDocumentView, LearnOverview, LearnSectionView
+from app.modules.learn.services.report import build
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb
 
 T0 = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)

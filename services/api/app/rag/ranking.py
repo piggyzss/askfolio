@@ -4,7 +4,7 @@
               ├─ ① 门槛 (阈值) ─ ② 融合 (hybrid 时) ─ ③ 重排 (配了时) ─ ④ 取前 top_k ─▶ Hit[]
     关键词候选 ┘
 
-③ 要调外部模型, 由 services/retriever.py 来调; 这里只负责 "拿到重排分数以后怎么排" (reorder).
+③ 要调外部模型, 由 documents/services/retrieval.py 来调; 这里只负责 "拿到重排分数以后怎么排" (reorder).
 
 ① 门槛: 拒答的第一道关, 两种做法 (config.retrieval_min_score_scope):
      chunk     每个子块单独和阈值比, 低于的不要
@@ -42,7 +42,7 @@ class Candidate:
     def key(self) -> tuple[str, int]:
         return (self.doc_id, self.seq)
 
-
+# 门槛 passes_gate - 拒答的第一道关
 def passes_gate(
     vector: Sequence[Candidate], *, min_score: float, scope: Scope, exact_match: bool = False
 ) -> list[Candidate]:
@@ -54,19 +54,25 @@ def passes_gate(
     """
     if exact_match:
         return list(vector)
+    # chunk 模式 - 每个候选单独和 0.6 比，留下不低于 0.6 的
     if scope == "chunk":
         return [c for c in vector if c.score >= min_score]
+    # question 模式 - 只看第一名 vector[0] 的分数，不低于 0.6 就全部放行，低于 0.6 一个都不留返回空列表
     return list(vector) if vector and vector[0].score >= min_score else []
 
-
+# 融合 fuse - 两路候选按 RRF（倒数排名融合）把向量和关键词两个排名合成一个
+# RRF 只看名次、不看分数，所以两路分数尺度不同也能合并
 def fuse(vector: Sequence[Candidate], keyword: Sequence[Candidate]) -> list[Candidate]:
-    """② 两路候选按 RRF 融合成一个排名. 同一个子块两路都有时, 留向量那一份."""
+    """② 两路候选按 RRF 融合成一个排名. 同一个子块两路都有时, 留向量那一份. """
+    # key 是 (doc_id, seq)，用来唯一标识一个子块
     by_key = {c.key: c for c in keyword}
     by_key.update({c.key: c for c in vector})
+    # 只用键排名次 - 把两路各自的键列表交给 rrf，拿回融合后的顺序
     order = rrf([[c.key for c in vector], [c.key for c in keyword]])
+    # 按新顺序查表，把键换回完整的候选对象
     return [by_key[k] for k in order]
 
-
+# 重排之前的排名，做两件事：门槛和融合
 def first_stage(
     vector: Sequence[Candidate],
     keyword: Sequence[Candidate],

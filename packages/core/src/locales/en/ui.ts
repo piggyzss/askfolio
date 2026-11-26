@@ -21,7 +21,7 @@ export const ui = {
   },
   sourceDeleted: "This document was deleted",
   footer: {
-    tagline: "Turn your documents into answers. Upload files to a knowledge base, then ask questions about them.",
+    tagline: "Turn your documents into answers. Upload files to a library, then ask questions about them.",
     contact: "Contact",
     feedback: "Feedback and questions welcome.",
     builtWith: "Built with",

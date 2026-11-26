@@ -1,6 +1,6 @@
 /**
- * 左滑露出「删除」(文档列表用): 一行往左一滑, 右边露出一块和卡片同高、同圆角的白底红框按钮 (灰调砖红 ui.remove),
- * 不用大红色块: 删除只是「要小心」, 不是报错. 点了按钮由调用方弹确认 (ui/confirm-sheet.tsx), 这里不直接删.
+ * 左滑露出「删除」(文档列表用): 一行往左一滑, 右边露出一块和卡片同高、同圆角的很淡的砖红底按钮 (灰调砖红 ui.remove 的 9%), 没有边框
+ * (以前是白底红框, 作者觉得突兀; 2026-11-25 选了方案 S1). 不用大红色块: 删除只是「要小心」, 不是报错. 点了按钮由调用方弹确认 (ui/confirm-sheet.tsx), 这里不直接删.
  *
  * 手势用 React Native 自带的 PanResponder + Animated (不另装手势库):
  *   横着拖得比竖着多才接手 (在捕获阶段抢: 行本身能点), 竖着滑照样是滚动列表
@@ -11,11 +11,11 @@
 import { Feather } from "@expo/vector-icons";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, Pressable, View } from "react-native";
-import { alpha, font, radius, ui } from "@/theme";
+import { alpha, font, radius, space, ui } from "@/theme";
 import { T } from "./text";
 
 const BUTTON = 82;
-const OPEN = BUTTON + 10; // 按钮 + 和卡片之间的空
+const OPEN = BUTTON + space[2]; // 按钮 + 和卡片之间的空
 
 let openRow: (() => void) | null = null;
 
@@ -82,12 +82,10 @@ export function SwipeRow({ children, label, onAction }: { children: ReactNode; l
           style={({ pressed }) => ({
             flex: 1,
             borderRadius: radius.lg,
-            backgroundColor: pressed ? alpha(ui.remove, 0.06) : ui.card,
-            borderWidth: 1.5,
-            borderColor: alpha(ui.remove, 0.45),
+            backgroundColor: alpha(ui.remove, pressed ? 0.16 : 0.09),
             alignItems: "center",
             justifyContent: "center",
-            gap: 5,
+            gap: space[1],
           })}
         >
           <Feather name="trash-2" size={17} color={ui.remove} />

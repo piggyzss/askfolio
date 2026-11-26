@@ -2,7 +2,7 @@
 
 run.py (评现在的配置) 和 matrix.py (对比多种切分 × 检索方案) 都用它.
 
-线上的检索是 services/retriever.py:
+线上的检索是 documents/services/retrieval.py:
     候选 (向量 + 关键词) → first_stage (门槛, 融合) → rerank → to_hits → compose
 这里调的是同样的函数, 只是参数由评测传进来 (Variant), 不读配置. 评测和线上走两套逻辑的话,
 测出来的就不是线上的效果.
@@ -16,22 +16,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from app import db as database
-from app.config import get_settings
-from app.errors import LLMUnavailableError
+from app.core import db as database
+from app.core.config import get_settings
+from app.core.errors import LLMUnavailableError
 from app.llm.embeddings import Embedder, Vector
 from app.llm.rerank import Reranker
-from app.models import KnowledgeBaseCreate
+from app.modules.documents.index.repositories import chunks as chunk_repo
+from app.modules.documents.jobs import worker
+from app.modules.documents.repositories import documents as doc_repo
+from app.modules.documents.services import documents as doc_service
+from app.modules.documents.services.retrieval import Context, rerank, to_context
+from app.modules.knowledge_bases import service as kb_service
+from app.modules.knowledge_bases.schemas import KnowledgeBaseCreate
 from app.rag.composer import ParentKey, compose
 from app.rag.keyword import identifiers
 from app.rag.ranking import Candidate, Mode, Scope, first_stage, to_hits
 from app.rag.types import Chunk
-from app.repositories import chunks as chunk_repo
-from app.repositories import documents as doc_repo
-from app.services import documents as doc_service
-from app.services import knowledge_bases as kb_service
-from app.services import worker
-from app.services.retriever import Context, rerank, to_context
 
 from eval import metrics
 from eval.dataset import ROOT, Question
@@ -136,7 +136,7 @@ async def build_index(db: database.Database, corpus: dict[str, str]) -> str:
     """
     for name in await db.list_collection_names():
         await db.drop_collection(name)
-    from app.repositories import ensure_all_indexes
+    from app.indexes import ensure_all_indexes
 
     await ensure_all_indexes(db)
     kb = await kb_service.create(db, OWNER, KnowledgeBaseCreate(name="eval corpus"))

@@ -9,8 +9,20 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import {
+  consolidateMemories,
+  editMemory,
+  forgetAllMemories,
+  forgetMemory,
+  setMemoryEnabled,
+  createAccessToken,
+  revokeAccessToken,
+  bindPhone,
+  sendBindPhoneCode,
+  type SignInMethod,
+  unbindSignInMethod,
   deleteAccount,
   deleteLlmCredential,
   resetAvatar,
@@ -21,7 +33,9 @@ import {
 } from "@/lib/api/client";
 import type { AnswerPreferences, GenerationSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
 import { avatarSrc } from "@/lib/auth/avatar";
-import { signOut, updateSession } from "@/lib/auth/config";
+import { signIn, signOut, updateSession } from "@/lib/auth/config";
+import { BIND_COOKIE, BIND_COOKIE_MAX_AGE, type BindProvider, packBind } from "@/lib/auth/bind";
+import { getUserId } from "@/lib/auth/session";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
@@ -150,3 +164,112 @@ export async function deleteAccountAction(): Promise<ConfirmResult> {
   }
   await signOut({ redirectTo: routes.home });
 }
+
+// - 登录方式 (账号绑定): 列表由页面在服务端取, 这里改完 revalidate 一下, 页面重新拿 -
+
+/** 绑定 GitHub / Google: 写一个签过名的短期 cookie「当前用户要绑这一家」, 再走一次授权 (流程见 lib/auth/bind.ts) */
+export async function startBindAction(provider: BindProvider) {
+  const uid = await getUserId();
+  if (!uid) return;
+  (await cookies()).set(BIND_COOKIE, await packBind(uid, provider, Date.now(), process.env.AUTH_SECRET ?? ""), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: BIND_COOKIE_MAX_AGE,
+  });
+  await signIn(provider, { redirectTo: routes.settings });
+}
+
+export type BindCodeResult = { ok: true; resendAfter: number } | { ok: false; error: string };
+
+export async function sendBindCodeAction(phone: string): Promise<BindCodeResult> {
+  try {
+    const sent = await sendBindPhoneCode(phone);
+    return { ok: true, resendAfter: sent.resend_after };
+  } catch (e) {
+    if (isApiError(e)) return { ok: false, error: errorMessage(e, await getT()) };
+    throw e;
+  }
+}
+
+export async function bindPhoneAction(phone: string, code: string): Promise<{ error: string } | null> {
+  try {
+    await bindPhone(phone, code);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+  return null;
+}
+
+export async function unbindAction(provider: SignInMethod["provider"]): Promise<ConfirmResult> {
+  try {
+    await unbindSignInMethod(provider);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+}
+
+// - 个人访问令牌 (「连接」标签): 列表由页面在服务端取 -
+
+export type CreateTokenResult = { ok: true; token: string } | { ok: false; error: string };
+
+/** 生成令牌: 原文只在返回里出现这一次, 组件显示出来让用户复制 */
+export async function createTokenAction(name: string): Promise<CreateTokenResult> {
+  try {
+    const created = await createAccessToken(name);
+    revalidatePath(routes.settings);
+    return { ok: true, token: created.token };
+  } catch (e) {
+    if (isApiError(e)) return { ok: false, error: errorMessage(e, await getT()) };
+    throw e;
+  }
+}
+
+export async function revokeTokenAction(id: string): Promise<ConfirmResult> {
+  try {
+    await revokeAccessToken(id);
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+}
+
+// - 记忆 (「记忆」标签): 列表由页面在服务端取, 改完 revalidate -
+
+async function memoryStep(run: () => Promise<unknown>): Promise<{ error: string } | null> {
+  try {
+    await run();
+  } catch (e) {
+    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
+    throw e;
+  }
+  revalidatePath(routes.settings);
+  return null;
+}
+
+export async function setMemoryEnabledAction(enabled: boolean) {
+  return memoryStep(() => setMemoryEnabled(enabled));
+}
+
+export async function editMemoryAction(id: string, text: string) {
+  return memoryStep(() => editMemory(id, text));
+}
+
+export async function forgetMemoryAction(id: string): Promise<ConfirmResult> {
+  return (await memoryStep(() => forgetMemory(id))) ?? undefined;
+}
+
+export async function forgetAllMemoriesAction(): Promise<ConfirmResult> {
+  return (await memoryStep(() => forgetAllMemories())) ?? undefined;
+}
+
+export async function consolidateMemoriesAction() {
+  return memoryStep(() => consolidateMemories());
+}
+

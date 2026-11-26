@@ -4,7 +4,7 @@
 """
 
 import pytest
-from app.errors import LLMUnavailableError
+from app.core.errors import LLMUnavailableError
 from app.llm.rerank import build_rerank_prompt, parse_scores
 from app.rag.fusion import rrf
 from app.rag.headers import headings, path_at, with_header

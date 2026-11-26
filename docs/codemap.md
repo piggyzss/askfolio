@@ -25,18 +25,19 @@
    │ 
    │  ─ ─ ─ ─ ─ ─ ─ HTTP + X-Internal-Key + X-User-Id ─ ─ ─ ─ ─ ─ ─
    │ 
- ③ 接口层   services/api/app/routers/*.py         收参数、调 service、定状态码；不碰 repository
+ ③ 接口层   services/api/app/modules/*/router.py   收参数、调 service、定状态码；不碰 repository
    │         services/api/app/deps.py             身份（Next.js：X-User-Id + 密钥；手机 App：访问令牌，见 authenticate）、db 注入
    │
- ④ 领域层   services/api/app/services/*.py        业务规则；权限只在 services/knowledge_bases.py 判断
-   │         services/api/app/services/worker.py  后台循环：领取 → 执行 → 记录结果
+ ④ 领域层   services/api/app/modules/*/service.py  业务规则；权限只在 knowledge_bases/service.py 判断
+   │         services/api/app/modules/documents/jobs/worker.py  后台循环：领取 → 执行 → 记录结果
+   │         （③④⑤ 按业务模块放在一起：modules/auth、documents、ask、learn……模块之间只通过对方的 api.py 来往）
    │
- ⑤ 存储层   services/api/app/repositories/*.py    唯一直接操作 Mongo 的地方；对外只用字符串 id
+ ⑤ 存储层   services/api/app/modules/*/repository.py（或 repositories/）  唯一直接操作 Mongo 的地方；对外只用字符串 id
              MongoDB：knowledge_bases / documents / document_blobs / jobs（都是软删除）
                       parent_chunks / child_chunks（派生数据，删除时硬删）
 
     纯函数   services/api/app/rag/                parser / splitter / composer：不碰数据库、不调模型，可以单独测试
-    编排     services/api/app/learn/              学习一轮的 LangGraph 图（讲解见 docs/learn-loop.md）：state（状态）/ ports（取原文、出题、批改的接口）/ nodes（节点）/ graph（搭图）/ checkpoint（MongoDB 存档器，单独的同步客户端）/ passages（按章节取原文）/ tutor + prompts（调模型出题、批改、追问；出处定位并换算成文档里的位置）/ progress（软状态规则）/ demo（开发环境 e2e 用户的演示版出题批改）/ adaptive（D20 从报告开的自适应的一轮：模型决定下一步，代码判断练熟和收尾）
+    编排     services/api/app/modules/learn/graph/              学习一轮的 LangGraph 图（讲解见 docs/learn-loop.md）：state（状态）/ ports（取原文、出题、批改的接口）/ nodes（节点）/ graph（搭图）/ checkpoint（MongoDB 存档器，单独的同步客户端）/ passages（按章节取原文）/ tutor + prompts（调模型出题、批改、追问；出处定位并换算成文档里的位置）/ progress（软状态规则）/ demo（开发环境 e2e 用户的演示版出题批改）/ adaptive（D20 从报告开的自适应的一轮：模型决定下一步，代码判断练熟和收尾）
 
  ⑥ 外部依赖 services/api/app/llm/                 LLM 网关：领域层通过它调模型，不直接用 SDK
 ```
@@ -45,25 +46,25 @@
 
 ```
 features/documents/components/upload-form.tsx → documents/actions.ts uploadDocumentAction → lib/api/client.ts uploadDocument()
-  → routers/documents.py（kb_documents：/knowledge-bases/{kb_id}/documents 这一组）
-    → services/documents.py upload()
-        ├ services/knowledge_bases.py require_owned()   只有主人能传
-        ├ repositories/documents.py         存原文（document_blobs）+ 文档记录（documents）
-        ├ repositories/knowledge_bases.py   $inc 文档计数
-        └ repositories/jobs.py enqueue()    放一个 index_document 任务
+  → documents/router.py（kb_documents：/knowledge-bases/{kb_id}/documents 这一组）
+    → documents/services/documents.py upload()
+        ├ knowledge_bases/service.py require_owned()   只有主人能传
+        ├ documents/repositories/documents.py         存原文（document_blobs）+ 文档记录（documents）
+        ├ knowledge_bases/repository.py   $inc 文档计数
+        └ documents/jobs/repository.py enqueue()    放一个 index_document 任务
   ← 立刻返回 status = pending
 
 （另一条时间线，后台）
-services/worker.py run_forever
+documents/jobs/worker.py run_forever
   → jobs.claim()                     原子领取 + 租约（处理期间每 1/3 个租约续一次：心跳）
-  → services/indexing.py index_document
+  → documents/index/services/indexing.py index_document
       ├ rag/parser/ parse()            原始文件（md / txt / pdf / docx）→ 规范文本，存进 document_texts
       ├ rag/splitter.py split()        纯文本 → 父块[]，每个父块里有子块[]，都带原文区间
-      ├ repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
+      ├ documents/index/repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
       ├ llm/embeddings.py              子块 → 向量，写回子块（被限流就等）
       └ 再确认一次文档还在             用户中途删了 → 删掉刚写的块，不留孤儿
   → jobs.mark_succeeded()            带围栏：确认这次领取仍然有效
-  → repositories/documents.py        这时才写文档 ready + stats（过期的 worker 改不了文档状态）
+  → documents/repositories/documents.py        这时才写文档 ready + stats（过期的 worker 改不了文档状态）
   → jobs.mark_succeeded / schedule_retry / mark_failed
                                       ↓
 features/documents/components/auto-refresh.tsx 每 2 秒 router.refresh() → 页面看到「已就绪」（文档抽屉开着时暂停，免得反复重取原文）
@@ -75,11 +76,11 @@ features/documents/components/auto-refresh.tsx 每 2 秒 router.refresh() → �
 features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态机）→ fetch /api/kb/{id}/ask
   → app/api/kb/[id]/ask/route.ts      Route Handler，原样转发流，不解析
   → lib/api/client.ts askStream()     parseAs: "stream"，带上 request.signal
-  → routers/ask.py                    把事件写成 SSE：delta* → done | error
-    → services/ask.py start_answer()
+  → ask/router.py                    把事件写成 SSE：delta* → done | error
+    → ask/services/ask.py start_answer()
         ├ require_owned()             只有主人能问（花的是主人的钱）
         ├ 至少一份文档已就绪
-        ├ services/llm_access.py acquire()   用谁的 key：免费额度（扣一次）/ 用户自己的 / 都没有 → 429
+        ├ settings/services/llm_access.py acquire()   用谁的 key：免费额度（扣一次）/ 用户自己的 / 都没有 → 429
         └ gateway.stream()            Claude 或 OpenAI 兼容；先等到第一个事件，开头就失败 → 正常的错误码（并退回额度）
                                       看到最后的 Completion → 记一条 llm_usage + 一条 completed 的问答历史
   ← 一个字一个字推回浏览器
@@ -99,29 +100,29 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 | 文件 | 一句话职责 | 读的时候盯住 |
 |---|---|---|
 | `services/api/app/main.py` | 应用入口与组装 | lifespan 的启动和关闭顺序；路由挂载时带的密钥依赖；四个异常处理器怎么把所有错误变成同一种响应体 |
-| `services/api/app/services/knowledge_bases.py` | **权限的唯一入口** | `require_readable`（主人或公开）和 `require_owned`（只有主人）；级联删除为什么先删子数据 |
-| `services/api/app/services/documents.py` | 链路 A 的业务核心 | `upload` 的写入顺序，以及为什么这样排（没有事务时如何保证一致性） |
-| `services/api/app/repositories/jobs.py` | 任务队列 | `claim` 的原子领取、租约、fencing token、幂等入队。**全项目技术含量最高的文件** |
-| `services/api/app/services/worker.py` | 后台执行器 | `run_once` 的三个分支：成功 / 永久失败 / 可重试失败（指数退避） |
-| `services/api/app/services/ask.py` + `routers/ask.py` | 链路 B | 为什么先「偷看」第一个事件；流开始前和流开始后的错误为什么走两条路 |
-| `services/api/app/services/indexing.py` + `app/rag/splitter.py` | 链路 A 的切分 | 解析 → 切分 → 存储三步；切分的「递归切开 + 贪心合并」；为什么 `text == 原文[char_start:char_end]` 必须成立 |
-| `services/api/app/repositories/chunks.py` | 切块的存储 | 子块用 `(doc_id, parent_seq)` 指向父块；为什么按自然键覆盖写而不是先删后插 |
+| `services/api/app/modules/knowledge_bases/service.py` | **权限的唯一入口** | `require_readable`（主人或公开）和 `require_owned`（只有主人）；删除时为什么先发通知让各模块删自己的数据，最后才删知识库（`core/cleanup.py`） |
+| `services/api/app/modules/documents/services/documents.py` | 链路 A 的业务核心 | `upload` 的写入顺序，以及为什么这样排（没有事务时如何保证一致性） |
+| `services/api/app/modules/documents/jobs/repository.py` | 任务队列 | `claim` 的原子领取、租约、fencing token、幂等入队。**全项目技术含量最高的文件** |
+| `services/api/app/modules/documents/jobs/worker.py` | 后台执行器 | `run_once` 的三个分支：成功 / 永久失败 / 可重试失败（指数退避） |
+| `services/api/app/modules/ask/services/ask.py` + `ask/router.py` | 链路 B | 为什么先「偷看」第一个事件；流开始前和流开始后的错误为什么走两条路 |
+| `services/api/app/modules/documents/index/services/indexing.py` + `app/rag/splitter.py` | 链路 A 的切分 | 解析 → 切分 → 存储三步；切分的「递归切开 + 贪心合并」；为什么 `text == 原文[char_start:char_end]` 必须成立 |
+| `services/api/app/modules/documents/index/repositories/chunks.py` | 切块的存储 | 子块用 `(doc_id, parent_seq)` 指向父块；为什么按自然键覆盖写而不是先删后插 |
 | `apps/web/src/lib/api/client.ts` | 前后端契约 | 开头的 `import "server-only"`：读服务间密钥，被客户端组件误引用时构建直接报错；为什么所有请求都从这里出去；用户身份怎么从会话放进 `X-User-Id`；`unwrap` 怎样把错误变成 `ApiError` |
 
 ### ⭐⭐ 常读：规则与约定
 
 | 文件 | 看什么 |
 |---|---|
-| `services/api/app/errors.py` + `models.py` | 7 位错误码的编号规则；对外的数据形状（Pydantic → OpenAPI → TS 类型） |
-| `services/api/app/services/learn_report.py` + `repositories/learn_reports.py` | 学习报告：数字由程序从章节状态、作答记录、提问记录算出来，平台模型只写两三句点评；每次生成存一份快照，下一份和它比（设计见 `docs/ideas/product/learning-report.md`） |
-| `services/api/app/logs.py` | 运行日志：所有日志事件登记在 `LogEvent` 一张表里（编号 L + 模块 + 序号，级别跟着事件走），只通过 `log_event()` 打出去；给开发者排查用，用户看不到 |
+| `services/api/app/core/errors.py` + 各模块的 `schemas.py` | 7 位错误码的编号规则；对外的数据形状（Pydantic → OpenAPI → TS 类型） |
+| `services/api/app/modules/learn/services/report.py` + `learn/repositories/reports.py` | 学习报告：数字由程序从章节状态、作答记录、提问记录算出来，平台模型只写两三句点评；每次生成存一份快照，下一份和它比（设计见 `docs/ideas/learn/learning-report.md`） |
+| `services/api/app/core/logs.py` | 运行日志：所有日志事件登记在 `LogEvent` 一张表里（编号 L + 模块 + 序号，级别跟着事件走），只通过 `log_event()` 打出去；给开发者排查用，用户看不到 |
 | `services/api/app/deps.py` | 依赖注入：身份、密钥、db 从哪来；`authenticate` 认两种调用方（Next.js 的密钥 + `X-User-Id`，手机 App 的 `Authorization: Bearer`） |
-| `services/api/app/repositories/soft_delete.py` | 软删除的四件事：`ALIVE` 过滤、部分唯一索引、worker 跳过、TTL 清理 |
-| `services/api/app/repositories/documents.py` | 索引设计（ESR、部分唯一索引）、reference vs embed |
+| `services/api/app/core/soft_delete.py` | 软删除的四件事：`ALIVE` 过滤、部分唯一索引、worker 跳过、TTL 清理 |
+| `services/api/app/modules/documents/repositories/documents.py` | 索引设计（ESR、部分唯一索引）、reference vs embed |
 | `services/api/app/rag/composer.py` | 命中 → 带引用编号的上下文：先按分数挑、再按原文排；Day 6 接上检索 |
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `packages/core/src/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败） |
-| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码的 Server Action，`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮） |
+| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码 / 扫码登录的 Server Action，`qr.ts` 是扫码登录的纯函数（PKCE、cookie、设备描述），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮；`QrSignIn` = 扫码登录，登录页宽屏左栏和 Learn 的解锁说明里用） |
 | `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
 | `.claude/skills/askfolio-ui-style/SKILL.md` | 界面规范：颜色 token、字号、圆角、**有哪些基础组件**（改界面前必读） |
 
@@ -129,9 +130,9 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 
 | 文件 | 什么时候看 |
 |---|---|
-| `services/api/app/config.py` | 有哪些配置项；环境变量都以 `ASKFOLIO_` 开头 |
-| `services/api/app/db.py` | 连接与 `ObjectId` 解析 |
-| `services/api/app/routers/*.py` | 很薄，只做转发；查某个接口的 URL 和状态码 |
+| `services/api/app/core/config.py` | 有哪些配置项；环境变量都以 `ASKFOLIO_` 开头 |
+| `services/api/app/core/db.py` | 连接与 `ObjectId` 解析 |
+| `services/api/app/modules/*/router.py` | 很薄，只做转发；查某个接口的 URL 和状态码 |
 | `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；几个文件共用的小工具单独放：`ask_helpers.py`（建能提问的知识库、发一次提问、解析流式返回），`learn_fakes.py`（假的原文 / 出题 / 批改、假模型包成的 LLMTutor、存档器）；测试文件之间不互相导入；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
 | `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
@@ -139,6 +140,7 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 | `apps/web/src/features/documents/utils/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
 | `apps/web/src/lib/kb-tab.ts` | 知识库页的三个标签（documents / ask / learn）和「上次停在哪个标签」：打开哪个（`?tab=` → cookie → 空知识库 Documents，否则 Ask）；cookie 的 path 是知识库自己的地址，每个知识库各一份 |
+| `packages/core/src/code.ts` | 代码块高亮的共用规则：语言名统一（py → python）、Prism 词类对应哪种代码色、``` 后面的语言；网页 `components/markdown/code-highlight.tsx` 和手机 `features/source/code-block.tsx` 都用 |
 | `packages/core/src/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
 | `services/api/Dockerfile`、`railway.json` | 部署出问题时 |
 
@@ -155,80 +157,150 @@ features/ask/components/ask-panel.tsx（界面）→ use-ask-stream.ts（状态�
 ## 三、枝叶：已经长出来的，和之后会长在哪里
 
 ```
-services/api/app/
-├── llm/                      ✅ D4  第 6 层：外部模型（对话、向量、以后的 rerank 并列；只有这一层 import 模型 SDK）
-│   ├── providers.py          ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
-│   ├── chat/                 ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter
-│   ├── embeddings.py         ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
-│   ├── rerank.py             ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
-│   ├── timing.py             ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
-│   ├── structured.py         ✅      ask_json()：调一次模型要一个 JSON 回来（出题、批改、切节、建议问题、校对、报告点评都走它）；用户在等的步骤有总时限（DEADLINES）
-│   ├── pricing.py            ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
-├── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
-├── crypto.py                 ✅      用户 API key 的加密（Fernet）
-├── routers/settings.py       ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
-├── services/suggestions.py   ✅ D13 Ask 的建议问题：文档骨架 → 模型出题 → 检索验证 → 留 6 道；各文档轮流显示
-├── services/learn_overview.py ✅ D13 Learn 的总览 (文档 → 节 → 软状态, 没做完的一轮) 和章节详情 (原文 + 答过的题)
-├── routers/learn.py          ✅ D11 开一轮 / 交答案 / 读一轮（出题还没接上时开一轮返回 503）
-├── routers/auth.py           ✅ D11 /auth/*：登录那一刻 Next.js 来问「这个账号 / 手机号是哪个用户」（不带 X-User-Id）；D15 + /auth/app-codes（网页替手机 App 要一次性登录码）
-├── routers/sessions.py       ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me；DELETE /me 注销账号（网页和手机都走它）
-├── services/account.py       ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
-├── services/sessions.py      ✅ D15 四种登录换成同一种结果（一对令牌）；刷新令牌轮换，旧令牌再出现 = 整串作废
-├── routers/profile.py        ✅      /me/profile：昵称、头像（上传 / 移除照片）、取上传的图片；网页设置页和手机「我的」共用
-├── services/profile.py       ✅      昵称为空 = 恢复登录方式带来的名字；上传只收 300KB 以内的 PNG / JPEG / WebP（看文件头，不信扩展名）
-├── tokens.py                 ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
-├── apple.py                  ✅ D15 通过 Apple 登录：用 Apple 的公钥验身份令牌（签名、aud、过期、nonce）
-├── rag/sections.py           ✅ D12 切节（纯函数）：按标题分 / 检查不变量 / 按段落均匀分
-├── services/sectioning.py    ✅ D12 切节的调模型部分（索引时在后台任务里跑）：没标题的文档让模型按段落编号分，出错退回均匀分
-├── learn/adaptive.py         ✅ D20 自适应的一轮（从学习报告开）：每一步由模型决定出题 / 讲一讲，代码判断练熟、收尾、动作合不合规则；讲解见 docs/learn-loop.md 十二点六
-├── sms.py                    ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）
-├── routers/ask.py            ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
-├── services/
-│   ├── ask.py                ✅ D6  校验 → 检索 → 选 key → LLM；系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）；先发 sources 再发回答
-│   ├── llm_access.py         ✅      每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
-│   ├── user_settings.py      ✅      保存 key 前先验证；只回传后 4 位
-│   ├── learn.py              ✅ D11 一轮的开始 / 作答 / 读取：权限、用谁的 key、防重复提交、出错后接着来
-│   ├── learn_view.py         ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
-│   ├── auth.py               ✅ D11 第三方账号 / 手机号 → 用户（找不到就建）；发验证码和核对的次数限制
-│   ├── knowledge_bases.py    ✅      权限入口 + 修改设置 + 级联软删除
-│   ├── indexing.py           ✅ D5  解析 → 切分 → 存块；返回统计，ready 由 worker 写
-│   │                         ✅ D6  + 嵌入子块；写完复查文档还在
-│   ├── worker.py             ✅ D2  领取 → 执行（心跳续租）→ 带围栏收尾；claim 只领 JobKind 里还登记着的类型
-│   ├── retriever.py          ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
-│                             ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
-│                                    各项由配置开关，默认只开标识符放行（评测结论见 eval/matrix.md）
-├── rag/                      ✅ D5  纯函数，不碰数据库、不调模型
-│   ├── parser/               ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
-│   │                         ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
-│   ├── splitter.py           ✅ D5  父块 / 子块两层切分；D8 大小由配置决定（chunk_*_max_tokens），用评测矩阵对比
-│   ├── headers.py            ✅ D8  上下文标签：子块算向量前拼上「文件名 > 各级标题」（只改向量，不改存的块）
-│   ├── keyword.py            ✅ D8  关键词检索 BM25；中文按二元组切词
-│   ├── fusion.py             ✅ D8  RRF：几路排名合成一个（只看名次，不看分数）
-│   ├── ranking.py            ✅ D8  候选 → 门槛（按子块 / 按问题）→ 融合 → 按重排分数排 → 交给 composer 的 Hit
-│   └── composer.py           ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
-└── repositories/
-    ├── soft_delete.py        ✅      软删除的公共部分
-    ├── user_data.py          ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
-    │                                 测试检查每个集合都登记过（新加集合要决定注销时怎么处理）
-    ├── texts.py              ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
-    ├── chunks.py             ✅ D5  parent_chunks / child_chunks，已加进文档和知识库的删除；D8 + search_keyword（BM25，本地和线上同一个实现）
-    ├── users.py              ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
-    │                                自己设的 nickname / avatar 和登录方式带来的 name / image 分开存，显示时自己设的优先
-    ├── avatars.py            ✅      user_avatars：上传的头像图片（_id = 用户 id，每人一张，换一次 version 加一）
-    ├── sections.py           ✅ D12 document_sections：每份文档的 5-12 节（字符区间 + 标题），派生数据，随文档硬删
-    ├── learn_preferences.py  ✅ D13 learn_preferences：题型设置，每个人在每个知识库各一份
-    ├── suggestions.py        ✅ D13 document_suggestions：每份文档的建议问题，随文档硬删
-    ├── learn_answers.py      ✅ D13 learn_answers：每答一题一条 (哪一节, 对没对, 题目, 讲解, 出处)；软状态和答过的题按节查它
-    ├── learn_rounds.py       ✅ D11 learn_rounds：每一轮的「索引卡」（谁的、哪个知识库、交了几道）；完整状态在存档器里
-    ├── accounts.py           ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
-    ├── refresh_tokens.py     ✅ D15 refresh_tokens：刷新令牌的哈希、family（同一次登录续出来的一串）、used_at（用过不马上删，才认得出被偷）
-    ├── sign_in_codes.py      ✅ D15 sign_in_codes：网页交给手机 App 的一次性登录码（哈希 + code_challenge，60 秒，取出即删）
-    ├── user_settings.py      ✅      用户设置（存在 users 文档里）：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
-    ├── quota.py              ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
-    ├── llm_usage.py          ✅      用量流水：每调一次模型一条——谁、用谁的 key、哪个模型、哪一步（step）、多少 token、首字和总耗时（D19）
-    └── ask_history.py        ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
-                              ✅ D6  子块加 embedding；检索两种实现：本地在 Python 里算（vector_search=local），线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）
+services/api/app/                 按「业务模块」组织：每个模块自带 router / service / repository / schemas；
+│                                 分层规则：接线（main / deps / indexes / mcp）→ modules → llm / rag → core，下层不引用上层；
+│                                 模块之间只通过对方的 api.py（公开函数）和 schemas.py（接口数据结构）来往（lint-imports 检查，规则在 pyproject.toml）
+│                                 模块内部从上到下 router → api → service(s) → repository/repositories/clients，下层不能用上层（同样由 lint-imports 检查）；
+│                                 放法：根目录只放入口（router / api / schemas）；每一层一个文件就平铺（service.py），多个就用目录（services/）；
+│                                 纯函数放在用它的那一层旁边；clients/ 是调外部服务（短信、Apple），和 repositories/ 同在最下层；
+│                                 大模块先按子领域分目录（documents/index、photos、jobs，learn/rounds、exams、review、coding），子目录里同样这么放；
+│                                 子目录有接口的，自己写 router.py，由上一级的 router.py 用 include_router 挂上（main.py 只挂模块的 router）。
+│                                 新加模块或子目录要登记进 pyproject.toml 的规则，漏了 tests/test_import_contracts.py 会失败
+├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker；登记删除时的连带清理（谁跟着删）
+├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db
+├── indexes.py                    ✅      启动时建所有集合的索引（ensure_all_indexes，各 repository 的 ensure_indexes）
+├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上五个只读工具给 Claude Code / Cursor，认个人访问令牌；工具就是 modules/tools 那几个，多一个 kb_id（设计见 docs/ideas/agent/mcp.md）
+├── core/                         ✅      基础设施，不依赖任何业务模块
+│   ├── config.py / db.py / errors.py / logs.py   配置、数据库连接、错误码、运行日志
+│   ├── schemas.py                ✅      响应外壳 Resp / ok()、分页 Page、错误响应体 ErrorResponse
+│   ├── soft_delete.py            ✅      软删除的公共部分
+│   ├── cleanup.py                ✅      删除时的连带清理：被删的一方只发通知（知识库要删了 / 文档删掉了），谁跟着删由 main.py 登记，模块之间不互相调用
+│   ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
+│   ├── tracing.py                ✅      链路追踪（2026-11-25）：OpenTelemetry 打点，发到 console / Langfuse / 任意 OTLP；span()、start_root/use（流式回答的根）、traced 装饰器；内容开关（线上默认不记）
+│   └── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
+├── llm/                          ✅ D4  外部模型（对话、向量、rerank 并列；只有这一层 import 模型 SDK）
+│   ├── providers.py              ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
+│   ├── chat/                     ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter；两种方法：stream（流式回答）和 tool_turn（带工具调用一次，智能体用；模型的回复原样存下、下一轮原样发回）
+│   ├── embeddings.py             ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
+│   ├── rerank.py                 ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
+│   ├── timing.py                 ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
+│   ├── structured.py             ✅      ask_json()：调一次模型要一个 JSON 回来（出题、批改、切节、建议问题、校对、报告点评都走它）；用户在等的步骤有时限（DEADLINES）；回复不是合法 JSON 自动再问一次（JSON_ATTEMPTS）
+│   └── pricing.py                ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
+├── sandbox/                      ✅      沙箱（2026-11-25）：运行不可信的代码。base.py 接口 CodeRunner；local.py 本机子进程 + 资源上限（不安全，只在开发环境）；e2b.py E2B 的 Firecracker 微虚拟机（线上）
+├── rag/                          ✅ D5  纯函数，不碰数据库、不调模型
+│   ├── parser/                   ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
+│   │                             ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
+│   ├── splitter.py               ✅ D5  父块 / 子块两层切分；D8 大小由配置决定（chunk_*_max_tokens），用评测矩阵对比
+│   ├── headers.py                ✅ D8  上下文标签：子块算向量前拼上「文件名 > 各级标题」（只改向量，不改存的块）
+│   ├── keyword.py                ✅ D8  关键词检索 BM25；中文按二元组切词
+│   ├── fusion.py                 ✅ D8  RRF：几路排名合成一个（只看名次，不看分数）
+│   ├── ranking.py                ✅ D8  候选 → 门槛（按子块 / 按问题）→ 融合 → 按重排分数排 → 交给 composer 的 Hit
+│   ├── sections.py               ✅ D12 切节（纯函数）：按标题分 / 检查不变量 / 按段落均匀分
+│   └── composer.py               ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
+└── modules/
+    ├── auth/                     ✅ D11 登录和账号；users 集合归它（profile、settings 各自读写自己那几个字段，是登记过的例外）
+    │   ├── api.py                ✅      对外：signed_in（给界面看的当前用户）、is_app_user（在手机 App 里登录过没有：网页版的 Learn 只给 App 用户）
+    │   ├── router_auth.py        ✅ D11 /auth/*：登录那一刻 Next.js 来问「这个账号 / 手机号是哪个用户」（不带 X-User-Id）；D15 + /auth/app-codes（网页替手机 App 要一次性登录码）；/auth/qr（扫码登录：网页要二维码、问状态）
+    │   ├── router_sessions.py    ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me；DELETE /me 注销账号（网页和手机都走它）；/me/access-tokens（个人访问令牌）；/qr/{id}/scan|approve|reject（App 扫码、确认、取消，只认 App 的令牌）
+    │   ├── services/auth.py      ✅ D11 第三方账号 / 手机号 → 用户（找不到就建）；发验证码和核对的次数限制
+    │   ├── services/sessions.py  ✅ D15 四种登录换成同一种结果（一对令牌）；刷新令牌轮换，旧令牌再出现 = 整串作废；发令牌时记下「App 用户」（users.app_since）
+    │   ├── services/qr.py        ✅      扫码登录网页：二维码绑 PKCE 的 code_challenge，App 确认后发一次性登录码，网页拿 verifier 兑换（流程和防骗说明在文件开头）
+    │   ├── services/methods.py   ✅      账号绑定（2026-11-25）：列出 / 绑定（手机号、GitHub / Google）/ 解绑登录方式；属于空账号的并过来，属于有数据的拒绝；至少留一种
+    │   ├── services/access_tokens.py ✅  个人访问令牌（afp_ 开头，给 MCP 用）：生成（原文只返回一次）、列出、撤销、令牌 → 用户；每人最多 10 个
+    │   ├── services/account.py   ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
+    │   ├── services/identity.py  ✅      登录身份：数据库里的用户资料 → 接口返回的「当前用户」；登录、/me、设置页都用它，一个口径
+    │   ├── services/tokens.py    ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
+    │   ├── clients/apple.py      ✅ D15 通过 Apple 登录：用 Apple 的公钥验身份令牌（签名、aud、过期、nonce）
+    │   ├── clients/sms.py        ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）
+    │   └── repositories/
+    │       ├── users.py          ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
+    │       │                            自己设的 nickname / avatar 和登录方式带来的 name / image 分开存，显示时自己设的优先
+    │       ├── qr_logins.py      ✅      qr_logins：网页登录页上的二维码（pending / scanned / approved / rejected），2 分钟过期，不存用户 id
+    │       ├── accounts.py       ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
+    │       ├── refresh_tokens.py ✅ D15 refresh_tokens：刷新令牌的哈希、family（同一次登录续出来的一串）、used_at（用过不马上删，才认得出被偷）
+    │       ├── access_tokens.py  ✅      access_tokens：个人访问令牌的哈希、名字、开头几位、最近一次使用（5 分钟内用过不再写）
+    │       ├── sign_in_codes.py  ✅ D15 sign_in_codes：网页交给手机 App 的一次性登录码（哈希 + code_challenge，60 秒，取出即删）
+    │       └── user_data.py      ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
+    │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外
+    ├── agenda/                   ✅      每日后台 Agent（2026-11-25，learner-agent.md 第 3 项）：service.py 每天三步（整理记忆 → 算今天到期 → 写一句提醒），daily_plans 记进度（幂等、断点续跑）；router.py /me/today、/me/today/refresh
+    ├── knowledge_graph/          ✅      知识点图谱 / GraphRAG（2026-11-25，learner-agent.md 第 4 项；原名 graph/，和 LangGraph 的「图」撞名才改）：service.py 分批抽取概念和关系 → 按名字合并（merge.py，纯函数）→ communities.py 标签传播分组 → 每组写摘要，后台生成；prompts.py 抽取和摘要的提示词；api.py 给智能体工具（modules/tools/knowledge_graph.py 的 list_topics、concept_relations）用的查询
+    ├── memory/                   ✅      学习者记忆（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 2 项）：service.py 后台整理（作答 + 提问 + 已有记忆 → 一次调用输出增改删，校验后写库；读作答和提问的函数由 main.py 用 use_activity 登记进来，memory 不 import ask / learn）和 for_prompt（问答、自适应辅导读取）；repository.py 两个集合 memories / memory_settings；router.py /me/memories、/me/memory-settings
+    ├── profile/                  ✅      /me/profile：昵称、头像（上传 / 移除照片）、取上传的图片；网页设置页和手机「我的」共用
+    │   ├── service.py            ✅      昵称为空 = 恢复登录方式带来的名字；上传只收 300KB 以内的 PNG / JPEG / WebP（看文件头，不信扩展名）
+    │   └── repository.py         ✅      user_avatars：上传的头像图片（_id = 用户 id，每人一张，换一次 version 加一）
+    ├── settings/                 ✅      /me/llm-settings：自己的 key、模型、先用谁、今天的免费额度
+    │   ├── api.py                ✅      对外：选 key（acquire / refund）、记用量（record_usage）、读设置、扣 / 退免费次数
+    │   ├── services/settings.py  ✅      保存 key 前先验证；只回传后 4 位
+    │   ├── services/llm_access.py ✅     每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
+    │   └── repositories/
+    │       ├── user_settings.py  ✅      用户设置（存在 users 文档里）：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
+    │       ├── quota.py          ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
+    │       └── llm_usage.py      ✅      用量流水：每调一次模型一条——谁、用谁的 key、哪个模型、哪一步（step）、多少 token、首字和总耗时（D19）
+    ├── knowledge_bases/          ✅      知识库的增删改查
+    │   ├── api.py                ✅      对外：权限入口 require_readable / require_owned、文档计数
+    │   ├── service.py            ✅      权限入口 + 修改设置；删除时先发「知识库要删了」的通知，各模块删掉自己的数据，最后软删知识库；分享链接（2026-11-25：share_token + readers 存在知识库记录上，读者只读）
+    │   └── repository.py
+    ├── documents/                ✅      文档：上传、索引（链路 A）、检索
+    │   ├── api.py                ✅      对外：检索 retrieve、章节、原文、建议问题、按知识库删除（delete_for_kb）
+    │   ├── router.py / schemas.py               上传、列表、删除的接口
+    │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
+    │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
+    │   │   └── retrieval.py      ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
+    │   │                         ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
+    │   │                                各项由配置开关，默认只开标识符放行（评测结论见 eval/matrix.md）
+    │   ├── repositories/         ✅      数据层
+    │   │   ├── documents.py      ✅      documents 集合（原 repository.py）
+    │   │   └── blobs.py          ✅      原文件存在哪：BlobStore 接口（存、取、删、软删），现在只有 MongoDB 一种；以后接 R2 只加一个实现（2026-11-25）
+    │   ├── photos/               🟡      拍照上传（docs/ideas/rag/photo-upload.md）：images.py 读图、转正、缩到 2000 像素、量清晰度（纯函数）；service.py 一页一页识别成草稿 → 用户确认后拼成文档（规范文本在这里定下，索引时不重新识别）；repository.py 照片页（photo_pages：草稿到期自动清，确认后跟着文档走）。识别本身在 app/llm/vision.py（平台的 Gemini，一页一次，检查截断和原地打转）。线上默认关（photo_upload_enabled），升级 Gemini 付费层后再开
+    │   ├── jobs/                 ✅ D2  后台任务队列（现在只有索引一种任务）
+    │   │   ├── repository.py     ✅      jobs 集合：入队（upsert 去重）、原子领取 + 租约、带围栏收尾；JobKind 登记任务类型
+    │   │   └── worker.py         ✅      领取 → 执行（心跳续租）→ 带围栏收尾；claim 只领 JobKind 里还登记着的类型
+    │   └── index/                ✅      索引流水线和它产出的派生数据
+    │       ├── services/         ✅      业务层（2026-11-25 从 index/ 下平铺的文件收进来）
+    │       │   ├── indexing.py   ✅ D5  解析 → 切分 → 存块；返回统计，ready 由 worker 写；D6 + 嵌入子块；写完复查文档还在
+    │       │   ├── cleanup.py    ✅      一份文档的派生数据（块、原文、章节、建议问题）统一删除（原 index_data.py）
+    │       │   ├── sectioning.py ✅ D12 切节的调模型部分（索引时在后台任务里跑）：没标题的文档让模型按段落编号分，出错退回均匀分
+    │       │   └── suggestions.py ✅ D13 Ask 的建议问题：文档骨架 → 模型出题 → 检索验证 → 留 6 道；各文档轮流显示
+    │       └── repositories/     ✅      数据层
+    │           ├── chunks.py     ✅ D5  parent_chunks / child_chunks；D6 子块加 embedding，检索两种实现：本地在 Python 里算（vector_search=local），
+    │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）
+    │           ├── texts.py      ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
+    │           ├── sections.py   ✅ D12 document_sections：每份文档的 5-12 节（字符区间 + 标题），派生数据，随文档硬删
+    │           └── suggestions.py ✅ D13 document_suggestions：每份文档的建议问题，随文档硬删
+    ├── ask/                      ✅ D4  问答（链路 B）
+    │   ├── router.py             ✅ D4  问答接口，SSE 流式返回；GET …/history 问答历史（只给主人）
+    │   ├── services/ask.py       ✅ D6  校验 → 检索 → 选 key → 判断难度 →（复杂的交给 agent/ 查）→ LLM；先发 sources 再发回答，结束时记用量和历史
+    │   ├── services/prompt.py    ✅ D6  系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）+ 回答偏好、user 消息（段落 + 问题）、模型参数；评测也用它
+    │   ├── services/history.py   ✅      问答历史列表（引用的文档删了标 deleted）
+    │   ├── services/conversation.py ✅   多轮对话（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 1 项）：追问先改写成独立问题再检索、最近 3 轮原样 + 更早的攒够 3 轮压缩成摘要、历史预算 2000 token；会话 id 和摘要记在 ask_history 每一条上
+    │   ├── agent/                ✅      智能体式检索（2026-11-25，设计见 docs/ideas/agent/agentic-rag.md）：route.py 判断难度（规则，不调模型）；graph.py 是 LangGraph 的 agent ⇄ tools 循环，最多 6 次工具调用，每步发一个 step 事件（「查找过程」）；prompts.py
+    │   ├── repository.py         ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
+    │   └── api.py                ✅      对外：最近的问题（学习报告用）、按知识库删除
+    ├── tools/                    ✅      工具层（2026-11-25）：一次定义，问答的智能体和以后的 MCP 共用。base.py（ToolSpec、Evidence…）、documents.py（search / list_documents / get_outline / read_section，只用 documents、knowledge_bases 的公开函数）、api.py（REGISTRY + open_context 先过权限）
+    └── learn/                    ✅ D11 学习链路（讲解见 docs/learn-loop.md）
+        ├── router.py             ✅ D11 学习接口的总入口：总览、章节、题型偏好、学习报告；把下面四个子目录的 router 挂进来，整组先过 require_app_user（网页那条路只给 App 用户）
+        ├── api.py                ✅      对外：按知识库 / 按文档删除学习数据
+        ├── schemas.py            ✅      总览、章节、报告的接口模型，以及几个子目录共用的出处 LearnSource
+        ├── services/overview.py  ✅ D13 Learn 的总览 (文档 → 节 → 软状态, 没做完的一轮) 和章节详情 (原文 + 答过的题)
+        ├── services/report.py    ✅      学习报告：数字全由程序算，模型只写两三句点评
+        ├── rounds/               ✅ D11 一轮练习（2026-11-25 从 services/ 收进来）：router.py 开一轮 / 交答案 / 读一轮 / 语音纠错，get_learning 组装外部依赖；schemas.py 一轮的接口模型
+        │   ├── services/round.py ✅ D11 一轮的开始 / 作答 / 读取：权限、防重复提交、出错后接着来
+        │   ├── services/setup.py ✅      一轮的装配：Learning（外部依赖）、建图、用谁的 key、记用量、调用次数上限
+        │   ├── services/prepare.py ✅    自适应的一轮：后台准备下一步（模型决定下一题 / 讲解卡 / 结束，练完生成新报告）
+        │   ├── services/view.py  ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
+        │   └── services/dictation.py ✅  语音作答的纠错：让模型对照题目和原文把听错的字改回来
+        ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张；repository.py review_cards；router.py / schemas.py 复习的接口
+        ├── coding/               ✅      编程题（2026-11-25）：writer.py 出题（参考答案 + 6 条测试）和提示；harness.py 判题脚本（和用户代码一起进沙箱，结果行带随机 nonce）；service.py 出题前先用参考答案验证测试、交代码判分；router.py / schemas.py 编程题的接口
+        ├── exams/                ✅      按样卷出题（模拟卷，2026-11-25）：service.py 读样卷格式、并发出各部分、交卷；material.py 挑原文、grading.py 判分（都是纯函数）；writer.py + prompts.py 调模型；router.py / schemas.py 卷子的接口
+        ├── graph/                ✅      一轮的 LangGraph 图（留在 learn/ 根下：总览取原文、算掌握程度也用 passages / progress，存档器的集合删账号时要清）：state / ports / nodes / graph / checkpoint / passages / tutor + prompts / progress / demo
+        │   └── adaptive.py       ✅ D20 自适应的一轮（从学习报告开）：每一步由模型决定出题 / 讲一讲，代码判断练熟、收尾、动作合不合规则；讲解见 docs/learn-loop.md 十二点六
+        └── repositories/
+            ├── rounds.py         ✅ D11 learn_rounds：每一轮的「索引卡」（谁的、哪个知识库、交了几道）；完整状态在存档器里
+            ├── answers.py        ✅ D13 learn_answers：每答一题一条 (哪一节, 对没对, 题目, 讲解, 出处)；软状态和答过的题按节查它
+            ├── preferences.py    ✅ D13 learn_preferences：题型设置，每个人在每个知识库各一份
+            └── reports.py        ✅      learn_reports：生成过的学习报告
 
+services/api/eval/agent/      ✅      智能体轨迹评测（2026-11-25）：questions.jsonl 8 道跨文档题；trajectory.py 打分和失败归因（纯函数）；run.py 真的跑一遍（花钱）→ report.md / baseline.json；uv run python -m eval.agent.run
 services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没有依据、批改金标集（grading.jsonl）、追问泄露；uv run python -m eval.learn.run
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py
@@ -254,10 +326,11 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   └── utils/
 │       ├── playback.ts       ✅      打字机的播放速度（纯函数，有单元测试）
 │       └── stream-pace.ts    ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
-├── settings/                 ✅      设置页（四个标签 ?tab=profile / model / answers / parameters）：个人资料（components/profile-form.tsx：
+├── settings/                 ✅      设置页（六个标签 ?tab=profile / model / answers / parameters / memory / connect；memory 是「Folio 记得的事」components/memories.tsx）：个人资料（components/profile-form.tsx：
 │                                    头像在浏览器里先裁成 256px 再上传，改完写回登录会话）；免费额度、自己的 key 和模型、先用谁；
 │                                    这个月的用量（components/usage.tsx）；回答语言 / 长度（components/answer-preferences.tsx）；
-│                                    temperature / 回答长度上限（components/model-parameters.tsx）；改了就存（hooks/auto-save.ts）
+│                                    temperature / 回答长度上限（components/model-parameters.tsx）；改了就存（hooks/auto-save.ts）；
+│                                    连接 Claude Code / Cursor：个人访问令牌和现成的配置命令（components/access-tokens.tsx）
 ├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）
 │   ├── actions.ts            ✅      上传、重试、删除的 Server Action
 │   ├── components/
@@ -314,7 +387,7 @@ apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action
 apps/web/src/app/desktop/                     ✅ D14 桌面端登录的交接（Route Handler）：sign-in（系统浏览器里发起 GitHub / Google 登录）→ handoff（问后端要一次性登录码，和桌面 App 的 PKCE 绑定，跳回它在本机开的端口）→ exchange（桌面窗口里拿码 + verifier 去后端兑换出用户，写会话）
-apps/web/src/app/(site)/kb/[id]/report/       ✅      学习报告页（桌面 App 里同一页）：最近一份 + 生成 / 重新生成；「下一步」旁边的「按这份报告练一轮」（D20，去 Learn 标签 ?report=）；组件在 features/learn/components/report-*.tsx，生成报告的 Server Action 和 Learn 的其他动作一起在 features/learn/actions.ts
+apps/web/src/app/(site)/kb/[id]/report/       ✅      学习报告页（桌面 App 里同一页）：最近一份 + 生成 / 重新生成；「下一步」旁边的「按这份报告练一轮」（D20，去 Learn 标签 ?report=）；组件在 features/learn/components/report-*.tsx；不是 App 用户时整页换成解锁说明（learn-locked.tsx，Learn 标签也用它），生成报告的 Server Action 和 Learn 的其他动作一起在 features/learn/actions.ts
 apps/web/src/lib/auth/avatar.ts               ✅      后端的头像 → 会话里的一个字符串（图片地址 / /api/me/avatar?v=3 / 没有 = null）；components/ui/avatar.tsx 照它画，没有图片或加载失败画默认头像（浅灰圆底 + 浅紫色带表情的 Folio）
 apps/web/src/app/api/me/avatar/               ✅      转发自己上传的头像图片（浏览器不直接连后端）
 apps/web/src/lib/auth/desktop.ts              ✅ D14 桌面端登录交接的说明和检查：只允许跳回 127.0.0.1、code_challenge 的格式（和手机 App 同一套后端一次性码）
@@ -324,17 +397,18 @@ apps/web/src/app/tokens.css + tokens.test.ts  ✅      网页的颜色：由 @as
 
 apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + 安卓），直接调后端；怎么跑见 apps/mobile/README.md
 ├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流（已登录 → 学习；没登录 → 介绍或登录页）；
-│                                                   ai-consent.tsx（登录后第一次进 App：用 AI 前征得同意，同意记在本机，见 src/features/consent/ai-consent.tsx）、welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、doc/[id].tsx（文档页：进度、下一节、章节目录，点一节看章节详情）、kb/[id].tsx（一个知识库：方块（右上角编辑 / 删除）+ 文档（左滑删除）+ 上传）、source.tsx（看原文：按 Markdown 排版，引用的那几段框成淡紫卡片）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）；
-│                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（书架：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、隐私政策 / 用户协议 / 帮助与支持、退出、注销账号）
+│                                                   ai-consent.tsx（登录后第一次进 App：用 AI 前征得同意，同意记在本机，见 src/features/consent/ai-consent.tsx）、welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、doc/[id].tsx（文档页：进度、下一节、章节目录，点一节看章节详情）、kb/[id].tsx（一个知识库：方块（右上角编辑 / 删除）+ 文档（左滑删除）+ 上传）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）、document/[id].tsx（文档详情：预览 / 索引文本，和网页文档抽屉同一套；PDF 在 iOS 上直接显示，拍照的看原照片；切换旁边「练习」；从回答 / 讲解的出处点进来带 from / to，预览换成带高亮的正文 features/source/cited-document.tsx，以前单独的 source.tsx 合进来了）、photos.tsx（拍照上传：扫描 / 从相册选 → 一页一页认字 → 逐页对照照片改 → 放进知识库）、share.tsx（从别的 App 分享进来 / 用其他应用打开的文件：放进哪个知识库 → 上传）、+native-intent.ts（系统打开 App 时给的地址先过一遍：分享扩展的地址、file:// / content:// 都改成 /share）、scan.tsx + qr/[id].tsx（扫码登录网页：四个标签页右上角的扫码图标进扫码页，扫到或用 iPhone 相机扫 askfolio://qr/<id> 都进确认页）；
+│                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（知识库标签：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、隐私政策 / 用户协议 / 帮助与支持、退出、注销账号）
 ├── assets/icon.png + icon.svg                      App 图标（1024×1024，svg 是源文件）
-├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文 + 简体中文，locales/zh-Hans.json 是中文的权限说明）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/ideas/infra/release.md
+├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文 + 简体中文，locales/zh-Hans.json 是中文的权限说明）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/ideas/platform/release.md
 ├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
-├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（section-sheet.tsx 章节详情抽屉、question-types.tsx 题型设置）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片，书架和知识库详情共用；store.ts 四个标签页共用的知识库数据：知识库 + 文档 + 学习总览，取一次大家用，上传 / 新建后 reloadLibraries；summary.ts 一个知识库的学习概况 + 测试；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、source/（原文查看：blocks.ts 切段落、引用框哪几段，format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题）
+├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（store.ts 学习模块自己的数据：每个知识库一份学习总览，useLearnLibrary 按知识库取、已就绪文档数变了重新取；summary.ts 一个知识库的学习概况 + 测试；section-sheet.tsx 章节详情抽屉、question-types.tsx 题型设置）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片，知识库标签和知识库详情共用；store.ts 四个标签页共用的知识库数据：知识库 + 文档（文件名、大小、上传和索引状态），**不含学习数据**，取一次大家用，上传 / 新建后 reloadLibraries；boundaries.test.ts 守依赖方向：这个目录不引用 features/learn、@askfolio/core/learn 和学习接口（学习模块可以引用这里，反过来不行）；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、documents/（pdf-view.tsx 文档详情里直接显示 PDF：iOS 用 WebView 带令牌取原文件，安卓和显示不了时退回「打开 PDF」；preview.ts 把原文件下载到本机交给系统预览）、learn/documents-list.tsx（学习标签的「学习进度」：进度圆环 + 数字）、libraries/library-card.tsx（知识库标签上当前知识库的一张卡：名字、简介、几份文档、「···」编辑 / 删除）、photos/（capture.ts 系统文档扫描 + 相册 + 统一成 JPEG；pages.ts 一页一页送去识别的小队列，pages-model.ts 状态和规则 + 测试）、share/（incoming.ts：从别的 App 进来、等着上传的文件，传完或取消删掉临时副本）、source/（原文查看：blocks.ts 切段落、引用框哪几段，format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题；celebrate.tsx 全对通关的整屏彩蛋，动图在 assets/celebrate/）
 ├── src/api/client.ts                               调后端的唯一出口：带访问令牌，收到 4010502 续一次再重发
 ├── src/api/tokens.ts                               令牌管理：续期同一时间只有一个（single-flight）+ 单元测试
+├── src/crash.ts                                    崩溃上报（Sentry）：只在正式包里、配了 EXPO_PUBLIC_SENTRY_DSN 才开，只带用户 id
 ├── src/auth/                                       刷新令牌存系统安全存储；GitHub / Google（系统浏览器 + PKCE）；Apple
-└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 处理状态点）/ tab-header.tsx + library-picker.tsx（标签页头部和知识库切换）/ sheet.tsx（底部抽屉，换知识库和问答历史共用）/ on-tile.tsx（彩色方块上的颜色：方块两种模式都是浅色的粉彩，上面的字、按钮、插画用浅色模式的值）/ swipe-row.tsx（左滑露出删除）/ stop-slider.tsx（只能停在几个位置的滑块，模型参数的 temperature）/ confirm-sheet.tsx（删除这类操作的确认）/ tab-icons.tsx（标签栏图标）；
+└── src/ui/、src/theme.ts、src/i18n.tsx              按钮 / 输入框 / 文字 / 头像 / blocks.tsx（2026-11-20 新风格的零件：彩色方块、紫色题卡、和网页一样的对话气泡、原文引用、状态胶囊、文件图块）/ marks.tsx（小文档图标、分段进度条、默认头像）/ round-button.tsx（返回 / 关闭的圆形按钮，所有页面共用）/ screen.tsx（一整页的外壳）/ doc-row.tsx（文档列表的一行 + 上传和索引的状态胶囊 StatusPill）/ tab-header.tsx + library-picker.tsx + header-button.tsx（标签页头部：左边标题 + 当前知识库，右边图标按钮，扫码固定在最右）/ sheet.tsx（底部抽屉，换知识库和问答历史共用）/ tokens.test.ts（排版档位守门：间距和圆角只能用 theme.ts 的 space / radius，扫源码拦住写死的数字）/ menu-sheet.tsx（一个对象的几项操作，从底部抽屉里选：知识库的编辑 / 删除）/ segmented.tsx（分段按钮，选中的白色小胶囊滑过去；文档详情的预览 / 索引文本）/ on-tile.tsx（彩色方块上的颜色：方块两种模式都是浅色的粉彩，上面的字、按钮、插画用浅色模式的值）/ swipe-row.tsx（左滑露出删除）/ stop-slider.tsx（只能停在几个位置的滑块，模型参数的 temperature）/ confirm-sheet.tsx（删除这类操作的确认）/ tab-icons.tsx（标签栏图标）/ motion.tsx（全 App 共用的动效：时长和曲线、页面转场 transition、切标签 tabTransition、内容的出现 / 更换 / 增删 Appear · Swap · Reveal · Item · Layout（Reanimated 布局动画）、开屏淡出 Fader、弹层出现消失 usePresence）；
                                                     颜色来自 @askfolio/tokens（打开时按系统选浅色 / 深色），圆角只用 theme.ts 的 radius 几档，iPad 上内容居中成一栏（theme.ts 的 column）；文案来自 @askfolio/core（locales 的 mobile.ts）；界面语言跟系统，「我的」里改过就记在本机
 
 packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层，TypeScript 源码直接给 Next / Metro 编译（不依赖 React / Next / React Native）
@@ -349,7 +423,7 @@ apps/web/src/lib/desktop.ts                   ✅ D14 桌面 App 注入的 windo
 apps/web/src/lib/desktop-server.ts            ✅ D14 服务端从 User-Agent 认出桌面窗口（和平台），选桌面外壳
 apps/web/src/components/layout/desktop-chrome.tsx  ✅ D14 桌面外壳：紫色顶栏（能拖动窗口；语言、主题、设置、头像、退出）+ 侧栏框 + 自己滚动的白色工作区；app/(site)/layout.tsx 按平台选它或 SiteChrome
 apps/web/src/features/knowledge-base/components/desktop-nav.tsx  ✅ D14 侧栏：搜索框（输入即筛选，⌘K 聚焦）+ 知识库列表（文件夹插画两行）+ 底部新建角
-apps/desktop/                                 ✅ D14 桌面端（Electron 外壳，窗口里加载网页；设计见 docs/ideas/done/multi-platform.md）
+apps/desktop/                                 ✅ D14 桌面端（Electron 外壳，窗口里加载网页；设计见 docs/ideas/platform/multi-platform.md）
 ├── src/main.ts                                      主进程：只开一个实例、站外链接交给系统浏览器、接收网页的登录请求
 ├── src/preload.ts                                   网页和桌面 App 之间的桥（contextBridge 只暴露 signIn）
 ├── src/sign-in.ts                                   在 127.0.0.1 上临时开端口，打开系统浏览器登录，生成 PKCE 的 verifier，核对 state 后拿到后端发的一次性登录码
@@ -362,14 +436,15 @@ apps/desktop/                                 ✅ D14 桌面端（Electron 外�
 
 ### 枝叶怎么长：六条规律
 
-1. **新功能 = router + service + repository 三件套。**
+1. **新功能 = 一个业务模块（`app/modules/<名字>/`）：router + service + repository + schemas，要给别的模块用的再加 api.py。**
    接口层负责翻译，领域层负责规则，存储层负责持久化。路由只调 service，不直接碰 repository。
+   别的模块只能 import 你的 `api.py` 和 `schemas.py`；每个集合只归一个模块。删除时要连带清理的，在 `api.py` 写一个「按知识库 / 按文档删除」，到 `main.py` 登记（`core/cleanup.py`）。`uv run lint-imports` 会检查。
 
-2. **涉及知识库的操作，先选权限：** 读用 `require_readable`，写用 `require_owned`（都在 `services/knowledge_bases.py`）。
+2. **涉及知识库的操作，先选权限：** 读用 `require_readable`，写用 `require_owned`（都在 `knowledge_bases/service.py`）。
    不要在别处再写一遍「查知识库 → 不存在就 404」。新接口记得在 `tests/test_visibility.py` 的权限矩阵里加一行。
 
-3. **新的后台任务 = 在 `repositories/jobs.py` 的 `JobKind` 加一个类型，再在 worker 的 handler 表里注册一个函数。**
-   `services/worker.py` 的 `DEFAULT_HANDLERS = {INDEX_JOB: index_document}`，按 `job.kind` 分发。
+3. **新的后台任务 = 在 `documents/jobs/repository.py` 的 `JobKind` 加一个类型，再在 worker 的 handler 表里注册一个函数。**
+   `documents/jobs/worker.py` 的 `DEFAULT_HANDLERS = {INDEX_JOB: index_document}`，按 `job.kind` 分发。
    处理函数只负责算并返回结果，文档状态由 worker 在带围栏的收尾之后写。
    下线一种任务类型时，从 `JobKind` 里删掉即可：`claim` 只领还登记着的类型，库里残留的旧任务不会被领走。
    D5、D6 的索引流水线都是在加厚 `index_document` 这个 handler，队列和 worker 循环本身不用改。
@@ -510,8 +585,8 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 
 **后端：收下文件，排一个任务**
 
-4. `routers/documents.py` → `upload_document`：HTTP 入口。`deps.py` 的 `CurrentUserId` 取出当前用户（网页：`X-User-Id`；手机 App：访问令牌）。
-5. `services/documents.py` → `upload`：
+4. `documents/router.py` → `upload_document`：HTTP 入口。`deps.py` 的 `CurrentUserId` 取出当前用户（网页：`X-User-Id`；手机 App：访问令牌）。
+5. `documents/services/documents.py` → `upload`：
    - `require_owned`：检查知识库属于这个用户。
    - 检查类型和大小，算 sha256。同一个文件已经传过就直接返回已有的文档。
    - `doc_repo.save_blob` 存原文件，`doc_repo.insert` 建文档记录（状态 `pending`）。
@@ -520,24 +595,24 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 **后台 worker：真正的索引**
 
 6. `main.py` → `lifespan`：服务启动时用 `asyncio.create_task` 把 `worker.run_forever` 放进事件循环，和 API 跑在同一个进程里。
-7. `services/worker.py` → `run_forever` → `run_once`：
+7. `documents/jobs/worker.py` → `run_forever` → `run_once`：
    - `job_repo.claim`：领一个排队中的任务（带租约，防止两个 worker 抢同一个）。
    - `doc_repo.set_status(..., "processing")`。
    - 按任务类型从 `DEFAULT_HANDLERS` 找到处理函数 `index_document`，运行期间定时续租（`_run_with_heartbeat`）。
-8. `services/indexing.py` → `index_document`：链路 A 的主干，下面 9–14 步都由它依次调用。开头先确认文档还在、原文件还在，不在就是永久错误（不重试）。
-9. `rag/parser/__init__.py` → `parse_in_thread` → `parse`：原始文件 → 规范文本（md / txt 按 UTF-8 解码，pdf 逐页抽文字，docx 转 Markdown）。在线程里跑，带超时；读不出来转成永久错误。解析完先存进 `document_texts`（`repositories/texts.py` 的 `save`），后面块的字符区间、查看页都基于这份文本。
+8. `documents/index/services/indexing.py` → `index_document`：链路 A 的主干，下面 9–14 步都由它依次调用。开头先确认文档还在、原文件还在，不在就是永久错误（不重试）。
+9. `rag/parser/__init__.py` → `parse_in_thread` → `parse`：原始文件 → 规范文本（md / txt 按 UTF-8 解码，pdf 逐页抽文字，docx 转 Markdown）。在线程里跑，带超时；读不出来转成永久错误。解析完先存进 `document_texts`（`documents/index/repositories/texts.py` 的 `save`），后面块的字符区间、查看页都基于这份文本。
 10. `rag/splitter.py` → `split`：纯文本 → 父块（≤ 2000 token），每个父块内部再切子块（≤ 400 token）。上限来自 `config.py` 的 `chunk_parent_max_tokens` / `chunk_child_max_tokens`。内部：`_chunk_spans` = `_split`（第 1 步：按标题、空行、换行、句末、空格递归切开，保证不超上限）→ `_pack`（第 2 步：贪心合并，装回接近上限）→ `_trim`（去掉首尾空白）。一个块都没有（只有空白）= 永久错误。
-11. `repositories/chunks.py` → `replace_for_document`：父块写进 `parent_chunks`，子块写进 `child_chunks`（还没有向量）。按「文档 + 序号」覆盖写，重跑结果一样（幂等）。
+11. `documents/index/repositories/chunks.py` → `replace_for_document`：父块写进 `parent_chunks`，子块写进 `child_chunks`（还没有向量）。按「文档 + 序号」覆盖写，重跑结果一样（幂等）。
 12. 算向量（没配 embedding 的 key 就跳过：文档照常 ready，只是检索不到）：
     - `llm/embeddings.py` → `get_embedder`：按配置建好 `OpenAICompatEmbedder`（默认 Gemini `gemini-embedding-001`，768 维）。
     - 上下文标签（`config.py` 的 `chunk_context_headers`，现在关着：评测里单独打开时难题略差）：打开时用 `rag/headers.py` 的 `headings` / `path_at` / `with_header` 在子块前面拼上「文件名 > 各级标题」再算向量，存进库的块不变。
     - `embed(texts, patient=True)` → `_embed_batch`：分批调用 `embeddings.create`。被限流时等一等再算（后台任务不着急）。`normalize` 把每个向量缩放成长度 1，之后点积就等于余弦相似度。
-    - `repositories/chunks.py` → `set_embeddings`：向量按子块的序号依次写回。
-13. `services/indexing.py` → `index_sections`（Learn 和 Ask 用，不影响检索）：
-    - `services/sectioning.py` → `split_document`：整篇切成 5–12 节。有标题按标题分，不调模型；没标题用平台的模型分，模型用不了就均匀分。存进 `document_sections`。
-    - `services/suggestions.py` → `generate`：用这几节做骨架让模型出建议问题，再用检索验证，存进 `document_suggestions`。失败不影响文档。
+    - `documents/index/repositories/chunks.py` → `set_embeddings`：向量按子块的序号依次写回。
+13. `documents/index/services/indexing.py` → `index_sections`（Learn 和 Ask 用，不影响检索）：
+    - `documents/index/services/sectioning.py` → `split_document`：整篇切成 5–12 节。有标题按标题分，不调模型；没标题用平台的模型分，模型用不了就均匀分。存进 `document_sections`。
+    - `documents/index/services/suggestions.py` → `generate`：用这几节做骨架让模型出建议问题，再用检索验证，存进 `document_suggestions`。失败不影响文档。
 14. 写完再查一次文档还在不在：用户可能在索引期间删了它。已经删了就把刚写的块、文本、节、建议问题都删掉，按永久错误结束。最后返回统计（字数、父块数、子块数）。`index_document` 自己**不写** ready。
-15. 回到 `services/worker.py` → `run_once`：先 `job_repo.mark_succeeded`（带围栏：确认这次领取还有效），成功了才 `doc_repo.set_status(..., "ready")`，附带统计。永久错误直接标成 `failed`；其他错误按 `backoff` 排下一次重试，次数用完也标成 `failed`。
+15. 回到 `documents/jobs/worker.py` → `run_once`：先 `job_repo.mark_succeeded`（带围栏：确认这次领取还有效），成功了才 `doc_repo.set_status(..., "ready")`，附带统计。永久错误直接标成 `failed`；其他错误按 `backoff` 排下一次重试，次数用完也标成 `failed`。
 
 **前端：看到状态变化**
 
@@ -558,10 +633,10 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 
 **后端：检查 → 检索 → 选模型 → 生成**
 
-6. `routers/ask.py` → `ask`：HTTP 入口，调用 `ask_service.start_answer`，把它返回的事件流交给 `_to_sse` 编码，用 `EventSourceResponse` 返回。
-7. `services/ask.py` → `start_answer`：链路 B 的主干，下面 8–13 步都在这里。
+6. `ask/router.py` → `ask`：HTTP 入口，调用 `ask_service.start_answer`，把它返回的事件流交给 `_to_sse` 编码，用 `EventSourceResponse` 返回。
+7. `ask/services/ask.py` → `start_answer`：链路 B 的主干，下面 8–13 步都在这里。
    - `require_owned`、`_require_ready_documents`：知识库是你的、至少有一份 ready 的文档。不满足就抛错，返回 404 / 409 的 JSON，这时流还没开始。
-8. `services/retriever.py` → `retrieve`：**问题变成向量、找到原文**：
+8. `documents/services/retrieval.py` → `retrieve`：**问题变成向量、找到原文**：
    - `embeddings.get_embedder().embed([question])`：和流程 1 第 12 步同一个模型。这里没传 `patient`，被限流就直接报忙，不让用户干等。
    - `chunk_repo.search_local` 或 `search_atlas`（由 `ASKFOLIO_VECTOR_SEARCH` 决定）：只在这个知识库、这个用户的子块里找最相近的 8 个（`retrieval_top_k`）。
    - 丢掉相似度 < 0.60（`retrieval_min_score`）的；问题里的标识符（错误码、配置名）在知识库里原样出现时不看阈值（`rag/keyword.identifiers` + `chunk_repo.mentions_any`，D8）。
@@ -569,22 +644,22 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
    - `chunk_repo.get_parents`：取出命中子块所在的父块。
    - `rag/composer.py` → `compose`：换成父块 → 去重 → 按 8000 token 预算挑 → 按原文排序 → 合并相邻 → 编号。
    - 返回 `Context`：`sources`（编号 → 文档、字符区间）和 `texts`（原文）。
-9. `services/llm_access.py` → `acquire`：**选用谁的 key**：用户自己的 key（`_user_lease`），或者平台的 key（先扣一次免费额度 `quota_repo.try_consume`）。返回 `Lease`，里面的 `gateway` 就是这次要用的 LLM。
+9. `settings/services/llm_access.py` → `acquire`：**选用谁的 key**：用户自己的 key（`_user_lease`），或者平台的 key（先扣一次免费额度 `quota_repo.try_consume`）。返回 `Lease`，里面的 `gateway` 就是这次要用的 LLM。
 10. **LLM 网关层**（`llm/`，只有这一层 import 模型 SDK）：
     - `llm/__init__.py` → `get_llm`（平台的 key）或 `build_gateway`（用户的 key）：按服务商选择具体实现。
     - `llm/chat/base.py` → `LLMGateway`：统一接口 `stream(system, messages, options)`，产出 `TextDelta`（一段文字）和最后一个 `Completion`（停止原因、token 用量；调用方再用 `llm/timing.py` 的 `timed()` 补上哪一步和耗时）。类型定义在 `llm/types.py`。
     - `llm/chat/anthropic.py` → `AnthropicGateway.stream`：`messages.stream(...)`，把 `text_stream` 的每一段翻译成 `TextDelta`。
     - `llm/chat/openai.py` → `OpenAIGateway.stream`：`chat.completions.create(stream=True)`，把每个 chunk 的 `delta.content` 翻译成 `TextDelta`。兼容 OpenAI 协议的服务商（Gemini 等）都走它。
     - 服务商列表在 `llm/providers.py`。
-11. 回到 `services/ask.py` → `start_answer`：
+11. 回到 `ask/services/ask.py` → `start_answer`：
     - `build_system_prompt`：`SYSTEM_PROMPT`（只依据资料、标 [n]、找不到就说）加上用户的回答偏好。
     - `build_user_message`：`<documents>[1] …[2] …</documents>` 加上问题。
     - `lease.gateway.stream(...)` 得到事件流，先 `anext` 拿到第一块。模型一开始就报错时，这里还能返回正常的错误状态码，并退回扣掉的免费次数（`llm_access.refund`）。
-12. `services/ask.py` → `_forward`：
+12. `ask/services/ask.py` → `_forward`：
     - 先产出 `Sources`，再逐个转发 `TextDelta`。
     - 收到 `Completion` 时记用量（`usage_repo.record`）和问答历史（`history_repo.record`，连同来源）。
     - `StreamPace` 记录出字节奏，结束时打一行日志。
-13. `routers/ask.py` → `_to_sse`：**把事件编码成 SSE**：`Sources` → `event: sources`，`TextDelta` → `event: delta`，`Completion` → `event: done`。生成中途出错 → `event: error`（这时状态码已经是 200，只能放在流里）。`_sse` 负责拼出 `event: …\ndata: …\n\n`。
+13. `ask/router.py` → `_to_sse`：**把事件编码成 SSE**：`Sources` → `event: sources`，`TextDelta` → `event: delta`，`Completion` → `event: done`。生成中途出错 → `event: error`（这时状态码已经是 200，只能放在流里）。`_sse` 负责拼出 `event: …\ndata: …\n\n`。
 
 **前端：读流、显示**
 

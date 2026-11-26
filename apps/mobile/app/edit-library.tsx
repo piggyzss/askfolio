@@ -3,7 +3,7 @@
  * 保存后回到知识库页 (四个标签页共用的数据刷新一遍). 删除不在这里: 在知识库页铅笔旁边的垃圾桶.
  */
 
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { updateKnowledgeBase } from "@/api/client";
 import { LibraryForm } from "@/features/libraries/library-form";
 import { reloadLibraries, useLibraryData } from "@/features/libraries/store";
@@ -21,10 +21,10 @@ export default function EditLibrary() {
       initial={{ name: kb.name, description: kb.description ?? "", visibility: kb.visibility }}
       submit={o.save}
       pending={o.saving}
+      art={"folder_lilac_2"}
       onSubmit={async (fields) => {
         await updateKnowledgeBase(kb.id, fields);
         await reloadLibraries();
-        router.back();
       }}
     />
   );
