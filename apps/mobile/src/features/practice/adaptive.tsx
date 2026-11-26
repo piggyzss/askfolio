@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { font, radius, space, ui } from "@/theme";
+import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { listCard, Say, SayText, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
@@ -43,11 +43,11 @@ export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: s
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
               <GoalMark status={g.status} />
-              <T variant="small" color={ui.ink} numberOfLines={1} style={{ flex: 1, fontSize: 12.5 }}>{g.title}</T>
+              <T variant="small" color={ui.ink} numberOfLines={1} style={{ flex: 1, ...typo[13] }}>{g.title}</T>
             </View>
             <View style={{ marginTop: space[1.5], height: 4, flexDirection: "row", alignItems: "center", gap: space[0.5] }}>
               {g.attempts.length === 0 ? (
-                <T variant="small" style={{ fontSize: 10.5, lineHeight: 12 }}>{t.notStarted}</T>
+                <T variant="small" style={{ ...typo[11] }}>{t.notStarted}</T>
               ) : (
                 g.attempts.map((right, i) => <View key={i} style={{ width: 12, height: 4, borderRadius: radius.pill, backgroundColor: right ? ui.fill : ui.art.peach }} />)
               )}
@@ -64,16 +64,16 @@ function GoalMark({ status }: { status: LearnGoal["status"] }) {
   if (status === "known")
     return (
       <View style={{ width: 15, height: 15, borderRadius: radius.pill, backgroundColor: tint("mint", 0.5), alignItems: "center", justifyContent: "center" }}>
-        <Feather name="check" size={9} color={onTile.ok} />
+        <Feather name="check" size={iconSize[10]} color={onTile.ok} />
       </View>
     );
   if (status === "later")
     return (
       <View style={{ width: 15, height: 15, borderRadius: radius.pill, backgroundColor: ui.cream, alignItems: "center", justifyContent: "center" }}>
-        <Feather name="rotate-ccw" size={8} color={ui.warn} />
+        <Feather name="rotate-ccw" size={iconSize[10]} color={ui.warn} />
       </View>
     );
-  return <View style={{ width: 15, height: 15, borderRadius: radius.pill, borderWidth: 1.5, borderColor: ui.lineStrong }} />;
+  return <View style={{ width: 15, height: 15, borderRadius: radius.pill, borderWidth: border.strong, borderColor: ui.lineStrong }} />;
 }
 
 /** Folio 说一句: 模型给的决策说明. 兜底出的题没有说明, 这时不显示 */
@@ -98,7 +98,7 @@ export function LessonStep({ lesson, goal, onAck }: { lesson: LearnLesson; goal:
         <OnTile>
           <T variant="eyebrow" color={onTile.brand} style={{ textTransform: "none", fontFamily: font.mono }}>{t.lesson(goal)}</T>
           <View style={{ marginTop: space[2] }}>
-            <CitedText text={lesson.text} size={16} />
+            <CitedText text={lesson.text} size={15} />
           </View>
         </OnTile>
       </View>

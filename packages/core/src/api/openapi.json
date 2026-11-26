@@ -12474,6 +12474,17 @@
           "size": {
             "type": "integer",
             "title": "Size"
+          },
+          "hub": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hub"
           }
         },
         "type": "object",
@@ -12504,6 +12515,11 @@
             "type": "integer",
             "title": "Community"
           },
+          "hub": {
+            "type": "boolean",
+            "title": "Hub",
+            "default": false
+          },
           "degree": {
             "type": "integer",
             "title": "Degree"
@@ -12526,6 +12542,64 @@
           "mentions"
         ],
         "title": "GraphConcept"
+      },
+      "GraphDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "GraphDocument",
+        "description": "知识库里的一份文档: 图上每个知识点标出它来自哪几份 (按这个列表的顺序给颜色)."
+      },
+      "GraphEvidence": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "section_id": {
+            "type": "string",
+            "title": "Section Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "char_start": {
+            "type": "integer",
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "title": "Char End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_id",
+          "section_id",
+          "title",
+          "quote",
+          "char_start",
+          "char_end"
+        ],
+        "title": "GraphEvidence",
+        "description": "一条联系的出处: 原文里的一句 (逐字核对过), 点了打开文档、在这个位置标亮."
       },
       "GraphMention": {
         "properties": {
@@ -12568,7 +12642,8 @@
               "part_of",
               "depends_on",
               "confused_with",
-              "related_to"
+              "related_to",
+              "leads_to"
             ],
             "title": "Type"
           },
@@ -12582,6 +12657,47 @@
               }
             ],
             "title": "Section Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEvidence"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
           }
         },
         "type": "object",
@@ -12812,6 +12928,25 @@
               }
             ],
             "title": "Progress"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/GraphDocument"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           },
           "concepts": {
             "items": {

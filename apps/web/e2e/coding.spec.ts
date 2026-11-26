@@ -13,8 +13,9 @@ test("write code, run the tests in the sandbox, fix it", async ({ page, request 
   await uploadDocument(request, kbId, "strings.md", "# Strings\n\nReverse with `s[::-1]`.\n\n```python\nprint('abc'[::-1])\n```\n");
   await waitUntilReady(request, kbId);
 
-  await page.goto(`/kb/${kbId}`);
-  await page.getByRole("link", { name: "Coding" }).click();
+  // 编程练习的入口在 Learn 标签最下面的「更多练法」 (以前在知识库标题旁)
+  await page.goto(`/kb/${kbId}?tab=learn`);
+  await page.getByRole("link", { name: /^Coding/ }).click();
   await page.getByRole("button", { name: "Give me an exercise" }).click();
   await expect(page).toHaveURL(/\/coding\/cod_/);
   await expect(page.getByText("is_palindrome('abba') → True")).toBeVisible();

@@ -13,6 +13,7 @@
 
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
+import { setCurrentLibrary } from "@/features/libraries/current";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, TextInput, View } from "react-native";
 import { createPhotoDocument } from "@/api/client";
@@ -21,7 +22,7 @@ import { reloadLibraries } from "@/features/libraries/store";
 import { pickPhotos, scanAvailable, scanPages } from "@/features/photos/capture";
 import { confirmable, type Page, usePages } from "@/features/photos/pages";
 import { useT } from "@/i18n";
-import { font, radius, space, ui } from "@/theme";
+import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { listCard } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
@@ -61,7 +62,9 @@ export default function Photos() {
     try {
       await createPhotoDocument(kb, title.trim(), ready.map((pg) => ({ id: pg.id!, text: pg.text })));
       reloadLibraries();
-      router.replace({ pathname: "/kb/[id]", params: { id: kb } });
+      // 传完回到知识库标签, 选中这个知识库 (以前去单独的知识库详情页, 2026-11-26 删了那一页)
+      setCurrentLibrary(kb);
+      router.dismissTo("/library");
     } catch (e) {
       setError(errorText(e, t));
       setBusy(false);
@@ -79,10 +82,10 @@ export default function Photos() {
 
       {pages.length === 0 ? (
         <>
-          <T variant="body" color={ui.graphite} style={{ marginTop: space[2], lineHeight: 22 }}>{p.intro}</T>
+          <T variant="body" color={ui.graphite} style={{ marginTop: space[2] }}>{p.intro}</T>
           <View style={{ marginTop: space[6], gap: space[2] }}>
-            {scanAvailable && <Button label={p.scan} height={52} leading={<Feather name="camera" size={17} color={ui.onFill} />} onPress={scan} />}
-            <Button variant={scanAvailable ? "outline" : "primary"} label={p.album} height={52} leading={<Feather name="image" size={17} color={scanAvailable ? ui.ink : ui.onFill} />} onPress={album} />
+            {scanAvailable && <Button label={p.scan} height={52} leading={<Feather name="camera" size={iconSize[16]} color={ui.onFill} />} onPress={scan} />}
+            <Button variant={scanAvailable ? "outline" : "primary"} label={p.album} height={52} leading={<Feather name="image" size={iconSize[16]} color={scanAvailable ? ui.ink : ui.onFill} />} onPress={album} />
             {!scanAvailable && <T variant="small" style={{ textAlign: "center" }}>{p.noScanner}</T>}
           </View>
         </>
@@ -114,8 +117,8 @@ export default function Photos() {
 
           {room > 0 && (
             <View style={{ flexDirection: "row", gap: space[2], marginTop: space[3] }}>
-              {scanAvailable && <Button flex variant="outline" label={p.more} height={44} leading={<Feather name="camera" size={15} color={ui.ink} />} onPress={scan} />}
-              <Button flex variant="outline" label={p.album} height={44} leading={<Feather name="image" size={15} color={ui.ink} />} onPress={album} />
+              {scanAvailable && <Button flex variant="outline" label={p.more} height={44} leading={<Feather name="camera" size={iconSize[16]} color={ui.ink} />} onPress={scan} />}
+              <Button flex variant="outline" label={p.album} height={44} leading={<Feather name="image" size={iconSize[16]} color={ui.ink} />} onPress={album} />
             </View>
           )}
 
@@ -127,7 +130,7 @@ export default function Photos() {
         </>
       )}
 
-      <T variant="small" style={{ marginTop: space[5], fontSize: 12, lineHeight: 18, textAlign: "center" }}>{p.privacy}</T>
+      <T variant="small" style={{ marginTop: space[5], ...typo[12], textAlign: "center" }}>{p.privacy}</T>
 
       <ConfirmSheet
         open={discarding}
@@ -177,7 +180,7 @@ function PageCard({ page, n, open, onToggle, onEdit, onRetry, onRemove, onMove, 
             <Swap id="done"><T variant="small" numberOfLines={2} style={{ marginTop: space[1] }}>{page.text}</T></Swap>
           )}
         </View>
-        {page.status === "done" && <Feather name={open ? "chevron-up" : "chevron-down"} size={18} color={ui.soft} style={{ alignSelf: "center" }} />}
+        {page.status === "done" && <Feather name={open ? "chevron-up" : "chevron-down"} size={iconSize[20]} color={ui.soft} style={{ alignSelf: "center" }} />}
       </Pressable>
 
       <Reveal show={failed} style={{ flexDirection: "row", gap: space[2], marginTop: space[2] }}>
@@ -197,7 +200,7 @@ function PageCard({ page, n, open, onToggle, onEdit, onRetry, onRemove, onMove, 
             onChangeText={onEdit}
             multiline
             scrollEnabled={false}
-            style={{ marginTop: space[2], minHeight: 160, padding: space[3], borderRadius: radius.md, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, fontSize: 15, lineHeight: 22, fontFamily: font.regular, color: ui.ink, textAlignVertical: "top" }}
+            style={{ marginTop: space[2], minHeight: 160, padding: space[3], borderRadius: radius.md, borderWidth: border.hair, borderColor: ui.line, backgroundColor: ui.card, ...typo[15], fontFamily: font.regular, color: ui.ink, textAlignVertical: "top" }}
           />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2], marginTop: space[2] }}>
             {!first && <Button variant="outline" label={p.earlier} height={36} onPress={() => onMove(-1)} />}

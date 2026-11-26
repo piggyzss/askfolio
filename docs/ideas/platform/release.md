@@ -34,7 +34,7 @@
 
 ## 二、苹果 App Store
 
-> 通用的流程（两个账号各管什么、为什么要签名、Expo Go / 开发版 / 正式包、双重认证的坑）见 [`docs/learning/app-release.md`](../../learning/app-release.md)。这里按**要做的先后顺序**排，办完一项打勾；文中的名词（EAS、`eas.json`、projectId、TestFlight……）在文档最后的「附：名词解释」里有说明。
+> 通用的流程（两个账号各管什么、为什么要签名、Expo Go / 开发版 / 正式包、双重认证的坑）见 [`docs/learning/mobile/app-release.md`](../../learning/mobile/app-release.md)。这里按**要做的先后顺序**排，办完一项打勾；文中的名词（EAS、`eas.json`、projectId、TestFlight……）在文档最后的「附：名词解释」里有说明。
 
 ### 0. 定下来的
 
@@ -76,12 +76,14 @@
 
 具体命令和常见报错见 `apps/mobile/README.md` 的「打开发版」。
 
-- [ ] `eas device:create`：登记你的 iPhone（用手机打开它给的链接，装描述文件）
-- [ ] `eas build --profile development --platform ios`：云端打开发版，装到手机上（第一次打开要在「设置 → 隐私与安全性」里打开开发者模式）
+- [x] `eas device:create`：登记你的 iPhone（用手机打开它给的链接，装描述文件）。2026-11-26 已登记
+- [x] `eas build --profile development --platform ios`：云端打开发版，装到手机上（第一次打开要在「设置 → 隐私与安全性」里打开开发者模式）。2026-11-26 打好（第一次失败：分享扩展和主 App 的 target 重名，改名后成功，见下面「从别的 App 分享进来」）
 - [ ] 真机走通 Expo Go 里试不了的功能：
-  - [ ] **通过 Apple 登录**（后端要先配 `ASKFOLIO_APPLE_CLIENT_IDS`，见第 5 步）
+  - [ ] **通过 Apple 登录**（后端要先配 `ASKFOLIO_APPLE_CLIENT_IDS`，见第 5 步；连本地后端试时，在 `services/api/.env` 加 `ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]` 再重启 `dev.sh`）
   - [ ] 语音作答（麦克风）
   - [ ] 用 iPhone 自带相机扫网页登录页的二维码，直接打开 App 的确认页
+  - [ ] 拍照上传：系统的文档扫描（`react-native-document-scanner-plugin`）
+  - [ ] 从别的 App 分享进来：微信 / 文件 App 里选一个 PDF → 分享 → 「Save to Askfolio」（第一次可能要在「更多」里把它加进来）；App 没开着和开着时各试一次
 
 ### 5. 代码和线上配置
 
@@ -100,7 +102,7 @@
 - [x] **海外用户的登录页**：系统地区不是中国大陆时，登录页换成「通过 Apple 登录」+「通过 Google 登录」+ 最下面一行小字「GitHub · 中国大陆手机号」（`app/login.tsx`）。真要支持海外号码，要换成国际短信（按条收费、各国规则不同），暂不做
 - [x] **模型回复不是合法 JSON 时自动再问一次**（`app/llm/structured.py` 的 `JSON_ATTEMPTS`）
 - [x] **手机 App 的崩溃上报**（Sentry，`apps/mobile/src/crash.ts`）：只在正式包里、配了 `EXPO_PUBLIC_SENTRY_DSN` 才开；只带用户 id
-- [ ] **从别的 App 分享进来**（2026-11-25）：加了 `expo-share-intent@9.0.0`，iOS 多了一个分享扩展（bundle id `app.askfolio.mobile.share-extension`）和 App Group（`group.app.askfolio.mobile`）。要做的：在本机跑一次 `eas build`（用 Apple 账号登录，不能只用 App Store Connect 的 API key：EAS 要用账号登录才能注册 App Group），开发版 / 预览版 / 正式版三个 profile 都要重新打；能力变了，旧的描述文件要重新生成。上架审核：分享扩展显示的名字是「Askfolio」，和 App 一致。真机要测：微信「用其他应用打开」和「分享」、邮件附件、Safari 下载、文件 App；安卓的微信和文件管理器；App 没开着（冷启动）和开着（热启动）各一次
+- [ ] **从别的 App 分享进来**（2026-11-25）：加了 `expo-share-intent@9.0.0`，iOS 多了一个分享扩展（bundle id `app.askfolio.mobile.share-extension`）和 App Group（`group.app.askfolio.mobile`）。要做的：在本机跑一次 `eas build`（用 Apple 账号登录，不能只用 App Store Connect 的 API key：EAS 要用账号登录才能注册 App Group），开发版 / 预览版 / 正式版三个 profile 都要重新打；能力变了，旧的描述文件要重新生成。分享扩展在分享菜单里显示「Save to Askfolio」（2026-11-26 改：插件用 `iosShareExtensionName` 同时决定 target 名和显示名，叫「Askfolio」会和主 App 的 target 重名，EAS 把扩展的描述文件分给了主 App，打包失败）。真机要测：微信「用其他应用打开」和「分享」、邮件附件、Safari 下载、文件 App；安卓的微信和文件管理器；App 没开着（冷启动）和开着（热启动）各一次
 - [x] **扫码登录网页 + 网页版的 Learn 只给 App 用户**（2026-11-24）：扫码登录网页（标签页右上角的扫码图标）用了相机模块 `expo-camera`，所以要打一次新的开发版 / 正式包
 
 还要做的：
@@ -284,7 +286,7 @@
 
 ## 附：名词解释
 
-更完整的来龙去脉（为什么 iPhone 要签名、三种跑 App 的方式）见 [`docs/learning/app-release.md`](../../learning/app-release.md)。
+更完整的来龙去脉（为什么 iPhone 要签名、三种跑 App 的方式）见 [`docs/learning/mobile/app-release.md`](../../learning/mobile/app-release.md)。
 
 **苹果这边**
 

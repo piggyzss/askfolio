@@ -7,7 +7,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useRef } from "react";
 import { Pressable, Text, View } from "react-native";
-import { font, space, ui } from "@/theme";
+import { font, iconSize, space, typo, ui } from "@/theme";
 import { listCard } from "./blocks";
 import { Sheet } from "./sheet";
 import { Divider } from "./divider";
@@ -41,8 +41,8 @@ export function MenuSheet({ open, onClose, title, items }: { open: boolean; onCl
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], height: 52, paddingHorizontal: space[4], backgroundColor: pressed ? ui.brandWash : "transparent" })}
             >
               {i > 0 && <Divider inset={space[4]} />}
-              <Feather name={it.icon} size={16} color={color} />
-              <Text style={{ fontSize: 15, fontFamily: font.medium, color }}>{it.label}</Text>
+              <Feather name={it.icon} size={iconSize[16]} color={color} />
+              <Text style={{ ...typo[15], fontFamily: font.medium, color }}>{it.label}</Text>
             </Pressable>
           );
         })}

@@ -17,7 +17,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { getLearnSection } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLocale, useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { listCard, ResultMark, StatePill, Tile } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { Item, Reveal, Swap } from "@/ui/motion";
@@ -76,14 +76,14 @@ export function SectionSheet({
       <ScrollView contentContainerStyle={{ paddingBottom: 90 }} showsVerticalScrollIndicator={false}>
         <Tile color="lilac" padding={18} style={{ marginTop: space[3] }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, fontSize: 12.5, color: alpha(onTile.ink, 0.55) }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, ...typo[13], color: alpha(onTile.ink, alphas[60]) }}>
               {`${number(index + 1)} / ${number(doc.sections.length)} · ${doc.title}`}
             </Text>
             {section.state !== "new" && <StatePill state={section.state} />}
           </View>
-          <T variant="display" numberOfLines={3} style={{ marginTop: space[2], fontSize: 24, lineHeight: 30 }}>{section.title}</T>
+          <T variant="display" numberOfLines={3} style={{ marginTop: space[2], ...typo[26] }}>{section.title}</T>
           {detail && (
-            <T variant="small" color={alpha(onTile.ink, 0.7)} style={{ marginTop: space[1] }}>
+            <T variant="small" color={alpha(onTile.ink, alphas[75])} style={{ marginTop: space[1] }}>
               {stateReason(section.state, detail.past, t.learn.drawer.reason, (iso) => formatMonthDay(iso, locale))}
             </T>
           )}
@@ -96,7 +96,7 @@ export function SectionSheet({
         ) : !detail ? (
           <ActivityIndicator color={ui.brand} style={{ marginTop: space[2] }} />
         ) : detail.past.length === 0 ? (
-          <Swap id="empty"><T variant="small" style={{ fontSize: 13.5, lineHeight: 20 }}>{t.learn.drawer.noPast}</T></Swap>
+          <Swap id="empty"><T variant="small" style={{ ...typo[13] }}>{t.learn.drawer.noPast}</T></Swap>
         ) : (
           <View style={{ ...listCard, overflow: "hidden" }}>
             {detail.past.map((p, i) => {
@@ -114,15 +114,15 @@ export function SectionSheet({
                   >
                     <ResultMark right={p.right} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <T variant="body" style={{ fontSize: 14.5, lineHeight: 21 }}>{p.prompt}</T>
-                      <T variant="small" style={{ marginTop: space[0.5], fontSize: 11.5 }}>
+                      <T variant="body" style={{ ...typo[15] }}>{p.prompt}</T>
+                      <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>
                         {`${t.learn.modes[modeOfKind[p.kind]].label} · ${formatMonthDay(p.answered_at, locale)}`}
                       </T>
                     </View>
-                    <Feather name={expanded ? "chevron-up" : "chevron-down"} size={15} color={ui.soft} style={{ marginTop: space[0.5] }} />
+                    <Feather name={expanded ? "chevron-up" : "chevron-down"} size={iconSize[16]} color={ui.soft} style={{ marginTop: space[0.5] }} />
                   </Pressable>
                   <Reveal show={expanded} style={{ paddingHorizontal: space[3], paddingBottom: space[4], gap: space[3] }}>
-                    <CitedText text={p.explanation} size={14} />
+                    <CitedText text={p.explanation} size={13} />
                     {p.sources.map((src, j) => (
                       <SourceQuote key={src.name + j} index={j + 1} source={src} />
                     ))}

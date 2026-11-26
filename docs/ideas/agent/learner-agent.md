@@ -72,7 +72,7 @@
 
 **要量的**：补一组「多轮追问」评测题（每题带前几轮），比较「不带历史」「只改写」「改写 + 历史」三种的检索命中和回答正确率，以及多花的时间和 token。
 
-**通用知识**：`docs/learning/context-engineering.md`（新写）：上下文工程是什么、改写、压缩、预算、即时检索、子 Agent 隔离上下文。
+**通用知识**：`docs/learning/ai/context-engineering.md`（新写）：上下文工程是什么、改写、压缩、预算、即时检索、子 Agent 隔离上下文。
 
 ### 做了什么（2026-11-25）✅ 第一版
 
@@ -127,7 +127,7 @@
 
 **要量的**：自适应辅导「有记忆 / 没记忆」各跑一组模拟学习者，看是否更快集中到薄弱点；记忆提炼的准确率（抽样人工看）。
 
-**通用知识**：`docs/learning/memory.md`（新写）：短期 / 长期、语义 / 情景 / 程序记忆、写入和读取的时机、冲突和遗忘、LangGraph Store / Mem0 / Letta 的做法。
+**通用知识**：`docs/learning/agent/memory.md`（新写）：短期 / 长期、语义 / 情景 / 程序记忆、写入和读取的时机、冲突和遗忘、LangGraph Store / Mem0 / Letta 的做法。
 
 ### 做了什么（2026-11-25）✅ 第一版
 
@@ -180,7 +180,7 @@
 
 **要量的**：用历史作答记录回放，比较 FSRS 和现在的规则，「到期时答对的比例」是否接近目标的 90%。
 
-**通用知识**：`docs/learning/spaced-repetition.md`（遗忘曲线、SM-2、FSRS 的三个变量）和 `background-agents.md`（离线 Agent、定时任务、幂等、成本控制）。
+**通用知识**：`docs/learning/learn/spaced-repetition.md`（遗忘曲线、SM-2、FSRS 的三个变量）和 `background-agents.md`（离线 Agent、定时任务、幂等、成本控制）。
 
 ### 做了什么（2026-11-25）✅ 第一版
 
@@ -195,7 +195,7 @@
 
 - **三步**：整理记忆（第 2 项的 `consolidate`）→ 算今天各知识库到期多少张 → 结合记忆和到期的卡写一句提醒（step `agenda`，平台模型；没有到期、没有平台模型就不写）。
 - **进度**：`daily_plans` 每人每天一条，`steps_done` 记做完了哪几步。同一天再触发跳过做完的（幂等，不重复花钱）；某一步失败停在那里（L0901），下次从那一步接着做。写提醒失败算「降级成功」，不反复重试。
-- **为什么不用 LangGraph**：步骤固定三步、中间不用停下来等人，一个进度字段就解决了「接着跑」的问题（和存档器解决的是同一件事）。取舍写在 `docs/learning/background-agents.md` 第三部分。
+- **为什么不用 LangGraph**：步骤固定三步、中间不用停下来等人，一个进度字段就解决了「接着跑」的问题（和存档器解决的是同一件事）。取舍写在 `docs/learning/agent/background-agents.md` 第三部分。
 - **谁会被跑**：最近 7 天作答过或提问过的人；后台每小时看一次谁今天还没跑完（`run_forever`）。**默认关**（`ASKFOLIO_DAILY_AGENT=false`），线上设 true。第 2 项的定时整理（`ASKFOLIO_MEMORY_CONSOLIDATE_MINUTES`）仍然保留，开了每日 Agent 以后可以不开它。
 - **接口**：`GET /me/today`（到期数每次现算，提醒用后台备好的那一句）、`POST /me/today/refresh`（三步重做一遍，没有平台模型也能刷新，只是不整理、不写提醒）。
 
@@ -235,7 +235,7 @@
 
 **要量的**：补一组全局 / 关系类问题，比较普通 RAG 和 GraphRAG；抽取的准确率抽样人工看。
 
-**通用知识**：`docs/learning/graphrag.md`。
+**通用知识**：`docs/learning/rag/graphrag.md`。
 
 ### 做了什么（2026-11-25）✅ 第一版
 
@@ -252,7 +252,7 @@
 - **智能体的两个工具**（`modules/tools/knowledge_graph.py`）：`list_topics`（各组的标题、摘要和概念）、`concept_relations`（一个概念的关系 + 依据的节）。还没生成图谱时工具说明「没有图谱，用检索」。系统提示词加了一句：全局问题先 `list_topics`，关系问题试 `concept_relations`。**MCP 也开放了这两个工具**（Claude Code 能问「这个知识库讲了哪些主题」）。
 - **接口**：`GET /knowledge-bases/{id}/graph`（能读就能看）、`POST /knowledge-bases/{id}/graph`（只有主人，202，后台跑）。删知识库、注销账号时一起删。
 
-**网页**：知识库标题旁多一个「知识点图谱」入口 → `/kb/{id}/graph`（`features/knowledge-base/components/concept-map.tsx`）：
+**网页**：知识库标题旁多一个「知识点图谱」入口 → `/kb/{id}/graph`（`features/knowledge-base/components/concept-map/`；下面是第一版，现在只在整理失败时用，见 `legacy-diagram.tsx`）：
 - 还没生成：说明 + 「生成」（只有主人）；生成中：进度；
 - 生成好：SVG 概念图（自己写的力导向布局，起点按名字算，每次画得一样；每组一种插画色，关系多的点大一些，「容易混淆」是虚线）；点一个概念，右侧显示解释、关系、出现在哪几节（点了打开文档）；下面是各组的标题和摘要。
 - 截图 `concept-map.png`（演示数据是手动写进开发库的，已删）。
@@ -289,7 +289,7 @@
 
 **要量的**：出题合格率（参考答案能通过自己的测试的比例）、判分和人工判断的一致性、运行耗时。
 
-**通用知识**：`docs/learning/sandbox.md`（为什么要隔离、隔离的几层、容器 / gVisor / 微虚拟机的区别、常见服务）。
+**通用知识**：`docs/learning/agent/sandbox.md`（为什么要隔离、隔离的几层、容器 / gVisor / 微虚拟机的区别、常见服务）。
 
 ### 做了什么（2026-11-25）✅ 第一版
 
@@ -318,7 +318,7 @@
 - [ ] **E2B 没有真的连过**（要你注册拿 key）：SDK 的接口是按装好的 `e2b` 2.x 的签名写的，用假的 SDK 测了调用顺序。拿到 key 后在本地设 `ASKFOLIO_SANDBOX=e2b` 跑一次 e2e。
 - [ ] **编程题还不在一轮练习里**（Learn 的题型），是单独的页面；做对的题也还没进 FSRS 复习。
 - [ ] 只支持 Python；没有每人每天运行次数的上限（E2B 按用量计费，上线前要加）。
-- [ ] 判题脚本和用户代码在同一个进程（存心作弊可以翻调用栈找 nonce），见 `docs/learning/sandbox.md` 第四部分。
+- [ ] 判题脚本和用户代码在同一个进程（存心作弊可以翻调用栈找 nonce），见 `docs/learning/agent/sandbox.md` 第四部分。
 - [ ] Agent 的「运行代码」工具（算统计、画图）还没加。
 - [ ] 知识库标题旁的入口已经有 7 个（学习报告、编程题、知识点图谱、模拟卷、分享、设置、删除），有点挤，以后考虑把学习相关的几个收进一个菜单。
 
@@ -333,7 +333,7 @@
 - 轨迹评测：给前面几项补的评测集统一跑，输出成功率、平均步数、花费，失败按原因归类。
 - 要定的：Langfuse 云端（快，数据出门）还是自己部署（数据在自己手里，要多一台服务）。
 
-**通用知识**：补进 `docs/learning/eval.md`（轨迹评测）和新写 `observability.md`。
+**通用知识**：补进 `docs/learning/rag/eval.md`（轨迹评测）和新写 `observability.md`。
 
 ### 做了什么（2026-11-25）✅ 第一版
 

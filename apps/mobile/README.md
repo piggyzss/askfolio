@@ -32,7 +32,7 @@ cd apps/mobile && pnpm start
 
 1. 扫二维码：
    - 用 **Expo Go**：iPhone 用系统相机扫，选「在 Expo Go 中打开」；安卓在 Expo Go 里点「Scan QR code」。终端 2 里按 `s` 可以在「开发版 / Expo Go」两种模式之间切换。
-   - 用**开发版**：用系统相机扫，选「在 Askfolio 中打开」。
+   - 用**开发版**：用系统相机扫，选「在 Askfolio 中打开」；或者直接打开开发版，首页会列出同一个 Wi-Fi 里正在跑的打包服务（你电脑的局域网地址），点它就行。
 2. 登录：先用**手机号**，验证码是 `000000`（开发环境不真的发短信，后端日志里也会打出来）。
 3. 改了代码保存后，手机上会自动刷新；在终端 2 里按 `r` 手动重新加载。**手机上看不到新加的东西时，先按 `r`**。
 
@@ -51,7 +51,7 @@ cd apps/mobile && pnpm start
 
 ### 打开发版（EAS 云端打包，不用装 Xcode）
 
-为什么要签名、两个账号各管什么、`eas init` 做了什么，见 [`docs/learning/app-release.md`](../../docs/learning/app-release.md)。下面是具体命令。
+为什么要签名、两个账号各管什么、`eas init` 做了什么，见 [`docs/learning/mobile/app-release.md`](../../docs/learning/mobile/app-release.md)。下面是具体命令。
 
 **前提**
 - 付费的苹果开发者账号**已经开通**：登录 developer.apple.com/account，能看到 Membership 信息才算开通（报名后要等苹果审核，开通时会发「Welcome to the Apple Developer Program」邮件）。
@@ -88,6 +88,15 @@ eas build --profile development --platform ios     # 云端打开发版
    - 选 `sms`：发短信到 Apple ID 绑定的手机号。
    - 提示 `Invalid code`：填了旧的码（每选一次就换一个新码）或者过期了，重新选一次，填最新的。
 3. 选团队（Team）：选你的开发者账号。生成证书、描述文件的问题都选 Yes。
+4. 选设备（ad hoc build）：列表里登记过的 iPhone 前面是实心的 ◉ 就是选中了（空心 ◯ 按空格选中），回车。
+5. 分享扩展（`app.askfolio.mobile.share-extension`）也要签名：问「Reuse this distribution certificate?」选 Yes，和主 App 用同一张证书（个人账号能同时有效的分发证书只有两三张，不要多生成）。
+
+**证书存在哪、换电脑有没有影响**（2026-11-26 第一次打包时生成）：
+
+- 打包时选了「让 EAS 管理证书」：分发证书（含私钥）和描述文件**存在 Expo 账号下这个项目里**（`@doudou.look/askfolio`），不在本机。打包本身也在 EAS 云端。所以**换电脑不受影响**：装 eas-cli、`eas login` 同一个 Expo 账号，直接 `eas build`，EAS 会自动取证书，不用重新生成，也不用登录苹果账号。
+- 只有要**改苹果那边的东西**时才要登录苹果账号（手边要有能收双重认证验证码的苹果设备）：登记新 iPhone（`eas device:create`，之后重新打开发版）、给 App 加新能力（比如推送）、证书到期续期（这张 2027-11-26 到期，Team ID `2UP5SDG6GB`）。
+- 看 EAS 上存了哪些证书和描述文件：`eas credentials`。
+- 换电脑真正要自己带过去的，是不在 git 里的配置文件（`services/api/.env`、`apps/web/.env.local`，见仓库根 README「本机才有的配置」），以及 Expo 账号（`doudou.look`）和 Apple ID 的登录方式。
 
 **常见报错**
 - `command not found: eas`：没装 eas-cli，见上面第 1 步。

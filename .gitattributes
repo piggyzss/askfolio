@@ -1,0 +1,2 @@
+apps/mobile/store/video/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+apps/mobile/store/video/*.mp4 filter=lfs diff=lfs merge=lfs -text

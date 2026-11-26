@@ -2,7 +2,7 @@
 
 > 状态：**✅ 已做完**：Day 20 网页 + 桌面（2026-11-19），手机端 2026-11-22 补上。实现讲解见 [`learn-loop.md`](../../learn-loop.md) 十二点六，日志 [`day20.md`](../../log/day20.md)。
 > 起因：学习报告（[`learning-report.md`](../learn/learning-report.md)）能说出「哪里不行」，但看完没有直接的下一步；现在的一轮是固定的 10 道题，答错了也不会调整。讨论「项目里哪里该用真正的智能体」时，定下先做这个（讨论过程见本文第二节；问答改成智能体式检索放到以后，和 [`mcp.md`](../agent/mcp.md) 一起做）。
-> 概念见 [`learning/langgraph-agent.md`](../../learning/langgraph-agent.md)（智能体和工作流、`interrupt`、存档器）；现在的一轮怎么实现见 [`learn-loop.md`](../../learn-loop.md)。
+> 概念见 [`learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md)（智能体和工作流、`interrupt`、存档器）；现在的一轮怎么实现见 [`learn-loop.md`](../../learn-loop.md)。
 
 ---
 

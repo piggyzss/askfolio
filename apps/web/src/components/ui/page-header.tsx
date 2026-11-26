@@ -39,7 +39,12 @@ export function PageHeader({
         </div>
         {/* 描述和概况一行, 比正文小一点 (13px): 这是标题的附属信息, 不和下面工作区里的内容抢 */}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-graphite">
-          {description && <span className="max-w-xl truncate">{description}</span>}
+          {/* 简介只占一行, 最宽 20rem, 超出省略号 (以前 max-w-xl 太宽, 长简介看着像全显示出来, 挤着后面的概况); 悬停看完整的 */}
+          {description && (
+            <span className="max-w-xs truncate sm:max-w-sm" title={typeof description === "string" ? description : undefined}>
+              {description}
+            </span>
+          )}
           {meta}
         </div>
         {children}

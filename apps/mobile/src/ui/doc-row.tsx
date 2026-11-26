@@ -8,7 +8,7 @@ import type { DocumentStatus } from "@askfolio/core/api";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { FileTile, listCard } from "./blocks";
 import { T } from "./text";
 
@@ -19,9 +19,9 @@ export function StatusPill({ status }: { status: DocumentStatus }) {
   const t = useT();
   const fg = STATUS_COLOR[status];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(fg, 0.2), backgroundColor: alpha(fg, 0.07), paddingHorizontal: space[2], paddingVertical: space[0.5] }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, borderWidth: border.hair, borderColor: alpha(fg, alphas[20]), backgroundColor: alpha(fg, alphas[8]), paddingHorizontal: space[2], paddingVertical: space[0.5] }}>
       <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />
-      <Text style={{ fontSize: 11.5, fontFamily: font.medium, color: fg }}>{t.ui.status[status]}</Text>
+      <Text style={{ ...typo[12], fontFamily: font.medium, color: fg }}>{t.ui.status[status]}</Text>
     </View>
   );
 }
@@ -49,13 +49,13 @@ export function DocRow({
       accessibilityRole="button"
       disabled={disabled || !onPress}
       onPress={onPress}
-      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2], paddingHorizontal: space[3], opacity: pressed ? pressedOpacity : 1 })}
     >
       {/* 图标 34、上下留 9: 一行约 54 高 (以前 42 + 12, 约 66; 作者要稍小一点) */}
       <FileTile name={filename} size={34} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium }}>{title}</T>
-        <T variant="small" numberOfLines={2} style={{ marginTop: space[0.5], fontSize: 12, fontFamily: mono ? font.mono : undefined }}>{meta}</T>
+        <T variant="small" numberOfLines={2} style={{ marginTop: space[0.5], ...typo[12], fontFamily: mono ? font.mono : undefined }}>{meta}</T>
       </View>
       {right}
     </Pressable>

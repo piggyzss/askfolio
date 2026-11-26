@@ -10,9 +10,9 @@ import "prismjs/components/prism-java";
 import { codeColorOf, codeLanguage } from "@askfolio/core/code";
 import { Highlight, Prism } from "prism-react-renderer";
 import { Text } from "react-native";
-import { font, ui } from "@/theme";
+import { font, typo, ui } from "@/theme";
 
-const LINE = { fontFamily: font.mono, fontSize: 13, lineHeight: 20, color: ui.ink } as const;
+const LINE = { fontFamily: font.mono, ...typo[13], color: ui.ink } as const;
 
 export function CodeLines({ code, lang }: { code: string; lang: string | null }) {
   const name = codeLanguage(lang);

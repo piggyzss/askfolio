@@ -4,13 +4,30 @@
  */
 
 import { colors } from "@askfolio/tokens";
-import { Appearance } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import { Appearance, Platform } from "react-native";
 
 /**
- * 浅色还是深色: 打开 App 时按系统的设置定下来 (两套颜色都在 @askfolio/tokens, 和网页的深色模式同一套值).
- * 下面的 ui 是一个普通对象, 各页面直接读它; 打开 App 后再切换系统深色, 要下次打开才生效.
+ * 浅色还是深色 (两套颜色都在 @askfolio/tokens, 和网页的深色模式同一套值):
+ *   用户在标签页头部点过「浅色 / 深色」(ui/theme-button.tsx) → 用记下的那个; 没点过 → 跟着系统.
+ * 打开 App 时定下来: 下面的 ui 是一个普通对象, 各页面直接读它. 所以切换时记下来再重新加载一次 App.
+ * 记在本机 (安全存储有同步读的接口, 这里在 import 时就要知道); 网页预览退回 localStorage.
  */
-export const scheme: "light" | "dark" = Appearance.getColorScheme() === "dark" ? "dark" : "light";
+export const SCHEME_KEY = "askfolio.scheme";
+
+function savedScheme(): "light" | "dark" | null {
+  try {
+    const v = Platform.OS === "web" ? (globalThis.localStorage?.getItem(SCHEME_KEY) ?? null) : SecureStore.getItem(SCHEME_KEY);
+    return v === "light" || v === "dark" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const saved = savedScheme();
+// 系统控件 (状态栏、键盘、原生弹窗) 也跟着用户选的
+if (saved && Platform.OS !== "web") Appearance.setColorScheme(saved);
+export const scheme: "light" | "dark" = saved ?? (Appearance.getColorScheme() === "dark" ? "dark" : "light");
 const L = colors[scheme];
 
 /** 两种颜色按比例混 (和 CSS 的 color-mix(in srgb, a p%, b) 一样): 网页的 brand-wash 就是这样混出来的 */
@@ -102,6 +119,49 @@ export const radius = { xs: 3, sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as con
  * 比 40 大的是「给别的东西让位」(绕开右下角的插画、底部浮着的按钮), 不是节奏, 可以写数字.
  */
 export const space = { 0.5: 2, 1: 4, 1.5: 6, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40 } as const;
+
+/**
+ * 字号 (连着行高): 手机端只用这几档, 组件里不写数字 (测试 src/ui/tokens.test.ts 会拦). 文字组件 ui/text.tsx 的几种也是从这里取的.
+ *   11  小标签、角标数字、等宽的 eyebrow       12  元信息 (日期、大小、几份文档)      13  说明文字
+ *   15  正文                                    16  小标题、列表行的标题              18  区块标题
+ *   22  卡片里的大字、等宽大数字                26  主卡片的大字 (下一节的文档名)       30  页面大标题
+ *   46  学习报告那种特大数字
+ *   reading  读的正文 (回答、讲解、文档预览): 15 号, 行高放宽到 26, 长段落读着不累; readingSmall 13 / 22、readingLarge 18 / 30 是它的小一号和大一号
+ *   code     等宽的整段文字 (索引文本、代码块): 13 号, 行高 21
+ * 2026-11-26 定 (以前用了 27 种字号、21 种行高); 就近取档, 一样近取大的 (字宁可大一点好读).
+ */
+export const typo = {
+  11: { fontSize: 11, lineHeight: 15 },
+  12: { fontSize: 12, lineHeight: 16 },
+  13: { fontSize: 13, lineHeight: 18 },
+  15: { fontSize: 15, lineHeight: 22 },
+  16: { fontSize: 16, lineHeight: 22 },
+  18: { fontSize: 18, lineHeight: 24 },
+  22: { fontSize: 22, lineHeight: 28 },
+  26: { fontSize: 26, lineHeight: 31 },
+  30: { fontSize: 30, lineHeight: 36 },
+  46: { fontSize: 46, lineHeight: 52 },
+  reading: { fontSize: 15, lineHeight: 26 },
+  readingSmall: { fontSize: 13, lineHeight: 22 },
+  readingLarge: { fontSize: 18, lineHeight: 30 },
+  code: { fontSize: 13, lineHeight: 21 },
+} as const;
+
+/** 线条图标 (Feather) 的大小: 10 角标里的小符号 · 12 小胶囊里 · 14 按钮里 · 16 列表行、抽屉里 · 20 大一点的单独图标. 标签栏 / 头部图标另有自己的大小 */
+export const iconSize = { 10: 10, 12: 12, 14: 14, 16: 16, 20: 20 } as const;
+
+/**
+ * 透明度只用这几档 (alpha(颜色, alphas[60]) 这样用):
+ *   4 / 8 / 12 / 20  底色: 很淡的灰底、按下的底、淡紫的框
+ *   30 / 45 / 60 / 75 / 90  文字和线条: 很淡 / 次要 / 说明 / 稍淡 / 几乎不透明
+ */
+export const alphas = { 4: 0.04, 8: 0.08, 12: 0.12, 20: 0.2, 30: 0.3, 45: 0.45, 60: 0.6, 75: 0.75, 90: 0.9 } as const;
+
+/** 按下时: 整块按钮变淡到这个透明度 (列表行改用淡紫底, 不变淡) */
+export const pressedOpacity = 0.7;
+
+/** 边框粗细: 1 普通的卡片和分隔 · 1.5 虚线框、强调的边 · 2 选中 */
+export const border = { hair: 1, strong: 1.5, selected: 2 } as const;
 
 /**
  * 宽屏 (iPad) 上的一栏: 内容最宽 640, 居中. 手机屏幕本来就比它窄, 不起作用.

@@ -12,7 +12,7 @@ RAG 知识库（上传文档 → 带引用的问答）+ 学习链路（按文档
 4. **（可选）搬数据**（见「本地数据怎么搬」）：知识库、文档、学习记录都在本机 Docker 里的 MongoDB，不跟着 git 走。不搬就是一个空库。
 5. **启动**：`./scripts/dev.sh`，打开 http://localhost:3001 。
 6. **确认没问题**：跑一遍「检查命令」。
-7. **手机 App**：见 [`apps/mobile/README.md`](apps/mobile/README.md)；新电脑上要重新 `eas login`（Expo 账号），打包时再登录一次苹果账号。
+7. **手机 App**：见 [`apps/mobile/README.md`](apps/mobile/README.md)；新电脑上要重新 `eas login`（Expo 账号）。证书存在 EAS 上，打包时会自动取，只有登记新手机、改能力、证书续期时才要登录苹果账号。
 
 ## 环境要求
 

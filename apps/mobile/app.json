@@ -122,7 +122,7 @@
         "expo-share-intent",
         {
           "iosActivationRules": "SUBQUERY(extensionItems, $e, SUBQUERY($e.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"com.adobe.pdf\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.plain-text\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"org.openxmlformats.wordprocessingml.document\" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO \"net.daringfireball.markdown\").@count == 1).@count == 1",
-          "iosShareExtensionName": "Askfolio",
+          "iosShareExtensionName": "Save to Askfolio",
           "androidIntentFilters": [
             "application/pdf",
             "text/plain",

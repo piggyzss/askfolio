@@ -14,7 +14,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { CiteMark, Mine, ResultMark, Say, Sparkle } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { T } from "@/ui/text";
@@ -26,19 +26,22 @@ export function QuestionCard({ eyebrow, children, minHeight = 190 }: { eyebrow: 
       <View style={{ position: "absolute", top: 20, right: 22 }}>
         <Sparkle color="butter" size={15} />
       </View>
-      <T variant="eyebrow" color={alpha(ui.onFill, 0.75)} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.3, paddingRight: space[6] }}>{eyebrow}</T>
+      <T variant="eyebrow" color={alpha(ui.onFill, alphas[75])} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.3, paddingRight: space[6] }}>{eyebrow}</T>
       <View style={{ marginTop: space[3] }}>{children}</View>
     </View>
   );
 }
 
 export function PromptText({ children }: { children: string }) {
-  return <T variant="title" color={ui.onFill} style={{ fontSize: 21, lineHeight: 29, letterSpacing: -0.2 }}>{children}</T>;
+  return <T variant="title" color={ui.onFill} style={{ ...typo[22], letterSpacing: -0.2 }}>{children}</T>;
 }
 
-export function CitedText({ text, color = ui.ink, size = 15 }: { text: string; color?: string; size?: number }) {
+/** 讲解的字号只有三档: 13 次要的 (章节抽屉里、自评的要点) · 15 正文 · 18 闪卡背面; 行高按读的正文放宽 (约 1.7 倍) */
+const CITED = { 13: typo.readingSmall, 15: typo.reading, 18: typo.readingLarge } as const;
+
+export function CitedText({ text, color = ui.ink, size = 15 }: { text: string; color?: string; size?: keyof typeof CITED }) {
   return (
-    <Text style={{ fontSize: size, lineHeight: size * 1.7, fontFamily: font.regular, color }}>
+    <Text style={{ ...CITED[size], fontFamily: font.regular, color }}>
       {splitCitations(text).map((p, i) => ("cite" in p ? <CiteMark key={i} n={p.cite} /> : p.text))}
     </Text>
   );
@@ -56,18 +59,18 @@ export function SourceQuote({ index, source }: { index: number; source: LearnSou
           params: { id: source.doc_id!, from: String(source.char_start), to: String(source.char_end), n: String(index) },
         })
       }
-      style={({ pressed }) => ({ borderLeftWidth: 2, borderLeftColor: ui.brand, borderTopRightRadius: radius.sm, borderBottomRightRadius: radius.sm, backgroundColor: pressed ? ui.brandWashStrong : ui.paper, paddingHorizontal: space[3], paddingVertical: space[3] })}
+      style={({ pressed }) => ({ borderLeftWidth: border.selected, borderLeftColor: ui.brand, borderTopRightRadius: radius.sm, borderBottomRightRadius: radius.sm, backgroundColor: pressed ? ui.brandWashStrong : ui.paper, paddingHorizontal: space[3], paddingVertical: space[3] })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
-        <View style={{ minWidth: 16, height: 16, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, 0.1), alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 9.5, fontFamily: font.mono, color: ui.brand }}>{index}</Text>
+        <View style={{ minWidth: 16, height: 16, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, alphas[12]), alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ ...typo[11], fontFamily: font.mono, color: ui.brand }}>{index}</Text>
         </View>
-        <Feather name="file-text" size={13} color={ui.graphite} />
+        <Feather name="file-text" size={iconSize[14]} color={ui.graphite} />
         <T variant="small" numberOfLines={1} style={{ flex: 1, color: ui.ink, fontFamily: font.medium }}>{source.name}</T>
       </View>
-      <Text style={{ marginTop: space[1.5], fontSize: 13, lineHeight: 20, fontFamily: font.regular, color: ui.graphite }}>
+      <Text style={{ marginTop: space[1.5], ...typo[13], fontFamily: font.regular, color: ui.graphite }}>
         {source.before}
-        <Text style={{ color: ui.ink, backgroundColor: alpha(ui.brand, 0.15) }}>{source.highlight}</Text>
+        <Text style={{ color: ui.ink, backgroundColor: alpha(ui.brand, alphas[12]) }}>{source.highlight}</Text>
         {source.after}
       </Text>
     </Pressable>
@@ -120,7 +123,7 @@ export function Explanation({
           height={40}
           onPress={() => router.navigate({ pathname: "/ask", params: { ask: t.ask.explainMore(feedback.takeaway) } })}
         />
-        <Button label={last ? t.round.seeSummary : t.round.nextQuestion} height={48} icon={<Feather name="arrow-right" size={16} color={ui.onFill} />} onPress={onNext} />
+        <Button label={last ? t.round.seeSummary : t.round.nextQuestion} height={48} icon={<Feather name="arrow-right" size={iconSize[16]} color={ui.onFill} />} onPress={onNext} />
       </Footer>
     </View>
   );
@@ -153,7 +156,7 @@ export function SlowHint({ active }: { active: boolean }) {
       style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", gap: space[2], paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: ui.brandWashStrong }}
     >
       <Art name="folio_lilac_calm" width={30} />
-      <T variant="small" color={ui.ink} style={{ flex: 1, fontSize: 13.5, lineHeight: 19 }}>{t.slow}</T>
+      <T variant="small" color={ui.ink} style={{ flex: 1, ...typo[13] }}>{t.slow}</T>
     </View>
   );
 }

@@ -13,7 +13,7 @@ import { Animated, Easing, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G, Rect } from "react-native-svg";
 import { Folio, INTRO_BG, Star } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, radius, space, ui } from "@/theme";
+import { alpha, alphas, radius, space, typo, ui } from "@/theme";
 import { T, Wordmark } from "@/ui/text";
 
 const A = ui.art;
@@ -35,7 +35,7 @@ function useBob() {
 function Greeting() {
   const t = useT().mobile.splash;
   return (
-    <T variant="small" color={alpha(ui.ink, 0.62)} style={{ marginTop: space[4], fontSize: 14.5, lineHeight: 22, textAlign: "center" }}>
+    <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[4], ...typo[15], textAlign: "center" }}>
       {t.hello}
       {"\n"}
       {t.line}

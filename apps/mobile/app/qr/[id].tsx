@@ -20,7 +20,7 @@ import { errorText } from "@/api/error-text";
 import { displayName, useSession } from "@/auth/session";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
-import { alpha, column, COLUMN_MAX, radius, space, ui } from "@/theme";
+import { alpha, alphas, column, COLUMN_MAX, iconSize, radius, space, typo, ui } from "@/theme";
 import { listCard, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { OnTile, onTile } from "@/ui/on-tile";
@@ -74,8 +74,8 @@ export default function QrConfirm() {
       <ScrollView contentContainerStyle={{ ...column, paddingBottom: space[6] }}>
         <PhoneArt width={width} height={insets.top + 170} />
         <View style={{ paddingHorizontal: space[5], paddingTop: space[6] }}>
-          <T variant="display" style={{ fontSize: 28, lineHeight: 34 }}>{title}</T>
-          <T variant="small" color={state.at === "error" ? ui.danger : alpha(ui.ink, 0.6)} style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 21 }}>
+          <T variant="display" style={{ ...typo[30] }}>{title}</T>
+          <T variant="small" color={state.at === "error" ? ui.danger : alpha(ui.ink, alphas[60])} style={{ marginTop: space[1.5], ...typo[15] }}>
             {sub}
           </T>
 
@@ -88,11 +88,11 @@ export default function QrConfirm() {
                 <View key={row.label} style={{ flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[3], borderTopWidth: i ? 1 : 0, borderColor: ui.line }}>
                   <View style={{ width: 34, height: 34, borderRadius: radius.sm, backgroundColor: tint(row.color, 0.45), alignItems: "center", justifyContent: "center" }}>
                     <OnTile>
-                      <Feather name={row.icon} size={15} color={onTile.ink} />
+                      <Feather name={row.icon} size={iconSize[16]} color={onTile.ink} />
                     </OnTile>
                   </View>
-                  <T variant="small" style={{ fontSize: 13.5 }}>{row.label}</T>
-                  <T variant="body" style={{ flex: 1, textAlign: "right", fontSize: 15 }} numberOfLines={1}>{row.value}</T>
+                  <T variant="small" style={{ ...typo[13] }}>{row.label}</T>
+                  <T variant="body" style={{ flex: 1, textAlign: "right", ...typo[15] }} numberOfLines={1}>{row.value}</T>
                 </View>
               ))}
             </View>

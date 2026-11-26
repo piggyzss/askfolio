@@ -23,7 +23,7 @@ import { saveSetting } from "@/auth/storage";
 import { LoginArt } from "@/features/welcome/intro-art";
 import { INTRO_SEEN_KEY } from "@/features/welcome/seen";
 import { useT } from "@/i18n";
-import { alpha, column, COLUMN_MAX, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, column, COLUMN_MAX, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { GoogleLogo } from "@/ui/google-logo";
 import { T, Wordmark } from "@/ui/text";
@@ -42,7 +42,7 @@ function SocialButton({ icon, color, label, busy, onPress }: { icon: "apple" | "
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: ui.card,
-        borderWidth: 1,
+        borderWidth: border.hair,
         borderColor: ui.line,
         opacity: busy ? 0.5 : pressed ? 0.8 : 1,
       })}
@@ -76,7 +76,7 @@ function ProviderPill({ provider, label, dark, busy, onPress }: { provider: Prov
       })}
     >
       {provider === "google" ? <GoogleLogo size={18} /> : <FontAwesome name={provider} size={19} color={fg} />}
-      <T variant="body" color={fg} style={{ fontFamily: font.medium, fontSize: 15.5 }}>{label}</T>
+      <T variant="body" color={fg} style={{ fontFamily: font.medium, ...typo[16] }}>{label}</T>
     </Pressable>
   );
 }
@@ -86,7 +86,7 @@ function SmallLink({ icon, label, onPress, busy }: { icon: ReactNode; label: str
   return (
     <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} hitSlop={8} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], opacity: busy ? 0.5 : pressed ? 0.6 : 1 })}>
       {icon}
-      <T variant="small" style={{ fontSize: 13.5 }}>{label}</T>
+      <T variant="small" style={{ ...typo[13] }}>{label}</T>
     </Pressable>
   );
 }
@@ -138,7 +138,7 @@ export default function Login() {
         <LoginArt width={width} height={Math.round(Math.min(width, height * 0.45))} />
         <View style={{ flex: 1, alignItems: "center", paddingTop: space[8], paddingHorizontal: space[5], paddingBottom: insets.bottom + space[3] }}>
           <Wordmark size={36} />
-          <T variant="small" color={alpha(ui.ink, 0.6)} style={{ marginTop: space[2], fontSize: 14.5, lineHeight: 21, textAlign: "center" }}>{l.sub}</T>
+          <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[2], ...typo[15], textAlign: "center" }}>{l.sub}</T>
           <View style={{ flex: 1 }} />
           <View style={{ alignSelf: "stretch", gap: space[2] }}>
             {error && <T variant="small" color={ui.danger} style={{ textAlign: "center" }}>{error}</T>}
@@ -157,11 +157,11 @@ export default function Login() {
                 <ProviderPill provider="google" label={t.auth.continueWithGoogle} dark={!apple} busy={busy !== null} onPress={signIn.google} />
                 <View style={{ flexDirection: "row", justifyContent: "center", gap: space[5], marginTop: space[1] }}>
                   <SmallLink icon={<FontAwesome name="github" size={15} color={ui.graphite} />} label="GitHub" busy={busy !== null} onPress={signIn.github} />
-                  <SmallLink icon={<Feather name="smartphone" size={14} color={ui.graphite} />} label={l.phoneChina} busy={busy !== null} onPress={() => router.push("/phone")} />
+                  <SmallLink icon={<Feather name="smartphone" size={iconSize[14]} color={ui.graphite} />} label={l.phoneChina} busy={busy !== null} onPress={() => router.push("/phone")} />
                 </View>
               </>
             )}
-            <T variant="small" color={ui.soft} style={{ marginTop: space[0.5], textAlign: "center", fontSize: 12 }}>{l.privacy}</T>
+            <T variant="small" color={ui.soft} style={{ marginTop: space[0.5], textAlign: "center", ...typo[12] }}>{l.privacy}</T>
           </View>
         </View>
       </View>

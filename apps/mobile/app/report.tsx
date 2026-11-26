@@ -20,7 +20,7 @@ import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { SourceQuote } from "@/features/practice/parts";
 import { useLocale, useT } from "@/i18n";
-import { font, radius, space, ui } from "@/theme";
+import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { listCard, Say, SayText, Tile, TileFigure, TileStat } from "@/ui/blocks";
 import { Segments } from "@/ui/marks";
@@ -67,7 +67,7 @@ export default function Report() {
             busy={busy}
             disabled={busy}
             height={40}
-            leading={busy ? undefined : <Feather name="star" size={15} color={report ? ui.ink : ui.onFill} />}
+            leading={busy ? undefined : <Feather name="star" size={iconSize[16]} color={report ? ui.ink : ui.onFill} />}
             onPress={generate}
           />
         )}
@@ -82,7 +82,7 @@ export default function Report() {
       {report === null && (
         <View style={{ marginTop: space[10], alignItems: "center" }}>
           <Art name="learnWow" width={140} />
-          <T variant="small" style={{ marginTop: space[4], fontSize: 14, lineHeight: 21, textAlign: "center", maxWidth: 290 }}>{r.none}</T>
+          <T variant="small" style={{ marginTop: space[4], ...typo[15], textAlign: "center", maxWidth: 290 }}>{r.none}</T>
         </View>
       )}
       {report && <Body report={report} />}
@@ -101,7 +101,7 @@ function Body({ report }: { report: LearnReport }) {
 
   return (
     <View>
-      <T variant="eyebrow" style={{ marginTop: space[5], fontSize: 10, textTransform: "none" }}>{r.generatedAt(formatDate(report.created_at, locale))}</T>
+      <T variant="eyebrow" style={{ marginTop: space[5], ...typo[11], textTransform: "none" }}>{r.generatedAt(formatDate(report.created_at, locale))}</T>
 
       {/* 彩色方块: 已掌握 (紫色大块, 带每节的掌握度条) + 答对 + 学习天数 */}
       <View style={{ marginTop: space[2], gap: space[3] }}>
@@ -125,7 +125,7 @@ function Body({ report }: { report: LearnReport }) {
           </Tile>
         </View>
       </View>
-      {prev && <T variant="small" style={{ marginTop: space[3], lineHeight: 19 }}>{r.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</T>}
+      {prev && <T variant="small" style={{ marginTop: space[3] }}>{r.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</T>}
 
       {/* 点评: Folio 说 (和网页的回答气泡一样) */}
       {report.commentary && (
@@ -136,7 +136,7 @@ function Body({ report }: { report: LearnReport }) {
         </View>
       )}
 
-      {report.answers === 0 && report.sections_total > 0 && <T variant="small" style={{ marginTop: space[4], fontSize: 14 }}>{r.nothingYet}</T>}
+      {report.answers === 0 && report.sections_total > 0 && <T variant="small" style={{ marginTop: space[4], ...typo[15] }}>{r.nothingYet}</T>}
 
       {report.sections_total > 0 && (
         <Section title={r.mastery}>
@@ -161,7 +161,7 @@ function Body({ report }: { report: LearnReport }) {
                 <T variant="body" style={{ fontFamily: font.medium }}>{w.title}</T>
                 <T variant="small" numberOfLines={1} style={{ marginTop: space[0.5] }}>{w.doc_title}</T>
                 {w.missed ? (
-                  <T variant="small" style={{ marginTop: space[2], lineHeight: 19 }}>
+                  <T variant="small" style={{ marginTop: space[2] }}>
                     {r.lastMissed}
                     <T variant="small" color={ui.ink}>{w.missed}</T>
                   </T>
@@ -181,7 +181,7 @@ function Body({ report }: { report: LearnReport }) {
         <Section title={r.strong}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
             {report.strong.map((s) => (
-              <View key={s.section_id} style={{ paddingVertical: space[1.5], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.cream, borderWidth: 1, borderColor: ui.state.star }}>
+              <View key={s.section_id} style={{ paddingVertical: space[1.5], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: ui.cream, borderWidth: border.hair, borderColor: ui.state.star }}>
                 <T variant="small" color={ui.ink}>{s.title}</T>
               </View>
             ))}
@@ -196,7 +196,7 @@ function Body({ report }: { report: LearnReport }) {
             <Button
               label={r.practiceRound}
               height={48}
-              leading={<Feather name="star" size={15} color={ui.onFill} />}
+              leading={<Feather name="star" size={iconSize[16]} color={ui.onFill} />}
               onPress={() => router.push({ pathname: "/practice", params: { kb: report.kb_id, level: "report", report: report.id, title: t.learn.scope.fromReport } })}
             />
           </View>

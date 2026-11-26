@@ -5,7 +5,7 @@
 
 import { type ReactNode, useState } from "react";
 import { Text, TextInput, type TextInputProps, View } from "react-native";
-import { font, radius, space, ui } from "@/theme";
+import { border, font, radius, space, typo, ui } from "@/theme";
 
 export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?: string; trailing?: ReactNode }) {
   const [focused, setFocused] = useState(false);
@@ -16,7 +16,7 @@ export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?
         flexDirection: "row",
         alignItems: "center",
         borderRadius: radius.md,
-        borderWidth: 1,
+        borderWidth: border.hair,
         borderColor: focused ? ui.brand : ui.line,
         backgroundColor: ui.paper,
         paddingLeft: space[4],
@@ -24,12 +24,12 @@ export function Field({ prefix, trailing, ...input }: TextInputProps & { prefix?
         gap: space[2],
       }}
     >
-      {prefix && <Text style={{ fontSize: 15, fontFamily: font.regular, color: ui.graphite }}>{prefix}</Text>}
+      {prefix && <Text style={{ ...typo[15], fontFamily: font.regular, color: ui.graphite }}>{prefix}</Text>}
       <TextInput
         placeholderTextColor={ui.soft}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={{ flex: 1, height: "100%", fontSize: 16, fontFamily: font.regular, color: ui.ink, outlineWidth: 0 }}
+        style={{ flex: 1, height: "100%", ...typo[16], fontFamily: font.regular, color: ui.ink, outlineWidth: 0 }}
         {...input}
       />
       {trailing}

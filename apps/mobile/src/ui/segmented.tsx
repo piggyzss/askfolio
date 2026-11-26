@@ -1,20 +1,24 @@
 /**
  * 分段按钮 (和 iOS 的分段控件一样): 浅灰底的长胶囊, 选中的那段是白色小胶囊.
  * 白色小胶囊会滑到新选的那段 (弹簧, 和全 App 的动效同一套参数, ui/motion.tsx); 系统开了「减弱动态效果」直接跳过去.
- * 宽度按文字来, 不撑满一行. 文档详情的「预览 / 索引文本」在用.
+ * 宽度按文字来, 不撑满一行 (文档详情的「预览 / 索引文本」); fill: 撑满一行、每段一样宽、高一点好点 (模型设置的温度, 2026-11-26 代替滑动条:
+ * 滑动条不好拖, 横着拖还会触发 iOS 的右滑返回).
  */
 
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
-import { font, radius, space, ui } from "@/theme";
+import { font, radius, space, typo, ui } from "@/theme";
 import { motion, useReducedMotion } from "./motion";
 
 type Box = { x: number; w: number };
 
-export function Segmented<K extends string>({ options, value, onChange }: {
+export function Segmented<K extends string>({ options, value, onChange, fill = false, label }: {
   options: { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
+  fill?: boolean;
+  /** 读屏念的这一组是什么 (比如「温度」) */
+  label?: string;
 }) {
   const reduced = useReducedMotion();
   const [boxes, setBoxes] = useState<Partial<Record<K, Box>>>({});
@@ -40,7 +44,7 @@ export function Segmented<K extends string>({ options, value, onChange }: {
   }, [box, reduced, x, w]);
 
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: space[0.5], borderRadius: radius.pill, backgroundColor: ui.paper }}>
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={{ flexDirection: "row", alignSelf: fill ? "stretch" : "flex-start", padding: space[0.5], borderRadius: radius.pill, backgroundColor: ui.paper }}>
       {box && (
         <Animated.View
           pointerEvents="none"
@@ -59,9 +63,9 @@ export function Segmented<K extends string>({ options, value, onChange }: {
               const { x: bx, width } = e.nativeEvent.layout;
               setBoxes((b) => ({ ...b, [o.key]: { x: bx, w: width } }));
             }}
-            style={{ height: 28, paddingHorizontal: space[3], alignItems: "center", justifyContent: "center" }}
+            style={{ height: fill ? 36 : 28, flex: fill ? 1 : undefined, paddingHorizontal: fill ? space[1] : space[3], alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ fontSize: 12.5, fontFamily: font.medium, color: on ? ui.ink : ui.graphite }}>{o.label}</Text>
+            <Text numberOfLines={1} style={{ ...typo[13], fontFamily: font.medium, color: on ? ui.ink : ui.graphite }}>{o.label}</Text>
           </Pressable>
         );
       })}

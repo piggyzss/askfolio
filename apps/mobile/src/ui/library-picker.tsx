@@ -15,7 +15,7 @@ import { Art, folder } from "@/art/art";
 import { setCurrentLibrary } from "@/features/libraries/current";
 import type { LibraryData } from "@/features/libraries/store";
 import { useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { listCard, selectable } from "./blocks";
 import { Button } from "./button";
 import { ART_COLORS } from "./marks";
@@ -38,14 +38,14 @@ export function LibraryPicker({ libraries, current }: { libraries: LibraryData[]
         accessibilityLabel={`${l.switchTo}: ${current.name}`}
         onPress={() => setOpen(true)}
         hitSlop={8}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, paddingLeft: space[1], paddingRight: space[2], borderRadius: radius.pill, backgroundColor: alpha(ui.ink, pressed ? 0.09 : 0.05) })}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, paddingLeft: space[1], paddingRight: space[2], borderRadius: radius.pill, backgroundColor: alpha(ui.ink, pressed ? alphas[8] : alphas[4]) })}
       >
         {/* 左边白色小圆里一个淡色的 Folio 当这个知识库的「头像」(颜色和知识库卡片一样) */}
         <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: ui.card, alignItems: "center", justifyContent: "center" }}>
           <PaleFolio color={color} size={11} />
         </View>
-        <T variant="small" color={ui.ink} numberOfLines={1} style={{ maxWidth: 220, fontFamily: font.medium, fontSize: 13.5 }}>{current.name}</T>
-        <Feather name="chevron-down" size={12} color={ui.graphite} />
+        <T variant="small" color={ui.ink} numberOfLines={1} style={{ maxWidth: 220, fontFamily: font.medium, ...typo[13] }}>{current.name}</T>
+        <Feather name="chevron-down" size={iconSize[12]} color={ui.graphite} />
       </Pressable>
 
       <Sheet
@@ -70,14 +70,14 @@ export function LibraryPicker({ libraries, current }: { libraries: LibraryData[]
                   setCurrentLibrary(x.kb.id);
                   setOpen(false);
                 }}
-                style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], ...selectable(on), opacity: pressed ? 0.8 : 1 })}
+                style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], ...selectable(on), opacity: pressed ? pressedOpacity : 1 })}
               >
                 <Art name={folder("lilac", x.kb.document_count)} width={44} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium }}>{x.kb.name}</T>
-                  <T variant="small" style={{ fontSize: 12 }}>{l.carouselDocs(x.kb.document_count)}</T>
+                  <T variant="small" style={{ ...typo[12] }}>{l.carouselDocs(x.kb.document_count)}</T>
                 </View>
-                {on && <Feather name="check" size={16} color={ui.brand} />}
+                {on && <Feather name="check" size={iconSize[16]} color={ui.brand} />}
               </Pressable>
               </Item>
             );
@@ -87,7 +87,7 @@ export function LibraryPicker({ libraries, current }: { libraries: LibraryData[]
             <Button
               label={t.kb.create.button}
               height={50}
-              leading={<Feather name="plus" size={16} color={ui.onFill} />}
+              leading={<Feather name="plus" size={iconSize[16]} color={ui.onFill} />}
               onPress={() => {
                 creating.current = true;
                 setOpen(false);

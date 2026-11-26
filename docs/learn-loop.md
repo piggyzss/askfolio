@@ -1,6 +1,6 @@
 # 学习链路的后端：设计和实现
 
-> 写于 2026-11-17（Day 11 结束时）；Day 12 加了切节和评测（第七节 7.1、7.3，第十一节），Day 13 接上界面（第十二节）后更新。讲的是**现在代码里的样子**。动手前的设计稿在 [`ideas/agent/learn-graph.md`](ideas/agent/learn-graph.md)，产品形态在 [`ideas/learn/learning-loop.md`](ideas/learn/learning-loop.md)，LangGraph 的通用概念在 [`learning/langgraph-agent.md`](learning/langgraph-agent.md)。
+> 写于 2026-11-17（Day 11 结束时）；Day 12 加了切节和评测（第七节 7.1、7.3，第十一节），Day 13 接上界面（第十二节）后更新。讲的是**现在代码里的样子**。动手前的设计稿在 [`ideas/agent/learn-graph.md`](ideas/agent/learn-graph.md)，产品形态在 [`ideas/learn/learning-loop.md`](ideas/learn/learning-loop.md)，LangGraph 的通用概念在 [`learning/agent/langgraph-agent.md`](./learning/agent/langgraph-agent.md)。
 > 代码都在 `services/api/` 下，下面的路径省略这个前缀。
 
 ---
@@ -83,7 +83,7 @@ graph.py 文件开头的注释也写了这一点：文档里那张 agent 图的�
 接口层   app/modules/learn/router.py        三个接口；组装「这一轮要用到的外部东西」（Learning）
    │
    ▼
-领域层   app/modules/learn/rounds/services/round.py       权限、用谁的 key、防重复提交、出错后怎么接着来
+服务层   app/modules/learn/rounds/services/round.py       权限、用谁的 key、防重复提交、出错后怎么接着来
          app/modules/learn/rounds/services/view.py  状态 → 返回的形状（题目不带答案）
    │
    ├──► 图     app/modules/learn/graph/graph.py + nodes.py + state.py     流程本身：先做什么、再做什么、什么时候停

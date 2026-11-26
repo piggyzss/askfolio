@@ -9,7 +9,7 @@
 
 MCP（Model Context Protocol）是 Anthropic 2024 年底提出的开放协议，统一了「AI 客户端怎么发现和调用外部工具」。
 
-工具调用本身是模型的能力：应用把工具说明（名字、描述、参数格式）发给模型，模型回一条调用请求，应用去执行（见 [`learning/langgraph-agent.md`](../../learning/langgraph-agent.md) 第一部分）。MCP 标准化的是**工具从哪来**：
+工具调用本身是模型的能力：应用把工具说明（名字、描述、参数格式）发给模型，模型回一条调用请求，应用去执行（见 [`learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md) 第一部分）。MCP 标准化的是**工具从哪来**：
 
 - 服务端（我们）按协议声明有哪些工具；
 - 客户端（Claude Code、Cursor、Claude Desktop 等）连上后自动拿到工具说明，交给它的模型，模型要调用时再由客户端转发给服务端执行。
@@ -87,7 +87,7 @@ MCP（Model Context Protocol）是 Anthropic 2024 年底提出的开放协议，
   - **个人访问令牌**：在设置页生成一个令牌，填进 Claude Code / Cursor 的 MCP 配置里，请求时放在请求头。手机端已经在用访问令牌，有基础。**第一版用这个**，正好覆盖 Claude Code 和 Cursor。
   - **OAuth**：要在 Claude 网页版、ChatGPT 里像「添加连接器」那样一键连接，协议要求服务端支持 OAuth 授权流程。我们网页登录用的是 Auth.js，要补一个授权服务器或接一个现成的，工作量明显更大。具体按哪一版规范做，到时候再核对官方文档。
 - **安全**：
-  - 文档内容会进入对方模型的上下文，提示注入（见 [`learning/rag.md`](../../learning/rag.md) 第四部分第 8 节）换了个地方依然存在。
+  - 文档内容会进入对方模型的上下文，提示注入（见 [`learning/rag/rag.md`](../../learning/rag/rag.md) 第四部分第 8 节）换了个地方依然存在。
   - 令牌要能撤销、能看最后使用时间；每个令牌限流。
   - 写入工具一定要用户确认。
 - **现有的限制**：单个文件上限 4 MB（线上 Vercel 请求体的限制）；只支持 md / txt / pdf / docx；图片不处理（见第二节）。批量导入几十篇 PRD 时，一篇篇在网页上传会很烦，可能需要批量上传或者上面说的「从 Claude Code 同步」。

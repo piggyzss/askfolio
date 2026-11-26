@@ -2,7 +2,7 @@
  * Mobile app only (apps/mobile): splash, welcome, the four tabs. Shared copy (sign-in methods, errors, Learn states,
  * Ask blockers and streams, library form, profile and answer settings) stays in its own file
  */
-import { plural } from "../../format";
+import { plural, pluralWord } from "../../format";
 
 export const mobile = {
   /** 开屏: Folio + 字标, 下面一句招呼 */
@@ -49,6 +49,8 @@ export const mobile = {
   },
   /** Model & usage: short labels on the tiles; the rest reuses settings.* (same as web) */
   model: {
+    // First segment of the temperature row ("Model default" doesn't fit)
+    tempDefault: "Default",
     today: "Free answers today",
     ofLimit: (limit: number) => ` / ${limit}`,
     monthFree: "This month · free",
@@ -72,13 +74,10 @@ export const mobile = {
     askTile: { title: "Ask", sub: "Every answer cites its source" },
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total: number) => ` / ${total} sections`,
-    // Blue tile: title on top, big number below (same layout as the report tile)
-    librariesTitle: "Library", // same name as the tab
-    // 卡片窄, 放不下 "libraries": 标题已经是 Library, 这里只说「一共几个」
-    librariesUnit: " total",
+    // Bottom-right tile on Learn: still being polished, shows "Coming soon" for now; swap in sub when it ships
+    moreTile: { title: "More ways", soon: "Coming soon", sub: "A different way to make it stick" },
     tryAsking: "Try asking",
     title: "Learn",
-    greeting: { morning: "Good morning, ", afternoon: "Good afternoon, ", evening: "Good evening, " },
     continue: "Continue",
     start: "Start",
     // Eyebrow on the purple card
@@ -124,7 +123,6 @@ export const mobile = {
     switchTo: "Switch library",
     docsTitle: "Documents",
     upload: "Upload a file",
-    askIt: { title: "Ask it", sub: "Answers come only from these documents" },
     /** 处理失败的文档: 列表上方一块提示, 说清楚原因, 给两个出路 */
     failed: {
       title: "One file didn't make it in",
@@ -177,6 +175,8 @@ export const mobile = {
     allKnown: "All sections known",
   },
   // 当前知识库还没有文档: 学习页和提问页都放这一块 (features/libraries/empty-prompt.tsx)
+  // Light / dark switch next to scan in tab headers (screen reader labels)
+  appearance: { toDark: "Switch to dark", toLight: "Switch to light" },
   emptyKb: {
     // 学习页、提问页上的一条淡紫胶囊, 点了去知识库标签直接选文件
     prompt: (name: string) => `${name} is empty.`,
@@ -268,5 +268,25 @@ export const mobile = {
     files: { title: "No files yet", body: "Markdown, text, PDF or Word. Each file is split into sections you can ask about and practice." },
     steps: ["Create a library", "Upload your first file", "Start asking or practicing"],
     upload: "Upload file",
+  },
+  // "More ways" page (from the tile on the Learn tab). Only the concept map works for now
+  more: {
+    title: "More ways",
+    sub: (kb: string) => `${kb} · Beyond practicing one section at a time`,
+    soon: "Coming soon",
+    graph: { name: "Concept map", desc: "See how the ideas across your files connect" },
+    exam: { name: "Mock exam", desc: "A full exam from your files, in the format of a sample paper" },
+    coding: { name: "Coding practice", desc: "Write code and get it checked. Best on a computer" },
+  },
+  // Concept map (mobile: whole map → one area → a sheet for one link; copy shared with the web is in kb.graph)
+  graph: {
+    eyebrow: (kb: string, docs: number) => `${kb} · ${plural(docs, "file")}`,
+    topic: "Topic",
+    areaEyebrow: (n: number) => `Area · ${plural(n, "concept")}`,
+    linkTitle: "A link",
+    linkMeta: (i: number, n: number, area: string) => `${i} / ${n} · with ${area}`,
+    buildOnWeb: "Open this library on a computer to build its concept map.",
+    conceptUnit: (n: number) => ` ${pluralWord(n, "concept")}`,
+    noLinks: "This area has no links to other areas yet.",
   },
 };

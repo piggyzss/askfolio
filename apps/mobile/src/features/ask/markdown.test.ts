@@ -34,4 +34,9 @@ describe("formulas", () => {
   it("LaTeX in an answer becomes plain text, citations still work", () => {
     expect(lines(String.raw`It makes $\text{O}_2$ [1].`)).toEqual([{ kind: "para", parts: [{ kind: "text", text: "It makes O₂ " }, { kind: "cite", n: 1 }, { kind: "text", text: "." }] }]);
   });
+
+  it("keeps the nesting of list items", () => {
+    const out = lines("- Common loaders:\n  - babel-loader [1]\n  - css-loader\n1. first\n   2. inner");
+    expect(out.map((l) => (l.kind === "bullet" || l.kind === "ordered" ? l.level : -1))).toEqual([0, 1, 1, 0, 1]);
+  });
 });

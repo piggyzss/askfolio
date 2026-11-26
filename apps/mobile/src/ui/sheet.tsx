@@ -15,7 +15,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { alpha, column, radius, space, ui } from "@/theme";
+import { alpha, alphas, column, radius, space, typo, ui } from "@/theme";
 import { usePresence } from "./motion";
 import { T } from "./text";
 
@@ -90,7 +90,7 @@ export function Sheet({
       {/* 暗色背景铺满整屏, 抽屉压在上面: 只铺在抽屉上方的话, 圆角外面露出的是下面同样纸色的页面, 看起来就是直角 */}
       <KeyboardAvoidingView enabled={keyboard} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
         <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: dim }}>
-          <Pressable accessibilityLabel={title} style={{ flex: 1, backgroundColor: alpha(ui.ink, 0.3) }} onPress={onClose} />
+          <Pressable accessibilityLabel={title} style={{ flex: 1, backgroundColor: alpha(ui.ink, alphas[30]) }} onPress={onClose} />
         </Animated.View>
         <Animated.View
           onLayout={(e) => setPanelH(e.nativeEvent.layout.height)}
@@ -112,7 +112,7 @@ export function Sheet({
             {title ? (
               <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space[3], marginTop: space[3], marginBottom: space[3] }}>
                 <T variant="heading">{title}</T>
-                {meta ? <T variant="small" numberOfLines={1} style={{ flexShrink: 1, fontSize: 12 }}>{meta}</T> : null}
+                {meta ? <T variant="small" numberOfLines={1} style={{ flexShrink: 1, ...typo[12] }}>{meta}</T> : null}
               </View>
             ) : null}
           </View>

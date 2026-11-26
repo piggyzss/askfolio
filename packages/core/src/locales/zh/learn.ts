@@ -8,6 +8,13 @@ export const learn: Dictionary["learn"] = {
     cards: { label: "闪卡" },
   },
   states: { new: "未开始", learning: "在学", review: "待巩固", familiar: "熟悉", star: "金星" },
+  tools: {
+    title: "更多练法",
+    report: "学到哪了、哪些要巩固",
+    graph: "关键概念和它们之间的关系",
+    coding: "按文档出一道编程题",
+    exam: "照样卷的格式出一套卷子",
+  },
   tryAgain: "再练一次",
   continueAt: (n, total) => `继续 · ${n}/${total}`,
   progress: {

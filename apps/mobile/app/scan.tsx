@@ -14,7 +14,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { qrIdOf } from "@/features/qr/link";
 import { useT } from "@/i18n";
-import { column, radius, space, ui } from "@/theme";
+import { column, radius, space, typo, ui } from "@/theme";
 import { RoundButton } from "@/ui/round-button";
 import { T } from "@/ui/text";
 
@@ -42,15 +42,15 @@ export default function Scan() {
     <View style={{ flex: 1, backgroundColor: ui.paper, paddingTop: insets.top + space[2] }}>
       <View style={{ ...column, paddingHorizontal: space[5] }}>
         <RoundButton icon="x" label={t.ui.close} />
-        <T variant="display" style={{ marginTop: space[4], fontSize: 28, lineHeight: 34 }}>{q.scanTitle}</T>
-        <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 21 }}>{wrong ? q.notOurs : q.scanHint}</T>
+        <T variant="display" style={{ marginTop: space[4], ...typo[30] }}>{q.scanTitle}</T>
+        <T variant="small" style={{ marginTop: space[1.5], ...typo[15] }}>{wrong ? q.notOurs : q.scanHint}</T>
 
         <View style={{ marginTop: space[6], aspectRatio: 1, borderRadius: radius.xl, overflow: "hidden", backgroundColor: ui.ink }}>
           {QrCamera ? (
             <QrCamera onScan={onScan} />
           ) : (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space[6], backgroundColor: ui.card }}>
-              <T variant="small" style={{ textAlign: "center", fontSize: 14, lineHeight: 21 }}>{q.needsUpdate}</T>
+              <T variant="small" style={{ textAlign: "center", ...typo[15] }}>{q.needsUpdate}</T>
             </View>
           )}
         </View>

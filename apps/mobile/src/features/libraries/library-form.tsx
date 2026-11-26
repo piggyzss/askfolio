@@ -15,7 +15,7 @@ import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { errorText } from "@/api/error-text";
 import { useT } from "@/i18n";
-import { radius, space, ui } from "@/theme";
+import { radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Reveal } from "@/ui/motion";
@@ -88,7 +88,7 @@ export function LibraryForm({
           </OnTile>
         </View>
         <T variant="section" style={{ marginTop: space[4], textAlign: "center" }}>{title}</T>
-        {intro ? <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 21, textAlign: "center" }}>{intro}</T> : null}
+        {intro ? <T variant="small" style={{ marginTop: space[1.5], ...typo[15], textAlign: "center" }}>{intro}</T> : null}
       </View>
 
       <T variant="small" style={{ marginTop: space[5], marginBottom: space[2], color: ui.ink }}>{f.name}</T>
@@ -102,7 +102,7 @@ export function LibraryForm({
         <Button label={busy ? pending : submit} busy={busy} height={52} onPress={send} />
       </View>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => setOpen(false)} style={{ marginTop: space[1.5], paddingVertical: space[2] }}>
-        <T variant="body" color={ui.graphite} style={{ textAlign: "center", fontSize: 14.5 }}>{t.mobile.newLibrary.close}</T>
+        <T variant="body" color={ui.graphite} style={{ textAlign: "center", ...typo[15] }}>{t.mobile.newLibrary.close}</T>
       </Pressable>
     </Sheet>
   );

@@ -45,7 +45,7 @@ htmlcov/
 .claude/hooks/.state
 
 # 别人的文章原文: 只留在本机供学习, 不进 git (版权归原作者)
-docs/learning/sources/
+docs/learning/agent/sources/
 
 # Expo (apps/mobile): 打包服务的本地状态和自动生成的类型声明
 .expo/
@@ -57,3 +57,7 @@ expo-env.d.ts
 # 拍照识别评测: 照片 (课本有版权, 笔记可能有个人信息) 和模型输出缓存不进 git
 services/api/eval/ocr/photos/
 services/api/eval/ocr/.cache/
+# 知识点图谱评测: 快照和缓存里是文档原文, 跑出来的图也是
+services/api/eval/graph/inputs/
+services/api/eval/graph/.cache/
+services/api/eval/graph/out/

@@ -7,8 +7,9 @@
  *                     安卓 (以及 iOS 显示不了时) 一块「打开 PDF」, 交给系统预览 (features/documents/preview.ts)
  *                拍照上传的: 一页一页的原照片
  *     索引文本   Askfolio 检索和引用的那份文字 (规范文本), 原样显示
- *   从回答 / 讲解的出处点进来 (带 from / to / n): 「预览」换成带高亮的正文, 滚到引用那一段 (features/source/cited-document.tsx);
- *     以前单独一页 app/source.tsx, 2026-11-26 合进来: 头部、切换、练习按钮都一样, 区别只在有没有高亮
+ *   从回答 / 讲解的出处点进来 (带 from / to / n): 默认停在「索引文本」, 引用的那几段框成淡紫卡片并滚过去 (features/source/cited-indexed.tsx);
+ *     PDF 上方一行「高亮的段落在第 N 页 · 在 PDF 里查看」. 「预览」不动 (和网页一样: 只有规范文本能找回引用的位置).
+ *     以前单独一页 app/source.tsx, 2026-11-26 合进来
  *   切换旁边   白色小按钮「练习」→ 这份文档的学习页 (app/doc/[id].tsx); 还没处理好、没切出章节时不显示
  * 「看」是这一页的主角, 练习只是顺手的入口; 学习的入口在学习标签的「你的文档」.
  * 参数: id = 文档 id, kb = 所在知识库.
@@ -30,10 +31,11 @@ import { previewOriginal } from "@/features/documents/preview";
 import { useLearnLibrary } from "@/features/learn/store";
 import { useLibraryData } from "@/features/libraries/store";
 import { toBlocks } from "@/features/source/blocks";
-import { CitedDocument } from "@/features/source/cited-document";
+import { CitedIndexed, citedRange } from "@/features/source/cited-indexed";
+import { pageAt } from "@askfolio/core/pdf-pages";
 import { DocumentText } from "@/features/source/document-text";
 import { useLocale, useT } from "@/i18n";
-import { alpha, column, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, border, column, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { FileTile } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { StatusPill } from "@/ui/doc-row";
@@ -51,13 +53,13 @@ export default function DocumentDetail() {
   const d = t.mobile.document;
   const locale = useLocale();
   const insets = useSafeAreaInsets();
-  // from / to / n: 从回答或讲解的出处点进来时带着引用区间, 「预览」显示带高亮的正文 (features/source/cited-document.tsx)
+  // from / to / n: 从回答或讲解的出处点进来时带着引用区间: 默认停在「索引文本」并高亮 (features/source/cited-indexed.tsx), 「预览」不动
   const { id, kb, from, to, n } = useLocalSearchParams<{ id: string; kb?: string; from?: string; to?: string; n?: string }>();
   const cite = from != null && to != null;
   const [meta, setMeta] = useState<Document | null>(null);
   const [content, setContent] = useState<DocumentContent | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>("preview");
+  const [tab, setTab] = useState<Tab>(cite ? "indexed" : "preview");
   const [opening, setOpening] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const libraries = useLibraryData();
@@ -82,8 +84,8 @@ export default function DocumentDetail() {
   const pageCount = content?.pages?.length ?? 0;
 
   // 切换: 第一次切到「索引文本」时才把它排出来; fade 0 = 预览, 1 = 索引文本
-  const [seen, setSeen] = useState({ indexed: false });
-  const fade = useRef(new Animated.Value(0)).current;
+  const [seen, setSeen] = useState({ indexed: cite });
+  const fade = useRef(new Animated.Value(cite ? 1 : 0)).current;
   const reduced = useReducedMotion();
   function show(next: Tab) {
     if (next === tab) return;
@@ -93,6 +95,10 @@ export default function DocumentDetail() {
     if (reduced) fade.setValue(to);
     else Animated.timing(fade, { toValue: to, duration: motion.base, easing: motion.ease, useNativeDriver: true }).start();
   }
+  // 引用区间 (合法才有); PDF 的话算出在第几页 (content.pages 是每页在规范文本里的起点, 按码点算)
+  const range = cite && content ? citedRange(text, Number(from), Number(to)) : null;
+  const citedPage = range && isPdf && content?.pages?.length ? pageAt(content.pages, Number(from)) : null;
+  const [pdfPage, setPdfPage] = useState<number | null>(null);
   const pad = { ...column, paddingHorizontal: space[6], paddingTop: space[5], paddingBottom: insets.bottom + space[10] };
   const truncated = content?.truncated ? <T variant="small" style={{ marginTop: space[4] }}>{t.documents.detail.truncated(text.length, content.total_chars)}</T> : null;
 
@@ -126,14 +132,14 @@ export default function DocumentDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: ui.card }}>
-      <View style={{ paddingTop: insets.top + space[2], paddingHorizontal: space[4], paddingBottom: space[3], borderBottomWidth: 1, borderColor: ui.line }}>
+      <View style={{ paddingTop: insets.top + space[2], paddingHorizontal: space[4], paddingBottom: space[3], borderBottomWidth: border.hair, borderColor: ui.line }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
           <RoundButton icon="chevron-left" label={t.ui.back} />
           <FileTile name={meta?.filename ?? ""} type={isPhotos ? undefined : type || undefined} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium }}>{meta?.filename ?? ""}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], marginTop: space[0.5] }}>
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, fontSize: 11, color: ui.graphite }}>{metaLine}</Text>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, ...typo[11], color: ui.graphite }}>{metaLine}</Text>
               {meta && meta.status !== "ready" && <StatusPill status={meta.status} />}
             </View>
           </View>
@@ -150,10 +156,10 @@ export default function DocumentDetail() {
             accessibilityRole="button"
             accessibilityLabel={d.practiceLabel}
             onPress={() => library && router.push({ pathname: "/doc/[id]", params: { id, kb: library.kb.id } })}
-            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: ui.lineStrong, backgroundColor: ui.card, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.lineStrong, backgroundColor: ui.card, opacity: pressed ? pressedOpacity : 1 })}
           >
             <TabIcon name="learn" size={17} color={ui.ink} fill={ui.card} />
-            <Text style={{ fontSize: 13, fontFamily: font.medium, color: ui.ink }}>{d.practice}</Text>
+            <Text style={{ ...typo[13], fontFamily: font.medium, color: ui.ink }}>{d.practice}</Text>
           </Pressable>
         </Reveal>
         </View>
@@ -167,22 +173,42 @@ export default function DocumentDetail() {
       {content && (
         <View style={{ flex: 1 }}>
         {/* 两个标签各自一个滚动区, 看过一次就留着 (切回来不用重新排一遍长文档, 也记得滚到哪了); 切换时交叉淡入淡出 */}
-        {seen.indexed && (
+        {seen.indexed && range ? (
+          // 从出处点进来: 索引文本原样显示, 引用的那几段框成淡紫卡片并滚过去; PDF 上方一行「高亮的段落在第 N 页 · 在 PDF 里查看」
+          <Animated.View pointerEvents={tab === "indexed" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: fade }}>
+            <CitedIndexed
+              text={text}
+              markdown={markdown}
+              range={range}
+              n={n}
+              bottomInset={insets.bottom}
+              footer={truncated}
+              header={
+                <>
+                  <T variant="small" style={{ marginBottom: space[3] }}>{t.documents.viewer.indexedHint}</T>
+                  {citedPage ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space[2], marginBottom: space[3] }}>
+                      <T variant="small">{t.documents.viewer.pdfCitedPage(citedPage)}</T>
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setPdfPage(citedPage); show("preview"); }}>
+                        <T variant="small" color={ui.brand} style={{ fontFamily: font.medium }}>{t.documents.viewer.pdfViewPage}</T>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </>
+              }
+            />
+          </Animated.View>
+        ) : seen.indexed ? (
           <Animated.ScrollView pointerEvents={tab === "indexed" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: fade }} contentContainerStyle={pad}>
-            <T variant="small" style={{ marginBottom: space[4], lineHeight: 20 }}>{t.documents.viewer.indexedHint}</T>
-            <Text selectable style={{ fontFamily: font.mono, fontSize: 13, lineHeight: 21, color: alpha(ui.ink, 0.86) }}>{text}</Text>
+            <T variant="small" style={{ marginBottom: space[4] }}>{t.documents.viewer.indexedHint}</T>
+            <Text selectable style={{ fontFamily: font.mono, ...typo.code, color: alpha(ui.ink, alphas[90]) }}>{text}</Text>
             {truncated}
           </Animated.ScrollView>
-        )}
-        {cite ? (
-          // 从出处点进来: 带高亮的正文 (所有格式都是规范文本: 区间只在这份文本上有意义), 自己带滚动和底部「出处在某某这一节」
-          <Animated.View pointerEvents={tab === "preview" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: Animated.subtract(1, fade) }}>
-            <CitedDocument text={text} markdown={markdown} from={Number(from)} to={Number(to)} n={n} bottomInset={insets.bottom} footer={truncated} />
-          </Animated.View>
-        ) : isPdf && inlinePdf ? (
+        ) : null}
+        {isPdf && inlinePdf ? (
           // iOS: PDF 直接显示在页面里 (自己能滚动、放大), 不套滚动区
           <Animated.View pointerEvents={tab === "preview" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: Animated.subtract(1, fade) }}>
-            <PdfView docId={id} fallback={<View style={pad}>{pdfButton}</View>} />
+            <PdfView docId={id} page={pdfPage} fallback={<View style={pad}>{pdfButton}</View>} />
           </Animated.View>
         ) : (
         <Animated.ScrollView pointerEvents={tab === "preview" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: Animated.subtract(1, fade) }} contentContainerStyle={pad}>

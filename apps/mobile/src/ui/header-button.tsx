@@ -7,6 +7,7 @@
 
 import { Pressable } from "react-native";
 import { HeaderIcon, type HeaderIconName } from "./tab-icons";
+import { pressedOpacity } from "@/theme";
 
 export function HeaderButton({ icon, label, onPress }: { icon: HeaderIconName; label: string; onPress: () => void }) {
   return (
@@ -15,7 +16,7 @@ export function HeaderButton({ icon, label, onPress }: { icon: HeaderIconName; l
       accessibilityLabel={label}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
+      style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
     >
       <HeaderIcon name={icon} size={28} />
     </Pressable>

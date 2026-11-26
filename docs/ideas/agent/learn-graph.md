@@ -1,6 +1,6 @@
 # 学习链路的 LangGraph 主流程
 
-> 状态：**Day 10 ✅ 线性图已跑通**（`services/api/app/modules/learn/graph/`，日志 [`day10.md`](../../log/day10.md)），**Day 11 ✅ interrupt + MongoDB 存档器 + 追问 + 三种题型 + 真模型 + 三个接口**（日志 [`day11.md`](../../log/day11.md) 第五、六部分；**现在的实现以 [`docs/learn-loop.md`](../../learn-loop.md) 为准**，这份是动手前的设计稿），**Day 12 ✅ 切节 + 学习链路评测**（日志 [`day12.md`](../../log/day12.md)），**Day 13 ✅ 接上界面**（日志 [`day13.md`](../../log/day13.md)）。产品形态见 [`learning-loop.md`](../learn/learning-loop.md)（第七、八节），LangGraph 的基础概念见 [`docs/learning/langgraph-agent.md`](../../learning/langgraph-agent.md)。
+> 状态：**Day 10 ✅ 线性图已跑通**（`services/api/app/modules/learn/graph/`，日志 [`day10.md`](../../log/day10.md)），**Day 11 ✅ interrupt + MongoDB 存档器 + 追问 + 三种题型 + 真模型 + 三个接口**（日志 [`day11.md`](../../log/day11.md) 第五、六部分；**现在的实现以 [`docs/learn-loop.md`](../../learn-loop.md) 为准**，这份是动手前的设计稿），**Day 12 ✅ 切节 + 学习链路评测**（日志 [`day12.md`](../../log/day12.md)），**Day 13 ✅ 接上界面**（日志 [`day13.md`](../../log/day13.md)）。产品形态见 [`learning-loop.md`](../learn/learning-loop.md)（第七、八节），LangGraph 的基础概念见 [`docs/learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md)。
 > 前端已经按这里的数据形状做好了假数据界面：`features/learn/utils/model.ts`（类型，现在在 `packages/core/src/learn/model.ts`）和 `mock.ts`（假数据，已删）。
 
 ---

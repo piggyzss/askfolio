@@ -6,7 +6,7 @@
 
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Art, type ArtName } from "@/art/art";
-import { font, radius, space, ui } from "@/theme";
+import { font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { tint } from "./blocks";
 import { Sheet } from "./sheet";
 import { T } from "./text";
@@ -44,19 +44,19 @@ export function ConfirmSheet({
           </OnTile>
         </View>
         <T variant="section" numberOfLines={2} style={{ marginTop: space[4], textAlign: "center" }}>{title}</T>
-        <T variant="small" style={{ marginTop: space[1.5], fontSize: 14, lineHeight: 21, textAlign: "center" }}>{body}</T>
+        <T variant="small" style={{ marginTop: space[1.5], ...typo[15], textAlign: "center" }}>{body}</T>
       </View>
       {error ? <T variant="small" color={ui.danger} style={{ marginTop: space[3], textAlign: "center" }}>{error}</T> : null}
       <Pressable
         accessibilityRole="button"
         disabled={busy}
         onPress={onConfirm}
-        style={({ pressed }) => ({ marginTop: error ? space[3] : space[6], height: 52, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+        style={({ pressed }) => ({ marginTop: error ? space[3] : space[6], height: 52, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
       >
         {busy ? <ActivityIndicator color={ui.onFill} /> : <T variant="body" color={ui.onFill} style={{ fontFamily: font.medium }}>{confirm}</T>}
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} style={{ marginTop: space[1.5], paddingVertical: space[2] }}>
-        <T variant="body" color={ui.graphite} style={{ textAlign: "center", fontSize: 14.5 }}>{keep}</T>
+        <T variant="body" color={ui.graphite} style={{ textAlign: "center", ...typo[15] }}>{keep}</T>
       </Pressable>
     </Sheet>
   );

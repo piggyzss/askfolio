@@ -15,7 +15,7 @@ import { defaultSpeechLang, SPEECH_LANG_LABEL, SPEECH_LANG_NAME, type SpeechLang
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
 import { loadSetting, saveSetting } from "@/auth/storage";
 import { useLocale, useT } from "@/i18n";
-import { alpha, font, radius, space, ui } from "@/theme";
+import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 
 type SpeechModule = typeof import("expo-speech-recognition").ExpoSpeechRecognitionModule;
 
@@ -179,7 +179,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
         onPress={switchLang}
         style={{ minWidth: 30, height: 30, paddingHorizontal: space[1.5], borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: disabled || listening ? 0.4 : 1 }}
       >
-        <Text style={{ fontSize: 12, fontFamily: font.mono, color: ui.graphite }}>{SPEECH_LANG_LABEL[lang]}</Text>
+        <Text style={{ ...typo[12], fontFamily: font.mono, color: ui.graphite }}>{SPEECH_LANG_LABEL[lang]}</Text>
       </Pressable>
     <Pressable
       accessibilityRole="button"
@@ -196,7 +196,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
             width: size,
             height: size,
             borderRadius: radius.pill,
-            backgroundColor: alpha(ui.danger, 0.18),
+            backgroundColor: alpha(ui.danger, alphas[20]),
             transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
           }}
         />
@@ -216,7 +216,7 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
         {polishing ? (
           <ActivityIndicator size="small" color={ui.graphite} />
         ) : (
-          <Feather name={live ? "square" : "mic"} size={live ? 13 : 16} color={live ? ui.onFill : ui.ink} />
+          <Feather name={live ? "square" : "mic"} size={live ? iconSize[14] : iconSize[16]} color={live ? ui.onFill : ui.ink} />
         )}
       </Animated.View>
     </Pressable>

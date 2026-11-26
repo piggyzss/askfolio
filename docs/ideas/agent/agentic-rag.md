@@ -2,7 +2,7 @@
 
 > 状态：**第一版已做（2026-11-25）**，见最后的「六、第一版做了什么」；还剩用真模型跑评测、多轮对话、手机端显示「查找过程」。补齐顺序的第 1 步，背景和其余几步见 [`docs/interview/ai-roadmap.md`](../../interview/ai-roadmap.md) 第三、四部分。
 > 已定：先判断难度，简单问题走原来的快路；「查找过程」默认展开。
-> 概念见 [`learning/langgraph-agent.md`](../../learning/langgraph-agent.md) 第一部分（工具调用）、第七部分（ReAct）。
+> 概念见 [`learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md) 第一部分（工具调用）、第七部分（ReAct）。
 
 ---
 

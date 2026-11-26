@@ -1,4 +1,4 @@
-"""链路追踪 (可观测): 每次运行留下一条完整的轨迹 (docs/ideas/agent/learner-agent.md 第 6 项, 通用知识 docs/learning/observability.md).
+"""链路追踪 (可观测): 每次运行留下一条完整的轨迹 (docs/ideas/agent/learner-agent.md 第 6 项, 通用知识 docs/learning/agent/observability.md).
 
 按 OpenTelemetry (OTel) 的标准打点, 数据发到哪只是配置, 代码里不认任何一家:
 

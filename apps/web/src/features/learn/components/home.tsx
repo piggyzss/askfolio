@@ -7,6 +7,7 @@
  *   顶上一块    没做完的一轮 → Continue; 否则整个知识库的 Next up (和文档页同一条规则) → Start; 都熟了 → 混合练习
  *   一行灰字    "or mix questions from all your documents": 混合练习, 降成次要入口
  *   你的文档    只用来浏览: 两列卡片 (色块 + 表情跟着状态的 Folio + 状态胶囊 + 进度一句话 + 细进度条), 点进去是文档页
+ *   更多练法    最下面: 学习报告 / 知识点图谱 / 编程练习 / 模拟卷的入口 (付费, more-tools.tsx; 以前在知识库标题旁)
  *   齿轮       题型设置弹窗 (自动 / 总是某一种). 开始之前不用选题型: 系统按掌握程度安排; 一轮开始后不能换 (题目一次出好)
  */
 
@@ -21,9 +22,11 @@ import { documentState, type LearnDocument, nextUp, ROUND_LENGTH, type SectionSt
 import { StartLabel, StatePill, StateProgress } from "./parts";
 import { mixedScope, type Scope } from "../utils/scope";
 import { againLabel } from "../utils/text";
+import { MoreTools } from "./more-tools";
 import { QuestionTypes } from "./question-types";
 
 export function LearnHome({
+  kbId,
   documents,
   unfinished,
   preference,
@@ -33,6 +36,7 @@ export function LearnHome({
   onOpen,
   onResume,
 }: {
+  kbId: string;
   documents: LearnDocument[];
   /** 上次没做完的一轮 (没有就是 null) */
   unfinished: Unfinished;
@@ -94,6 +98,7 @@ export function LearnHome({
           </li>
         ))}
       </ul>
+      <MoreTools kbId={kbId} />
     </div>
   );
 }

@@ -10,6 +10,12 @@ const base = {
   "aria-hidden": true,
 };
 
+/** 三个横排的点: 「更多操作」菜单的按钮 */
+export const MoreIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={2.6} />
+  </svg>
+);
 export const CloseIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <path d="M6 6l12 12M18 6 6 18" />
@@ -23,6 +29,17 @@ export const TrashIcon = ({ className = "size-4" }: IconProps) => (
 export const PlusIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const MinusIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M5 12h14" />
+  </svg>
+);
+/** 四个角往外: 「回到全图」(缩放到刚好看到全部) */
+export const FitIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
   </svg>
 );
 export const SettingsIcon = ({ className = "size-4" }: IconProps) => (

@@ -1,4 +1,4 @@
-"""链路 B 的领域层: 用户提问 → 回答流.
+"""链路 B 的服务层: 用户提问 → 回答流.
 
     校验 (归属, 有没有可用的文档) → [多轮: 把追问改写成独立的问题, 旧轮次压缩 (conversation.py)]
       → 检索一次 (documents/services/retrieval.py) → 选 key (llm_access.py)

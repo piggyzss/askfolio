@@ -35,6 +35,8 @@ export const mobile: Dictionary["mobile"] = {
   },
   /** 模型和用量: 方块上的短文案; 其余沿用 settings.* (和网页同一套) */
   model: {
+    // 温度那排分段按钮的第一段 (「模型默认」放不下)
+    tempDefault: "默认",
     today: "今天的免费回答",
     ofLimit: (limit: number) => ` / ${limit} 次`,
     monthFree: "本月 · 免费回答",
@@ -57,12 +59,10 @@ export const mobile: Dictionary["mobile"] = {
     askTile: { title: "提问", sub: "回答都带出处" },
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total) => ` / ${total} 节`,
-    // 蓝色小方块: 标题「知识库」在上, 下面大数字 + 单位 (和学习报告方块同一种排法)
-    librariesTitle: "知识库",
-    librariesUnit: " 个",
+    // 学习页右下角「更多练法」: 点了进「更多练法」页 (docs/ideas/learn/mobile-more-ways.md); soon 用在那一页还没做好的几行
+    moreTile: { title: "更多练法", soon: "即将推出", sub: "换个方式，能帮你学得更扎实" },
     tryAsking: "可以问问",
     title: "学习",
-    greeting: { morning: "早上好，", afternoon: "下午好，", evening: "晚上好，" },
     continue: "继续",
     start: "开始",
     // 紫色大方块最上面一行小字; 文档名和章节名写在下面的大字里
@@ -103,7 +103,6 @@ export const mobile: Dictionary["mobile"] = {
     switchTo: "换一个知识库",
     docsTitle: "文档",
     upload: "上传文件",
-    askIt: { title: "问问它", sub: "回答只来自这几份文档" },
     failed: {
       title: "有一份没读进来",
       reason: {
@@ -153,6 +152,8 @@ export const mobile: Dictionary["mobile"] = {
     allKnown: "都练熟了",
   },
   // 当前知识库还没有文档: 学习页和提问页都放这一块 (features/libraries/empty-prompt.tsx)
+  // 标签页头部扫码旁边的浅色 / 深色切换 (读屏说明)
+  appearance: { toDark: "换成深色", toLight: "换成浅色" },
   emptyKb: {
     // 学习页、提问页上的一条淡紫胶囊: 「『生物笔记』还是空的，去上传资料」, 点了去知识库标签直接选文件
     prompt: (name) => `${name}还是空的，`,
@@ -242,5 +243,25 @@ export const mobile: Dictionary["mobile"] = {
     files: { title: "还没有文件", body: "Markdown、纯文本、PDF、Word 都行。每个文件会切成几节，可以提问也可以练习。" },
     steps: ["建一个知识库", "上传第一份文件", "开始提问或练习"],
     upload: "上传文件",
+  },
+  // 「更多练法」页 (学习页右下角的方块点进来, docs/ideas/learn/mobile-more-ways.md). 现在只有知识点图谱能用
+  more: {
+    title: "更多练法",
+    sub: (kb: string) => `${kb} · 除了一节一节地练，还可以这样学`,
+    soon: "即将推出",
+    graph: { name: "知识点图谱", desc: "几份资料里的知识点连成一张图，看清它们怎么联系" },
+    exam: { name: "模拟卷", desc: "照一份样卷的格式，用你的资料出一整套题" },
+    coding: { name: "编程练习", desc: "写代码、自动判对错，请在电脑上做" },
+  },
+  // 知识点图谱 (手机端: 全图 → 一个领域 → 一条联系的抽屉; 和网页共用的文案在 kb.graph)
+  graph: {
+    eyebrow: (kb: string, docs: number) => `${kb} · ${docs} 份文档`,
+    topic: "主题",
+    areaEyebrow: (n: number) => `领域 · ${n} 个知识点`,
+    linkTitle: "一条联系",
+    linkMeta: (i: number, n: number, area: string) => `${i} / ${n} 条 · 和${area}`,
+    buildOnWeb: "在电脑上打开这个知识库，就能生成知识点图谱。",
+    conceptUnit: (_n: number) => " 个知识点",
+    noLinks: "这个领域还没有和别的领域的联系。",
   },
 };

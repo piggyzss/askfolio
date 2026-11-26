@@ -25,6 +25,7 @@ export type GenerationSettings = components["schemas"]["GenerationSettings"];
 export type UsageSummary = components["schemas"]["UsageSummary"];
 export type AskHistoryItem = components["schemas"]["AskHistoryItem"];
 export type AnswerSource = components["schemas"]["AnswerSource"];
+export type KnowledgeGraph = components["schemas"]["KnowledgeGraph"];
 export type LearnOverview = components["schemas"]["LearnOverview"];
 export type LearnSectionDetail = components["schemas"]["LearnSectionDetail"];
 export type LearnRound = components["schemas"]["LearnRound"];

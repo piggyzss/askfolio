@@ -8,6 +8,14 @@ export const learn = {
   },
   /** 软状态胶囊 */
   states: { new: "New", learning: "Learning", review: "Needs review", familiar: "Familiar", star: "Gold star" },
+  /** Learn 标签最下面「更多练法」: 学习报告 / 知识点图谱 / 编程练习 / 模拟卷 (整个 Learn 只给 App 用户, 不另外标) */
+  tools: {
+    title: "More ways to learn",
+    report: "See where you are and what to review",
+    graph: "Key concepts and how they connect",
+    coding: "Write code for an exercise from your documents",
+    exam: "A mock exam in the format of a sample paper",
+  },
   /** 做完过一轮的节再练: 按钮是 Try again, 不是 Practice / Start */
   tryAgain: "Try again",
   /** 回到没做完的那一轮的按钮: Continue · 2/10 */

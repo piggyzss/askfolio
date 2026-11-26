@@ -11,7 +11,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useT } from "@/i18n";
-import { font, mix, radius, space, ui } from "@/theme";
+import { font, iconSize, mix, radius, space, typo, ui } from "@/theme";
 
 /** 上传文件的线条图标 (作者给的参考): 文件的轮廓在右下角断开, 那里一个向上的箭头.
  *  线条粗细和颜色同「编辑 / 删除」小胶囊的图标 (ui/pill-button.tsx: Feather 13 号, 石墨灰): 画成 16 号, 线宽按比例缩到 1.6, 实际粗细一样 */
@@ -38,11 +38,11 @@ export function EmptyLibraryPrompt({ kbId, name, style }: { kbId: string; name: 
     >
       <UploadFileIcon />
       <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontFamily: font.regular, color: ui.ink }}>{e.prompt(name)}</Text>
-        <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: font.medium, color: ui.brand }}>{e.promptLink}</Text>
+        <Text numberOfLines={1} style={{ flexShrink: 1, ...typo[15], fontFamily: font.regular, color: ui.ink }}>{e.prompt(name)}</Text>
+        <Text numberOfLines={1} style={{ ...typo[15], fontFamily: font.medium, color: ui.brand }}>{e.promptLink}</Text>
       </View>
       {/* 右箭头: 和「编辑 / 删除」小胶囊的图标一样 (Feather 13 号, 石墨灰) */}
-      <Feather name="chevron-right" size={13} color={ui.graphite} />
+      <Feather name="chevron-right" size={iconSize[14]} color={ui.graphite} />
     </Pressable>
   );
 }

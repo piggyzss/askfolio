@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { Art, folio } from "@/art/art";
 import { useT } from "@/i18n";
-import { alpha, font, radius, shadow, space, ui } from "@/theme";
+import { alpha, alphas, border, font, iconSize, radius, shadow, space, typo, ui } from "@/theme";
 import { Mine, ResultMark, Say, selectable, tint } from "@/ui/blocks";
 import { Button } from "@/ui/button";
 import { MicButton, speechAvailable } from "@/ui/mic";
@@ -32,11 +32,10 @@ const INPUT = {
   minHeight: 110,
   padding: space[3],
   borderRadius: radius.md,
-  borderWidth: 1,
+  borderWidth: border.hair,
   borderColor: ui.lineStrong,
   backgroundColor: ui.card,
-  fontSize: 15,
-  lineHeight: 22,
+  ...typo[15],
   fontFamily: font.regular,
   color: ui.ink,
   textAlignVertical: "top",
@@ -70,7 +69,7 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
           const isPicked = i === picked;
           const checked = Boolean(feedback);
           // 没判: 统一的选中样式 (selectable); 判过之后: 正确答案薄荷绿底 + 绿边, 其余白底浅灰边
-          const look = checked ? { backgroundColor: isAnswer ? tint("mint", 0.25) : ui.card, borderWidth: 1.5, borderColor: isAnswer ? ui.ok : ui.line } : selectable(isPicked);
+          const look = checked ? { backgroundColor: isAnswer ? tint("mint", 0.25) : ui.card, borderWidth: border.strong, borderColor: isAnswer ? ui.ok : ui.line } : selectable(isPicked);
           return (
             <Pressable
               key={i}
@@ -93,7 +92,7 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
                 }}
               >
                 {checked && isAnswer ? (
-                  <Feather name="check" size={14} color={ui.onFill} />
+                  <Feather name="check" size={iconSize[14]} color={ui.onFill} />
                 ) : (
                   <T variant="small" color={!checked && isPicked ? ui.onFill : ui.graphite}>{String.fromCharCode(65 + i)}</T>
                 )}
@@ -193,7 +192,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                     <ResultMark right />
                     <View style={{ flex: 1 }}>
                       <T variant="small" color={ui.graphite}>{t.covered}</T>
-                      <CitedText text={covered} size={14} />
+                      <CitedText text={covered} size={13} />
                     </View>
                   </View>
                 ) : null}
@@ -202,7 +201,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                     <ResultMark right={false} />
                     <View style={{ flex: 1 }}>
                       <T variant="small" color={ui.graphite}>{t.missing}</T>
-                      <CitedText text={missing} size={14} />
+                      <CitedText text={missing} size={13} />
                     </View>
                   </View>
                 ) : null}
@@ -210,7 +209,7 @@ export function ExplainStep({ eyebrow, question, last, send, advance, followUp, 
                 <View style={{ marginTop: space[2], padding: space[3], borderRadius: radius.md, backgroundColor: ui.brandWash }}>
                   <T variant="eyebrow" color={ui.brand}>{t.followUp}</T>
                   <View style={{ marginTop: space[1] }}>
-                    <CitedText text={followUp.question} size={14} />
+                    <CitedText text={followUp.question} size={13} />
                   </View>
                 </View>
               </Say>
@@ -259,7 +258,7 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
             <View style={{ minHeight: 220, borderRadius: radius.xl, backgroundColor: ui.card, padding: space[5], boxShadow: shadow.lifted }}>
               <T variant="eyebrow" color={ui.graphite}>{t.answer}</T>
               <View style={{ marginTop: space[3] }}>
-                <CitedText text={question.back ?? ""} size={19} />
+                <CitedText text={question.back ?? ""} size={18} />
               </View>
               <View style={{ marginTop: "auto", paddingTop: space[3] }}>
                 <T variant="small" color={ui.soft}>{t.seeQuestion}</T>
@@ -270,8 +269,8 @@ export function CardStep({ eyebrow, question, send, advance }: Omit<StepProps, "
           <QuestionCard eyebrow={eyebrow} minHeight={220}>
             <PromptText>{question.prompt}</PromptText>
             <View style={{ marginTop: space[4], flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
-              <Feather name="rotate-cw" size={13} color={alpha(ui.onFill, 0.75)} />
-              <T variant="small" color={alpha(ui.onFill, 0.75)}>{t.tapToSee}</T>
+              <Feather name="rotate-cw" size={iconSize[14]} color={alpha(ui.onFill, alphas[75])} />
+              <T variant="small" color={alpha(ui.onFill, alphas[75])}>{t.tapToSee}</T>
             </View>
           </QuestionCard>
         )}
