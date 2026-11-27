@@ -15,20 +15,20 @@
  */
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { routes } from "@/lib/routes";
+import { usePolling } from "@/lib/use-polling";
 
 export function AutoRefresh({ kbId, statusKey, active }: { kbId: string; statusKey: string; active: boolean }) {
   const router = useRouter();
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(async () => {
+  usePolling(
+    async () => {
       const res = await fetch(routes.api.documentStatus(kbId), { cache: "no-store" }).catch(() => null);
       const body = res?.ok ? ((await res.json()) as { key?: string }) : null;
       // 取不到 (网络抖了, 刚被删了) 就等下一次; 变了才重新渲染整页
       if (body?.key !== undefined && body.key !== statusKey) router.refresh();
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [active, kbId, statusKey, router]);
+    },
+    2000,
+    active,
+  );
   return null;
 }

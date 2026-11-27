@@ -27,7 +27,7 @@
 | 一条命令起本地环境（MongoDB + API + Web） | 仓库根 | `./scripts/dev.sh`（手机 App 开发时加 `--lan`，后端开放给局域网） |
 | 装前端依赖（网页、桌面、共享包一起） | 仓库根 | `pnpm install` |
 | 前端类型检查 / lint / 单元测试 | `apps/web` | `pnpm typecheck` / `pnpm lint` / `pnpm test` |
-| 所有前端包一起类型检查 / 单元测试 | 仓库根 | `pnpm typecheck` / `pnpm test` |
+| 所有前端包一起类型检查 / lint / 单元测试 | 仓库根 | `pnpm typecheck` / `pnpm lint` / `pnpm test` |
 | 前端端到端测试（要 dev 服务器和 MongoDB 开着） | `apps/web` | `pnpm test:e2e`（单个：`pnpm exec playwright test e2e/learn.spec.ts`） |
 | 后端测试 / lint / 类型 / 分层 | `services/api` | `uv run pytest` / `uv run ruff check <文件>` / `uv run mypy app` / `uv run lint-imports` |
 | 后端接口变了，重新生成前端类型（写进 `packages/core/src/api/`） | `apps/web` | `pnpm gen:api` |
@@ -35,13 +35,13 @@
 | RAG 评测（`--answers` 会调模型，花钱） | `services/api` | `uv run python -m eval.run` |
 | 拍照识别评测（调 Gemini，花钱；照片放 `eval/ocr/photos/`，清单见那里的 README） | `services/api` | `uv run python -m eval.ocr.run`（`--draft` 先出正确文字的初稿） |
 | 全对通关彩蛋的动图改了，重新生成（网页和手机各一份，要 ffmpeg） | 仓库根 | `node scripts/celebrate/build.cjs`（`--sheet` 只抽帧拼图看动作） |
-| 手机端：打包服务（扫码）/ 网页预览 / 类型检查 / 单元测试 | `apps/mobile` | `pnpm start` / `pnpm web` / `pnpm typecheck` / `pnpm test` |
+| 手机端：打包服务（扫码）/ 网页预览 / 类型检查 / lint / 单元测试 | `apps/mobile` | `pnpm start` / `pnpm web` / `pnpm typecheck` / `pnpm lint` / `pnpm test` |
 | 网页插画改了，同步到手机端 | `apps/mobile` | `pnpm gen:art`（改手机端界面前先读样式规范的「12.5 手机端」） |
 | 桌面端：开窗口 / 类型检查 / e2e / 打包 | `apps/desktop` | `pnpm dev` / `pnpm typecheck` / `pnpm test:e2e` / `pnpm dist`（加载哪个网址见 `package.json` 的 `askfolio.url`） |
 
 ## 改完要跑什么
 
-- **前端**：`pnpm typecheck` + `pnpm lint` + 相关的 e2e（全部 e2e 约 2.5 分钟）；纯函数规则改了跑 `pnpm test`；改了 `packages/` 在仓库根跑 `pnpm typecheck` + `pnpm test`（几个包一起查）
+- **前端**：`pnpm typecheck` + `pnpm lint` + 相关的 e2e（全部 e2e 约 2.5 分钟）；纯函数规则改了跑 `pnpm test`；改了 `packages/` 在仓库根跑 `pnpm typecheck` + `pnpm lint` + `pnpm test`（几个包一起查）
 - **后端**：`uv run pytest` + 对改到的文件 `uv run ruff check`；动了 import 跑 `uv run lint-imports`（后端按业务模块组织在 `app/modules/`，模块之间只通过对方的 `api.py` / `schemas.py` 来往；模块内部 router → api → service(s) → repository/repositories/clients 只能往下引用；根目录只放入口，每一层一个文件就平铺、多个就用目录；规则在 `pyproject.toml`，放法见 `docs/codemap.md`）
 - **检索 / 切分 / 提示词**：跑评测，和 `services/api/eval/baseline.json` 比
 - 说「做完了」之前要有证据（测试结果 / 截图），失败了照实说
@@ -71,6 +71,6 @@
 ## 自动检查（`.claude/settings.json` 的 hooks，脚本在 `.claude/hooks/`）
 
 - 执行命令前：拦下 build 和整个目录的 `ruff format`（`guard-bash.mjs`，测试：`node .claude/hooks/guard-bash.test.mjs`）
-- 改完一个文件：前端 `.ts/.tsx` 跑 eslint，后端 `.py` 跑 `ruff check`（先跳过 E501：已有的长注释还没整理），不通过会把错误交回来
-- 结束一轮前：前端有改动就跑一次 `tsc`，不通过不让结束（同一批改动通过过就不再跑）
-- 推到 GitHub 后：CI（`.github/workflows/ci.yml`）在干净环境里重跑前端类型检查 / lint / 单元测试、后端 pytest / ruff / mypy / lint-imports，并检查后端接口变了有没有重新 `pnpm gen:api`
+- 改完一个文件：前端 `.ts/.tsx` 跑所在包的 eslint（网页、手机、共享包），后端 `.py` 跑 `ruff check`（先跳过 E501：已有的长注释还没整理），不通过会把错误交回来
+- 结束一轮前：前端有改动就对改到的包跑类型检查（改了 `packages/` 就所有包一起查），不通过不让结束（同一批改动通过过就不再跑）
+- 推到 GitHub 后：CI（`.github/workflows/ci.yml`）在干净环境里重跑前端类型检查 / lint（网页、手机、共享包）/ 单元测试、后端 pytest / ruff / mypy / lint-imports，并检查后端接口变了有没有重新 `pnpm gen:api`

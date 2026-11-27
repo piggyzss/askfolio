@@ -14,11 +14,11 @@ import { formatCompact, hoursUntil } from "@askfolio/core/format";
 import { freeLeft } from "@askfolio/core/quota";
 import { ErrorCode, isApiError } from "@askfolio/core/api";
 import { Feather } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Alert, Linking, Pressable, Text, TextInput, View } from "react-native";
 import { getLlmSettings, getUsage, removeCredential, saveCredential, setGeneration, setPreferOwnKey } from "@/api/client";
 import { errorText } from "@/api/error-text";
+import { useLoad } from "@/api/use-load";
 import { Art } from "@/art/art";
 import { useT } from "@/i18n";
 import { alpha, alphas, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
@@ -29,6 +29,7 @@ import { Screen } from "@/ui/screen";
 import { RoundButton } from "@/ui/round-button";
 import { Segmented } from "@/ui/segmented";
 import { onTile } from "@/ui/on-tile";
+import { LoadState } from "@/ui/load-state";
 
 type ProviderId = LlmSettings["providers"][number]["id"];
 type Provider = LlmSettings["providers"][number];
@@ -62,8 +63,12 @@ export default function ModelSettings() {
   const t = useT();
   const s = t.settings;
   const m = t.mobile.model;
-  const [llm, setLlm] = useState<LlmSettings | null>(null);
-  const [usage, setUsage] = useState<UsageSummary | null>(null);
+  // 每次切回这一页都重新取 (网页上可能改过); 没取到时给「再试一次」, 不再空着
+  const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
+  const usageLoad = useLoad(getUsage, [], { onFocus: true });
+  const llm = llmLoad.data ?? null;
+  const setLlm = (data: LlmSettings) => llmLoad.set(data);
+  const usage: UsageSummary | null = usageLoad.data ?? null;
   // 删除 key / 切换「始终用我的 key」失败时的一句话 (以前失败了什么都不显示)
   const [note, setNote] = useState<string | null>(null);
   const change = (action: () => Promise<LlmSettings>) => {
@@ -73,11 +78,6 @@ export default function ModelSettings() {
       .catch((e) => setNote(errorText(e, t)));
   };
 
-  const load = useCallback(() => {
-    getLlmSettings().then(setLlm).catch(() => null);
-    getUsage().then(setUsage).catch(() => null);
-  }, []);
-  useFocusEffect(load);
 
   const free = llm?.free_turns;
   const cred = llm?.credential;
@@ -94,6 +94,7 @@ export default function ModelSettings() {
       <Screen keyboard>
         <RoundButton icon="chevron-left" label={t.ui.back} />
         <T variant="display" style={{ marginTop: space[4] }}>{t.mobile.me.modelUsage}</T>
+        {!llm && <LoadState failed={llmLoad.failed} onRetry={() => void llmLoad.reload()} />}
 
         {/* 免费回答: 奶油黄大方块 */}
         {free && (

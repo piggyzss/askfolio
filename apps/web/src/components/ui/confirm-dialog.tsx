@@ -9,7 +9,7 @@
  *
  * action 是一个 Server Action (已经 bind 好参数). 成功后关闭弹窗;
  * action 里 redirect 了 (比如删完知识库回首页) 就直接跳走.
- * 返回 { error } 时显示在弹窗里, 弹窗不关 - 用户能看到失败原因, 再决定重试还是取消.
+ * 返回失败的 ActionResult 时, 按错误码拼出文案显示在弹窗里, 弹窗不关 - 用户能看到失败原因, 再决定重试还是取消.
  */
 
 import { useState, useTransition } from "react";
@@ -18,8 +18,11 @@ import { Button } from "./button";
 import { Dialog, DialogActions } from "./dialog";
 import { TrashIcon } from "./icons";
 import { useT } from "@/components/layout/locale-provider";
+import type { ActionResult } from "@/lib/action-result";
+import { errorMessage } from "@askfolio/core/api";
 
-export type ConfirmResult = { error?: string } | void;
+// 不返回 (void) = 成功; 删除这类「已经不在了也算成功」的操作就不返回
+export type ConfirmResult = ActionResult<unknown> | void;
 
 // 每种语气的全部差异都在这张表里 (label / pending 是 ui 文案的键)
 const TONES = {
@@ -45,7 +48,8 @@ export function ConfirmDialog({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const button = TONES[tone];
-  const t = useT().ui;
+  const dict = useT();
+  const t = dict.ui;
 
   function close() {
     if (pending) return; // 进行中不允许关: 避免用户以为取消了, 其实请求已经发出去
@@ -57,7 +61,7 @@ export function ConfirmDialog({
     setError(null);
     startTransition(async () => {
       const result = await action();
-      if (result?.error) setError(result.error);
+      if (result && !result.ok) setError(errorMessage(result.error, dict));
       else onClose();
     });
   }

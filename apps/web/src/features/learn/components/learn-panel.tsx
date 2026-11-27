@@ -30,15 +30,15 @@ import { Toast, type ToastTone } from "@/components/ui/toast";
 import { routes } from "@/lib/routes";
 import type { DocumentSummary } from "@/types/documents";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
-import type { ActionError } from "../actions";
+import type { ActionError } from "@/lib/action-result";
 import { type Place, useLearnSession } from "../hooks/use-learn-session";
 import { nextAfter, resumeScope, whereOf } from "../utils/scope";
-import { DocView } from "./doc-view";
-import { LearnHome } from "./home";
-import { Preparing } from "./preparing";
-import { Round } from "./round";
-import { SectionDrawer } from "./section-drawer";
-import { Summary } from "./summary";
+import { DocView } from "./home/doc-view";
+import { LearnHome } from "./home/home";
+import { Preparing } from "./round/preparing";
+import { Round } from "./round/round";
+import { SectionDrawer } from "./home/section-drawer";
+import { Summary } from "./round/summary";
 
 /**
  * 操作失败 (开一轮, 接着做, 存题型) 用右上角的通知说, 不占面板: 面板上该显示什么还显示什么.

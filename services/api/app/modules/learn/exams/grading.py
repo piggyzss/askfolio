@@ -10,7 +10,7 @@ import unicodedata
 from collections.abc import Mapping
 from typing import Any
 
-from app.modules.learn.exams.writer import Grade
+from app.modules.learn.exams.schemas import Grade
 
 _TRAILING = re.compile(r"[\s.,;:!?。，；：！？、\"'“”‘’]+$")
 _LEADING = re.compile(r"^[\s\"'“”‘’]+")

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 一次提问的状态机: 发请求 → 读 SSE 流 → 结束 / 出错 / 被中止. 界面在 ask-panel.tsx.
+ * 一段对话的状态: 一次提问的状态机 (发请求 → 读 SSE 流 → 结束 / 出错 / 被中止),
+ * 加上这段对话的轮次 (当前这一问 asked, 之前已经答完的 earlier). 界面在 ask-panel.tsx, 它只管画和输入框.
  *
  * 整条链路每一跳都是流式的, 任何一跳把数据攒起来, 用户看到的就不再是 "逐字出现":
  *   浏览器 fetch ──► Next.js route handler ──► FastAPI ──► LLM 服务商
@@ -27,14 +28,15 @@ import { createStreamPace } from "../utils/stream-pace";
 
 type AskPhase = "idle" | "streaming" | "done" | "error";
 
+/** 这段对话里已经答完的一轮 */
+export type Turn = { question: string; answer: string; sources: AnswerSource[] };
+
 // 页面上的数据过期了 (比如在另一个标签页删光了文档): 后端拦下后刷新页面,
 // 提问框跟着变成不可用, 下面的说明文字会解释原因 - 这里不再另外显示一遍
 const STALE_PAGE_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.KB_HAS_NO_DOCUMENTS, ErrorCode.KB_NOT_READY]);
 
 // 用户自己能在设置页解决的错误: 免费额度用完了, 自己的 key 被拒了. 错误信息旁边给一个去设置页的链接
 const SETTINGS_CODES: ReadonlySet<ErrorCode> = new Set([ErrorCode.FREE_TURNS_EXHAUSTED, ErrorCode.USER_LLM_REJECTED]);
-
-
 
 export function useAskStream(kbId: string) {
   const router = useRouter();
@@ -53,6 +55,10 @@ export function useAskStream(kbId: string) {
   const [message, setMessage] = useState<string | null>(null);
   const [fixInSettings, setFixInSettings] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  // 当前这一问 (右侧的气泡); null = 还没问, 或者收起了
+  const [asked, setAsked] = useState<string | null>(null);
+  // 这段对话里已经答完的轮次 (旧的在前): 追问时把上一问一答挪进来
+  const [earlier, setEarlier] = useState<Turn[]>([]);
 
   // 离开页面时中断请求: fetch 断开 → Next.js → FastAPI → LLM 服务商依次停下, 不再计费.
   // 先把 ref 清掉: 这次中断不算用户点的 Stop, 不要再显示 "Stopped." 和刷新 (已经在别的页面了)
@@ -87,7 +93,16 @@ export function useAskStream(kbId: string) {
     router.refresh();
   }
 
-  async function ask(question: string) {
+  function ask(question: string) {
+    // 追问: 上一问答完了 (不是出错) 就挪进「这段对话里之前的」; 重试同一问不挪
+    if (asked && phase === "done" && answer && question !== asked) {
+      setEarlier((prev) => [...prev, { question: asked, answer, sources }]);
+    }
+    setAsked(question);
+    void stream(question);
+  }
+
+  async function stream(question: string) {
     // 上一次还在生成 (正常情况下按钮是 Stop, 发不出新的; 这里兜底): 先中断它, 两条流不会同时往 answer 里写
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -142,13 +157,22 @@ export function useAskStream(kbId: string) {
     }
   }
 
-  // 新对话: 停下正在生成的, 换一个会话 id. 页面上的问答由 ask-panel 清掉
+  // 新对话: 停下正在生成的, 换一个会话 id, 清掉这段对话的轮次.
+  // 还在生成时显示 "Stopped." 也没关系, 那一问已经收起来了
   function newConversation() {
     controllerRef.current?.abort();
     conversationRef.current = newConversationId();
+    setEarlier([]);
+    setAsked(null);
   }
 
   return {
+    asked,
+    earlier,
+    // 下面有没有对话可看 (没有时显示建议问题和开场白)
+    hasResult: Boolean(asked && (answer || phase === "streaming" || message)) || earlier.length > 0,
+    /** 收起当前这一问一答 (从别的标签带来了新问题时), 这段对话之前的轮次不动 */
+    dismiss: () => setAsked(null),
     answer,
     sources,
     steps,

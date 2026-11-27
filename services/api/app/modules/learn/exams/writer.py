@@ -19,6 +19,7 @@ from app.modules.learn.exams import grading, prompts
 from app.modules.learn.exams.schemas import (
     ExamBlueprint,
     ExamPart,
+    Grade,
 )
 
 SAMPLE_MAX_CHARS = 20_000  # 样卷只用来读格式: 前 2 万字足够看出结构
@@ -33,12 +34,6 @@ class WrittenQuestion:
     passage: int  # 第几段原文 (从 0 开始)
     options: list[str] | None = None
     accept: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class Grade:
-    score: float
-    feedback: str
 
 
 class ExamWriter(Protocol):
@@ -241,4 +236,4 @@ class DemoExamWriter:
         }
 
 
-__all__ = ["LETTERS", "ExamWriter", "Grade", "WrittenQuestion"]
+__all__ = ["LETTERS", "ExamWriter", "WrittenQuestion"]

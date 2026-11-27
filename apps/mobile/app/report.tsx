@@ -13,16 +13,18 @@ import type { LearnReport } from "@askfolio/core/api";
 import { formatDate } from "@askfolio/core/format";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { Pressable, View } from "react-native";
 import { generateReport, getLatestReport } from "@/api/client";
 import { errorText } from "@/api/error-text";
+import { useLoad } from "@/api/use-load";
 import { Art } from "@/art/art";
 import { SourceQuote } from "@/features/practice/parts";
 import { useLocale, useT } from "@/i18n";
 import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { listCard, Say, SayText, Tile, TileFigure, TileStat } from "@/ui/blocks";
+import { LoadState } from "@/ui/load-state";
 import { Segments } from "@/ui/marks";
 import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
@@ -36,13 +38,10 @@ export default function Report() {
   const r = t.learn.report;
   const locale = useLocale();
   const { kb, title } = useLocalSearchParams<{ kb: string; title?: string }>();
-  const [report, setReport] = useState<LearnReport | null | undefined>(undefined);
+  // report: undefined = 还没取到 (在取, 或没取到: 显示「再试一次」, 不当成「还没有报告」), null = 真的还没生成过
+  const { data: report, failed, reload, set: setReport } = useLoad<LearnReport | null>(() => getLatestReport(kb), [kb]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getLatestReport(kb).then(setReport).catch(() => setReport(null));
-  }, [kb]);
 
   async function generate() {
     setBusy(true);
@@ -78,7 +77,7 @@ export default function Report() {
       <T variant="greet" style={{ marginTop: space[2] }}>{r.description}</T>
       {error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error}</T>}
 
-      {report === undefined && <ActivityIndicator style={{ marginTop: space[10] }} color={ui.brand} />}
+      {report === undefined && <LoadState failed={failed} onRetry={reload} />}
       {report === null && (
         <View style={{ marginTop: space[10], alignItems: "center" }}>
           <Art name="learnWow" width={140} />

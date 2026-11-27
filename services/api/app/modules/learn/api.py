@@ -1,5 +1,5 @@
 """学习模块对外公开的函数: 删除通知 (知识库要删了, 文档删了 → 删掉相关的学习数据),
-以及给记忆的后台整理读的作答记录 (answers_since, answer_owners_since)."""
+以及给记忆整理和每日后台 Agent 读的作答记录 (answers_since, answer_owners_since)."""
 
 from app.core.db import Database
 from app.modules.learn.coding import repository as coding_exercises

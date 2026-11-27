@@ -1,6 +1,6 @@
 /**
  * 自适应的一轮 (从学习报告开, 每一步由模型决定; 后端和网页见 docs/ideas/adaptive-tutor.md) 在手机上用到的几块,
- * 和网页 apps/web/src/features/learn/components/adaptive-parts.tsx 一一对应, 样子换成手机端的彩色方块风格:
+ * 和网页 apps/web/src/features/learn/components/round/adaptive-parts.tsx 一一对应, 样子换成手机端的彩色方块风格:
  *   GoalsStrip     头部下面一排目标小卡 (最多 3 个): 状态 + 这一轮在它上面的对错 (代替题号进度条)
  *   TutorNote      Folio 说一句: 为什么出这道题 / 为什么先讲一讲 (对话气泡, 和提问页的回答一样)
  *   LessonStep     讲解卡: 同一个目标连错两次时, 先用原文讲一讲, 点「懂了，继续」

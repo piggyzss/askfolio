@@ -184,7 +184,7 @@ function PageCard({ page, n, open, onToggle, onEdit, onRetry, onRemove, onMove, 
       </Pressable>
 
       <Reveal show={failed} style={{ flexDirection: "row", gap: space[2], marginTop: space[2] }}>
-        <Button variant="outline" label={p.retry} height={36} onPress={onRetry} />
+        <Button variant="outline" label={t.ui.tryAgain} height={36} onPress={onRetry} />
         <Button variant="plain" label={p.remove} height={36} onPress={onRemove} />
       </Reveal>
 

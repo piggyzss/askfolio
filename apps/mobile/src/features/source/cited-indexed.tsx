@@ -1,8 +1,9 @@
 /**
- * 「索引文本」带引用高亮 (2026-11-26 方案 a, 和网页 viewers/text-view.tsx + shell.tsx 一样的做法):
- * 从回答 / 讲解的出处点进文档详情 (app/document/[id].tsx 带 from / to) 时, 默认停在「索引文本」, 高亮只做在这里:
- * 引用是规范文本里的字符区间, 只有规范文本能找回这个位置; 「预览」(PDF 原件、排版后的 Markdown / Word) 不动.
- *   正文      规范文本原样等宽显示 (和没高亮时的「索引文本」一样, 记号都在)
+ * 带引用高亮的文档正文: 从回答 / 讲解的出处点进文档详情 (app/document/[id].tsx 带 from / to) 时用.
+ * 引用是规范文本里的字符区间; 两种显示:
+ *   formatted  「预览」: 按排版显示 (Markdown / Word / 纯文本; 和 document-text.tsx 同一套排版, 每段记着原文位置, 高亮不错位)
+ *   否则       「索引文本」: 规范文本原样等宽显示 (记号都在). PDF 和拍照上传的文档预览是原件, 找不回位置, 只在这里高亮
+ * (2026-11-27 起 Markdown / Word / 纯文本默认停在排版好的预览上, 之前只在索引文本里高亮)
  *   引用      区间碰到的那几段完整地框进一张淡紫卡片 (句子不被拆开), 上面一行「① 回答引用了这一段」,
  *             卡片里真正被引用的字再深一档; 打开时滚到卡片
  *   底部      浮一条黑色胶囊「出处在某某这一节 ↑」, 点了滚回卡片
@@ -16,7 +17,8 @@ import { type ReactNode, useMemo, useRef } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "@/i18n";
 import { alpha, alphas, border, column, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
-import { citedSpan, sectionTitle, toBlocks } from "./blocks";
+import { citedSpan, sectionTitle, toBlocks } from "@askfolio/core/source-blocks";
+import { Heading, Paragraph } from "./document-text";
 
 const MONO = { fontFamily: font.mono, ...typo.code, color: alpha(ui.ink, alphas[90]) } as const;
 
@@ -26,9 +28,11 @@ export function citedRange(text: string, from: number, to: number): [number, num
   return ok ? [utf16Index(text, from), utf16Index(text, to)] : null;
 }
 
-export function CitedIndexed({ text, markdown, range, n, bottomInset, header, footer }: {
+export function CitedIndexed({ text, markdown, formatted = false, range, n, bottomInset, header, footer }: {
   text: string;
   markdown: boolean;
+  /** true = 按排版显示 (「预览」); false = 规范文本原样等宽显示 (「索引文本」) */
+  formatted?: boolean;
   /** citedRange 换好的 JS 下标 */
   range: [number, number];
   /** 回答里的第几个出处 (角标上的数字), 没有就不显示 */
@@ -50,6 +54,14 @@ export function CitedIndexed({ text, markdown, range, n, bottomInset, header, fo
   const end = span ? blocks[span[1]].end : b;
   const section = span ? sectionTitle(blocks, span[0]) : null;
 
+  // 按排版显示 blocks[from, to) (和 document-text.tsx 的 DocumentText 一样的间距); inCard: 卡片里的几段, 被引用的字标深
+  const formattedBlocks = (from: number, to: number, inCard = false) =>
+    blocks.slice(from, to).map((block, i) => (
+      <View key={from + i} style={inCard ? undefined : { marginTop: from + i === 0 ? 0 : block.kind === "heading" ? space[5] : space[3] }}>
+        {block.kind === "heading" ? <Heading block={block} marks={false} /> : <Paragraph text={text} block={block} a={inCard ? a : 0} b={inCard ? b : 0} markdown={markdown} />}
+      </View>
+    ));
+
   const toCard = (animated: boolean) => {
     if (cardY.current !== null) scroll.current?.scrollTo({ y: Math.max(0, cardY.current - 70), animated });
   };
@@ -58,7 +70,7 @@ export function CitedIndexed({ text, markdown, range, n, bottomInset, header, fo
     <View style={{ flex: 1 }}>
       <ScrollView ref={scroll} contentContainerStyle={{ ...column, paddingHorizontal: space[6], paddingTop: space[5], paddingBottom: bottomInset + 110 }}>
         {header}
-        <Text selectable style={MONO}>{text.slice(0, start).replace(/\n+$/, "")}</Text>
+        {formatted && span ? formattedBlocks(0, span[0]) : <Text selectable style={MONO}>{text.slice(0, start).replace(/\n+$/, "")}</Text>}
         {/* 引用卡片: 打开时滚到这里 */}
         <View
           onLayout={(e) => {
@@ -78,13 +90,17 @@ export function CitedIndexed({ text, markdown, range, n, bottomInset, header, fo
             ) : null}
             <Text style={{ fontFamily: font.mono, ...typo[11], color: ui.brand }}>{s.cited}</Text>
           </View>
-          <Text selectable style={MONO}>
-            {text.slice(start, a)}
-            <Text style={{ backgroundColor: alpha(ui.brand, alphas[20]), color: ui.ink }}>{text.slice(a, b)}</Text>
-            {text.slice(b, end)}
-          </Text>
+          {formatted && span ? (
+            <View style={{ gap: space[3] }}>{formattedBlocks(span[0], span[1] + 1, true)}</View>
+          ) : (
+            <Text selectable style={MONO}>
+              {text.slice(start, a)}
+              <Text style={{ backgroundColor: alpha(ui.brand, alphas[20]), color: ui.ink }}>{text.slice(a, b)}</Text>
+              {text.slice(b, end)}
+            </Text>
+          )}
         </View>
-        <Text selectable style={MONO}>{text.slice(end).replace(/^\n+/, "")}</Text>
+        {formatted && span ? formattedBlocks(span[1] + 1, blocks.length) : <Text selectable style={MONO}>{text.slice(end).replace(/^\n+/, "")}</Text>}
         {footer}
       </ScrollView>
 

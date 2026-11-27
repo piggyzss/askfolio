@@ -10,6 +10,7 @@
 """
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -18,9 +19,10 @@ from uuid import uuid4
 from app.core import tracing
 from app.core.db import Database
 from app.core.errors import CodingExerciseNotFoundError, LearnGenerationError, NothingToLearnError
-from app.llm import GatewayFactory, LLMGateway
-from app.llm.types import Completion
+from app.llm import LLMGateway
+from app.llm.structured import UsageHook
 from app.modules.documents import api as documents
+from app.modules.documents.schemas import SectionText
 from app.modules.knowledge_bases.api import require_readable
 from app.modules.learn.coding import harness
 from app.modules.learn.coding import repository as repo
@@ -32,10 +34,10 @@ from app.modules.learn.coding.schemas import (
 )
 from app.modules.learn.coding.writer import (
     CodingWriter,
-    DemoCodingWriter,
     Exercise,
     LLMCodingWriter,
 )
+from app.modules.learn.services.models import LearnModels
 from app.modules.settings import api as llm_access
 from app.sandbox import CodeRunner
 
@@ -43,59 +45,29 @@ EXAMPLES = 2
 SECTION_MAX_CHARS = 5000
 
 
-@dataclass(frozen=True)
-class CodingDeps:
-    platform: LLMGateway | None
-    factory: GatewayFactory
+@dataclass(frozen=True, kw_only=True)
+class CodingDeps(LearnModels):
+    """编程题要用到的外部东西. platform / factory / demo 和选 key 的方法来自 LearnModels.
+    writer: (网关, 记用量) → 出题器; 演示用户拿到演示版 (路由里决定), 服务里不再判断."""
+
     runner: CodeRunner
-    demo: bool = False
+    writer: Callable[[LLMGateway, UsageHook], CodingWriter] = LLMCodingWriter
 
 
-class _Usage:
-    def __init__(self, db: Database, owner_id: str, kb_id: str, lease: llm_access.Lease) -> None:
-        self.calls = 0
-        self._args = (db, owner_id, kb_id, lease)
-
-    async def __call__(self, completion: Completion) -> None:
-        self.calls += 1
-        db, owner_id, kb_id, lease = self._args
-        await llm_access.record_usage(
-            db,
-            user_id=owner_id,
-            kb_id=kb_id,
-            source=lease.source,
-            provider=lease.provider,
-            completion=completion,
-            now=datetime.now(UTC),
-        )
-
-
-async def _pick_section(db: Database, kb_id: str, section_id: str | None) -> dict[str, Any]:
+async def _pick_section(db: Database, kb_id: str, section_id: str | None) -> SectionText:
     """挑一节: 指定了就用它; 否则在有代码的节里随机挑 (没有就在全部里挑)."""
-    ready = {d.id for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"}
-    rows = [r for r in await documents.list_sections(db, kb_id) if r["doc_id"] in ready]
+    rows = await documents.ready_sections(db, kb_id)
     if section_id:
-        rows = [r for r in rows if documents.make_section_id(r["doc_id"], r["seq"]) == section_id]
+        rows = [r for r in rows if r.section_id == section_id]
     if not rows:
         raise NothingToLearnError("no ready sections to write a coding exercise from")
-    texts: dict[str, str] = {}
-    candidates = []
-    for r in rows:
-        if r["doc_id"] not in texts:
-            parsed = await documents.get_text(db, r["doc_id"])
-            texts[r["doc_id"]] = parsed.text if parsed else ""
-        start = int(r["char_start"])
-        text = texts[r["doc_id"]][start : min(int(r["char_end"]), start + SECTION_MAX_CHARS)]
-        candidates.append(
-            {
-                "section_id": documents.make_section_id(r["doc_id"], r["seq"]),
-                "title": str(r.get("title") or ""),
-                "text": text,
-                "code": "```" in text or "def " in text or "function " in text,
-            }
-        )
-    with_code = [c for c in candidates if c["code"]]
+    candidates = await documents.read_section_texts(db, rows, SECTION_MAX_CHARS)
+    with_code = [c for c in candidates if _has_code(c.text)]
     return random.choice(with_code or candidates)
+
+
+def _has_code(text: str) -> bool:
+    return "```" in text or "def " in text or "function " in text
 
 
 async def run_tests(
@@ -121,28 +93,20 @@ async def create(
 ) -> CodingExercise:
     await require_readable(db, owner_id, kb_id)
     section = await _pick_section(db, kb_id, section_id)
-    if deps.demo:
-        writer: CodingWriter = DemoCodingWriter()
-        usage = None
-        lease = None
-    else:
-        stored = await llm_access.get_user_settings(db, owner_id)
-        lease = await llm_access.acquire(
-            db, deps.platform, deps.factory, owner_id, stored, datetime.now(UTC), purpose="learn"
-        )
-        usage = _Usage(db, owner_id, kb_id, lease)
-        writer = LLMCodingWriter(lease.gateway, usage)
+    lease = await deps.new_lease(db, owner_id, datetime.now(UTC))
+    usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)
+    writer = deps.writer(lease.gateway, usage)
 
     exercise: Exercise | None = None
     try:
         for _ in range(2):  # 参考答案没通过自己的测试: 再出一次
-            candidate = await writer.write(section["title"], section["text"])
+            candidate = await writer.write(section.title, section.text)
             results, _ = await run_tests(deps.runner, candidate.reference_solution, candidate.tests)
             if all(r["ok"] for r in results):
                 exercise = candidate
                 break
     except BaseException:
-        if usage is not None and lease is not None and usage.calls == 0:
+        if usage.calls == 0:
             await llm_access.refund(db, lease)
         raise
     if exercise is None:
@@ -153,8 +117,8 @@ async def create(
         "_id": f"cod_{uuid4().hex[:16]}",
         "owner_id": owner_id,
         "kb_id": kb_id,
-        "section_id": section["section_id"],
-        "section_title": section["title"],
+        "section_id": section.section_id,
+        "section_title": section.title,
         "title": exercise.title,
         "prompt": exercise.prompt,
         "function_name": exercise.function_name,
@@ -162,7 +126,7 @@ async def create(
         "reference_solution": exercise.reference_solution,
         "tests": exercise.tests,
         "explanation": exercise.explanation,
-        "llm_source": lease.source if lease else "platform",
+        "llm_source": lease.source,  # 演示模式是 "platform"
         "attempts": 0,
         "solved": False,
         "last_code": None,
@@ -233,15 +197,12 @@ async def _hint(
         for t in tests
         if not t.ok
     ]
-    if deps.demo:
-        return await DemoCodingWriter().hint(doc["prompt"], code, failures)
     try:
-        stored = await llm_access.get_user_settings(db, owner_id)
-        lease = llm_access.lease_for_round(doc["llm_source"], deps.platform, deps.factory, stored)
+        lease = await deps.lease_again(db, owner_id, doc["llm_source"])
     except Exception:
         return None
-    writer = LLMCodingWriter(lease.gateway, _Usage(db, owner_id, doc["kb_id"], lease))
-    return await writer.hint(doc["prompt"], code, failures)
+    usage = llm_access.UsageRecorder.for_lease(db, owner_id, doc["kb_id"], lease)
+    return await deps.writer(lease.gateway, usage).hint(doc["prompt"], code, failures)
 
 
 def view(doc: dict[str, Any]) -> CodingExercise:

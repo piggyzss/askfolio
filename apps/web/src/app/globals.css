@@ -264,6 +264,8 @@
 :root {
   --art-tint-light: 86%;
   --art-tint-mid: 100%;
+  /* 插画水印 (知识库卡片右下角那张放大调淡的文件夹) 有多淡; 深色模式里再淡一半, 不然在深底上太跳 */
+  --art-watermark: 0.16;
 }
 
 /* 桌面 App 的窗口 (app/layout.tsx 给 <html> 加 desktop-app): 桌面工具比网页紧凑, 基准字号 16px → 15px.
@@ -305,6 +307,7 @@ html.desktop-app [data-desktop-flat] {
 
   --art-tint-light: 70%;
   --art-tint-mid: 84%;
+  --art-watermark: 0.08;
 
   --shadow-card: 0 0 #0000;
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 0.3);

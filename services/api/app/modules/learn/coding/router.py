@@ -19,6 +19,7 @@ from app.modules.learn.coding.schemas import (
     CodingResult,
     CodingSubmit,
 )
+from app.modules.learn.coding.writer import DemoCodingWriter, LLMCodingWriter
 from app.sandbox import CodeRunner, get_runner
 
 router = APIRouter()
@@ -30,11 +31,14 @@ def get_coding_deps(
     factory: UserLlmFactory,
     runner: Annotated[CodeRunner, Depends(get_runner)],
 ) -> coding.CodingDeps:
+    """开发环境的 e2e 测试用户用演示版出题器 (不调模型, 结果固定, 不扣次数): 在这里决定一次, 服务里不再判断."""
+    demo = get_settings().is_demo_user(user_id)
     return coding.CodingDeps(
         platform=platform,
         factory=factory,
         runner=runner,
-        demo=get_settings().is_demo_user(user_id),
+        demo=demo,
+        writer=(lambda gateway, on_usage: DemoCodingWriter()) if demo else LLMCodingWriter,
     )
 
 

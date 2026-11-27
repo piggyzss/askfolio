@@ -164,6 +164,11 @@ class LogEvent(Enum):
         WARNING,
         "a step of the daily background run failed; the next run continues from that step",
     )
+    AGENDA_LOOP_CRASHED = (
+        "L0902",
+        ERROR,
+        "the daily background run crashed unexpectedly; the loop keeps going and retries next hour",
+    )
 
 
 def log_event(event: LogEvent, *, exc_info: bool = False, **fields: object) -> None:

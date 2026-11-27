@@ -35,9 +35,11 @@ from app.modules.auth.repositories import (
     sign_in_codes,
     users,
 )
+from app.modules.documents import api as documents_api
 from app.modules.documents.index.repositories import chunks, sections, suggestions, texts
 from app.modules.documents.jobs import repository as jobs
 from app.modules.documents.photos import repository as photo_pages
+from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as documents
 from app.modules.knowledge_bases import repository as knowledge_bases
 from app.modules.knowledge_graph import repository as graph_repo
@@ -113,7 +115,7 @@ KEPT: dict[str, str] = {
 HANDLED_SEPARATELY: tuple[str, ...] = (
     knowledge_bases.COLLECTION,
     documents.COLLECTION,
-    documents.BLOBS,
+    blobs.BLOBS,  # 原始文件: 经 documents_api.purge_blobs 删 (走 BlobStore, 以后换存储桶也删得掉)
     jobs.COLLECTION,
     texts.COLLECTION,
     sections.COLLECTION,
@@ -174,7 +176,7 @@ async def erase(db: Database, user_id: str) -> Erased:
 
     # 3. 文档本身: 任务, 原始文件, 元数据; 然后是知识库
     await db[jobs.COLLECTION].delete_many({"doc_id": {"$in": doc_ids}})
-    await db[documents.BLOBS].delete_many({"_id": {"$in": doc_oids}})  # 和文档同一个 _id
+    await documents_api.purge_blobs(db, doc_ids)
     await db[documents.COLLECTION].delete_many({"_id": {"$in": doc_oids}})
     await db[knowledge_bases.COLLECTION].delete_many({"owner_id": user_id})
     # 别人分享给这个人的知识库: 从读者名单里去掉他 (分享链接, knowledge_bases/repository.py)

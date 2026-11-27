@@ -236,3 +236,27 @@ async def test_deleting_the_kb_deletes_its_exercises(client, db, use_llm) -> Non
     await client.post(f"/knowledge-bases/{kb}/coding", json={}, headers=as_user(ALICE))
     await client.delete(f"/knowledge-bases/{kb}", headers=as_user(ALICE))
     assert await db["coding_exercises"].count_documents({}) == 0
+
+
+# ----------------------------------------------------------------------------- 演示模式
+
+DEMO = "github:e2e-user"  # 开发环境里用演示版的用户 (config.learn_demo_users)
+
+
+async def test_demo_user_gets_the_scripted_exercise_and_hint(client, db) -> None:
+    """演示用户: 路由组装依赖时换成演示版出题器. 不调模型, 不扣次数, 提示也是固定的一句."""
+    kb = await make_kb(client, user=DEMO)
+    await upload(client, kb, "strings.md", LESSON.encode(), user=DEMO)
+    assert await run_worker(db)
+    me = as_user(DEMO)
+
+    r = await client.post(f"/knowledge-bases/{kb}/coding", json={}, headers=me)
+    assert r.status_code == 201, r.text
+    ex = r.json()["data"]
+    assert ex["title"] == "Palindrome check"
+    result = (
+        await client.post(f"/coding/{ex['id']}/submit", json={"code": CASE_SENSITIVE}, headers=me)
+    ).json()["data"]
+    assert result["hint"] == "Demo hint: think about upper and lower case."
+    assert await db["llm_usage"].count_documents({}) == 0
+    assert await db["quota"].count_documents({}) == 0

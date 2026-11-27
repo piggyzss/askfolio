@@ -19,8 +19,10 @@ import { RoundButton } from "@/ui/round-button";
 import { T } from "@/ui/text";
 
 type Camera = ComponentType<{ onScan: (data: string) => void }>;
+// 相机模块是可选的原生模块 (Expo Go / 网页里没有): 有才加载, 所以只能用 require, 不能写在顶部 import
 const QrCamera: Camera | null = requireOptionalNativeModule("ExpoCamera")
-  ? (require("@/features/qr/camera") as { QrCamera: Camera }).QrCamera
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("@/features/qr/camera") as { QrCamera: Camera }).QrCamera
   : null;
 
 export default function Scan() {

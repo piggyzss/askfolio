@@ -8,7 +8,7 @@ import type { KnowledgeGraph } from "@askfolio/core/api";
 import { areaOf, curve, drawn, starLayout } from "@askfolio/core/concept-map";
 import { useMemo } from "react";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
-import { ui } from "@/theme";
+import { font as FONT, ui } from "@/theme";
 import { areaColor } from "./parts";
 
 /** 按网页的画布大小排 (团之间的距离、团的大小都按这个算好), 再缩进手机宽度 */
@@ -27,7 +27,7 @@ export function MiniMap({ graph, width }: { graph: KnowledgeGraph; width: number
     y1 = Math.max(...rects.map((r) => r.y + r.h));
   const scale = width / (x1 - x0);
   const height = (y1 - y0) * scale;
-  const font = TITLE_PX / scale;
+  const fontPx = TITLE_PX / scale;
   const title = (id: number) => {
     const t = graph.communities.find((c) => c.id === id)?.title ?? "";
     return t.length > 9 ? `${t.slice(0, 8)}…` : t;
@@ -51,7 +51,7 @@ export function MiniMap({ graph, width }: { graph: KnowledgeGraph; width: number
         <Circle key={d.id} cx={d.x} cy={d.y} r={d.r * 1.5} fill={ui.art[areaColor(d.area)]} opacity={d.loose ? 0.55 : 1} />
       ))}
       {[...stars.clusters].map(([id, c]) => (
-        <SvgText key={id} x={c.x + c.w / 2} y={c.y + 26} fontSize={font} textAnchor="middle" fill={ui.ink}>
+        <SvgText key={id} x={c.x + c.w / 2} y={c.y + 26} fontSize={fontPx} fontFamily={FONT.regular} textAnchor="middle" fill={ui.ink}>
           {title(id)}
         </SvgText>
       ))}

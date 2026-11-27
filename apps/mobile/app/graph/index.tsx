@@ -2,7 +2,7 @@
  * 知识点图谱 · 全图 (手机端; 网页是 /kb/{id}/graph). 从「更多练法」进来. 设计见 docs/ideas/learn/mobile-more-ways.md
  * (作者在三套稿子里定的合并稿: 上面 B 的星团, 不要淡紫底; 其余照 A).
  *   头部      返回 + 「知识库 · 几份文档」+ 标题
- *   星团      白卡: 主题 + Folio, 下面一张小星团 (只看, 和网页图模式的全图同一套排版)
+ *   星团      白卡: 主题 + Folio, 下面一张小星团 (和网页图模式的全图同一套排版); 点它或「放大看」进全屏地图 (graph/map.tsx)
  *   领域方块  两列粉彩方块: 领域名、几个知识点、文档色块、几条联系; 点了进这个领域 (graph/[area].tsx)
  * 还没生成 / 生成中: 一句话 (生成要调模型, 只在网页上点; 主人在电脑上打开就能生成).
  * 参数: kb = 知识库 id, title = 知识库名.
@@ -11,15 +11,17 @@
 import { areaLinks } from "@askfolio/core/concept-map";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Art, folio } from "@/art/art";
 import { DocBars, areaColor, docsOfConcepts } from "@/features/graph/parts";
 import { MiniMap } from "@/features/graph/mini-map";
 import { reloadGraph, useGraph } from "@/features/graph/store";
 import { useT } from "@/i18n";
-import { alpha, alphas, COLUMN_MAX, font, space, typo, ui } from "@/theme";
+import { alpha, alphas, COLUMN_MAX, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { listCard, Tile } from "@/ui/blocks";
 import { onTile } from "@/ui/on-tile";
+import { LoadState } from "@/ui/load-state";
 import { RoundButton } from "@/ui/round-button";
 import { Screen } from "@/ui/screen";
 import { T } from "@/ui/text";
@@ -34,6 +36,7 @@ export default function GraphOverview() {
   // 星团卡的宽: 页面一栏的宽减去左右边距和卡片内边距
   const mapW = Math.min(width, COLUMN_MAX) - space[5] * 2 - space[3] * 2;
 
+  const openMap = () => router.push({ pathname: "/graph/map", params: { kb, title: title ?? "" } });
   const ready = graph?.status === "ready" && graph.communities.length > 0;
   const counts = new Map<number, number>();
   if (graph) for (const l of areaLinks(graph)) for (const a of [l.a, l.b]) counts.set(a, (counts.get(a) ?? 0) + l.n);
@@ -52,8 +55,7 @@ export default function GraphOverview() {
       </T>
       <T variant="display" style={{ marginTop: space[2] }}>{g.title}</T>
 
-      {!graph && !error && <ActivityIndicator style={{ marginTop: space[10] }} color={ui.brand} />}
-      {!graph && error && <T variant="small" style={{ marginTop: space[6] }}>{t.mobile.home.loadFailed}</T>}
+      {!graph && <LoadState failed={error} onRetry={() => void reloadGraph(kb)} />}
       {graph && !ready && (
         <View style={{ marginTop: space[10], alignItems: "center" }}>
           <Art name={folio("lilac", "calm")} width={96} />
@@ -75,7 +77,14 @@ export default function GraphOverview() {
                 </View>
                 <Art name={folio("lilac", "happy")} width={40} />
               </View>
-              <MiniMap graph={graph} width={mapW} />
+              {/* 点小星团或「放大看」: 全屏地图 (graph/map.tsx) */}
+              <Pressable accessibilityRole="button" accessibilityLabel={t.mobile.graph.zoomMap} onPress={openMap} style={({ pressed }) => ({ opacity: pressed ? pressedOpacity : 1 })}>
+                <MiniMap graph={graph} width={mapW} />
+                <View style={{ position: "absolute", right: 0, bottom: space[1], flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, backgroundColor: ui.fill, paddingHorizontal: space[3], paddingVertical: space[1.5] }}>
+                  <Feather name="maximize-2" size={iconSize[12]} color={ui.onFill} />
+                  <Text style={{ ...typo[12], fontFamily: font.medium, color: ui.onFill }}>{t.mobile.graph.zoomMap}</Text>
+                </View>
+              </Pressable>
             </View>
           ) : null}
 

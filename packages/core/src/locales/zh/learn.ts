@@ -304,13 +304,14 @@ export const learn: Dictionary["learn"] = {
   today: {
     title: "今天",
     due: (n: number, minutes: number) => `${n} 张待复习 · 大约 ${minutes} 分钟`,
-    nothing: "今天没有要复习的。",
     start: "去复习",
     refresh: "刷新",
     refreshing: "正在刷新…",
   },
   coding: {
     open: "编程题",
+    /** 写代码的输入框, 给读屏软件的名字 */
+    codeLabel: "你的代码",
     title: "编程练习",
     description: "按你的编程资料出一道写函数的小题。你的代码在沙箱里跑一组隐藏的测试。",
     start: "出一道题",

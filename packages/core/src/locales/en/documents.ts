@@ -85,6 +85,8 @@ export const documents = {
     preview: "Preview",
     indexed: "Indexed",
     indexedHint: "The text Askfolio searches and cites. Citations are highlighted here.",
+    /** 从引用点过来时, 框住被引用段落的卡片上方那一行 */
+    cited: "The answer quotes this part",
     openInNewTab: "Open in new tab",
     docxLoading: "Loading the document…",
     docxFailed: "This document couldn’t be displayed. Switch to Indexed to see its text.",

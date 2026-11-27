@@ -1,5 +1,6 @@
 """文档的请求 / 响应模型, 外加检索结果的来源 (AnswerSource) 和建议问题: 它们都从文档的索引数据来, 问答模块引用这里的定义."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
@@ -101,3 +102,38 @@ class AskSuggestion(BaseModel):
 
     question: str
     document_id: str
+
+
+# ----------------------------------------------------------------------------- 章节 (模块内外传递用, 不是接口)
+# 用 dataclass 不用 Pydantic: 只在 Python 代码之间传, 不进 OpenAPI, 也不用校验输入.
+
+
+@dataclass(frozen=True)
+class Section:
+    """一节在规范文本里的位置 (document_sections 的一条). 只有位置, 不带文字."""
+
+    doc_id: str
+    seq: int
+    section_id: str  # "文档 id:序号", 由 sections.make_section_id 拼
+    title: str
+    char_start: int
+    char_end: int
+
+
+@dataclass(frozen=True)
+class SectionText:
+    """一节和它的文字 (documents.api.section_texts / read_section_texts 给出).
+
+    char_start / char_end  实际读的那一段 [char_start, char_end) (给了 max_chars 就可能被截短)
+    text                   这一段去掉首尾空白
+    text_start             text 的第 0 个字在整份文档里是第几个字 (= char_start + 开头空白的长度);
+                           模型给出的出处在 text 里的位置加上它, 就是在原文里的位置, 点了能标亮
+    """
+
+    doc_id: str
+    section_id: str
+    title: str
+    char_start: int
+    char_end: int
+    text: str
+    text_start: int

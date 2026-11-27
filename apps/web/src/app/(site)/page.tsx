@@ -26,7 +26,7 @@ import { getToday, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/ap
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { getUserId } from "@/lib/auth/session";
-import { TodayCard } from "@/features/learn/components/today-card";
+import { TodayCard } from "@/features/learn/components/review/today-card";
 import { AnswerPreview } from "@/features/home/components/answer-preview";
 import { HowItWorks } from "@/features/home/components/how-it-works";
 import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";

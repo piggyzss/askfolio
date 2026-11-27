@@ -14,9 +14,9 @@ import { desktopPlatform } from "@/lib/desktop-server";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 import { isApiError, ErrorCode } from "@askfolio/core/api";
-import { GenerateButton } from "@/features/learn/components/report-generate";
+import { GenerateButton } from "@/features/learn/components/report/report-generate";
 import { LearnLocked } from "@/features/learn/components/learn-locked";
-import { ReportView } from "@/features/learn/components/report-view";
+import { ReportView } from "@/features/learn/components/report/report-view";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

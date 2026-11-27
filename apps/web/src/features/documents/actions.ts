@@ -11,16 +11,16 @@
  */
 
 import { revalidatePath } from "next/cache";
-import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import { deleteDocument, retryDocument, uploadDocument } from "@/lib/api/client";
-import { type ApiError, ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { type ActionError, attempt, attemptVoid } from "@/lib/action-result";
 import { formatBytes } from "@askfolio/core/format";
 import { getT } from "@/lib/i18n-server";
 import type { Dictionary } from "@askfolio/core/locales";
 import { UPLOAD_RULES } from "./utils/upload-rules";
 import { routes } from "@/lib/routes";
 
-// 每个 action 只把 "用户能自己解决" 的错误转成提示留在页面上 (isApiError 列出的错误码).
+// 每个 action 只把 "用户能自己解决" 的错误转成提示留在页面上 (attempt 的第二个参数列出的错误码).
 // 其余的 (500, 网络) 照样抛给错误边界
 
 /**
@@ -44,23 +44,19 @@ export async function uploadDocumentAction(
     return { error: t.chooseFile, at: Date.now() };
   }
 
-  try {
-    const { document, created } = await uploadDocument(kbId, file);
-    revalidatePath(routes.knowledgeBase(kbId));
-    return created
-      ? { at: Date.now() }
-      : { notice: t.duplicate(document.filename), at: Date.now() };
-  } catch (e) {
-    if (isApiError(e, ErrorCode.KB_NOT_FOUND, ErrorCode.FILE_TOO_LARGE, ErrorCode.UNSUPPORTED_FILE_TYPE)) {
-      return { error: uploadErrorMessage(e, file.name, t, dict), at: Date.now() };
-    }
-    throw e;
-  }
+  const result = await attempt(
+    () => uploadDocument(kbId, file),
+    [ErrorCode.KB_NOT_FOUND, ErrorCode.FILE_TOO_LARGE, ErrorCode.UNSUPPORTED_FILE_TYPE],
+  );
+  if (!result.ok) return { error: uploadErrorMessage(result.error, file.name, t, dict), at: Date.now() };
+  const { document, created } = result.data;
+  revalidatePath(routes.knowledgeBase(kbId));
+  return created ? { at: Date.now() } : { notice: t.duplicate(document.filename), at: Date.now() };
 }
 
 // 上传时提示里带上文件名: 一次可能拖进来好几个文件, 要让用户知道是哪一个不行
-function uploadErrorMessage(e: ApiError, filename: string, t: Dictionary["documents"]["upload"], dict: Dictionary): string {
-  if (e.code === ErrorCode.FILE_TOO_LARGE && typeof e.details.max_bytes === "number") {
+function uploadErrorMessage(e: ActionError, filename: string, t: Dictionary["documents"]["upload"], dict: Dictionary): string {
+  if (e.code === ErrorCode.FILE_TOO_LARGE && typeof e.details?.max_bytes === "number") {
     return t.tooLarge(filename, formatBytes(e.details.max_bytes));
   }
   if (e.code === ErrorCode.UNSUPPORTED_FILE_TYPE) {
@@ -70,22 +66,14 @@ function uploadErrorMessage(e: ApiError, filename: string, t: Dictionary["docume
 }
 
 export async function retryDocumentAction(kbId: string, docId: string): Promise<void> {
-  try {
-    await retryDocument(docId);
-  } catch (e) {
-    // 已经在重试 / 已经被删了 (比如在另一个标签页里): 刷新列表, 用户看到的就是最新状态, 不用另外提示
-    if (!isApiError(e, ErrorCode.DOCUMENT_NOT_RETRYABLE, ErrorCode.DOCUMENT_NOT_FOUND)) throw e;
-  }
+  // 已经在重试 / 已经被删了 (比如在另一个标签页里): 刷新列表, 用户看到的就是最新状态, 不用另外提示
+  await attemptVoid(() => retryDocument(docId), [ErrorCode.DOCUMENT_NOT_RETRYABLE, ErrorCode.DOCUMENT_NOT_FOUND]);
   revalidatePath(routes.knowledgeBase(kbId));
 }
 
 /** 删除文档 (软删除). */
-export async function deleteDocumentAction(kbId: string, docId: string): Promise<ConfirmResult> {
-  try {
-    await deleteDocument(docId);
-  } catch (e) {
-    // 已经被删掉了 (比如在另一个标签页里): 结果一样, 刷新列表即可
-    if (!isApiError(e, ErrorCode.DOCUMENT_NOT_FOUND)) throw e;
-  }
+export async function deleteDocumentAction(kbId: string, docId: string): Promise<void> {
+  // 已经被删掉了 (比如在另一个标签页里): 结果一样, 刷新列表即可
+  await attemptVoid(() => deleteDocument(docId), [ErrorCode.DOCUMENT_NOT_FOUND]);
   revalidatePath(routes.knowledgeBase(kbId));
 }

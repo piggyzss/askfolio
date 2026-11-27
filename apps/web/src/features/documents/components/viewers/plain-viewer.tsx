@@ -6,6 +6,7 @@
  */
 
 import { routes } from "@/lib/routes";
+import { CitedPreview } from "./cited-preview";
 import { StandaloneCard, ViewerShell } from "./shell";
 import type { ViewerProps } from "./types";
 
@@ -20,6 +21,18 @@ export function PlainViewer({ docId, text, highlight, footer, standalone }: View
   );
   if (standalone) return <StandaloneCard>{preview}</StandaloneCard>;
   return (
-    <ViewerShell text={text} highlight={highlight} footer={footer} preview={preview} openHref={routes.documentView(docId)} />
+    <ViewerShell
+      text={text}
+      highlight={highlight}
+      footer={footer}
+      preview={preview}
+      openHref={routes.documentView(docId)}
+      citedPreview={(range) => (
+        <>
+          <CitedPreview text={text} range={range} markdown={false} />
+          {footer}
+        </>
+      )}
+    />
   );
 }

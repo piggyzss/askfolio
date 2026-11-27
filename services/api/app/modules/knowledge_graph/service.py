@@ -43,6 +43,7 @@ from app.modules.knowledge_graph.schemas import (
     GraphRelation,
     KnowledgeGraph,
 )
+from app.modules.knowledge_graph.shapes import Concept, Concepts, Relation, SectionInput
 from app.modules.settings import api as llm_access
 
 MAX_SECTIONS = 60
@@ -147,32 +148,21 @@ async def _build_safely(db: Database, gateway: LLMGateway, owner_id: str, kb_id:
         await repo.set_build(db, kb_id, {"status": "failed", "error": str(e)[:300]})
 
 
-async def load_sections(db: Database, kb_id: str) -> list[dict[str, Any]]:
+async def load_sections(db: Database, kb_id: str) -> list[SectionInput]:
     """各节原文 (处理完成的文档), 最多 MAX_SECTIONS 节, 每节最多 SECTION_MAX_CHARS 字.
     评测 (eval/graph/run.py) 也用它把一个知识库的输入存成快照."""
-    ready = {d.id for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"}
-    texts: dict[str, str] = {}
-    out = []
-    for row in await documents.list_sections(db, kb_id):
-        doc_id = row["doc_id"]
-        if doc_id not in ready:
-            continue
-        if doc_id not in texts:
-            parsed = await documents.get_text(db, doc_id)
-            texts[doc_id] = parsed.text if parsed else ""
-        start = int(row["char_start"])
-        raw = texts[doc_id][start : min(int(row["char_end"]), start + SECTION_MAX_CHARS)]
-        text = raw.strip()
-        if len(text) < 40:
+    out: list[SectionInput] = []
+    for s in await documents.section_texts(db, kb_id, max_chars=SECTION_MAX_CHARS):
+        if len(s.text) < 40:
             continue
         out.append(
             {
-                "doc_id": doc_id,
-                "section_id": documents.make_section_id(doc_id, row["seq"]),
-                "title": str(row.get("title") or ""),
-                "text": text,
+                "doc_id": s.doc_id,
+                "section_id": s.section_id,
+                "title": s.title,
+                "text": s.text,
                 # 这一节在全文里从第几个字开始 (去掉开头空白后): 证据引用换算成全文位置, 点了能在原文里标亮
-                "char_start": start + len(raw) - len(raw.lstrip()),
+                "char_start": s.text_start,
             }
         )
         if len(out) >= MAX_SECTIONS:
@@ -222,11 +212,11 @@ async def build(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) ->
 async def _summaries(
     gateway: LLMGateway,
     usage: UsageHook,
-    concepts: dict[str, dict[str, Any]],
-    relations: list[dict[str, Any]],
+    concepts: Concepts,
+    relations: list[Relation],
 ) -> list[dict[str, Any]]:
     """最大的几组 (至少 2 个概念) 各写一个标题和摘要. 写不出来的组用最核心的概念名当标题."""
-    members: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    members: dict[int, list[Concept]] = defaultdict(list)
     for c in concepts.values():
         if c["community"] >= 0:
             members[c["community"]].append(c)

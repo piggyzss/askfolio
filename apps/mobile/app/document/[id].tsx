@@ -7,10 +7,13 @@
  *                     安卓 (以及 iOS 显示不了时) 一块「打开 PDF」, 交给系统预览 (features/documents/preview.ts)
  *                拍照上传的: 一页一页的原照片
  *     索引文本   Askfolio 检索和引用的那份文字 (规范文本), 原样显示
- *   从回答 / 讲解的出处点进来 (带 from / to / n): 默认停在「索引文本」, 引用的那几段框成淡紫卡片并滚过去 (features/source/cited-indexed.tsx);
- *     PDF 上方一行「高亮的段落在第 N 页 · 在 PDF 里查看」. 「预览」不动 (和网页一样: 只有规范文本能找回引用的位置).
+ *   从回答 / 讲解的出处点进来 (带 from / to / n): 引用的那几段框成淡紫卡片并滚过去 (features/source/cited-indexed.tsx):
+ *     Markdown / Word / 纯文本  默认停在「预览」, 排版好的正文里框出来 (2026-11-27 起; 之前只在索引文本里框)
+ *     PDF / 拍照上传            预览是原件, 找不回引用的位置: 默认停在「索引文本」;
+ *                               PDF 上方一行「高亮的段落在第 N 页 · 在 PDF 里查看」
+ *     「索引文本」标签里两种文档都框出来.
  *     以前单独一页 app/source.tsx, 2026-11-26 合进来
- *   切换旁边   白色小按钮「练习」→ 这份文档的学习页 (app/doc/[id].tsx); 还没处理好、没切出章节时不显示
+ *   切换旁边   白色小按钮「练习」→ 这份文档的学习页 (app/learn-doc/[id].tsx); 还没处理好、没切出章节时不显示
  * 「看」是这一页的主角, 练习只是顺手的入口; 学习的入口在学习标签的「你的文档」.
  * 参数: id = 文档 id, kb = 所在知识库.
  * 这一页同时用到两个模块: 文件和内容来自知识库模块 / 文档接口; 「能不能练习」问学习模块 (features/learn/store.ts),
@@ -23,14 +26,14 @@ import { formatBytes } from "@askfolio/core/format";
 import { formatOf } from "@askfolio/core/formats";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Image, Pressable, Text, View } from "react-native";
+import { Animated, Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { documentPhotoSource, getDocument, getDocumentContent } from "@/api/client";
 import { inlinePdf, PdfView } from "@/features/documents/pdf-view";
 import { previewOriginal } from "@/features/documents/preview";
 import { useLearnLibrary } from "@/features/learn/store";
 import { useLibraryData } from "@/features/libraries/store";
-import { toBlocks } from "@/features/source/blocks";
+import { toBlocks } from "@askfolio/core/source-blocks";
 import { CitedIndexed, citedRange } from "@/features/source/cited-indexed";
 import { pageAt } from "@askfolio/core/pdf-pages";
 import { DocumentText } from "@/features/source/document-text";
@@ -44,6 +47,8 @@ import { Segmented } from "@/ui/segmented";
 import { TabIcon } from "@/ui/tab-icons";
 import { RoundButton } from "@/ui/round-button";
 import { T } from "@/ui/text";
+import { useLoad } from "@/api/use-load";
+import { LoadState } from "@/ui/load-state";
 
 const PHOTOS = "application/vnd.askfolio.photos";
 type Tab = "preview" | "indexed";
@@ -53,21 +58,17 @@ export default function DocumentDetail() {
   const d = t.mobile.document;
   const locale = useLocale();
   const insets = useSafeAreaInsets();
-  // from / to / n: 从回答或讲解的出处点进来时带着引用区间: 默认停在「索引文本」并高亮 (features/source/cited-indexed.tsx), 「预览」不动
+  // from / to / n: 从回答或讲解的出处点进来时带着引用区间, 引用的那几段高亮 (features/source/cited-indexed.tsx)
   const { id, kb, from, to, n } = useLocalSearchParams<{ id: string; kb?: string; from?: string; to?: string; n?: string }>();
   const cite = from != null && to != null;
-  const [meta, setMeta] = useState<Document | null>(null);
-  const [content, setContent] = useState<DocumentContent | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>(cite ? "indexed" : "preview");
+  // 换了文档 (id 变了) 会先清掉旧的再取, 先后两次请求只认最后一次 (api/use-load.ts)
+  const metaLoad = useLoad<Document>(() => getDocument(id), [id]);
+  const contentLoad = useLoad<DocumentContent>(() => getDocumentContent(id), [id]);
+  const meta = metaLoad.data ?? null;
+  const content = contentLoad.data ?? null;
   const [opening, setOpening] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const libraries = useLibraryData();
-
-  useEffect(() => {
-    getDocument(id).then(setMeta).catch(() => setFailed(true));
-    getDocumentContent(id).then(setContent).catch(() => setFailed(true));
-  }, [id]);
 
   const text = content?.text ?? "";
   const markdown = content?.text_format === "markdown";
@@ -82,15 +83,22 @@ export default function DocumentDetail() {
   const isPdf = type === "application/pdf";
   const isPhotos = type === PHOTOS;
   const pageCount = content?.pages?.length ?? 0;
+  // 默认停在哪个标签: 带着引用进来、预览又是原件 (PDF / 拍照) 时停在「索引文本」, 其他都停在「预览」; 点过切换就按点的来
+  const autoTab: Tab = cite && (isPdf || isPhotos) ? "indexed" : "preview";
+  const [chosen, setChosen] = useState<Tab | null>(null);
+  const tab = chosen ?? autoTab;
 
   // 切换: 第一次切到「索引文本」时才把它排出来; fade 0 = 预览, 1 = 索引文本
   const [seen, setSeen] = useState({ indexed: cite });
-  const fade = useRef(new Animated.Value(cite ? 1 : 0)).current;
+  const fade = useRef(new Animated.Value(0)).current;
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (chosen === null) fade.setValue(autoTab === "indexed" ? 1 : 0);
+  }, [autoTab, chosen, fade]);
   function show(next: Tab) {
     if (next === tab) return;
     if (next === "indexed") setSeen({ indexed: true });
-    setTab(next);
+    setChosen(next);
     const to = next === "indexed" ? 1 : 0;
     if (reduced) fade.setValue(to);
     else Animated.timing(fade, { toValue: to, duration: motion.base, easing: motion.ease, useNativeDriver: true }).start();
@@ -155,7 +163,7 @@ export default function DocumentDetail() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={d.practiceLabel}
-            onPress={() => library && router.push({ pathname: "/doc/[id]", params: { id, kb: library.kb.id } })}
+            onPress={() => library && router.push({ pathname: "/learn-doc/[id]", params: { id, kb: library.kb.id } })}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1], height: 32, paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.lineStrong, backgroundColor: ui.card, opacity: pressed ? pressedOpacity : 1 })}
           >
             <TabIcon name="learn" size={17} color={ui.ink} fill={ui.card} />
@@ -165,10 +173,15 @@ export default function DocumentDetail() {
         </View>
       </View>
 
-      {!content && !failed && <ActivityIndicator style={{ marginTop: space[10] }} color={ui.brand} />}
-      <Reveal show={failed}>
-        <T variant="small" style={{ marginTop: space[10], textAlign: "center" }}>{t.mobile.home.loadFailed}</T>
-      </Reveal>
+      {!content && (
+        <LoadState
+          failed={contentLoad.failed}
+          onRetry={() => {
+            void contentLoad.reload();
+            if (!meta) void metaLoad.reload();
+          }}
+        />
+      )}
 
       {content && (
         <View style={{ flex: 1 }}>
@@ -205,7 +218,12 @@ export default function DocumentDetail() {
             {truncated}
           </Animated.ScrollView>
         ) : null}
-        {isPdf && inlinePdf ? (
+        {range && !isPdf && !isPhotos ? (
+          // 从出处点进来的 Markdown / Word / 纯文本: 预览按排版显示, 引用的那几段框成淡紫卡片并滚过去
+          <Animated.View pointerEvents={tab === "preview" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: Animated.subtract(1, fade) }}>
+            <CitedIndexed text={text} markdown={markdown} formatted range={range} n={n} bottomInset={insets.bottom} footer={truncated} />
+          </Animated.View>
+        ) : isPdf && inlinePdf ? (
           // iOS: PDF 直接显示在页面里 (自己能滚动、放大), 不套滚动区
           <Animated.View pointerEvents={tab === "preview" ? "auto" : "none"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: Animated.subtract(1, fade) }}>
             <PdfView docId={id} page={pdfPage} fallback={<View style={pad}>{pdfButton}</View>} />

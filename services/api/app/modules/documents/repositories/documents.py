@@ -3,7 +3,7 @@
 建模决策一: 文件内容放哪? - **引用, 不嵌入**
 
   documents       元数据: 文件名, 大小, 状态... (几百字节)
-  document_blobs  原始字节, _id 和 documents._id 相同 (最大 5MB)
+  document_blobs  原始字节, _id 和 documents._id 相同 (最大 5MB; 读写都在 blobs.py)
 
   如果把字节嵌进 documents, 列表页 "显示 20 个文档的文件名和状态" 就要把 20 份文件
   全部从磁盘读出来, 走网络传给 API - 只为了丢掉它们.
@@ -32,11 +32,9 @@ from bson import ObjectId
 
 from app.core.db import Database, MongoDoc, parse_object_id
 from app.core.soft_delete import ALIVE, deleted_fields, ensure_ttl_index
-from app.modules.documents.photos import repository as photo_repo
 from app.modules.documents.schemas import Document, DocumentStatus, IndexStats
 
 COLLECTION = "documents"
-BLOBS = "document_blobs"
 
 
 def _to_model(doc: MongoDoc) -> Document:
@@ -165,20 +163,6 @@ async def soft_delete_by_kb(db: Database, kb_id: str) -> list[str]:
     return ids
 
 
-async def soft_delete_blobs(db: Database, doc_ids: list[str]) -> None:
-    """原始文件也只打标记: 保留期内数据还在, 需要时可以用脚本恢复; 到期由 TTL 索引清掉.
-
-    只标记还没标记过的: 已经删过的保持原来的 deleted_at, 保留期不会被重置.
-    """
-    if doc_ids:
-        await db[BLOBS].update_many(
-            {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, **ALIVE},
-            {"$set": deleted_fields()},
-        )
-    # 拍照上传的文档, 原件是几张照片: 和原文件一起软删 (删文档、删知识库都走这里)
-    await photo_repo.soft_delete_by_docs(db, doc_ids)
-
-
 async def set_status(
     db: Database,
     doc_id: str,
@@ -202,22 +186,6 @@ async def set_status(
     return result.modified_count == 1
 
 
-async def save_blob(db: Database, doc_id: str, owner_id: str, data: bytes) -> None:
-    await db[BLOBS].insert_one(
-        {"_id": ObjectId(doc_id), "owner_id": owner_id, "data": data, "deleted": False}
-    )
-
-
-async def load_blob(db: Database, doc_id: str) -> bytes | None:
-    """取原始字节. 不过滤 deleted: 调用方 (索引任务, 查看接口) 都已经先确认过文档本身存在且没被删除."""
-    doc = await db[BLOBS].find_one({"_id": ObjectId(doc_id)})
-    return bytes(doc["data"]) if doc else None
-
-
-async def delete_blob(db: Database, doc_id: str) -> None:
-    await db[BLOBS].delete_one({"_id": ObjectId(doc_id)})
-
-
 DEDUP_INDEX = "kb_id_sha256_alive_unique"
 
 
@@ -227,10 +195,9 @@ async def ensure_indexes(db: Database) -> None:
     1. 列表页: 等值 kb_id + deleted, 按 created_at 排序 (ESR: 等值在前, 排序在后).
     2. 去重: 同一知识库内, **没被删除的**文档 sha256 唯一 (部分唯一索引).
        owner_id 不在里面 - kb_id 本身已经属于唯一的 owner.
-    3. 软删除的 TTL 清理 (documents 和 document_blobs 各一个).
+    3. 软删除的 TTL 清理 (document_blobs 的在 blobs.py).
     """
-    for coll in (COLLECTION, BLOBS):
-        await ensure_ttl_index(db, coll)
+    await ensure_ttl_index(db, COLLECTION)
 
     await db[COLLECTION].create_index(
         [("kb_id", 1), ("deleted", 1), ("created_at", -1), ("_id", -1)]

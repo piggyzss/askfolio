@@ -31,6 +31,14 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.modules.knowledge_graph import evidence, merge, organize, prompts
+from app.modules.knowledge_graph.shapes import (
+    Cluster,
+    Concepts,
+    EvidenceBatch,
+    Proof,
+    Relation,
+    SectionInput,
+)
 
 MAX_FIX_ROUNDS = 2
 PARALLEL = 3
@@ -45,18 +53,18 @@ class GraphState(TypedDict, total=False):
     kb_name: str
     kb_description: str
     doc_titles: list[str]
-    sections: list[dict[str, Any]]
+    sections: list[SectionInput]
     # 中间
-    results: list[tuple[list[dict[str, Any]], Any]]
-    concepts: dict[str, dict[str, Any]]
-    relations: list[dict[str, Any]]
+    results: list[tuple[merge.Batch, Any]]  # 每批: (这一批的原文, 模型回的 JSON; 失败是 None)
+    concepts: Concepts
+    relations: list[Relation]
     message: str  # 整理那一步的输入 (修的时候还要用)
     plan: Any  # 模型给的整理方案; None = 整理失败
     issues: list[str]
     rounds: int
     # 输出
     topic: str
-    clusters: list[dict[str, Any]]
+    clusters: list[Cluster]
     organized: bool  # False = 退回了第一版
 
 
@@ -66,7 +74,7 @@ async def extract(state: GraphState, *, ask: AskJson, progress: Progress) -> Gra
     done = 0
     sem = asyncio.Semaphore(PARALLEL)
 
-    async def one(batch: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], Any]:
+    async def one(batch: merge.Batch) -> tuple[merge.Batch, Any]:
         nonlocal done
         message = "\n\n".join(
             f'<section label="S{i}" title="{s["title"]}">\n{s["text"]}\n</section>'
@@ -150,12 +158,12 @@ async def evidence_step(state: GraphState, *, ask: AskJson) -> GraphState:
     links = [r for r in relations if r.get("kind") == "link"]
     sem = asyncio.Semaphore(PARALLEL)
 
-    async def one(batch: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    async def one(batch: EvidenceBatch) -> dict[int, Proof]:
         async with sem:
             reply = await ask(prompts.EVIDENCE_SYSTEM, evidence.message(batch), 3000)
         return evidence.verify(reply, batch)
 
-    found: dict[int, dict[str, Any]] = {}
+    found: dict[int, Proof] = {}
     for part in await asyncio.gather(
         *(one(b) for b in evidence.batches(links, state["concepts"], state["sections"]))
     ):

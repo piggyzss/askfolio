@@ -1,82 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { fitView } from "./camera";
 import { cardAreaView, cardLinkRoutes, cardRing, chipIndex, clusterBoxes, ringLink } from "./cards";
-import { along, elbow, overlaps, type Rect, wrap, areaOf, drawn, type Graph, type Relation, starLayout } from "@askfolio/core/concept-map";
+import { overlaps, type Rect, starLayout } from "@askfolio/core/concept-map";
+import { SAMPLE_GRAPH } from "@askfolio/core/concept-map/sample";
 import { areaViewNames, overviewNames } from "./names";
 import { starAreaView } from "./zoom";
 
-// 三个领域 A (6 个知识点) / B (5) / C (4), 三份文档; 领域内有树状的关系, 领域之间有几条带出处的联系
-const SIZES = [6, 5, 4];
-const id = (a: number, i: number) => `${"abc"[a]}${i}`;
-const link = (source: string, target: string, extra: Partial<Relation> = {}): Relation => ({
-  source,
-  target,
-  type: "related_to",
-  kind: "link",
-  label: "用于",
-  why: `${source} 和 ${target} 有关`,
-  evidence: [{ doc_id: "d0", section_id: "s0", title: "一节", quote: "原文", char_start: 0, char_end: 2 }],
-  ...extra,
-});
-const GRAPH: Graph = {
-  status: "ready",
-  topic: "测试主题",
-  documents: [0, 1, 2].map((i) => ({ id: `d${i}`, name: `文档 ${i}` })),
-  communities: SIZES.map((n, a) => ({ id: a, title: `领域 ${"ABC"[a]}`, summary: "", size: n })),
-  concepts: SIZES.flatMap((n, a) =>
-    Array.from({ length: n }, (_, i) => ({
-      id: id(a, i),
-      name: `知识点 ${id(a, i)}`,
-      description: "",
-      community: a,
-      hub: false,
-      degree: n - i,
-      mentions: [{ doc_id: `d${a}`, section_id: `s${a}`, title: "一节" }],
-    })),
-  ),
-  relations: [
-    // 领域内: 每个点连向前一个 (一条链)
-    ...SIZES.flatMap((n, a) => Array.from({ length: n - 1 }, (_, i): Relation => ({ source: id(a, i), target: id(a, i + 1), type: "part_of", evidence: [] }))),
-    link("a0", "b0"),
-    link("a1", "b2"),
-    link("a2", "c0"),
-    link("b1", "c1"),
-    link("a3", "b3", { kind: "flow", evidence: [] }), // 流程: 不画
-    link("a4", "c2", { evidence: [] }), // 没找到出处: 不画
-  ],
-};
+const GRAPH = SAMPLE_GRAPH;
 const CANVAS = { w: 1100, h: 800 };
 const docIndex = new Map(GRAPH.documents.map((d, i) => [d.id, i]));
 
-describe("几何", () => {
-  it("折行不把英文单词拆开, 放不下的加省略号", () => {
-    expect(wrap("Webpack Loaders 与 Plugins", 160, 14)).toEqual(["Webpack Loaders 与", "Plugins"]);
-    expect(wrap("一二三四五六七八九十", 50, 10, 1)).toEqual(["一二三四…"]);
-  });
-  it("折线只有横竖两段时拐角是圆的, along 按长度取点", () => {
-    expect(elbow([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], 4)).toBe("M0,0 L6,0 Q10,0 10,4 L10,10");
-    expect(along([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], 0.75)).toEqual({ x: 10, y: 5 });
-  });
-});
 
-describe("要画的联系", () => {
-  it("只画跨领域、有出处的联系 (流程和没出处的不画)", () => {
-    const area = areaOf(GRAPH);
-    const shown = GRAPH.relations.filter((r) => drawn(r, area)).map((r) => `${r.source}-${r.target}`);
-    expect(shown).toEqual(["a0-b0", "a1-b2", "a2-c0", "b1-c1"]);
-  });
-});
 
+// 星团怎么排 (starLayout) 的测试在 packages/core/src/concept-map/concept-map.test.ts
 describe("星团 (图模式全图)", () => {
   const stars = starLayout(GRAPH, CANVAS);
-  it("每个知识点一个点, 每次算的都一样", () => {
-    expect(stars.dots.map((d) => d.id).sort()).toEqual(GRAPH.concepts.map((c) => c.id).sort());
-    expect(starLayout(GRAPH, CANVAS)).toEqual(stars);
-  });
-  it("团和团不重叠", () => {
-    const rects = [...stars.clusters.values()];
-    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlaps(shrink(rects[i]), shrink(rects[j]))).toBe(false);
-  });
   it("全图的名字互不重叠", () => {
     const names = overviewNames(GRAPH, stars, null);
     expect(names.length).toBeGreaterThan(0);
@@ -88,7 +26,7 @@ describe("图模式的领域视图", () => {
   const stars = starLayout(GRAPH, CANVAS);
   const zoom = starAreaView(GRAPH, stars.dots, 0, CANVAS);
   it("这一团的点都在, 有联系的邻居排在右边一列", () => {
-    for (let i = 0; i < SIZES[0]; i++) expect(zoom.pos.get(id(0, i))?.side).toBe("focus");
+    for (const c of GRAPH.concepts.filter((c) => c.community === 0)) expect(zoom.pos.get(c.id)?.side).toBe("focus");
     const neighbors = [...zoom.pos.entries()].filter(([, p]) => p.side === "neighbor");
     expect(neighbors.map(([k]) => k).sort()).toEqual(["b0", "b2", "c0"]);
     expect(new Set(neighbors.map(([, p]) => p.x)).size).toBe(1);
@@ -155,9 +93,6 @@ describe("镜头", () => {
     expect(withPanel.x).toBeLessThan(full.x);
   });
 });
-
-/** 团的范围四周留着边距 (团名、紫线): 去掉边距再比 */
-const shrink = (r: Rect): Rect => ({ x: r.x + 14, y: r.y + 40, w: r.w - 28, h: r.h - 54 });
 
 function pairsOverlap(rects: Rect[]) {
   return rects.some((a, i) => rects.some((b, j) => j > i && overlaps(a, b)));

@@ -18,7 +18,7 @@
 回答已经开始输出, 中途才失败的不退: 用户已经拿到了一部分回答, 服务商也已经按 token 计费了.
 """
 
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from typing import Literal, cast
@@ -275,20 +275,63 @@ class _UserKeyGateway:
             raise UserLLMRejectedError(f"your model provider rejected the request: {e}") from e
 
 
+class UsageRecorder:
+    """每调一次模型: 记一条用量进 llm_usage (问答、练习、出卷、后台小调用都记在同一个集合, 统计真实成本),
+    再数一下一共调了几次 (calls).
+
+    用法: 当作 UsageHook 传给 ask_json / 网关包装 (它们每拿到一次 Completion 就 await recorder(completion)).
+    calls 的用处: 出错时判断「还没调过模型」(配置问题, 退回扣掉的次数) 还是「已经花了钱」(不退).
+    after_each: 记完之后再做的事, 比如练习的一轮要给索引卡上的调用次数加一 (超过上限就停).
+
+    以前问答、练习、出卷、编程题各写了一份几乎一样的类, 只差在有没有 calls / after_each, 所以收成这一个.
+    """
+
+    def __init__(
+        self,
+        db: Database,
+        user_id: str,
+        kb_id: str,
+        source: Source,
+        provider: ProviderId,
+        after_each: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self.calls = 0
+        self._db = db
+        self._user_id = user_id
+        self._kb_id = kb_id
+        self._source: Source = source
+        self._provider: ProviderId = provider
+        self._after_each = after_each
+
+    @classmethod
+    def for_lease(
+        cls,
+        db: Database,
+        user_id: str,
+        kb_id: str,
+        lease: Lease,
+        after_each: Callable[[], Awaitable[None]] | None = None,
+    ) -> "UsageRecorder":
+        """用这次拿到的 key 记账 (平台的还是用户自己的, 哪家服务商, 都从 lease 上取)."""
+        return cls(db, user_id, kb_id, lease.source, lease.provider, after_each)
+
+    async def __call__(self, completion: Completion) -> None:
+        self.calls += 1
+        await usage_repo.record(
+            self._db,
+            user_id=self._user_id,
+            kb_id=self._kb_id,
+            source=self._source,
+            provider=self._provider,
+            completion=completion,
+            now=datetime.now(UTC),
+        )
+        if self._after_each is not None:
+            await self._after_each()
+
+
 def platform_usage(db: Database, user_id: str, kb_id: str) -> UsageHook:
     """平台模型的「后台小调用」(切节, 建议问题, 校对, 报告点评) 的记账: 不扣用户的免费次数,
     但每次照样记一条进 llm_usage (记在这个用户名下), 统计成本时才不会漏掉这些钱.
     """
-
-    async def record(completion: Completion) -> None:
-        await usage_repo.record(
-            db,
-            user_id=user_id,
-            kb_id=kb_id,
-            source="platform",
-            provider=get_settings().platform_provider,
-            completion=completion,
-            now=datetime.now(UTC),
-        )
-
-    return record
+    return UsageRecorder(db, user_id, kb_id, "platform", get_settings().platform_provider)

@@ -18,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { panelClasses } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GraphIcon } from "@/components/ui/icons";
+import { usePolling } from "@/lib/use-polling";
 import { buildGraphAction } from "../../actions";
+import { errorMessage } from "@askfolio/core/api";
 import { type Graph, type MapMode, type MapSelection } from "@askfolio/core/concept-map";
 import { areaDot, legacyColor } from "./colors";
 import { KnowledgeMap, PANEL_W } from "./knowledge-map";
@@ -28,24 +30,21 @@ import { MapDetails } from "./map-details";
 const VIEW_KEY = "askfolio.graph-view"; // 图 / 卡片, 记在这个浏览器里
 
 export function ConceptMap({ kbId, graph, owner }: { kbId: string; graph: Graph; owner: boolean }) {
-  const t = useT().kb.graph;
+  const dict = useT();
+  const t = dict.kb.graph;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // 生成中: 每 3 秒刷新一次 (服务端重新取图谱的状态)
-  useEffect(() => {
-    if (graph.status !== "building") return;
-    const timer = setInterval(() => router.refresh(), 3000);
-    return () => clearInterval(timer);
-  }, [graph.status, router]);
+  usePolling(() => router.refresh(), 3000, graph.status === "building");
 
   async function build() {
     setBusy(true);
     setError(null);
     const r = await buildGraphAction(kbId);
     setBusy(false);
-    if (r) setError(r.error);
+    if (!r.ok) setError(errorMessage(r.error, dict));
   }
 
   const buildButton = owner && graph.status !== "building" && (
@@ -115,7 +114,8 @@ export function ConceptMap({ kbId, graph, owner }: { kbId: string; graph: Graph;
  * 图模式的领域视图不常驻: 这一团对外的联系图上都画着, 画布要留给图 (常驻时画布太窄, 字会被缩到看不清).
  */
 function MapView({ kbId, graph }: { kbId: string; graph: Graph }) {
-  const t = useT().kb.graph;
+  const dict = useT();
+  const t = dict.kb.graph;
   const [selection, setSelection] = useState<MapSelection>(null);
   // 领域视图: 哪个领域在中间; null = 全图
   const [focus, setFocus] = useState<number | null>(null);

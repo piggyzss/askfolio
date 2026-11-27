@@ -10,6 +10,7 @@
 删知识库时一起删 (graph 模块的 api.delete_for_kb).
 """
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -29,7 +30,10 @@ async def set_build(db: Database, kb_id: str, fields: MongoDoc) -> None:
 
 
 async def replace_graph(
-    db: Database, kb_id: str, concepts: list[MongoDoc], relations: list[MongoDoc]
+    db: Database,
+    kb_id: str,
+    concepts: Sequence[Mapping[str, Any]],
+    relations: Sequence[Mapping[str, Any]],
 ) -> None:
     await db[CONCEPTS].delete_many({"kb_id": kb_id})
     await db[RELATIONS].delete_many({"kb_id": kb_id})

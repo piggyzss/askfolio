@@ -3,14 +3,17 @@
 from typing import Any
 
 from app.modules.knowledge_graph.communities import key_of
+from app.modules.knowledge_graph.shapes import Concepts, Relation, SectionInput
+
+Batch = list[SectionInput]
 
 BATCH_CHARS = 7000
 RELATION_TYPES = ("is_a", "part_of", "depends_on", "confused_with", "related_to")
 
 
-def batches(sections: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+def batches(sections: list[SectionInput]) -> list[Batch]:
     """按顺序装批, 一批的原文约 BATCH_CHARS 字 (装下一节会超就另起一批)."""
-    out: list[list[dict[str, Any]]] = [[]]
+    out: list[Batch] = [[]]
     size = 0
     for s in sections:
         if out[-1] and size + len(s["text"]) > BATCH_CHARS:
@@ -21,14 +24,12 @@ def batches(sections: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return [b for b in out if b]
 
 
-def merge(
-    results: list[tuple[list[dict[str, Any]], Any]],
-) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """各批的抽取结果 → 合并后的概念 (按规范化的名字) 和去重后的关系.
+def merge(results: list[tuple[Batch, Any]]) -> tuple[Concepts, list[Relation]]:
+    """各批的抽取结果 (这一批的原文, 模型回的 JSON) → 合并后的概念 (按规范化的名字) 和去重后的关系.
 
     每一项都校验: 名字为空、类型不认识、关系的两头不是抽出来的概念、自己指向自己 → 丢掉.
     """
-    concepts: dict[str, dict[str, Any]] = {}
+    concepts: Concepts = {}
     pending: list[tuple[str, str, str, str | None]] = []
     for batch, data in results:
         if not isinstance(data, dict):
@@ -67,7 +68,7 @@ def merge(
                     s["section_id"] if s else None,
                 )
             )
-    relations: list[dict[str, Any]] = []
+    relations: list[Relation] = []
     seen_edges: set[tuple[str, str, str]] = set()
     for src, tgt, typ, section in pending:
         if src not in concepts or tgt not in concepts or src == tgt:

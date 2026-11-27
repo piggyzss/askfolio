@@ -352,3 +352,62 @@ async def test_busy_platform_is_retried(monkeypatch: Any) -> None:
     ask = service.asker(None, None)  # type: ignore[arg-type]
     assert await ask("s", "m", 10) == {"ok": True}
     assert calls["n"] == 3
+
+
+# ----------------------------------------------------------------------------- 分批与合并 (merge.py)
+
+
+def _section(i: int, size: int) -> dict:
+    return {"doc_id": "d", "section_id": f"d:{i}", "title": f"T{i}", "text": "x" * size, "char_start": 0}
+
+
+def test_batches_keep_order_and_start_a_new_batch_before_overflowing() -> None:
+    from app.modules.knowledge_graph import merge
+
+    sections = [_section(0, 4000), _section(1, 2000), _section(2, 2000), _section(3, 9000)]
+    out = merge.batches(sections)  # type: ignore[arg-type]
+    assert [[s["section_id"] for s in b] for b in out] == [["d:0", "d:1"], ["d:2"], ["d:3"]]
+    assert merge.batches([]) == []
+
+
+def test_merge_joins_names_validates_and_dedupes_relations() -> None:
+    from app.modules.knowledge_graph import merge
+
+    a, b = _section(0, 10), _section(1, 10)
+    results = [
+        (
+            [a, b],
+            {
+                "concepts": [
+                    {"name": "Partial Refund", "description": "Give some money back.", "sections": ["S1"]},
+                    {"name": "Coupon", "sections": ["S2", "S9"]},  # S9 不是这一批的节: 不算出处
+                    {"name": "  "},  # 空名字: 丢掉
+                ],
+                "relations": [
+                    {"source": "Coupon", "target": "partial-refund", "type": "confused_with", "section": "S1"},
+                    {"source": "Coupon", "target": "Coupon", "type": "is_a"},  # 自己指向自己
+                    {"source": "Coupon", "target": "Ghost", "type": "is_a"},  # 另一头不是抽出来的概念
+                    {"source": "Coupon", "target": "Partial Refund", "type": "likes"},  # 类型不认识
+                ],
+            },
+        ),
+        (
+            [b],
+            {
+                "concepts": [{"name": "partial refund", "description": "later", "sections": ["S1"]}],
+                # 「容易混淆」没有方向: 反过来再说一遍算同一条
+                "relations": [{"source": "Partial Refund", "target": "Coupon", "type": "confused_with"}],
+            },
+        ),
+        ([a], None),  # 这一批调用失败: 跳过
+    ]
+    concepts, relations = merge.merge(results)  # type: ignore[arg-type]
+    assert sorted(concepts) == ["coupon", "partialrefund"]
+    refund = concepts["partialrefund"]
+    assert refund["name"] == "Partial Refund"  # 第一次出现的写法
+    assert refund["description"] == "Give some money back."  # 先到的解释不被覆盖
+    assert [m["section_id"] for m in refund["mentions"]] == ["d:0", "d:1"]  # 两批的出处合在一起
+    assert [m["section_id"] for m in concepts["coupon"]["mentions"]] == ["d:1"]
+    assert relations == [
+        {"source": "coupon", "target": "partialrefund", "type": "confused_with", "section_id": "d:0"}
+    ]

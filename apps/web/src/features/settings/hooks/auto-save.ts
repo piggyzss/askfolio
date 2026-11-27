@@ -8,13 +8,17 @@
  */
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { errorMessage } from "@askfolio/core/api";
+import { useT } from "@/components/layout/locale-provider";
+import type { ActionResult } from "@/lib/action-result";
 
 export type SaveStatus = "idle" | "saving" | "saved" | { error: string };
 
-export function useAutoSave<T>(initial: T, save: (value: T) => Promise<string | null>, delay = 0) {
+export function useAutoSave<T>(initial: T, save: (value: T) => Promise<ActionResult>, delay = 0) {
   const [value, setValue] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [, startTransition] = useTransition();
+  const dict = useT();
   const timer = useRef<number>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -25,8 +29,8 @@ export function useAutoSave<T>(initial: T, save: (value: T) => Promise<string | 
     timer.current = window.setTimeout(() => {
       setStatus("saving");
       startTransition(async () => {
-        const error = await save(next);
-        setStatus(error ? { error } : "saved");
+        const result = await save(next);
+        setStatus(result.ok ? "saved" : { error: errorMessage(result.error, dict) });
       });
     }, delay);
   }

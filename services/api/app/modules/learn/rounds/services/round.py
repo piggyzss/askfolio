@@ -54,13 +54,12 @@ from app.modules.learn.rounds.services.setup import (
     Graph,
     Idle,
     Learning,
-    Usage,
     build_graph,
     config,
-    demo_lease,
     is_adaptive,
     max_calls,
     round_lease,
+    round_usage,
 )
 from app.modules.memory import api as memory
 from app.modules.settings import api as llm_access
@@ -89,14 +88,8 @@ async def start_round(
 
     # 选 key, 扣一轮的额度 (自己的 key 不扣)
     now = datetime.now(UTC)
-    if learning.demo:
-        lease = demo_lease(learning)
-    else:
-        stored = await llm_access.get_user_settings(db, owner_id)
-        lease = await llm_access.acquire(
-            db, learning.platform, learning.factory, owner_id, stored, now, purpose="learn"
-        )
-    usage = Usage(db, owner_id, kb_id, lease, None)  # 索引卡还没建: 调用次数先记在内存里
+    lease = await learning.new_lease(db, owner_id, now)
+    usage = round_usage(db, owner_id, kb_id, lease, None)  # 索引卡还没建: 调用次数先记在内存里
     graph = build_graph(learning, db, owner_id, learning.tutor(lease.gateway, usage), adaptive_round)
 
     round_id = uuid4().hex
@@ -165,7 +158,7 @@ async def answer(
     if card.get("llm_calls", 0) >= limit:
         raise RoundCallLimitError(f"this round already made {limit} model calls")
     lease = await round_lease(db, learning, owner_id, card)
-    usage = Usage(db, owner_id, kb_id, lease, round_id)
+    usage = round_usage(db, owner_id, kb_id, lease, round_id)
     graph = build_graph(learning, db, owner_id, learning.tutor(lease.gateway, usage), adaptive_round)
 
     step = learn_rounds.step_key(payload.index, payload.follow_up, payload.lesson)

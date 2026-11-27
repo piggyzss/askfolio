@@ -7,67 +7,44 @@
  *
  *   useLearnLibrary(kb, readyDocs)  读一个知识库的学习总览; 切到用它的页面、换知识库、
  *                                    这个知识库「已就绪的文档数」变了 (新上传的处理好了 / 删了一份) 都会重新取
- *   reloadLearn(kb)                 重新取一个知识库的学习总览
  *   refreshLearn(kbId)              只有 id 时用 (改了题型设置之后): 已经取过的才重新取
- * 同一个知识库同一时间只有一次请求在跑, 几个页面同时要就共用这一次.
+ * 按 id 存、同一个知识库同一时间只有一次请求在跑 (几个页面同时要就共用这一次): api/keyed-store.ts.
  */
 
 import type { KnowledgeBase } from "@askfolio/core/api";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { createKeyedStore } from "@/api/keyed-store";
 import { getLearnOverview } from "@/api/client";
 import { type Library, summarize } from "./summary";
 
-type Entry = { library: Library | null; error: boolean };
-const EMPTY: Entry = { library: null, error: false };
+const store = createKeyedStore<Library>();
 
-let entries = new Map<string, Entry>();
-const listeners = new Set<() => void>();
-const inflight = new Map<string, Promise<void>>();
-
-function set(kbId: string, next: Entry) {
-  entries = new Map(entries).set(kbId, next);
-  listeners.forEach((l) => l());
-}
-
-export function reloadLearn(kb: KnowledgeBase): Promise<void> {
-  const running = inflight.get(kb.id);
-  if (running) return running;
-  const p = getLearnOverview(kb.id)
-    .then((overview) => set(kb.id, { library: summarize(kb, overview), error: false }))
-    // 取不到: 留着上一次的数据 (有的话), 只标出错
-    .catch(() => set(kb.id, { library: entries.get(kb.id)?.library ?? null, error: true }))
-    .finally(() => inflight.delete(kb.id));
-  inflight.set(kb.id, p);
-  return p;
+function reloadLearn(kb: KnowledgeBase): Promise<void> {
+  return store.load(kb.id, () => getLearnOverview(kb.id).then((overview) => summarize(kb, overview)));
 }
 
 export function refreshLearn(kbId: string): Promise<void> {
-  const kb = entries.get(kbId)?.library?.kb;
+  const kb = store.get(kbId)?.value?.kb;
   return kb ? reloadLearn(kb) : Promise.resolve();
 }
 
 export function useLearnLibrary(kb: KnowledgeBase | null | undefined, readyDocs: number) {
-  const snapshot = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => entries,
-  );
   const id = kb?.id;
-  // kb 对象每次知识库数据重新取都会换, 只在 id / 名字变了时才用新的 (名字显示在学习页上)
+  const entry = store.use(id);
+  // kb 对象每次知识库数据重新取都会换, 只在 id / 名字变了时才重新取 (名字显示在学习页上); 取的时候用最新的那个对象
+  const latest = useRef(kb);
+  latest.current = kb;
   const name = kb?.name;
   useEffect(() => {
-    if (kb) reloadLearn(kb);
+    if (latest.current) void reloadLearn(latest.current);
   }, [id, name, readyDocs]);
   useFocusEffect(
     useCallback(() => {
-      if (kb) reloadLearn(kb);
+      if (id && latest.current) void reloadLearn(latest.current);
     }, [id]),
   );
-  const entry = (id && snapshot.get(id)) || EMPTY;
   // 换了知识库, 新的还没取到时不拿旧知识库的数据充数
-  const library = entry.library && entry.library.kb.id === id ? entry.library : null;
-  return { library, error: entry.error, refresh: () => (kb ? reloadLearn(kb) : Promise.resolve()) };
+  const library = entry.value && entry.value.kb.id === id ? entry.value : null;
+  return { library, error: entry.error, refresh: () => (latest.current ? reloadLearn(latest.current) : Promise.resolve()) };
 }

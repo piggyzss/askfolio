@@ -6,19 +6,15 @@ from app.modules.memory import repository as _repo
 from app.modules.memory.service import (
     Activity,
     consolidate,
-    consolidate_due,
     for_prompt,
-    run_forever,
     use_activity,
 )
 
 __all__ = [
     "Activity",
     "consolidate",
-    "consolidate_due",
     "delete_for_kb",
     "for_prompt",
-    "run_forever",
     "use_activity",
 ]
 

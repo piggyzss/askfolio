@@ -1,5 +1,5 @@
 /**
- * 学习页的「学习进度」: 当前知识库里每份文档一行, 点进去是这份文档的学习页 (app/doc/[id].tsx: 下一节 + 章节目录).
+ * 学习页的「学习进度」: 当前知识库里每份文档一行, 点进去是这份文档的学习页 (app/learn-doc/[id].tsx: 下一节 + 章节目录).
  * 放在「下一节」大方块和提问 / 学习报告那几块下面 (「下一节」仍然是首屏的主角).
  * 设计稿挑的是「进度圆环 + 右边的数字」(2026-11-25, 过程见 docs/product/design-log.md):
  *   一张白卡, 每份一行 (细线隔开):
@@ -85,7 +85,7 @@ export function LearnDocuments({ docs, kbId }: { docs: LearnDocument[]; kbId: st
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${doc.title}, ${t.progress(known, total)}`}
-                onPress={() => router.push({ pathname: "/doc/[id]", params: { id: doc.id, kb: kbId } })}
+                onPress={() => router.push({ pathname: "/learn-doc/[id]", params: { id: doc.id, kb: kbId } })}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[3], paddingHorizontal: space[3], opacity: pressed ? pressedOpacity : 1 })}
               >
                 {i > 0 && <Divider inset={space[3]} />}

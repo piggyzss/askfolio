@@ -213,28 +213,6 @@ export function StatePill({ state }: { state: SectionState }) {
   );
 }
 
-/** 白色小胶囊 (建议问题, 追问按钮) */
-export function Chip({ label, onPress, bordered = false }: { label: string; onPress?: () => void; bordered?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        borderRadius: radius.pill,
-        paddingHorizontal: space[3],
-        paddingVertical: space[2],
-        backgroundColor: ui.card,
-        borderWidth: bordered ? 1 : 0,
-        borderColor: ui.line,
-        boxShadow: bordered ? undefined : shadow.hairline,
-        opacity: pressed ? pressedOpacity : 1,
-      })}
-    >
-      <Text style={{ ...typo[13], fontFamily: font.regular, color: ui.ink }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 /** 文档的文件小图块: 按文件类型 (或文件名) 找格式 (共用的格式表 @askfolio/core/formats), 扩展名和颜色和网页一样 */
 export function FileTile({ name = "", type, size = 44 }: { name?: string; type?: string; size?: number }) {
   const format = type ? formatOf(type) : formatOfFilename(name);

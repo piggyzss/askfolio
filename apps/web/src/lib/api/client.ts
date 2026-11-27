@@ -369,8 +369,6 @@ export async function submitCode(id: string, code: string) {
 
 // - 知识点图谱 (GraphRAG, 后端 app/modules/knowledge_graph/) -
 
-export type KnowledgeGraph = components["schemas"]["KnowledgeGraph"];
-
 export async function getGraph(kbId: string) {
   return unwrap(
     await client.GET("/knowledge-bases/{kb_id}/graph", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
@@ -421,7 +419,6 @@ export async function refreshToday() {
 
 export type Exam = components["schemas"]["Exam"];
 export type ExamBlueprint = components["schemas"]["ExamBlueprint"];
-export type ExamSummary = components["schemas"]["ExamSummary"];
 type Locale = "en" | "zh";
 
 /** 读样卷的格式 (这个知识库里的一份文档当样卷) */

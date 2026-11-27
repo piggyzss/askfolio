@@ -31,8 +31,8 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.mjs\"",
-            "timeout": 120,
-            "statusMessage": "Type-checking the web app"
+            "timeout": 240,
+            "statusMessage": "Type-checking changed frontend packages"
           }
         ]
       }

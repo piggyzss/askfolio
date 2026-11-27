@@ -10,6 +10,7 @@
  */
 
 import { useState } from "react";
+import { errorMessage } from "@askfolio/core/api";
 import { formatDate, formatRelative } from "@askfolio/core/format";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
@@ -23,7 +24,8 @@ import type { AccessToken } from "@/lib/api/client";
 import { createTokenAction, revokeTokenAction } from "../actions";
 
 export function AccessTokens({ tokens, mcpUrl }: { tokens: AccessToken[]; mcpUrl: string }) {
-  const t = useT().settings.connect;
+  const dict = useT();
+  const t = dict.settings.connect;
   const locale = useLocale();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,9 +40,9 @@ export function AccessTokens({ tokens, mcpUrl }: { tokens: AccessToken[]; mcpUrl
     const r = await createTokenAction(name.trim() || t.defaultName);
     setBusy(false);
     if (r.ok) {
-      setCreated(r.token);
+      setCreated(r.data.token);
       setName("");
-    } else setError(r.error);
+    } else setError(errorMessage(r.error, dict));
   }
 
   return (

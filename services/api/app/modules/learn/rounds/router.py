@@ -19,7 +19,6 @@ from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.modules.learn.graph.checkpoint import get_checkpointer
 from app.modules.learn.graph.demo import DemoTutor
-from app.modules.learn.graph.passages import DocumentPassages
 from app.modules.learn.graph.tutor import LLMTutor
 from app.modules.learn.rounds.schemas import (
     LearnAnswer,
@@ -30,6 +29,7 @@ from app.modules.learn.rounds.schemas import (
 from app.modules.learn.rounds.services import dictation
 from app.modules.learn.rounds.services import round as service
 from app.modules.learn.rounds.services import setup as round_setup
+from app.modules.learn.services.passages import DocumentPassages
 
 router = APIRouter()
 

@@ -11,11 +11,14 @@
  *   Server Action 是 "表单提交 / 变更数据" 的专用通道, 和 revalidate 天然集成.
  *   关键共同点: **两者都必须自己做鉴权和校验**. Server Action 看起来像本地函数调用,
  *   但它实际是一个公开的 HTTP 端点, 任何人都能构造请求直接打它.
+ *
+ * 返回形状: 弹窗和按钮用的返回 ActionResult (lib/action-result.ts), 文案由浏览器按错误码拼;
+ * 新建 / 修改知识库是 useActionState 的表单, 返回表单状态 (KnowledgeBaseFormState: 还带每个字段的提示),
+ * 文字在这里按请求的语言拼好.
  */
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import {
   buildGraph,
   createKnowledgeBase,
@@ -27,7 +30,8 @@ import {
   stopSharing,
   updateKnowledgeBase,
 } from "@/lib/api/client";
-import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
+import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { type ActionResult, attempt, attemptVoid } from "@/lib/action-result";
 import { getT } from "@/lib/i18n-server";
 import { type KnowledgeBaseFormState, parseKnowledgeBaseForm } from "./utils/form-schema";
 import { routes } from "@/lib/routes";
@@ -44,18 +48,13 @@ export async function createKnowledgeBaseAction(
   const parsed = parseKnowledgeBaseForm(formData, t.kb.validation);
   if ("errors" in parsed) return parsed.errors;
 
-  let id: string;
-  try {
-    id = (await createKnowledgeBase(parsed.values)).id;
-  } catch (e) {
-    if (isApiError(e, ErrorCode.VALIDATION_FAILED)) return { error: t.kb.validation.checkFields };
-    throw e;
-  }
+  const created = await attempt(() => createKnowledgeBase(parsed.values), [ErrorCode.VALIDATION_FAILED]);
+  if (!created.ok) return { error: t.kb.validation.checkFields };
   // 首页列表的数据变了, 下次访问要重新取 (D9 讲缓存时会回来看这一行).
   // "layout": 连同布局一起 (桌面 App 的侧栏也列着知识库, 在布局里)
   revalidatePath(routes.home, "layout");
-  // redirect 放在 try 外面: 它是靠抛一个特殊异常实现的, 放在 try 里会被上面的 catch 吃掉
-  redirect(routes.knowledgeBase(id));
+  // redirect 放在 attempt 外面: 它是靠抛一个特殊异常实现的 (attempt 虽然会放它过去, 但跳转是成功之后的事, 写在外面更清楚)
+  redirect(routes.knowledgeBase(created.data.id));
 }
 
 /** 修改名称 / 描述 / 可见性. 成功返回 ok, 由表单关掉弹窗. */
@@ -64,82 +63,53 @@ export async function updateKnowledgeBaseAction(
   _prev: KnowledgeBaseFormState,
   formData: FormData,
 ): Promise<KnowledgeBaseFormState> {
-  const parsed = parseKnowledgeBaseForm(formData, (await getT()).kb.validation);
+  const t = await getT();
+  const parsed = parseKnowledgeBaseForm(formData, t.kb.validation);
   if ("errors" in parsed) return parsed.errors;
-  try {
-    await updateKnowledgeBase(kbId, parsed.values);
-  } catch (e) {
-    if (isApiError(e, ErrorCode.KB_NOT_FOUND, ErrorCode.VALIDATION_FAILED)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+  const result = await attemptVoid(
+    () => updateKnowledgeBase(kbId, parsed.values),
+    [ErrorCode.KB_NOT_FOUND, ErrorCode.VALIDATION_FAILED],
+  );
+  if (!result.ok) return { error: errorMessage(result.error, t) };
   revalidatePath(routes.knowledgeBase(kbId));
   revalidatePath(routes.home, "layout");
   return { ok: true };
 }
 
 /** 删除知识库 (软删除), 然后回首页. */
-export async function deleteKnowledgeBaseAction(kbId: string): Promise<ConfirmResult> {
-  try {
-    await deleteKnowledgeBase(kbId);
-  } catch (e) {
-    if (isApiError(e, ErrorCode.KB_NOT_FOUND)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function deleteKnowledgeBaseAction(kbId: string): Promise<ActionResult> {
+  const result = await attemptVoid(() => deleteKnowledgeBase(kbId), [ErrorCode.KB_NOT_FOUND]);
+  if (!result.ok) return result;
   revalidatePath(routes.home, "layout");
   redirect(routes.home);
 }
 
 // - 分享链接 -
 
-export async function getShareAction(kbId: string): Promise<KnowledgeBaseShare | null> {
-  try {
-    return await getShare(kbId);
-  } catch (e) {
-    if (isApiError(e)) return null;
-    throw e;
-  }
+export async function getShareAction(kbId: string): Promise<ActionResult<KnowledgeBaseShare>> {
+  return attempt(() => getShare(kbId));
 }
 
-export async function startShareAction(kbId: string): Promise<KnowledgeBaseShare | { error: string }> {
-  try {
-    return await startSharing(kbId);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function startShareAction(kbId: string): Promise<ActionResult<KnowledgeBaseShare>> {
+  return attempt(() => startSharing(kbId));
 }
 
-export async function stopShareAction(kbId: string): Promise<ConfirmResult> {
-  try {
-    await stopSharing(kbId);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function stopShareAction(kbId: string): Promise<ActionResult> {
+  return attemptVoid(() => stopSharing(kbId));
 }
 
 /** 读者退出: 回首页 (这个知识库已经看不到了) */
-export async function leaveShareAction(kbId: string): Promise<ConfirmResult> {
-  try {
-    await leaveShare(kbId);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function leaveShareAction(kbId: string): Promise<ActionResult> {
+  const result = await attemptVoid(() => leaveShare(kbId));
+  if (!result.ok) return result;
   revalidatePath(routes.home);
   redirect(routes.home);
 }
 
 // - 知识点图谱 (GraphRAG): 开始生成, 页面随后轮询 -
 
-export async function buildGraphAction(kbId: string): Promise<{ error: string } | null> {
-  try {
-    await buildGraph(kbId);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.knowledgeBaseGraph(kbId));
-  return null;
+export async function buildGraphAction(kbId: string): Promise<ActionResult> {
+  const result = await attemptVoid(() => buildGraph(kbId));
+  if (result.ok) revalidatePath(routes.knowledgeBaseGraph(kbId));
+  return result;
 }
-

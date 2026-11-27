@@ -27,6 +27,10 @@ from typing import Any
 
 from app.modules.knowledge_graph.communities import key_of, label_propagation
 from app.modules.knowledge_graph.merge import RELATION_TYPES
+from app.modules.knowledge_graph.shapes import Cluster, Concept, Concepts, Relation
+
+# 模型给的方案里的一团 ({"hub", "about", "concepts"}): 还没校验过, 字段可能缺、类型可能不对, 所以不细标
+PlanCluster = dict[str, Any]
 
 MIN_CLUSTERS = 2
 MAX_CLUSTERS = 10
@@ -34,9 +38,7 @@ MAX_CLUSTERS = 10
 MAX_CONCEPTS = 150
 
 
-def ranked(
-    concepts: dict[str, dict[str, Any]], relations: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
+def ranked(concepts: Concepts, relations: list[Relation]) -> list[Concept]:
     """整理时给模型看的概念: 关系多、出现得多的在前, 最多 MAX_CONCEPTS 个."""
     degree: Counter[str] = Counter()
     for r in relations:
@@ -48,7 +50,7 @@ def ranked(
     return order[:MAX_CONCEPTS]
 
 
-def language(concepts: list[dict[str, Any]]) -> str:
+def language(concepts: list[Concept]) -> str:
     """概念名 (和解释) 主要是哪种语言: 有不少中文字就写中文. 只说「用资料的语言」时, 模型会跟着英文的知识库名
     (比如「Test」) 写成英文, 所以由代码判断后明确告诉它."""
     text = "".join(c["name"] + c.get("description", "") for c in concepts)
@@ -59,7 +61,7 @@ def language(concepts: list[dict[str, Any]]) -> str:
 _ALIAS = re.compile(r"^(.+?)\s*[（(]([^（）()]+)[）)]\s*$")
 
 
-def look_alike(concepts: list[dict[str, Any]]) -> list[tuple[str, str]]:
+def look_alike(concepts: list[Concept]) -> list[tuple[str, str]]:
     """可能是同一个概念的两个名字: 一个名字写成「A（B）」, 而 A 或 B 正好是另一个概念的名字
     (比如「懒加载（Code Splitting）」和「Code Splitting」). 分批抽取时各批起名不一样, 整理时模型常常漏看,
     所以由代码先挑出来交给它判断 (不直接合并: 有时括号里只是举例, 两者并不相同)."""
@@ -80,8 +82,8 @@ def message(
     kb_name: str,
     kb_description: str,
     doc_titles: list[str],
-    concepts: list[dict[str, Any]],
-    relations: list[dict[str, Any]],
+    concepts: list[Concept],
+    relations: list[Relation],
 ) -> str:
     """整理那一步的输入: 知识库是什么 + 全部概念 (名字: 一句解释) + 已经抽到的关系."""
     names = {c["key"]: c["name"] for c in concepts}
@@ -109,7 +111,7 @@ def _names(value: Any) -> list[str]:
     )
 
 
-def check(plan: Any, concepts: dict[str, dict[str, Any]]) -> list[str]:
+def check(plan: Any, concepts: Concepts) -> list[str]:
     """整理方案的问题 (给模型看的英文短句). 空列表 = 合格."""
     if not isinstance(plan, dict):
         return ["Reply with one JSON object in the required shape."]
@@ -196,9 +198,7 @@ def check(plan: Any, concepts: dict[str, dict[str, Any]]) -> list[str]:
     return issues
 
 
-def _cluster_of(
-    clusters: list[dict[str, Any]], concepts: dict[str, dict[str, Any]]
-) -> dict[str, int]:
+def _cluster_of(clusters: list[PlanCluster], concepts: Concepts) -> dict[str, int]:
     out: dict[str, int] = {}
     for i, c in enumerate(clusters):
         out.setdefault(key_of(str(c["hub"])), i)
@@ -209,14 +209,30 @@ def _cluster_of(
 
 def apply(
     plan: dict[str, Any],
-    concepts: dict[str, dict[str, Any]],
-    relations: list[dict[str, Any]],
-) -> tuple[str, dict[str, dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """按整理方案得到 (中心主题, 概念, 关系, 各团). 方案不完美也能用 (见文件开头)."""
-    concepts = {k: {**c, "mentions": list(c["mentions"])} for k, c in concepts.items()}
-    relations = [dict(r) for r in relations]
+    concepts: Concepts,
+    relations: list[Relation],
+) -> tuple[str, Concepts, list[Relation], list[Cluster]]:
+    """按整理方案得到 (中心主题, 概念, 关系, 各团). 方案不完美也能用 (见文件开头).
 
-    # ① 同一个概念的不同写法: 合进第一个 (出处合并, 关系改指向它)
+    分四步, 每步一个函数 (顺序不能换: 后一步要用前一步的 alias 和团号):
+      ① _merge_same       同一个概念的不同写法合进第一个
+      ② _make_clusters    各团: 标出 (或新加) 主干, 给方案里列出的概念标团号
+      ③ _with_links       去掉指向不存在概念的关系, 加上整理给的团间联系
+      ④ _finish           没归团的兜底归团, 算每个概念连了几条、每团多大
+    """
+    # 先复制一份: 不改调用方手里的 (流程的状态里还留着原来的, 退回第一版时要用)
+    concepts = {k: {**c, "mentions": list(c["mentions"])} for k, c in concepts.items()}
+    relations = [{**r} for r in relations]
+    alias = _merge_same(plan, concepts, relations)
+    clusters = _make_clusters(plan, concepts, alias)
+    rels = _with_links(plan, concepts, relations, alias)
+    _finish(concepts, rels, clusters)
+    topic = str(plan.get("topic") or "").strip()[:80]
+    return topic, concepts, rels, clusters
+
+
+def _merge_same(plan: dict[str, Any], concepts: Concepts, relations: list[Relation]) -> dict[str, str]:
+    """① 同一个概念的不同写法: 合进第一个 (出处合并, 关系改指向它). 返回 被合掉的 key → 留下的 key."""
     alias: dict[str, str] = {}
     for group in plan.get("same") or []:
         keys = [key_of(n) for n in _names(group) if key_of(n) in concepts]
@@ -232,14 +248,17 @@ def apply(
     for r in relations:
         r["source"] = alias.get(r["source"], r["source"])
         r["target"] = alias.get(r["target"], r["target"])
+    return alias
 
-    # ② 各团: 主干是已有概念就标出来, 不是就新加一个概念 (没有出处)
+
+def _make_clusters(plan: dict[str, Any], concepts: Concepts, alias: dict[str, str]) -> list[Cluster]:
+    """② 各团: 主干是已有概念就标出来, 不是就新加一个概念 (没有出处). 方案里列出的概念标上团号."""
     clusters = [
         c
         for c in plan.get("clusters") or []
         if isinstance(c, dict) and str(c.get("hub") or "").strip()
     ][:MAX_CLUSTERS]
-    out_clusters: list[dict[str, Any]] = []
+    out_clusters: list[Cluster] = []
     for c in concepts.values():
         c["community"], c["hub"] = -1, False
     for i, cl in enumerate(clusters):
@@ -254,7 +273,7 @@ def apply(
                 "community": -1,
             }
         hub = concepts[hk]
-        if hub["community"] != -1 and hub["hub"]:  # 两团用了同一个主干: 后面那团并进前面
+        if hub["community"] != -1 and hub.get("hub"):  # 两团用了同一个主干: 后面那团并进前面
             continue
         hub["community"], hub["hub"] = i, True
         about = str(cl.get("about") or "").strip()[:300]
@@ -265,8 +284,13 @@ def apply(
             k = alias.get(key_of(name), key_of(name))
             if k in concepts and concepts[k]["community"] == -1:
                 concepts[k]["community"] = i
+    return out_clusters
 
-    # ③ 关系: 去掉指向不存在概念的; 加上团间关系 (带名字) 和流程
+
+def _with_links(
+    plan: dict[str, Any], concepts: Concepts, relations: list[Relation], alias: dict[str, str]
+) -> list[Relation]:
+    """③ 关系: 去掉指向不存在概念的; 加上整理给的团间联系 (带名字)."""
     rels = [
         r
         for r in relations
@@ -308,10 +332,13 @@ def apply(
                 label,
                 "link",
             )
+    return rels
 
-    # ④ 还没归团的: 放进和它关系最多的那一团; 一条关系都没有 → 最大的那一团
-    if out_clusters:
-        _place_leftovers(concepts, rels, out_clusters)
+
+def _finish(concepts: Concepts, rels: list[Relation], clusters: list[Cluster]) -> None:
+    """④ 还没归团的: 放进和它关系最多的那一团 (一条关系都没有 → 最大的那一团); 再算连了几条、每团多大."""
+    if clusters:
+        _place_leftovers(concepts, rels, clusters)
     degree: Counter[str] = Counter()
     for r in rels:
         degree[r["source"]] += 1
@@ -319,15 +346,11 @@ def apply(
     for k, c in concepts.items():
         c["degree"] = degree[k]
     size = Counter(c["community"] for c in concepts.values())
-    for cl in out_clusters:
+    for cl in clusters:
         cl["size"] = size[cl["id"]]
-    topic = str(plan.get("topic") or "").strip()[:80]
-    return topic, concepts, rels, out_clusters
 
 
-def _place_leftovers(
-    concepts: dict[str, dict[str, Any]], rels: list[dict[str, Any]], clusters: list[dict[str, Any]]
-) -> None:
+def _place_leftovers(concepts: Concepts, rels: list[Relation], clusters: list[Cluster]) -> None:
     neighbors: dict[str, list[str]] = defaultdict(list)
     for r in rels:
         neighbors[r["source"]].append(r["target"])
@@ -350,9 +373,7 @@ def _place_leftovers(
             c["community"] = default
 
 
-def fallback(
-    concepts: dict[str, dict[str, Any]], relations: list[dict[str, Any]]
-) -> dict[str, dict[str, Any]]:
+def fallback(concepts: Concepts, relations: list[Relation]) -> Concepts:
     """整理失败时: 第一版的做法 (标签传播分组, 组号 -1 = 孤立), 没有中心和主干."""
     groups = label_propagation(concepts, [(r["source"], r["target"]) for r in relations])
     degree: Counter[str] = Counter()

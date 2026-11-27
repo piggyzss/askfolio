@@ -13,7 +13,6 @@ from app.core.errors import SectionNotFoundError
 from app.modules.documents import api as documents_api
 from app.modules.documents.api import split_section_id
 from app.modules.knowledge_bases.api import require_readable
-from app.modules.learn.graph.passages import DocumentPassages
 from app.modules.learn.repositories import (
     answers as learn_answers,
 )
@@ -32,6 +31,7 @@ from app.modules.learn.schemas import (
     LearnSource,
     LearnUnfinished,
 )
+from app.modules.learn.services.passages import DocumentPassages
 
 
 async def overview(db: Database, owner_id: str, kb_id: str) -> LearnOverview:

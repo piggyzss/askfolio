@@ -53,10 +53,11 @@ export function PhoneSignInForm({ redirectTo }: { redirectTo: string }) {
       const result = await sendPhoneCodeAction(number);
       if (result.ok) {
         setSent(true);
-        setWait(result.resendAfter);
+        setWait(result.data.resendAfter);
       } else {
-        setError(errorMessage({ code: result.code, details: { retry_after: result.retryAfter } }, t));
-        if (result.retryAfter && result.retryAfter <= 120) setWait(result.retryAfter);
+        setError(errorMessage(result.error, t));
+        const retryAfter = result.error.details?.retry_after;
+        if (typeof retryAfter === "number" && retryAfter > 0 && retryAfter <= 120) setWait(retryAfter);
       }
     });
   }
@@ -68,7 +69,7 @@ export function PhoneSignInForm({ redirectTo }: { redirectTo: string }) {
     startSigningIn(async () => {
       // 成功时这里不会返回: Server Action 直接让浏览器跳转
       const result = await phoneSignInAction(number, code, redirectTo);
-      setError(errorMessage({ code: result.error, details: {} }, t));
+      if (!result.ok) setError(errorMessage(result.error, t));
     });
   }
 

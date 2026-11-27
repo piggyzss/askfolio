@@ -38,7 +38,6 @@ from app.llm import (
     TextDelta,
     timed,
 )
-from app.llm.structured import UsageHook
 from app.modules.ask import repository as history_repo
 from app.modules.ask.agent import graph as agent
 from app.modules.ask.agent import prompts as agent_prompts
@@ -165,7 +164,7 @@ async def _start_answer(
     else:
         # 多轮: 先改写追问 (要调模型, 所以先选 key), 旧轮次够了就压缩, 再用改写后的问题检索
         lease = await llm_access.acquire(db, platform, factory, owner_id, stored, datetime.now(UTC))
-        usage = _usage_hook(db, lease, owner_id, kb_id)
+        usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)
         try:
             query = await conversation.condense(lease.gateway, usage, history, question)
             history = await conversation.compact(lease.gateway, usage, history)
@@ -299,7 +298,7 @@ async def _researched(
     ]
 
     # 智能体每一步都记一条用量 (step=agent): 免费次数只扣一次, 但成本要算清楚
-    usage = _usage_hook(db, lease, owner_id, kb_id)
+    usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)
     found: agent.Found | None = None
     async for item in agent.research(lease.gateway, ctx, question, first, usage):
         if isinstance(item, agent.Found):
@@ -325,23 +324,6 @@ async def _researched(
         lease, question, evidence, stored, note, history=history, query=shown, notes=notes
     ):
         yield event
-
-
-def _usage_hook(db: Database, lease: llm_access.Lease, owner_id: str, kb_id: str) -> UsageHook:
-    """回答之外的模型调用 (改写、压缩、智能体的每一步) 各记一条用量: 免费次数只扣一次, 成本照样算清楚."""
-
-    async def record(completion: Completion) -> None:
-        await llm_access.record_usage(
-            db,
-            user_id=owner_id,
-            kb_id=kb_id,
-            source=lease.source,
-            provider=lease.provider,
-            completion=completion,
-            now=datetime.now(UTC),
-        )
-
-    return record
 
 
 async def _require_ready_documents(db: Database, kb_id: str) -> None:

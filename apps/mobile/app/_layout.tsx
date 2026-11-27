@@ -90,13 +90,16 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="(tabs)" options={transition.fade} />
         <Stack.Screen name="new-library" options={transition.overlay} />
         <Stack.Screen name="edit-library" options={transition.overlay} />
-        <Stack.Screen name="doc/[id]" />
+        <Stack.Screen name="learn-doc/[id]" />
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
         <Stack.Screen name="report" />
         <Stack.Screen name="more" />
         <Stack.Screen name="graph/index" />
         <Stack.Screen name="graph/[area]" />
+        {/* 全屏地图: 盖满全屏, 关掉侧滑返回 (单指拖动是在拖图) */}
+        <Stack.Screen name="graph/map" options={{ ...transition.cover, gestureEnabled: false }} />
+        <Stack.Screen name="graph/cluster" />
         <Stack.Screen name="share" options={transition.sheet} />
         <Stack.Screen name="photos" options={{ ...transition.cover, gestureEnabled: false }} />
         <Stack.Screen name="practice" options={{ ...transition.cover, gestureEnabled: false }} />

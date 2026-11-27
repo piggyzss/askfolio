@@ -2,21 +2,23 @@
  * 知识点图谱 · 一个领域 (手机端; 网页卡片模式的领域视图 + 说明卡的「领域介绍」). 从全图的领域方块点进来.
  *   头部      返回 + 「领域 · 几个知识点」+ 领域名
  *   领域方块  这个领域的底色: 介绍、来自哪几份文档、知识点标签 (先放 12 个, 「+N」展开全部)
- *   联系      和别的领域的每一条联系一张白卡 (features/graph/parts.tsx 的 LinkCard); 点了从底部升起这条联系的出处
+ *   联系      和别的领域的每一条联系一张白卡 (features/graph/parts.tsx 的 LinkCard); 点了从底部升起这条联系的出处;
+ *             标题旁「在图上看」进这一团的联系图 (graph/cluster.tsx)
  * 参数: area = 领域 id, kb = 知识库 id, title = 知识库名.
  */
 
 import { linksOfArea, weight } from "@askfolio/core/concept-map";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { LinkSheet } from "@/features/graph/link-sheet";
 import { areaColor, ConceptChip, DocBars, docLookup, docsOfConcepts, LinkCard } from "@/features/graph/parts";
-import { useGraph } from "@/features/graph/store";
+import { reloadGraph, useGraph } from "@/features/graph/store";
 import { useT } from "@/i18n";
-import { alpha, alphas, font, radius, space, typo } from "@/theme";
+import { alpha, alphas, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { Tile } from "@/ui/blocks";
 import { onTile } from "@/ui/on-tile";
+import { LoadState } from "@/ui/load-state";
 import { RoundButton } from "@/ui/round-button";
 import { Screen } from "@/ui/screen";
 import { T } from "@/ui/text";
@@ -28,7 +30,7 @@ export default function GraphArea() {
   const g = t.kb.graph;
   const params = useLocalSearchParams<{ area: string; kb: string }>();
   const id = Number(params.area);
-  const { graph } = useGraph(params.kb);
+  const { graph, error } = useGraph(params.kb, { refresh: false });
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<number | null>(null); // 打开的联系是 links 里的第几条
 
@@ -37,6 +39,7 @@ export default function GraphArea() {
     return (
       <Screen>
         <RoundButton icon="chevron-left" label={t.ui.back} />
+        {!graph && <LoadState failed={error} onRetry={() => void reloadGraph(params.kb)} />}
       </Screen>
     );
   }
@@ -82,7 +85,12 @@ export default function GraphArea() {
 
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: space[6], marginBottom: space[3] }}>
         <T variant="section">{g.linkedAreas}</T>
-        <T variant="small" style={{ ...typo[12] }}>{g.linkCount(links.length)}</T>
+        {/* 在图上看: 这一团的联系图 (graph/cluster.tsx) */}
+        {links.length > 0 && (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/graph/cluster", params: { kb: params.kb, area: String(id) } })}>
+            {({ pressed }) => <T variant="small" color={ui.brand} style={{ ...typo[13], opacity: pressed ? pressedOpacity : 1 }}>{`${t.mobile.graph.onMap} ›`}</T>}
+          </Pressable>
+        )}
       </View>
       {links.length === 0 ? (
         <T variant="small">{t.mobile.graph.noLinks}</T>

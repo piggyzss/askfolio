@@ -137,11 +137,8 @@ export const mobile = {
     },
     /** 左滑删除 + 确认 */
     remove: {
-      action: "Delete",
       title: (name: string) => `Delete ${name}?`,
       body: (kb: string) => `It will be removed from "${kb}".`,
-      confirm: "Delete",
-      busy: "Deleting…",
       keep: "Keep it",
     },
     /** 删除整个知识库 (标题方块右上角的垃圾桶) */
@@ -197,7 +194,6 @@ export const mobile = {
     page: (n: number) => `Page ${n}`,
     waiting: "Waiting…",
     reading: "Reading the text…",
-    retry: "Try again",
     remove: "Remove page",
     earlier: "Move up",
     later: "Move down",
@@ -215,7 +211,6 @@ export const mobile = {
     title: "Add to a library",
     to: "Library",
     upload: "Upload",
-    cancel: "Cancel",
     noLibrary: "Create a library first, then share the file again.",
     create: "Create a library",
     unsupported: (formats: string) => `Askfolio can't read this kind of file. It takes ${formats}.`,
@@ -287,6 +282,10 @@ export const mobile = {
     linkMeta: (i: number, n: number, area: string) => `${i} / ${n} · with ${area}`,
     buildOnWeb: "Open this library on a computer to build its concept map.",
     conceptUnit: (n: number) => ` ${pluralWord(n, "concept")}`,
+    zoomMap: "Zoom in",
+    onMap: "See on the map",
+    mapHint: "Pinch to see concepts · Tap an area to see its links",
+    clusterHint: "Tap a link name for its sources, or a concept below to open its area.",
     noLinks: "This area has no links to other areas yet.",
   },
 };

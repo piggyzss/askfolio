@@ -113,18 +113,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     #       create_task(run_forever)   ← worker 被排进事件循环, 这一行立刻返回
     #       yield                      ← 停在这里, uvicorn 开始接请求
     #... 服务运行期间, lifespan 一直停在 yield 上...
-    # 记忆的后台整理: 每隔一段时间, 把有新动静的人最近的作答和提问整理成记忆 (没有平台的 key 就不跑)
-    memory_task: asyncio.Task[None] | None = None
-    platform = get_llm()
-    if settings.memory_consolidate_minutes > 0 and platform is not None:
-        memory_task = asyncio.create_task(
-            memory_api.run_forever(db, platform, settings.memory_consolidate_minutes)
-        )
-
-    # 每日后台 Agent: 每小时看一次谁今天还没跑 (整理记忆 → 算今天到期的复习 → 写一句提醒)
+    # 每日后台 Agent: 每小时看一次谁今天还没跑 (整理记忆 → 算今天到期的复习 → 写一句提醒).
+    # 记忆的后台整理也是它的第一步, 不再单独起一个循环
     agenda_task: asyncio.Task[None] | None = None
     if settings.daily_agent:
-        agenda_task = asyncio.create_task(agenda_api.run_forever(db, platform))
+        agenda_task = asyncio.create_task(agenda_api.run_forever(db, get_llm()))
 
     # MCP 服务端的会话管理器 (Claude Code / Cursor 连进来查知识库, 见 app/mcp/server.py)
     async with mcp_server.running():
@@ -132,11 +125,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # yield 之后  →  收到停止信号 (Ctrl+C, Railway部署新版本) 后执行一次
     # 关闭顺序: 先停 worker, 再断数据库. 反过来 worker 会在没有连接的库上报错.
     # 正在执行的任务被取消后保持 running, 租约过期后由下一次启动重新领取.
-    for task in (agenda_task, memory_task):
-        if task is not None:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+    if agenda_task is not None:
+        agenda_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await agenda_task
     if worker_task is not None:
         worker_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -210,13 +202,11 @@ cleanup.on_knowledge_base_deleting(
 )
 cleanup.on_documents_deleted(learn_api.delete_for_docs)
 
-# 记忆的后台整理要读作答 (learn) 和提问 (ask); 它们又要取记忆, 所以由这里交给 memory, 不让 memory 自己 import
+# 记忆整理要读作答 (learn) 和提问 (ask); 它们又要取记忆, 所以由这里交给 memory, 不让 memory 自己 import
 memory_api.use_activity(
     memory_api.Activity(
         answers_since=learn_api.answers_since,
         questions_since=ask_api.questions_since,
-        answer_owners_since=learn_api.answer_owners_since,
-        question_owners_since=ask_api.question_owners_since,
     )
 )
 

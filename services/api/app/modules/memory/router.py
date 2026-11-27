@@ -4,7 +4,7 @@ GET    /me/memories                列出全部记忆
 PATCH  /me/memories/{id}           改一条的文字
 DELETE /me/memories/{id}           删一条
 DELETE /me/memories                全部删掉
-POST   /me/memories/consolidate    现在整理一次 (平时后台隔一段时间自动整理), 返回整理后的列表
+POST   /me/memories/consolidate    现在整理一次 (平时每日后台 Agent 每天整理一次), 返回整理后的列表
 GET    /me/memory-settings         总开关 + 上次整理的时间
 PUT    /me/memory-settings         开 / 关
 """
@@ -14,7 +14,6 @@ from fastapi import APIRouter, status
 from app.core.errors import LLMNotConfiguredError
 from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, PlatformLlm
-from app.modules.memory import repository as repo
 from app.modules.memory import service
 from app.modules.memory.schemas import Memory, MemorySettings, MemorySettingsUpdate, MemoryUpdate
 
@@ -59,12 +58,11 @@ async def consolidate_now(
 
 @router.get("/me/memory-settings")
 async def get_memory_settings(db: Db, user_id: CurrentUserId) -> Resp[MemorySettings]:
-    return ok(await repo.get_settings(db, user_id))
+    return ok(await service.get_settings(db, user_id))
 
 
 @router.put("/me/memory-settings")
 async def set_memory_settings(
     payload: MemorySettingsUpdate, db: Db, user_id: CurrentUserId
 ) -> Resp[MemorySettings]:
-    await repo.set_enabled(db, user_id, payload.enabled)
-    return ok(await repo.get_settings(db, user_id))
+    return ok(await service.set_enabled(db, user_id, payload.enabled))

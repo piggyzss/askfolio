@@ -104,7 +104,7 @@ export default function Share() {
       <View style={{ marginTop: space[6], gap: space[1.5] }}>
         {!problem && current && <Button label={s.upload} height={52} busy={busy} onPress={upload} />}
         {!problem && !current && <Button label={s.create} height={52} onPress={() => router.push("/new-library")} />}
-        <Button variant="plain" label={s.cancel} height={44} disabled={busy} onPress={close} />
+        <Button variant="plain" label={t.ui.cancel} height={44} disabled={busy} onPress={close} />
       </View>
     </Screen>
   );

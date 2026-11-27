@@ -23,9 +23,9 @@ import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { ChevronLeftIcon, FitIcon, MinusIcon, PlusIcon } from "@/components/ui/icons";
 import { Segmented } from "@/components/ui/segmented";
-import { fitView, type View, zoomAround } from "../../utils/concept-map/camera";
+import { fitView, K_MAX, K_MIN } from "../../utils/concept-map/camera";
 import { cardAreaView, cardLinkRoutes, cardRing, chipIndex, clusterBoxes, docsOf } from "../../utils/concept-map/cards";
-import { areaLinks, areaOf, drawn, type Graph, type MapMode, type MapSelection, starLayout } from "@askfolio/core/concept-map";
+import { areaLinks, areaOf, drawn, type Graph, type MapMode, type MapSelection, starLayout, type View, zoomAround } from "@askfolio/core/concept-map";
 import { areaViewNames, overviewNames } from "../../utils/concept-map/names";
 import { starAreaView } from "../../utils/concept-map/zoom";
 import { docColor } from "./colors";
@@ -155,7 +155,7 @@ export function KnowledgeMap({
     setAnimating(true);
     setView(fit);
   }, [fit]);
-  const zoomBy = (f: number, cx = availW / 2, cy = size.h / 2) => setView((v) => zoomAround(v, f, cx, cy));
+  const zoomBy = (f: number, cx = availW / 2, cy = size.h / 2) => setView((v) => zoomAround(v, f, cx, cy, K_MIN, K_MAX));
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;

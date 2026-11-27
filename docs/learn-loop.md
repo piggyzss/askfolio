@@ -89,7 +89,7 @@ graph.py 文件开头的注释也写了这一点：文档里那张 agent 图的�
    ├──► 图     app/modules/learn/graph/graph.py + nodes.py + state.py     流程本身：先做什么、再做什么、什么时候停
    │      │
    │      ├──► 存档器  app/modules/learn/graph/checkpoint.py               每一步的状态存进 MongoDB
-   │      ├──► 取原文  app/modules/learn/graph/passages.py                 从知识库的父块里取（PassageSource 接口的实现）
+   │      ├──► 取原文  app/modules/learn/services/passages.py              按章节取（PassageSource 接口的实现；读数据库，所以不在 graph/ 里）
    │      └──► 出题批改 app/modules/learn/graph/tutor.py + prompts.py      调模型（QuestionWriter / Grader 接口的实现）
    │
    ├──► 索引卡  app/modules/learn/repositories/rounds.py             这一轮是谁的、用谁的 key、正在等哪一步
@@ -607,7 +607,7 @@ START → plan（代码：按目标取每一节的原文）
 | `app/modules/learn/graph/graph.py` | 搭图、编译（装上存档器）；`initial_state` |
 | `app/modules/learn/graph/adaptive.py` | 自适应的一轮（十二点六）：规则（`goal_status`、`should_finish`、`check`）、`plan` / `decide` / `wait_ack` 节点、搭图 |
 | `app/modules/learn/graph/checkpoint.py` | MongoDB 存档器：单独的同步客户端，启动时建、关闭时断 |
-| `app/modules/learn/graph/passages.py` | `DocumentPassages`：按章节取原文 |
+| `app/modules/learn/services/passages.py` | `DocumentPassages`：按章节取原文 |
 | `app/modules/documents/index/services/sectioning.py` | 切节：先按标题，没标题让模型分，出错退回均匀分 |
 | `app/rag/sections.py` | 切节的纯函数：按标题分、不变量检查、按段落均匀分 |
 | `app/modules/documents/index/repositories/sections.py` | `document_sections`：每份文档的节 |
@@ -624,7 +624,7 @@ START → plan（代码：按目标取每一节的原文）
 | `app/modules/learn/rounds/services/setup.py` | `Learning`（一轮要用到的外部东西）、建图、用谁的 key、记用量 |
 | `app/modules/learn/rounds/services/prepare.py` | 自适应的一轮在后台准备下一步（`_prepare`） |
 | `app/modules/learn/rounds/services/view.py` | 存档里的状态 → 给前端的一轮（交答案前去掉答案、讲解、出处；收获去重）；现在停在哪一步（防重复提交用） |
-| `apps/web/src/features/learn/components/adaptive-parts.tsx` | 自适应的一轮的界面：目标条、Folio 说一句、讲解卡、「正在想下一题」 |
+| `apps/web/src/features/learn/components/round/adaptive-parts.tsx` | 自适应的一轮的界面：目标条、Folio 说一句、讲解卡、「正在想下一题」 |
 | `app/modules/learn/router.py` | 三个接口；组装真的 `Learning` |
 | `app/modules/learn/repositories/rounds.py` | 索引卡：权限、用谁的 key、按「步」认领 |
 | `app/modules/settings/services/llm_access.py` 的 `acquire_for_learning`、`lease_for_round` | 选 key、扣学习轮数；一轮里沿用同一方的 key |

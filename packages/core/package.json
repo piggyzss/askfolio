@@ -10,6 +10,7 @@
     "./citations": "./src/citations.ts",
     "./code": "./src/code.ts",
     "./concept-map": "./src/concept-map/index.ts",
+    "./concept-map/sample": "./src/concept-map/sample.ts",
     "./format": "./src/format.ts",
     "./formats": "./src/formats.ts",
     "./i18n": "./src/i18n.ts",
@@ -25,14 +26,19 @@
     "./playback": "./src/playback.ts",
     "./quota": "./src/quota.ts",
     "./speech": "./src/speech.ts",
+    "./source-blocks": "./src/source-blocks.ts",
     "./sse": "./src/sse.ts",
     "./user": "./src/user.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint --max-warnings=0 ."
   },
   "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "8.73.0",
+    "@typescript-eslint/parser": "8.73.0",
+    "eslint": "9.39.5",
     "typescript": "^5.6",
     "vitest": "3.2.4"
   }

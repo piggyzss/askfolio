@@ -25,7 +25,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, FormError, Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-cards";
 import { Select } from "@/components/ui/select";
+import type { ActionError } from "@/lib/action-result";
 import type { LlmSettings } from "@/lib/api/client";
+import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import type { Dictionary } from "@askfolio/core/locales";
 import { removeCredentialAction, saveCredentialAction, setPreferOwnKeyAction } from "../actions";
 
 // 先用谁: 选项的顺序; 文字在 settings.ownKey.preferences 里
@@ -75,8 +78,9 @@ export function OwnKey({ settings }: { settings: LlmSettings }) {
 
 function CredentialForm({ settings }: { settings: LlmSettings }) {
   const { credential, providers } = settings;
-  const [state, formAction, pending] = useActionState(saveCredentialAction, {});
-  const t = useT().settings.ownKey;
+  const [state, formAction, pending] = useActionState(saveCredentialAction, null);
+  const dict = useT();
+  const t = dict.settings.ownKey;
   const [providerId, setProviderId] = useState(credential?.provider ?? providers[0].id);
   const provider = providers.find((p) => p.id === providerId) ?? providers[0];
   // 同一个服务商时 key 可以留空 (沿用已存的那把); 换了服务商必须填新的
@@ -132,7 +136,7 @@ function CredentialForm({ settings }: { settings: LlmSettings }) {
         />
       </Field>
 
-      <FormError>{state.error}</FormError>
+      <FormError>{state && !state.ok && credentialError(state.error, dict)}</FormError>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
           {pending ? t.verifying : t.save}
@@ -171,8 +175,9 @@ function ModelField({ suggestions, initial }: { suggestions: readonly string[]; 
 
 // 选中就提交: 不需要单独的保存按钮
 function PreferenceForm({ preferOwnKey }: { preferOwnKey: boolean }) {
-  const [state, formAction] = useActionState(setPreferOwnKeyAction, {});
-  const t = useT().settings.ownKey;
+  const [state, formAction] = useActionState(setPreferOwnKeyAction, null);
+  const dict = useT();
+  const t = dict.settings.ownKey;
   return (
     <form action={formAction} onChange={(e) => e.currentTarget.requestSubmit()}>
       <RadioCards
@@ -181,7 +186,15 @@ function PreferenceForm({ preferOwnKey }: { preferOwnKey: boolean }) {
         options={PREFERENCES.map((value) => ({ value, ...t.preferences[value] }))}
         defaultValue={preferOwnKey ? "own" : "free"}
       />
-      <FormError className="mt-3">{state.error}</FormError>
+      <FormError className="mt-3">{state && !state.ok && errorMessage(state.error, dict)}</FormError>
     </form>
   );
+}
+
+// 保存 key 失败的说法: 在设置页上就不说「去设置页检查」了, 直接说要检查什么
+function credentialError(error: ActionError, dict: Dictionary): string {
+  const t = dict.settings.ownKey;
+  if (error.code === ErrorCode.USER_LLM_REJECTED) return t.keyRejected;
+  if (error.code === ErrorCode.VALIDATION_FAILED && error.details?.field === "model") return t.modelRequired;
+  return errorMessage(error, dict);
 }

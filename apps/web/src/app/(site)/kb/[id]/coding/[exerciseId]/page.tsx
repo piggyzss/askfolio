@@ -1,10 +1,10 @@
 /**
- * 一道编程题: 题目、例子、写代码、在沙箱里跑测试 (features/learn/components/coding.tsx).
+ * 一道编程题: 题目、例子、写代码、在沙箱里跑测试 (features/learn/components/coding/coding.tsx).
  */
 
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { CodingStart, CodingWorkspace } from "@/features/learn/components/coding";
+import { CodingStart, CodingWorkspace } from "@/features/learn/components/coding/coding";
 import { getCodingExercise } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { desktopPlatform } from "@/lib/desktop-server";

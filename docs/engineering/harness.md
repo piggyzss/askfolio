@@ -99,10 +99,11 @@
 | 项 | 状态 | 现在是什么 / 缺什么 |
 |---|---|---|
 | 类型 | ✅ | 前端 `tsconfig` `strict: true`；后端 `mypy strict = true`（`pyproject.toml`） |
+| 共享包不依赖界面框架 | ✅ | 2026-11-27 起：`packages/core/eslint.config.mjs` 不许 import React / Next / Expo / React Native / Electron（依赖都装在仓库根，import 了也能编译过，只能靠 lint 拦）；`tsconfig` 去掉了浏览器类型 |
 | 目录依赖方向 | ✅ | `apps/web/eslint.config.mjs`：`app → features → components → lib` 只能往下依赖，feature 之间不能互相导入，lib 里不能有 JSX。这是本项目最像 harness 的一条：Day 9 新加的 `kb-nav` 一开始放进 `lib`，就是被它挡回来的 |
 | 后端 lint | ✅ | `ruff`（`select = E, F, I, UP, B`，行宽 100） |
 | 后端分层 | ✅ | 2026-11-24 起：`import-linter`（`uv run lint-imports`，规则在 `pyproject.toml`）：接线 → 业务模块 → llm / rag → core 只能往下引用；业务模块之间只通过 `api.py` / `schemas.py`；2026-11-25 起模块内部 router → api → service → repository 只能往下引用；例外逐条写了原因 |
-| 改完自动检查 | ✅ | 2026-11-17 起：`.claude/settings.json` 的 hooks。改完一个前端文件跑 eslint、后端文件跑 `ruff check`（暂时跳过 E501）；结束一轮前前端有改动就跑 `tsc`，不通过不让结束。脚本在 `.claude/hooks/` |
+| 改完自动检查 | ✅ | 2026-11-17 起：`.claude/settings.json` 的 hooks。改完一个前端文件跑那个包的 eslint（网页、手机、共享包）、后端文件跑 `ruff check`（暂时跳过 E501）；结束一轮前对改到的前端包跑类型检查（改了共享包就全查），不通过不让结束。脚本在 `.claude/hooks/` |
 | 组件库的使用有没有被检查 | 🟡 | 只有「目录依赖方向」由 ESLint 检查；「只用 token、不手写按钮类名、不写 `dark:`、不用 `font-semibold`」这些规则只写在 skill 里，**没有机器检查**。证据：Day 9 的代码精简一次找出三处各写了三遍的东西（搜索框、灰色链接、选项卡片），都是「组件库里没有，就各写各的」。skill 也会和代码脱节（精简时发现它还在讲已删掉的 `Tour`、`in-flight-pill`） |
 | 危险操作的拦截 | ✅ | 2026-11-17 起：执行命令前拦下 `pnpm build` / `next build` 和整个目录的 `ruff format`（`guard-bash.mjs`，有 13 条测试） |
 
@@ -220,7 +221,7 @@ hooks 是 Claude Code 在特定时刻**自动执行的命令**，由工具执行
 | 时刻 | 做什么 | 效果 |
 |---|---|---|
 | `PreToolUse`（执行 Bash 之前） | 命令里有 `pnpm build` / `next build`，或 `ruff format` 后面跟的是整个目录（不是具体文件）→ 拒绝并说明原因 | 危险操作在发生前被挡住 |
-| `PostToolUse`（Edit / Write 之后） | 改的是 `apps/web` 里的 `.ts/.tsx` → 对这个文件跑 `eslint`；改的是 `services/api` 里的 `.py` → 对这个文件跑 `ruff check` | 错误在引入的那一步就暴露，而不是最后一起爆 |
+| `PostToolUse`（Edit / Write 之后） | 改的是 `apps/web`、`apps/mobile`、`packages/core` 里的 `.ts/.tsx` → 对这个文件跑那个包的 `eslint`；改的是 `services/api` 里的 `.py` → 对这个文件跑 `ruff check` | 错误在引入的那一步就暴露，而不是最后一起爆 |
 | `Stop`（AI 准备结束这一轮回复时） | 跑一遍快的检查：`pnpm typecheck` + `pnpm lint`（前端有改动时）、`ruff check`（后端有改动时）；失败就把输出交回给 AI 继续修 | 「改好了」之前至少类型和 lint 是绿的 |
 
 要点：PostToolUse 只查**改到的那个文件**（快，几百毫秒）；全量类型检查放在 Stop（几秒）；端到端测试太慢，不放进 hook，留给 CI。

@@ -23,6 +23,8 @@ export const auth = {
   // 扫码登录: 用已经登录的手机 App 扫网页上的二维码
   qr: {
     title: "Scan with the Askfolio app",
+    /** 二维码图片给读屏软件的名字 */
+    image: "QR code",
     hint: "In the app, tap the *scan icon* in the top-right corner, or point your iPhone camera at the code.",
     scanned: "Scanned. Confirm on your phone.",
     rejected: "Cancelled on your phone.",
@@ -30,8 +32,6 @@ export const auth = {
     failed: "Sign-in didn't finish.",
     refresh: "Get a new code",
     unavailable: "QR sign-in isn't available right now.",
-    switchToQr: "Sign in with the app",
-    switchBack: "Other ways to sign in",
     eyebrow: "Askfolio app",
     panelTitle: "Signed in on your phone?",
   },

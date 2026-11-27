@@ -30,7 +30,7 @@
 接着做   GET  /learn/rounds/{id}                    → 停在哪一步
 ```
 
-所以手机端的做题页（`app/practice.tsx`）和网页的 `features/learn/components/round.tsx` 是同一个状态机的两张皮：同样的接口、同样的文案（`@askfolio/core/locales` 的 `learn.*`）、同样的规则：
+所以手机端的做题页（`app/practice.tsx`）和网页的 `features/learn/components/round/round.tsx` 是同一个状态机的两张皮：同样的接口、同样的文案（`@askfolio/core/locales` 的 `learn.*`）、同样的规则：
 
 - **先看批改再换题**：交了以后返回的状态里，`feedback` 是刚交的这道题的批改，`question` 已经是下一题。界面先显示批改，用户点「下一题」才换。
 - **追问是同一道题**：「用自己的话讲」漏了要点时，返回的 `index` 还是这一题、带着 `follow_up`。界面不换题，在下面接一个追问框。

@@ -30,7 +30,6 @@ export function useAsk(kbId: string | null) {
   useEffect(() => {
     reset();
     return () => controllerRef.current?.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kbId]);
 
   function reset() {

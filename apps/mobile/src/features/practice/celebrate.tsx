@@ -1,6 +1,6 @@
 /**
  * 全对通关的彩蛋 (手机端): 一轮做完每题都对, 收获页之前整屏放一段 Folio 的动画。
- * 网页是收获页上弹一张横版卡 (apps/web/src/features/learn/components/summary.tsx); 手机用竖版动图铺满整屏:
+ * 网页是收获页上弹一张横版卡 (apps/web/src/features/learn/components/round/summary.tsx); 手机用竖版动图铺满整屏:
  *
  *   1. 动图从屏幕中间一个小圆「冲出来」, 圆越撑越大直到铺满整屏 (0.55 秒)
  *   2. 同时彩纸从中间往四周喷出去, 再往下落

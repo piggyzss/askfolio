@@ -22,6 +22,7 @@
 
 import asyncio
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -29,8 +30,8 @@ from uuid import uuid4
 
 from app.core.db import Database, MongoDoc
 from app.core.errors import ExamNotFoundError, ExamSubmittedError, NothingToLearnError
-from app.llm import GatewayFactory, LLMGateway
-from app.llm.types import Completion
+from app.llm import LLMGateway
+from app.llm.structured import UsageHook
 from app.modules.documents import api as documents
 from app.modules.knowledge_bases.api import require_readable
 from app.modules.learn.exams import grading, material
@@ -48,54 +49,32 @@ from app.modules.learn.exams.schemas import (
     ExamResult,
     ExamSubmit,
     ExamSummary,
+    Grade,
 )
-from app.modules.learn.exams.writer import DemoExamWriter, ExamWriter, Grade, LLMExamWriter
+from app.modules.learn.exams.writer import ExamWriter, LLMExamWriter
 from app.modules.learn.schemas import (
     LearnSource,
 )
+from app.modules.learn.services.models import LearnModels
 from app.modules.settings import api as llm_access
 
 
-@dataclass(frozen=True)
-class ExamDeps:
-    """出卷要用到的外部东西 (路由里从 Learning 拿, 和一轮练习同一份)."""
+@dataclass(frozen=True, kw_only=True)
+class ExamDeps(LearnModels):
+    """出卷要用到的外部东西. platform / factory / demo 和选 key 的方法来自 LearnModels (和一轮练习同一套).
+    writer: (网关, 记用量) → 出卷器; 演示用户拿到演示版 (路由里决定), 服务里不再判断."""
 
-    platform: LLMGateway | None
-    factory: GatewayFactory
-    demo: bool = False
-
-
-class _Usage:
-    """每次调模型记一条用量 (和问答、练习记在同一个集合), 数一下调了几次 (没调过模型才退次数)."""
-
-    def __init__(self, db: Database, user_id: str, kb_id: str, lease: llm_access.Lease) -> None:
-        self.calls = 0
-        self._args = (db, user_id, kb_id, lease)
-
-    async def __call__(self, completion: Completion) -> None:
-        self.calls += 1
-        db, user_id, kb_id, lease = self._args
-        await llm_access.record_usage(
-            db,
-            user_id=user_id,
-            kb_id=kb_id,
-            source=lease.source,
-            provider=lease.provider,
-            completion=completion,
-            now=datetime.now(UTC),
-        )
+    writer: Callable[[LLMGateway, UsageHook], ExamWriter] = LLMExamWriter
 
 
 async def _writer_without_charge(
     db: Database, deps: ExamDeps, owner_id: str, kb_id: str, source: str | None = None
 ) -> ExamWriter:
     """不扣次数的调用 (读格式、批改) 用的模型. source 给了就用那一方 (出卷时选定的), 否则平台优先."""
-    if deps.demo:
-        return DemoExamWriter()
-    stored = await llm_access.get_user_settings(db, owner_id)
     chosen = source or ("platform" if deps.platform is not None else "user")
-    lease = llm_access.lease_for_round(chosen, deps.platform, deps.factory, stored)  # type: ignore[arg-type]
-    return LLMExamWriter(lease.gateway, _Usage(db, owner_id, kb_id, lease))
+    lease = await deps.lease_again(db, owner_id, chosen)  # type: ignore[arg-type]
+    usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)
+    return deps.writer(lease.gateway, usage)
 
 
 # ----------------------------------------------------------------------------- 读格式
@@ -126,23 +105,14 @@ async def _material(
     """能拿来出题的原文: 选定文档 (默认全部) 里已经处理好的, 按节切开; 样卷本身除外."""
     docs = {d.id: d.filename for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"}
     wanted = {i for i in (doc_ids or docs) if i in docs and i != exclude}
-    texts: dict[str, str] = {}
-    out = []
-    for row in await documents.list_sections(db, kb_id):
-        doc_id = row["doc_id"]
-        if doc_id not in wanted:
-            continue
-        if doc_id not in texts:
-            parsed = await documents.get_text(db, doc_id)
-            texts[doc_id] = parsed.text if parsed else ""
-        start, end = int(row["char_start"]), int(row["char_end"])
-        end = min(end, start + material.PASSAGE_MAX_CHARS)
-        text = texts[doc_id][start:end].strip()
-        if len(text) >= material.MIN_PASSAGE_CHARS:
-            out.append(
-                Passage(doc_id, docs[doc_id], str(row.get("title") or ""), start, end, text)
-            )
-    return out
+    sections = await documents.section_texts(
+        db, kb_id, doc_ids=wanted, max_chars=material.PASSAGE_MAX_CHARS
+    )
+    return [
+        Passage(s.doc_id, docs[s.doc_id], s.title, s.char_start, s.char_end, s.text)
+        for s in sections
+        if len(s.text) >= material.MIN_PASSAGE_CHARS
+    ]
 
 
 async def create(
@@ -154,16 +124,9 @@ async def create(
         raise NothingToLearnError("no ready documents to write the exam from")
 
     now = datetime.now(UTC)
-    if deps.demo:
-        writer: ExamWriter = DemoExamWriter()
-        source, usage = "platform", None
-    else:
-        stored = await llm_access.get_user_settings(db, owner_id)
-        lease = await llm_access.acquire(
-            db, deps.platform, deps.factory, owner_id, stored, now, purpose="learn"
-        )
-        usage = _Usage(db, owner_id, kb_id, lease)
-        writer, source = LLMExamWriter(lease.gateway, usage), lease.source
+    lease = await deps.new_lease(db, owner_id, now)
+    usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)
+    writer, source = deps.writer(lease.gateway, usage), lease.source
 
     exam_id = f"exm_{uuid4().hex[:16]}"
     parts = payload.blueprint.parts
@@ -177,7 +140,7 @@ async def create(
         )
     except BaseException:
         # 和开一轮练习一样: 还没调过模型 (配置问题) 才退次数; 模型花了钱的不退
-        if usage is not None and usage.calls == 0:
+        if usage.calls == 0:
             await llm_access.refund(db, lease)
         raise
 

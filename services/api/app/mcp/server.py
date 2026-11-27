@@ -94,7 +94,8 @@ async def list_knowledge_bases() -> str:
     )
 
 
-# 下面四个是 tools.api.REGISTRY 的同名工具: 说明直接用那边的 (只写一处), 参数多一个 kb_id.
+# 下面六个 (四个查文档的 + 最后两个知识点图谱的) 都是 tools.api.REGISTRY 的同名工具:
+# 说明直接用那边的 (只写一处), 参数多一个 kb_id. 加上面的 list_knowledge_bases, 一共七个工具.
 # 参数逐个写出来 (而不是收一个 dict) 是为了让 SDK 从函数签名生成参数格式, 客户端看得到每个参数的说明.
 
 

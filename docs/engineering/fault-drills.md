@@ -52,7 +52,7 @@ ASKFOLIO_SMS_PROVIDER=fake ASKFOLIO_FAULTS="grade=error,ask=midway" uv run uvico
 ## 演练发现、还没改的
 
 1. ~~**模型真卡住时，用户要等很久。**~~ ✅ 已改（同一天，作者同意）：SDK 的超时是「两段数据之间最多等 60 秒」，还会自动重试 2 次，最坏要等 3 分钟左右，网页和手机端也没给请求设超时。现在给用户在等的步骤加了**总时限**（`app/modules/learn/graph/tutor.py` 的 `DEADLINES`）：批改、追问、校对 20 秒，报告点评 30 秒，出题 60 秒；问答的第一个字最多等 30 秒（`ask/services/ask.py` 的 `FIRST_TOKEN_DEADLINE`，回答开始以后不限总时长）。到时间按「模型这会儿忙」报，可以重试，问答的次数退回。时限按量到的耗时给足余量：批改平时 2 秒、慢的 6 秒，出一轮题 4–5 秒。
-2. ~~**等待时没有提示。**~~ ✅ 已改：批改 / 追问交了以后过 5 秒还没结果，下面出一条淡紫小条（Folio + 「Folio 正在仔细看你的回答，再等几秒。」）。平时 2 秒就批完，看不到它。网页、桌面在 `features/learn/components/step-parts.tsx`，手机在 `features/practice/parts.tsx`（都叫 `SlowHint`）。
+2. ~~**等待时没有提示。**~~ ✅ 已改：批改 / 追问交了以后过 5 秒还没结果，下面出一条淡紫小条（Folio + 「Folio 正在仔细看你的回答，再等几秒。」）。平时 2 秒就批完，看不到它。网页、桌面在 `features/learn/components/round/step-parts.tsx`，手机在 `features/practice/parts.tsx`（都叫 `SlowHint`）。
 3. ~~**出题失败页只有 Done。**~~ ✅ 已改（手机）：能重试的错误，主按钮是黑色「再试一次」，Done 退成下面的灰字；额度用完这类重试也没用的，还是只有 Done。网页本来就是右上角的通知 + 原地的开始按钮，不用改。
 4. ~~**问答失败后输入框是空的。**~~ ✅ 已改（三端）：失败时把这一问放回输入框（输入框里已经有字就不覆盖），说明旁边另有「重试」原样再问一次。
 

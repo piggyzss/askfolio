@@ -21,6 +21,8 @@ export const auth: Dictionary["auth"] = {
   continueWithApple: "通过 Apple 登录",
   qr: {
     title: "用 Askfolio App 扫码",
+    /** 二维码图片给读屏软件的名字 */
+    image: "二维码",
     hint: "在 App 里点右上角的*扫码图标*，或者直接用 iPhone 相机扫。",
     scanned: "已扫码，请在手机上确认。",
     rejected: "已在手机上取消。",
@@ -28,8 +30,6 @@ export const auth: Dictionary["auth"] = {
     failed: "登录没有完成。",
     refresh: "刷新二维码",
     unavailable: "扫码登录暂时不可用。",
-    switchToQr: "用 App 扫码登录",
-    switchBack: "其他登录方式",
     eyebrow: "Askfolio App",
     panelTitle: "手机上已经登录了？",
   },

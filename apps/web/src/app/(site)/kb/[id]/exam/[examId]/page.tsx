@@ -1,12 +1,12 @@
 /**
- * 一套模拟卷: 没交卷时作答 (计时), 交了卷看分数和每题解析 (组件 features/learn/components/exam-paper.tsx).
+ * 一套模拟卷: 没交卷时作答 (计时), 交了卷看分数和每题解析 (组件 features/learn/components/exam/exam-paper.tsx).
  */
 
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { ExamPaper } from "@/features/learn/components/exam-paper";
+import { ExamPaper } from "@/features/learn/components/exam/exam-paper";
 import { getExam } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { desktopPlatform } from "@/lib/desktop-server";

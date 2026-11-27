@@ -1,7 +1,6 @@
 /**
  * 几样小图形, 好几个页面都用 (方块、气泡这些大零件在 blocks.tsx):
  *   ART_COLORS     知识库 / 文档轮着用的插画色
- *   DocIcon        折角的彩色小文档 (和 Folio 同一个造型), 代表一份文档 (知识库胶囊里的小图标)
  *   Segments       分段进度条: 每节一段, 颜色是这一节的掌握度
  *   DefaultAvatar  没上传照片时的头像
  */
@@ -17,16 +16,6 @@ export const ART_COLORS: FolioColor[] = ["lilac", "sky", "mint", "peach", "butte
 
 const DOC = "M6 1.5h19l13.5 13.5V42a4.5 4.5 0 0 1-4.5 4.5H6A4.5 4.5 0 0 1 1.5 42V6A4.5 4.5 0 0 1 6 1.5z";
 const FOLD = "M25 1.5V11a4 4 0 0 0 4 4h9.5";
-
-export function DocIcon({ color, width = 36, lines = true, outline }: { color: string; width?: number; lines?: boolean; outline?: string }) {
-  return (
-    <Svg width={width} height={(width * 48) / 40} viewBox="0 0 40 48">
-      <Path d={DOC} fill={color} stroke={outline} strokeWidth={outline ? 3 : 0} />
-      <Path d={FOLD} fill={ui.onFill} fillOpacity={0.45} />
-      {lines && <Path d="M9 26h16M9 32h10" stroke={ui.onFill} strokeWidth={2.6} strokeLinecap="round" opacity={0.85} />}
-    </Svg>
-  );
-}
 
 export function Segments({ states, height = 6 }: { states: SectionState[]; height?: number }) {
   // 在彩色方块上: 「没开始」用浅色模式的浅灰 (其余几档两种模式本来就一样)

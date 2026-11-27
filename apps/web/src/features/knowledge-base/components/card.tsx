@@ -70,7 +70,7 @@ export function KnowledgeBaseCard({ title, badges, description, footer, meta, do
       <span className="relative -mx-5 -mt-5 flex flex-1 flex-col overflow-hidden border-b border-line px-5 pt-5 pb-4">
         {/* 水印: 同一张插画放大, 调淡, 微微倾斜, 放在上半段的右下角, 下半截被分隔线 "截断" - 像盒子藏在分隔线后面.
             卡片底色保持白色, 颜色只来自插画本身; 悬停时水印里的纸也会往上抽 */}
-        <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-9 w-40 rotate-[-16deg] opacity-[0.16] dark:opacity-[0.08]">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-9 w-40 rotate-[-16deg] opacity-(--art-watermark)">
           <FolderArt count={docs} color={folder} folio={folio} className="w-full" />
         </span>
         {/* 没有描述时名字和图块垂直居中, 不然名字贴在顶上, 下面空一截 */}

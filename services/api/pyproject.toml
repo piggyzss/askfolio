@@ -158,3 +158,21 @@ layers = [
     # clients/: 调外部服务 (短信, Apple 验签), 和读写数据库同在最下层
     "(repository) : (repositories) : (clients)",
 ]
+
+# 规则四: 学习一轮的图 (learn/graph/) 只管编排 - 节点、连线、状态、调模型出题批改.
+# 它通过 ports.py 的接口拿原文、存作答, 不自己读写数据库, 也不反过来用服务层 (那样就成了循环依赖).
+# graph/ 里没有 router / service / repository 这些层, 规则三管不到它, 所以单独写一条.
+# (checkpoint.py 是 LangGraph 的 MongoDB 存档器, 用的是它自己的同步客户端, 不经过 app.core.db)
+[[tool.importlinter.contracts]]
+name = "learn/graph 只管编排: 不碰数据库和服务层"
+type = "forbidden"
+source_modules = ["app.modules.learn.graph"]
+forbidden_modules = [
+    "app.core.db",
+    "app.modules.learn.repositories",
+    "app.modules.learn.services",
+    "app.modules.learn.rounds",
+    "app.modules.learn.router",
+    "app.modules.learn.api",
+    "app.modules.documents",
+]

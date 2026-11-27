@@ -1,5 +1,6 @@
 """按样卷出题的请求 / 响应模型 (docs/ideas/learn/exam-from-sample.md)."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
@@ -8,6 +9,17 @@ from pydantic import BaseModel, Field
 from app.modules.learn.schemas import LearnSource
 
 ExamKind = Literal["choice", "true_false", "fill_blank", "short_answer"]
+
+
+@dataclass(frozen=True)
+class Grade:
+    """一道简答题的批改结果 (模型给的, 或演示版固定的). 不是接口数据, 只在 writer → grading 之间传.
+
+    放在这里而不是 writer.py: 算分的 grading.py 是纯函数, 只该依赖数据的形状, 不该 import 调模型的那一层.
+    """
+
+    score: float
+    feedback: str
 
 
 class ExamPart(BaseModel):

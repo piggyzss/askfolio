@@ -14,6 +14,7 @@ import { PhoneSignInError, signIn, signOut } from "./config";
 import { QR_COOKIE, QR_COOKIE_MAX_AGE, deviceLabel, newPkce, packCookie, qrLink, verifierFor } from "./qr";
 import { safeRedirect } from "./redirect";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
+import { type ActionResult, attempt, fail } from "@/lib/action-result";
 import { routes } from "@/lib/routes";
 
 type SignInProvider = "github" | "google";
@@ -24,40 +25,34 @@ export async function signInAction(provider: SignInProvider, redirectTo: string)
   await signIn(provider, { redirectTo: target });
 }
 
-/** 发验证码的结果. 失败时带错误码 (表单按它显示文案) 和要等多少秒 (发太频繁时). */
-export type SendCodeResult = { ok: true; resendAfter: number } | { ok: false; code: ErrorCode; retryAfter?: number };
-
-export async function sendPhoneCodeAction(phone: string): Promise<SendCodeResult> {
+/** 发验证码. 失败时带错误码 (表单按它显示文案); 发太频繁时 details.retry_after 是要等多少秒 */
+export async function sendPhoneCodeAction(phone: string): Promise<ActionResult<{ resendAfter: number }>> {
   // 按 IP 限制发送次数要知道是谁在发. 这段代码跑在 Vercel 上, Vercel 会覆盖客户端自己填的 x-forwarded-for
   // (防伪造); x-vercel-forwarded-for 是同一个值, 但以后在 Vercel 前面再加一层代理也不会被改, 优先用它.
   // 本地开发没有这两个头, 拿不到 IP 就不按 IP 限 (后端只按号码和全平台限)
   const h = await headers();
   const forwarded = h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || h.get("x-real-ip");
-  try {
-    const sent = await sendPhoneCode(phone, ip ?? null);
-    return { ok: true, resendAfter: sent.resend_after };
-  } catch (e) {
-    if (!(e instanceof ApiError)) return { ok: false, code: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE };
-    const retryAfter = typeof e.details.retry_after === "number" ? e.details.retry_after : undefined;
-    return { ok: false, code: e.code, retryAfter };
-  }
+  const result = await attempt(async () => ({ resendAfter: (await sendPhoneCode(phone, ip ?? null)).resend_after }));
+  // 后端连不上 / 出了意外: 对用户来说就是「手机号登录暂时用不了」
+  if (!result.ok && result.error.code === ErrorCode.INTERNAL_ERROR) return fail(ErrorCode.PHONE_SIGN_IN_UNAVAILABLE);
+  return result;
 }
 
 /**
  * 用验证码登录. 成功时 signIn 会跳转到 redirectTo (抛出 Next.js 的重定向, 不能吞掉);
  * 失败时返回错误码, 表单留在原地显示原因.
  */
-export async function phoneSignInAction(phone: string, code: string, redirectTo: string): Promise<{ error: ErrorCode }> {
+export async function phoneSignInAction(phone: string, code: string, redirectTo: string): Promise<ActionResult<never>> {
   const target = safeRedirect(redirectTo, (await headers()).get("host"));
   try {
     await signIn("phone", { phone, code, redirectTo: target });
   } catch (e) {
-    if (e instanceof PhoneSignInError) return { error: Number(e.code) as ErrorCode };
-    if (e instanceof AuthError) return { error: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE };
+    if (e instanceof PhoneSignInError) return fail(Number(e.code) as ErrorCode);
+    if (e instanceof AuthError) return fail(ErrorCode.PHONE_SIGN_IN_UNAVAILABLE);
     throw e; // 成功时的重定向
   }
-  return { error: ErrorCode.PHONE_SIGN_IN_UNAVAILABLE }; // 走不到: 成功一定会重定向
+  return fail(ErrorCode.PHONE_SIGN_IN_UNAVAILABLE); // 走不到: 成功一定会重定向
 }
 
 /** 扫码登录: 换一个新二维码. verifier 放进 httpOnly cookie, 只把二维码的内容交给浏览器 (流程见 qr.ts) */

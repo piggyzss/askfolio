@@ -21,6 +21,7 @@ import {
 } from "@askfolio/core/api";
 
 import createClient from "openapi-fetch";
+import { Platform } from "react-native";
 import { API_URL } from "@/config";
 import { loadRefreshToken, saveRefreshToken } from "@/auth/storage";
 import { createTokenKeeper } from "./tokens";
@@ -201,9 +202,13 @@ export async function uploadDocument(kbId: string, file: { uri: string; name: st
 
 /** 拍照上传: 识别一页照片 (JPEG), 返回识别出的文字 (草稿, 用户逐页确认前不进知识库). 同步完成, 一页几秒 */
 export async function addPhotoPage(kbId: string, uri: string) {
+  // 网页预览里照片是浏览器的 blob: / data: 地址, 浏览器的 FormData 不认 {uri, name, type} (会当成一段文字发出去):
+  // 先读成 Blob 再放进表单. 手机上照旧给本机路径, 由系统去读
+  const blob = Platform.OS === "web" ? await (await fetch(uri)).blob() : null;
   return uploadForm<components["schemas"]["PhotoPage"]>("POST", `/knowledge-bases/${encodeURIComponent(kbId)}/photo-pages`, () => {
     const form = new FormData();
-    form.append("file", { uri, name: "page.jpg", type: "image/jpeg" } as unknown as Blob);
+    if (blob) form.append("file", blob, "page.jpg");
+    else form.append("file", { uri, name: "page.jpg", type: "image/jpeg" } as unknown as Blob);
     return form;
   });
 }

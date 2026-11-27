@@ -326,7 +326,6 @@ export const learn = {
   today: {
     title: "Today",
     due: (n: number, minutes: number) => `${n} ${n === 1 ? "card" : "cards"} to review · about ${minutes} min`,
-    nothing: "Nothing to review today.",
     start: "Review",
     refresh: "Refresh",
     refreshing: "Refreshing…",
@@ -334,6 +333,8 @@ export const learn = {
   // 编程题 (/kb/{id}/coding)
   coding: {
     open: "Coding",
+    /** 写代码的输入框, 给读屏软件的名字 */
+    codeLabel: "Your code",
     title: "Coding practice",
     description: "A small function to write, based on your programming notes. Your code runs in a sandbox against hidden tests.",
     start: "Give me an exercise",

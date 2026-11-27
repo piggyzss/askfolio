@@ -1,6 +1,6 @@
 # CI: 每次推代码 / 开 PR, 在 GitHub 的干净机器上把检查全部重跑一遍 (本地漏跑的由它补上).
 # 三个任务并行, 互不依赖:
-#   frontend  网页 / 桌面 / 手机 / 共享包: 类型检查 + 网页 lint + 单元测试          (harness-plan H4)
+#   frontend  网页 / 桌面 / 手机 / 共享包: 类型检查 + lint (网页 / 手机 / 共享包) + 单元测试  (harness-plan H4)
 #   api       后端: pytest (要 MongoDB) + ruff check + mypy + lint-imports      (H5)
 #   contract  前后端接口一致: 重新生成前端的接口类型, 和提交的不一样就失败           (H6)
 # 都不调真的模型, 不需要任何密钥: 测试里的模型是假的.
@@ -36,8 +36,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Typecheck (all packages)
         run: pnpm typecheck
-      - name: Lint (web)
-        run: pnpm --filter askfolio-web lint
+      - name: Lint (web, mobile, core)
+        run: pnpm lint
       - name: Unit tests (all packages)
         run: pnpm test
 

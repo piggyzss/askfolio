@@ -6,11 +6,13 @@
  *
  * key 的路径: 浏览器表单 → 这里 (Next.js 服务端) → FastAPI. 浏览器从不直接和 FastAPI 说话,
  * 保存之后任何地方都只回传最后 4 位, 明文 key 不会再出现在页面上.
+ *
+ * 都返回 ActionResult (lib/action-result.ts), 文案由浏览器按错误码拼:
+ * 抛出会让整个设置页变成错误页, 返回的话弹窗 / 开关旁边就地提示.
  */
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import type { ConfirmResult } from "@/components/ui/confirm-dialog";
 import {
   consolidateMemories,
   editMemory,
@@ -36,15 +38,13 @@ import { avatarSrc } from "@/lib/auth/avatar";
 import { signIn, signOut, updateSession } from "@/lib/auth/config";
 import { BIND_COOKIE, BIND_COOKIE_MAX_AGE, type BindProvider, packBind } from "@/lib/auth/bind";
 import { getUserId } from "@/lib/auth/session";
-import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
-import { getT } from "@/lib/i18n-server";
+import { ErrorCode } from "@askfolio/core/api";
+import { type ActionResult, attempt, attemptVoid, fail } from "@/lib/action-result";
 import { routes } from "@/lib/routes";
-
-type CredentialFormState = { error?: string };
 
 type ProviderId = LlmSettings["providers"][number]["id"];
 
-// 这些错误是用户能自己解决的 (key 错了, 换服务商没填 key, 服务商暂时忙), 留在表单里显示
+// 这些错误是用户能自己解决的 (key 错了, 换服务商没填 key, 服务商暂时忙), 留在表单里显示; 其余的抛给错误边界
 const FORM_ERRORS = [
   ErrorCode.USER_LLM_REJECTED,
   ErrorCode.API_KEY_REQUIRED,
@@ -53,84 +53,62 @@ const FORM_ERRORS = [
   ErrorCode.CREDENTIALS_NOT_CONFIGURED,
 ];
 
-export async function saveCredentialAction(
-  _prev: CredentialFormState,
-  formData: FormData,
-): Promise<CredentialFormState> {
+/** 表单 (useActionState) 的状态: 还没提交过是 null */
+export type CredentialFormState = ActionResult | null;
+
+export async function saveCredentialAction(_prev: CredentialFormState, formData: FormData): Promise<CredentialFormState> {
   const provider = String(formData.get("provider") ?? "") as ProviderId;
   const model = String(formData.get("model") ?? "").trim();
   const apiKey = String(formData.get("api_key") ?? "").trim();
-  const t = await getT();
-  if (!model) return { error: t.settings.ownKey.modelRequired };
+  // 没填模型: 浏览器按 details.field 显示「请填模型」
+  if (!model) return fail(ErrorCode.VALIDATION_FAILED, { field: "model" });
 
-  try {
-    // key 留空 = 沿用已存的那把 (只换模型时不用重新粘贴)
-    await saveLlmCredential({ provider, model, ...(apiKey ? { api_key: apiKey } : {}) });
-  } catch (e) {
-    // 在设置页上就不说 "去设置页检查" 了, 直接说要检查什么
-    if (isApiError(e, ErrorCode.USER_LLM_REJECTED))
-      return { error: t.settings.ownKey.keyRejected };
-    if (isApiError(e, ...FORM_ERRORS)) return { error: errorMessage(e, t) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
-  return {};
+  // key 留空 = 沿用已存的那把 (只换模型时不用重新粘贴)
+  const result = await attemptVoid(
+    () => saveLlmCredential({ provider, model, ...(apiKey ? { api_key: apiKey } : {}) }),
+    FORM_ERRORS,
+  );
+  if (result.ok) revalidatePath(routes.settings);
+  return result;
 }
 
-// 出错时返回 { error } 而不是抛出: 抛出会让整个设置页变成错误页, 返回的话弹窗 / 开关旁边就地提示
-export async function removeCredentialAction(): Promise<ConfirmResult> {
-  try {
-    await deleteLlmCredential();
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
+/** 调一次后端, 成功了让设置页重新取数 */
+async function saveAndRefresh(run: () => Promise<unknown>): Promise<ActionResult> {
+  const result = await attemptVoid(run);
+  if (result.ok) revalidatePath(routes.settings);
+  return result;
+}
+
+export async function removeCredentialAction(): Promise<ActionResult> {
+  return saveAndRefresh(deleteLlmCredential);
 }
 
 export async function setPreferOwnKeyAction(_prev: CredentialFormState, formData: FormData): Promise<CredentialFormState> {
-  try {
-    await updateLlmPreference({ prefer_own_key: formData.get("prefer") === "own" });
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
-  return {};
+  return saveAndRefresh(() => updateLlmPreference({ prefer_own_key: formData.get("prefer") === "own" }));
 }
 
-// 回答偏好 / 模型参数: 每次整组传 (后端整组替换). 出错时返回错误文字, 由控件旁边显示
-export async function saveAnswerAction(answer: AnswerPreferences): Promise<string | null> {
-  return savePatch({ answer });
+// 回答偏好 / 模型参数: 每次整组传 (后端整组替换). 出错时由控件旁边显示
+export async function saveAnswerAction(answer: AnswerPreferences): Promise<ActionResult> {
+  return saveAndRefresh(() => updateLlmPreference({ answer }));
 }
 
-export async function saveGenerationAction(generation: GenerationSettings): Promise<string | null> {
-  return savePatch({ generation });
-}
-
-async function savePatch(patch: Parameters<typeof updateLlmPreference>[0]): Promise<string | null> {
-  try {
-    await updateLlmPreference(patch);
-  } catch (e) {
-    if (isApiError(e)) return errorMessage(e, await getT());
-    throw e;
-  }
-  revalidatePath(routes.settings);
-  return null;
+export async function saveGenerationAction(generation: GenerationSettings): Promise<ActionResult> {
+  return saveAndRefresh(() => updateLlmPreference({ generation }));
 }
 
 // - 个人资料: 改完把新的名字和头像写回登录会话 (页面顶部的头像读的是会话), 再刷新整个布局 -
 
-export type ProfileResult = { profile: ProfileSettings } | { error: string };
+export type ProfileResult = ActionResult<ProfileSettings>;
 
-export async function saveNicknameAction(nickname: string): Promise<ProfileResult> {
-  return saveProfile(() => setNickname(nickname.trim() || null));
+// null = 不自定义昵称 (规则见 @askfolio/core/user 的 nicknameToSave)
+export async function saveNicknameAction(nickname: string | null): Promise<ProfileResult> {
+  return saveProfile(() => setNickname(nickname?.trim() || null));
 }
 
 // 图片在浏览器里已经裁成正方形、缩到 256px (profile-form.tsx), 这里原样转给后端; 格式和大小由后端把关
 export async function uploadAvatarAction(formData: FormData): Promise<ProfileResult> {
   const file = formData.get("file");
-  if (!(file instanceof Blob)) return { error: (await getT()).settings.profile.unsupported };
+  if (!(file instanceof Blob)) return fail(ErrorCode.VALIDATION_FAILED);
   return saveProfile(() => uploadAvatar(file));
 }
 
@@ -139,30 +117,23 @@ export async function resetAvatarAction(): Promise<ProfileResult> {
 }
 
 async function saveProfile(save: () => Promise<ProfileSettings>): Promise<ProfileResult> {
-  let profile: ProfileSettings;
-  try {
-    profile = await save();
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  await updateSession({ user: { name: profile.user.name, image: avatarSrc(profile.user.avatar) } });
+  const result = await attempt(save);
+  if (!result.ok) return result;
+  const { user } = result.data;
+  await updateSession({ user: { name: user.name, image: avatarSrc(user.avatar) } });
   revalidatePath(routes.home, "layout");
-  return { profile };
+  return result;
 }
 
 /**
  * 注销账号: 后端删掉全部数据, 然后退出登录回首页 (signOut 会 redirect, 弹窗随页面一起没了).
  * 删完不退出的话, 会话 cookie 还在, 但用户已经不存在了: 下一次读资料会得到「登录失效」.
  */
-export async function deleteAccountAction(): Promise<ConfirmResult> {
-  try {
-    await deleteAccount();
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function deleteAccountAction(): Promise<ActionResult> {
+  const result = await attemptVoid(deleteAccount);
+  if (!result.ok) return result;
   await signOut({ redirectTo: routes.home });
+  return result; // 走不到: signOut 一定会跳转
 }
 
 // - 登录方式 (账号绑定): 列表由页面在服务端取, 这里改完 revalidate 一下, 页面重新拿 -
@@ -181,95 +152,49 @@ export async function startBindAction(provider: BindProvider) {
   await signIn(provider, { redirectTo: routes.settings });
 }
 
-export type BindCodeResult = { ok: true; resendAfter: number } | { ok: false; error: string };
-
-export async function sendBindCodeAction(phone: string): Promise<BindCodeResult> {
-  try {
-    const sent = await sendBindPhoneCode(phone);
-    return { ok: true, resendAfter: sent.resend_after };
-  } catch (e) {
-    if (isApiError(e)) return { ok: false, error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function sendBindCodeAction(phone: string): Promise<ActionResult<{ resendAfter: number }>> {
+  return attempt(async () => ({ resendAfter: (await sendBindPhoneCode(phone)).resend_after }));
 }
 
-export async function bindPhoneAction(phone: string, code: string): Promise<{ error: string } | null> {
-  try {
-    await bindPhone(phone, code);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
-  return null;
+export async function bindPhoneAction(phone: string, code: string): Promise<ActionResult> {
+  return saveAndRefresh(() => bindPhone(phone, code));
 }
 
-export async function unbindAction(provider: SignInMethod["provider"]): Promise<ConfirmResult> {
-  try {
-    await unbindSignInMethod(provider);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
+export async function unbindAction(provider: SignInMethod["provider"]): Promise<ActionResult> {
+  return saveAndRefresh(() => unbindSignInMethod(provider));
 }
 
 // - 个人访问令牌 (「连接」标签): 列表由页面在服务端取 -
 
-export type CreateTokenResult = { ok: true; token: string } | { ok: false; error: string };
-
 /** 生成令牌: 原文只在返回里出现这一次, 组件显示出来让用户复制 */
-export async function createTokenAction(name: string): Promise<CreateTokenResult> {
-  try {
-    const created = await createAccessToken(name);
-    revalidatePath(routes.settings);
-    return { ok: true, token: created.token };
-  } catch (e) {
-    if (isApiError(e)) return { ok: false, error: errorMessage(e, await getT()) };
-    throw e;
-  }
+export async function createTokenAction(name: string): Promise<ActionResult<{ token: string }>> {
+  const result = await attempt(async () => ({ token: (await createAccessToken(name)).token }));
+  if (result.ok) revalidatePath(routes.settings);
+  return result;
 }
 
-export async function revokeTokenAction(id: string): Promise<ConfirmResult> {
-  try {
-    await revokeAccessToken(id);
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
+export async function revokeTokenAction(id: string): Promise<ActionResult> {
+  return saveAndRefresh(() => revokeAccessToken(id));
 }
 
 // - 记忆 (「记忆」标签): 列表由页面在服务端取, 改完 revalidate -
 
-async function memoryStep(run: () => Promise<unknown>): Promise<{ error: string } | null> {
-  try {
-    await run();
-  } catch (e) {
-    if (isApiError(e)) return { error: errorMessage(e, await getT()) };
-    throw e;
-  }
-  revalidatePath(routes.settings);
-  return null;
+export async function setMemoryEnabledAction(enabled: boolean): Promise<ActionResult> {
+  return saveAndRefresh(() => setMemoryEnabled(enabled));
 }
 
-export async function setMemoryEnabledAction(enabled: boolean) {
-  return memoryStep(() => setMemoryEnabled(enabled));
+export async function editMemoryAction(id: string, text: string): Promise<ActionResult> {
+  return saveAndRefresh(() => editMemory(id, text));
 }
 
-export async function editMemoryAction(id: string, text: string) {
-  return memoryStep(() => editMemory(id, text));
+export async function forgetMemoryAction(id: string): Promise<ActionResult> {
+  return saveAndRefresh(() => forgetMemory(id));
 }
 
-export async function forgetMemoryAction(id: string): Promise<ConfirmResult> {
-  return (await memoryStep(() => forgetMemory(id))) ?? undefined;
+export async function forgetAllMemoriesAction(): Promise<ActionResult> {
+  return saveAndRefresh(forgetAllMemories);
 }
 
-export async function forgetAllMemoriesAction(): Promise<ConfirmResult> {
-  return (await memoryStep(() => forgetAllMemories())) ?? undefined;
+export async function consolidateMemoriesAction(): Promise<ActionResult> {
+  return saveAndRefresh(consolidateMemories);
 }
-
-export async function consolidateMemoriesAction() {
-  return memoryStep(() => consolidateMemories());
-}
-

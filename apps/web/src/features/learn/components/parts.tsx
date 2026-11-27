@@ -14,7 +14,7 @@ import { useT } from "@/components/layout/locale-provider";
 import { Pill } from "@/components/ui/pill";
 import { fileType } from "@/lib/file-types";
 import { routes } from "@/lib/routes";
-import { plainQuote } from "../utils/text";
+import { plainQuote } from "@askfolio/core/citations";
 import { type Mode, type Section, type SectionState, type Source } from "@askfolio/core/learn";
 
 /** 三种题型的图标 (一轮里的题型选择, 答过的题, 首页的题型设置都用这一份). 名字和一句说明在 locales 的 learn.modes */

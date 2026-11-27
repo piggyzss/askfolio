@@ -13,7 +13,17 @@
 """
 
 import re
+from collections.abc import Callable
 from typing import Any
+
+from app.modules.knowledge_graph.shapes import (
+    Concepts,
+    EvidenceBatch,
+    Proof,
+    Quote,
+    Relation,
+    SectionInput,
+)
 
 LINKS_PER_BATCH = 6
 SECTIONS_PER_SIDE = 2  # 每个概念最多看它出现过的两节
@@ -27,16 +37,16 @@ def _norm(text: str) -> str:
 
 
 def batches(
-    links: list[dict[str, Any]],
-    concepts: dict[str, dict[str, Any]],
-    sections: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
+    links: list[Relation],
+    concepts: Concepts,
+    sections: list[SectionInput],
+) -> list[EvidenceBatch]:
     """每批: {"links": [{id, source, target, label}], "sections": {label: section}}. 两端都没有出处的联系跳过."""
     by_id = {s["section_id"]: s for s in sections}
-    out: list[dict[str, Any]] = []
-    current: dict[str, Any] = {"links": [], "sections": {}}
+    out: list[EvidenceBatch] = []
+    current: EvidenceBatch = {"links": [], "sections": {}}
     for i, link in enumerate(links):
-        picked: list[dict[str, Any]] = []
+        picked: list[SectionInput] = []
         for end in ("source", "target"):
             mentions = concepts[link[end]]["mentions"][:SECTIONS_PER_SIDE]
             picked += [by_id[m["section_id"]] for m in mentions if m["section_id"] in by_id]
@@ -62,7 +72,7 @@ def batches(
     return out
 
 
-def message(batch: dict[str, Any]) -> str:
+def message(batch: EvidenceBatch) -> str:
     sections = "\n\n".join(
         f'<section label="{label}" title="{s["title"]}">\n{s["text"][:EXCERPT_CHARS]}\n</section>'
         for label, s in batch["sections"].items()
@@ -73,13 +83,13 @@ def message(batch: dict[str, Any]) -> str:
     return f"{sections}\n\nLinks to check:\n{links}"
 
 
-def verify(reply: Any, batch: dict[str, Any]) -> dict[int, dict[str, Any]]:
+def verify(reply: Any, batch: EvidenceBatch) -> dict[int, Proof]:
     """联系 id → {"why": ..., "evidence": [{doc_id, section_id, title, quote, char_start, char_end}]}.
     只留引用在原文里找得到的; 一句都对不上 → 这条联系不在结果里 (调用方丢掉它)."""
     if not isinstance(reply, dict):
         return {}
     wanted = {x["id"] for x in batch["links"]}
-    out: dict[int, dict[str, Any]] = {}
+    out: dict[int, Proof] = {}
     for item in reply.get("links") or []:
         if not isinstance(item, dict) or item.get("supported") is False:
             continue
@@ -89,7 +99,7 @@ def verify(reply: Any, batch: dict[str, Any]) -> dict[int, dict[str, Any]]:
             continue
         if link_id not in wanted:
             continue
-        evidence: list[dict[str, Any]] = []
+        evidence: list[Quote] = []
         for q in item.get("quotes") or []:
             if not isinstance(q, dict):
                 continue
@@ -103,7 +113,7 @@ def verify(reply: Any, batch: dict[str, Any]) -> dict[int, dict[str, Any]]:
     return out
 
 
-def _locate(quote: str, section: dict[str, Any] | None) -> dict[str, Any] | None:
+def _locate(quote: str, section: SectionInput | None) -> Quote | None:
     """引用在这一节原文里的位置. 先按原样找 (空白差异不算); 找不到再只比文字和数字 (标点、箭头、Markdown 记号
     这些模型常常改掉的不算) 找一次. 都找不到 (模型改了字或者编的) → None. 找到了换算回原文的准确位置."""
     if section is None or len(_norm(quote)) < 6:
@@ -124,7 +134,7 @@ def _locate(quote: str, section: dict[str, Any] | None) -> dict[str, Any] | None
     }
 
 
-def _find(text: str, quote: str, keep: Any) -> tuple[int, int] | None:
+def _find(text: str, quote: str, keep: Callable[[str], bool]) -> tuple[int, int] | None:
     """在 text 里找 quote: 两边都只留 keep 认的字符 (连续空白算一个空格), 找到后返回原文里的 [开始, 结束)."""
 
     def squash(s: str) -> tuple[str, list[int]]:

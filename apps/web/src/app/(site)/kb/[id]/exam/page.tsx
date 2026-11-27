@@ -8,7 +8,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { panelClasses } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
-import { ExamSetup } from "@/features/learn/components/exam-setup";
+import { ExamSetup } from "@/features/learn/components/exam/exam-setup";
 import { LearnLocked } from "@/features/learn/components/learn-locked";
 import { getKnowledgeBase, listDocuments, listExams } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";

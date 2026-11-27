@@ -13,7 +13,8 @@ import type { LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { fromOverview, type LearnDocument, type TypePreference, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
-import { type ActionError, loadOverviewAction, loadRoundAction, savePreferenceAction, startRoundAction } from "../actions";
+import type { ActionError } from "@/lib/action-result";
+import { loadOverviewAction, loadRoundAction, savePreferenceAction, startRoundAction } from "../actions";
 import { reportScope, type Scope, sectionScope } from "../utils/scope";
 
 /** 首页 / 文档页 (section = 文档页上开着章节抽屉): 一轮结束或退出时回到这里 */

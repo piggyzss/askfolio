@@ -107,13 +107,6 @@ async def test_a_bad_model_reply_changes_nothing_and_keeps_the_activity(client, 
     assert (await repo.get_settings(db, ALICE)).last_consolidated_at is None
 
 
-async def test_background_run_only_visits_people_with_new_activity(client, db) -> None:
-    kb = await make_kb(client)
-    await activity(db, kb)
-    fake = ops()
-    assert await service.consolidate_due(db, fake, NOW) == 1  # 只有 Alice 有动静
-
-
 # ----------------------------------------------------------------------------- 读
 
 

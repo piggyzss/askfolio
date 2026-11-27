@@ -115,11 +115,8 @@ export const mobile: Dictionary["mobile"] = {
       remove: "删掉它",
     },
     remove: {
-      action: "删除",
       title: (name) => `删除 ${name}？`,
       body: (kb) => `会从「${kb}」里移除`,
-      confirm: "删除",
-      busy: "删除中…",
       keep: "先不删",
     },
     /** 删除整个知识库 (标题方块右上角的垃圾桶) */
@@ -174,7 +171,6 @@ export const mobile: Dictionary["mobile"] = {
     page: (n) => `第 ${n} 页`,
     waiting: "排队中…",
     reading: "正在认字…",
-    retry: "重试",
     remove: "删掉这页",
     earlier: "往前挪",
     later: "往后挪",
@@ -192,7 +188,6 @@ export const mobile: Dictionary["mobile"] = {
     title: "放进知识库",
     to: "知识库",
     upload: "上传",
-    cancel: "取消",
     noLibrary: "先新建一个知识库，再分享一次这个文件。",
     create: "新建知识库",
     unsupported: (formats) => `Askfolio 读不了这种文件，支持 ${formats}。`,
@@ -262,6 +257,10 @@ export const mobile: Dictionary["mobile"] = {
     linkMeta: (i: number, n: number, area: string) => `${i} / ${n} 条 · 和${area}`,
     buildOnWeb: "在电脑上打开这个知识库，就能生成知识点图谱。",
     conceptUnit: (_n: number) => " 个知识点",
+    zoomMap: "放大看",
+    onMap: "在图上看",
+    mapHint: "双指放大看知识点 · 点团名看它的联系",
+    clusterHint: "点关系名看出处，点下面的知识点进那个领域。",
     noLinks: "这个领域还没有和别的领域的联系。",
   },
 };

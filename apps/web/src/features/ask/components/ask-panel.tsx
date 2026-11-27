@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 问答面板: 链路 B 在页面上的入口. 只管界面, 请求和流的状态机在 use-ask-stream.ts,
+ * 问答面板: 链路 B 在页面上的入口. 只管界面和输入框; 请求、流的状态机和这段对话的轮次在 use-ask-stream.ts,
  * 提问框在 composer.tsx, 能不能问 (以及对应的文案) 在 blockers.tsx.
  *
  * 从上到下: 右上角的 History → 提问框 → 还没问时是建议问题和开场白, 问了之后是当前这一问一答.
@@ -26,7 +26,6 @@ import { TypingDots } from "@/components/ui/typing-dots";
 import { Rich } from "@/components/ui/rich";
 import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
-import type { AnswerSource } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 import { askCopy } from "./blockers";
 import type { Quota } from "@askfolio/core/quota";
@@ -34,7 +33,7 @@ import { CitedSources } from "./citations";
 import { Composer } from "./composer";
 import { HistoryDrawer } from "./history-drawer";
 import { AnswerText, Exchange } from "./exchange";
-import { useAskStream } from "../hooks/use-ask-stream";
+import { type Turn, useAskStream } from "../hooks/use-ask-stream";
 import { SearchSteps } from "./search-steps";
 import { useFollowScroll } from "../hooks/use-follow-scroll";
 import { useTypewriter } from "../hooks/use-typewriter";
@@ -56,14 +55,25 @@ export function AskPanel({
 }) {
   const t = useT().ask;
   const copy = askCopy(documents, t.blockers);
-  const { answer, sources, steps, query, phase, message, fixInSettings, ask, newConversation, stop } =
-    useAskStream(kbId);
-  // 这段对话里已经答完的轮次 (旧的在前): 追问时把上一问一答挪进来
-  const [earlier, setEarlier] = useState<Turn[]>([]);
+  const {
+    asked,
+    earlier,
+    hasResult,
+    dismiss,
+    answer,
+    sources,
+    steps,
+    query,
+    phase,
+    message,
+    fixInSettings,
+    ask,
+    newConversation,
+    stop,
+  } = useAskStream(kbId);
   const streaming = phase === "streaming";
+  // 输入框里的字: 发出去之后清空, 问题显示在下面的对话里 (右侧的气泡)
   const [question, setQuestion] = useState("");
-  // 当前这一问: 发出去之后清空输入框, 问题显示在下面的对话里 (右侧的气泡)
-  const [asked, setAsked] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // 建议问题现在显示第几组 ("More ideas" 换一组)
   const [group, setGroup] = useState(0);
@@ -77,15 +87,13 @@ export function AskPanel({
   if (prefill && prefill !== seenPrefill) {
     setSeenPrefill(prefill);
     setQuestion(prefill);
-    setAsked(null);
+    dismiss();
   }
 
-  // "New question": 收起当前的一问一答, 回到还没提问的样子 (建议问题和 "More ideas" 也回来了).
-  // 还在生成就先停下 (不再计费); 显示 "Stopped." 也没关系, 那一问已经收起来了
+  // "New question": 收起这段对话, 回到还没提问的样子 (建议问题和 "More ideas" 也回来了).
+  // 还在生成就先停下 (不再计费)
   function startOver() {
     newConversation();
-    setEarlier([]);
-    setAsked(null);
     setQuestion("");
     inputRef.current?.focus();
   }
@@ -104,12 +112,7 @@ export function AskPanel({
   const body = useFollowScroll<HTMLDivElement>(shown, active);
 
   function submit(q: string) {
-    // 追问: 上一问答完了 (不是出错) 就挪进「这段对话里之前的」; 重试同一问不挪
-    if (asked && phase === "done" && answer && q !== asked) {
-      setEarlier((prev) => [...prev, { question: asked, answer, sources }]);
-    }
     body.follow();
-    setAsked(q);
     setQuestion("");
     ask(q);
   }
@@ -129,7 +132,6 @@ export function AskPanel({
   }
   if (phase !== "error" && refilled) setRefilled(null);
 
-  const hasResult = Boolean(asked && (answer || streaming || message)) || earlier.length > 0;
   const retry = phase === "error" && asked && (
     <button
       type="button"
@@ -318,8 +320,6 @@ function Intro({
     </div>
   );
 }
-
-type Turn = { question: string; answer: string; sources: AnswerSource[] };
 
 /** 这段对话里之前的问答: 和当前这一问同样的气泡, 字小一号、颜色淡一点, 不带复制和出处按钮 */
 function EarlierTurns({ turns, kbId }: { turns: Turn[]; kbId: string }) {

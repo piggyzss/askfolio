@@ -79,6 +79,8 @@ export default function Library() {
     }
     handled.current = wantUpload;
     setTimeout(upload, 350);
+    // 只在参数或当前知识库变了时处理一次; upload 每次渲染都是新函数, 放进依赖会每次都跑 (靠 handled 也会多排一次 setTimeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantUpload, current?.kb.id]);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,7 +137,7 @@ export default function Library() {
               .filter((d) => d.status !== "failed")
               .map((d, i) => (
                 <Item key={d.id} index={i}>
-                  <SwipeRow label={l.remove.action} onAction={() => actions.askRemove(d)}>
+                  <SwipeRow label={t.ui.delete} onAction={() => actions.askRemove(d)}>
                     <DocRow
                       filename={d.filename}
                       title={d.filename}
@@ -182,7 +184,7 @@ export default function Library() {
           }}
           title={l.removeKb.title(current.kb.name)}
           body={l.removeKb.body(current.documents.length)}
-          confirm={l.remove.confirm}
+          confirm={t.ui.delete}
           keep={l.remove.keep}
           busy={kbBusy}
           error={kbError}

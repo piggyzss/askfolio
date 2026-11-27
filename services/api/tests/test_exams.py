@@ -258,3 +258,40 @@ def test_blueprint_is_clamped() -> None:
     )
     assert bp.minutes == 240
     assert [(p.title, p.count) for p in bp.parts] == [("A", 20)]
+
+
+# ----------------------------------------------------------------------------- 演示模式
+
+DEMO = "github:e2e-user"  # 开发环境里用演示版的用户 (config.learn_demo_users)
+
+
+async def test_demo_user_gets_the_scripted_writer_and_spends_nothing(client, db) -> None:
+    """演示用户: 路由组装依赖时换成演示版出卷器. 不调模型, 不扣次数, 不记用量 (没配平台模型也能用)."""
+    kb = await make_kb(client, user=DEMO)
+    sample = (await upload(client, kb, "midterm.md", SAMPLE, user=DEMO)).json()["data"]["id"]
+    assert await run_worker(db)
+    await upload(client, kb, "notes.md", NOTES, user=DEMO)
+    assert await run_worker(db)
+    me = as_user(DEMO)
+
+    r = await client.post(
+        f"/knowledge-bases/{kb}/exams/blueprint", json={"sample_doc_id": sample}, headers=me
+    )
+    assert r.status_code == 200, r.text
+    blueprint = r.json()["data"]
+    assert blueprint["title"] == "Demo exam"
+
+    r = await client.post(
+        f"/knowledge-bases/{kb}/exams",
+        json={"blueprint": blueprint, "exclude_doc_id": sample},
+        headers=me,
+    )
+    assert r.status_code == 201, r.text
+    exam = r.json()["data"]
+    r = await client.post(
+        f"/exams/{exam['id']}/submit", json={"answers": {"q2_1": "something"}}, headers=me
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["result"]["parts"][1]["score"] == 5  # 演示版简答一律给一半分
+    assert await db["llm_usage"].count_documents({"step": "exam"}) == 0
+    assert await db["quota"].count_documents({}) == 0

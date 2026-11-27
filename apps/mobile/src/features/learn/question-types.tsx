@@ -1,5 +1,5 @@
 /**
- * 题型设置 (网页是 features/learn/components/question-types.tsx, 同一个接口、同一套文案 learn.questionTypes):
+ * 题型设置 (网页是 features/learn/components/home/question-types.tsx, 同一个接口、同一套文案 learn.questionTypes):
  * 学习页紫色大方块右上角一个只有图标的小圆钮 (滑杆) → 从底部升起的抽屉, 四张选项卡片:
  *   自动 (推荐: 按每节的熟悉程度安排) / 每次都用快速检查 / 每次都用自己的话讲 / 每次都用闪卡
  * 选了立刻保存 (每个知识库各一份), 抽屉关上; 从下一轮开始生效 (开一轮时后端按它出题).

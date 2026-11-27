@@ -11,6 +11,9 @@ export const ui = {
   copy: "Copy",
   copied: "Copied",
   loading: "Loading",
+  // 页面数据没取到 (断网 / 后端出错): 一句话 + 「再试一次」
+  loadFailed: "Couldn't load this. Check your connection and try again.",
+  tryAgain: "Try again",
   optional: "Optional",
   // 文档状态 (StatusPill), 键和后端的 DocumentStatus 一致
   status: {

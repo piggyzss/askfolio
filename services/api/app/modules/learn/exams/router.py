@@ -23,6 +23,7 @@ from app.modules.learn.exams.schemas import (
     ExamSubmit,
     ExamSummary,
 )
+from app.modules.learn.exams.writer import DemoExamWriter, LLMExamWriter
 
 router = APIRouter()
 
@@ -30,9 +31,13 @@ router = APIRouter()
 def get_exam_deps(
     user_id: CurrentUserId, platform: PlatformLlm, factory: UserLlmFactory
 ) -> exams.ExamDeps:
-    """和一轮练习的 get_learning 一样选模型 (e2e 测试用户用演示版), 但不要存档器: 出卷没有中途状态."""
+    """和一轮练习的 get_learning 一样选模型 (e2e 测试用户用演示版, 在这里决定一次), 但不要存档器: 出卷没有中途状态."""
+    demo = get_settings().is_demo_user(user_id)
     return exams.ExamDeps(
-        platform=platform, factory=factory, demo=get_settings().is_demo_user(user_id)
+        platform=platform,
+        factory=factory,
+        demo=demo,
+        writer=(lambda gateway, on_usage: DemoExamWriter()) if demo else LLMExamWriter,
     )
 
 

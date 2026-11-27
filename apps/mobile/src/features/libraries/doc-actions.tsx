@@ -64,7 +64,7 @@ export function useDocActions(kbId: string, kbName: string) {
       }}
       title={target ? r.title(target.filename) : ""}
       body={r.body(kbName)}
-      confirm={r.confirm}
+      confirm={t.ui.delete}
       keep={r.keep}
       busy={busy}
       error={error}

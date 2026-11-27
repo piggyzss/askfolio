@@ -15,7 +15,6 @@
 """
 
 import asyncio
-import contextlib
 import math
 from datetime import UTC, datetime, time, timedelta
 
@@ -171,8 +170,14 @@ async def run_due(db: Database, platform: LLMGateway | None, now: datetime | Non
 
 
 async def run_forever(db: Database, platform: LLMGateway | None, hours: float = 1) -> None:
-    """main.py 的 lifespan 里启动 (ASKFOLIO_DAILY_AGENT=true 时): 每小时看一次谁今天还没跑."""
+    """main.py 的 lifespan 里启动 (ASKFOLIO_DAILY_AGENT=true 时): 每小时看一次谁今天还没跑.
+
+    意外的异常 (比如数据库断了一下) 记一条带堆栈的日志、不退出循环: 和 documents/jobs/worker.py 一样,
+    循环一退出, 之后每天都没人跑了; 但也不能悄悄吞掉, 否则出了问题日志里什么都看不到.
+    """
     while True:
-        with contextlib.suppress(Exception):
+        try:
             await run_due(db, platform)
+        except Exception:
+            log_event(LogEvent.AGENDA_LOOP_CRASHED, exc_info=True)
         await asyncio.sleep(hours * 3600)

@@ -50,7 +50,7 @@
 - [ ] 关掉记忆开关，确认问答不再用它
 
 **做**
-- [ ] 上线时在 Railway 设 `ASKFOLIO_MEMORY_CONSOLIDATE_MINUTES=30`（后台定时整理；本地默认关，不悄悄花钱）
+- [x] ~~上线时设记忆的定时整理~~：记忆整理已经并进每日后台 Agent（见下面第 3 项的 `ASKFOLIO_DAILY_AGENT`），不用单独设
 
 ---
 

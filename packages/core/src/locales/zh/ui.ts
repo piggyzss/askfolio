@@ -12,6 +12,8 @@ export const ui: Dictionary["ui"] = {
   copy: "复制",
   copied: "已复制",
   loading: "加载中",
+  loadFailed: "没加载出来，检查一下网络再试一次。",
+  tryAgain: "再试一次",
   optional: "选填",
   status: {
     pending: "排队中",

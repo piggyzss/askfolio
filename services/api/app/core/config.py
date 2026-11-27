@@ -211,10 +211,6 @@ class Settings(BaseSettings):
     # 合并时尊重标题 (app/rag/splitter.py 的 heading_break): 下一段是 Markdown 标题、当前块已经装了
     # 上限的这个比例以上, 就提前开新块. 0 = 关 (现在的行为). 想试就设 0.5 跑 eval.run 和 baseline 比
     # (docs/ideas/rag/retrieval-tuning.md 第 1 节). 还没评, 所以默认关
-    # 记忆的后台整理 (app/modules/memory/): 每隔多少分钟整理一次有新动静的人. 0 = 不在后台整理
-    # (设置页的「现在整理」照样能用). 用平台的模型, 每人每次一次调用.
-    # 默认关: 本地开发时不在后台悄悄花钱; 线上设 ASKFOLIO_MEMORY_CONSOLIDATE_MINUTES=30
-    memory_consolidate_minutes: int = 0
     # 每日后台 Agent (app/modules/agenda/): 每小时看一次, 给最近 7 天活跃、今天还没跑的人整理记忆、算到期、写提醒.
     # 调平台模型 (花钱), 默认关; 线上设 ASKFOLIO_DAILY_AGENT=true. 首页的「刷新」照样能用
     daily_agent: bool = False

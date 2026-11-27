@@ -41,8 +41,8 @@
 
 - 做了什么：`.claude/settings.json` + `.claude/hooks/` 里三个脚本
   - `guard-bash.mjs`（执行命令前）：拦下 `pnpm build` / `next build` 和整个目录的 `ruff format`；只看真正执行的程序，`echo "pnpm build"`、`grep build` 不会被误拦
-  - `check-edited-file.mjs`（改完一个文件）：前端 `.ts/.tsx` 跑 eslint（警告也算），后端 `.py` 跑 `ruff check`（暂时跳过 E501）
-  - `stop-check.mjs`（结束一轮前）：前端有改动就跑 `tsc`，不通过不让结束；有防死循环；同一批改动通过过就不再跑
+  - `check-edited-file.mjs`（改完一个文件）：网页、手机、共享包的 `.ts/.tsx` 跑那个包自己的 eslint（警告也算；2026-11-27 起手机和共享包也有 eslint），后端 `.py` 跑 `ruff check`（暂时跳过 E501）
+  - `stop-check.mjs`（结束一轮前）：前端有改动就对改到的包跑类型检查（网页 / 手机 / 桌面只查自己；改了共享包 core / tokens 就所有包一起查，因为三端都用它们），不通过不让结束；有防死循环；同一批改动通过过就不再跑。2026-11-27 以前只看 `apps/web`，手机和共享包改了没人查
 - 做完的标准：`node .claude/hooks/guard-bash.test.mjs` 全过（Day 10 修了把 `>/dev/null` 当成目录的误判，现在 15 条）；故意写一个有未用 import 的文件，hook 当场报错（已验证）
 - 留下的尾巴：E501 只是跳过了，见下面「以后」
 

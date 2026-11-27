@@ -1,12 +1,12 @@
 /**
- * 间隔重复复习: 这个知识库今天到期的卡片 (以前答过的题, FSRS 排的期). 组件 features/learn/components/review-session.tsx.
+ * 间隔重复复习: 这个知识库今天到期的卡片 (以前答过的题, FSRS 排的期). 组件 features/learn/components/review/review-session.tsx.
  * 属于 Learn: 网页版只给 App 用户 (LearnLocked). 从首页「今天」进来.
  */
 
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { LearnLocked } from "@/features/learn/components/learn-locked";
-import { ReviewSession } from "@/features/learn/components/review-session";
+import { ReviewSession } from "@/features/learn/components/review/review-session";
 import { getKnowledgeBase, getReviewDeck } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { desktopPlatform } from "@/lib/desktop-server";

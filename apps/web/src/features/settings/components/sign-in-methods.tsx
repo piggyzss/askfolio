@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { errorMessage } from "@askfolio/core/api";
 import { normalizePhone } from "@askfolio/core/phone";
 import { GitHubMark, GoogleMark } from "@/components/auth/sign-in-buttons";
 import { useT } from "@/components/layout/locale-provider";
@@ -125,7 +126,7 @@ function PhoneBind({ onDone }: { onDone: () => void }) {
     const r = await sendBindCodeAction(normalizePhone(phone));
     setBusy(false);
     if (r.ok) setSent(true);
-    else setError(r.error);
+    else setError(errorMessage(r.error, t));
   }
 
   async function bind() {
@@ -133,8 +134,8 @@ function PhoneBind({ onDone }: { onDone: () => void }) {
     setError(null);
     const r = await bindPhoneAction(normalizePhone(phone), code.trim());
     setBusy(false);
-    if (r) setError(r.error);
-    else onDone();
+    if (r.ok) onDone();
+    else setError(errorMessage(r.error, t));
   }
 
   return (

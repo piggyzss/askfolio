@@ -9,7 +9,7 @@
  * 线上不打 (createStreamPace 返回 null), 不影响用户.
  */
 
-export type StreamPace = { delta: (text: string) => void; report: () => void };
+type StreamPace = { delta: (text: string) => void; report: () => void };
 
 export function createStreamPace(): StreamPace | null {
   if (process.env.NODE_ENV !== "development") return null;

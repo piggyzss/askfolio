@@ -14,10 +14,10 @@ from app.modules.learn.rounds.services.setup import (
     MAX_CALLS_ADAPTIVE,
     WRAP_UP_MARGIN,
     Learning,
-    Usage,
     build_graph,
     config,
     round_lease,
+    round_usage,
 )
 from app.modules.learn.services import report as learn_report
 
@@ -50,7 +50,7 @@ async def _prepare(db: Database, learning: Learning, owner_id: str, round_id: st
             return
         kb_id = card["kb_id"]
         lease = await round_lease(db, learning, owner_id, card)
-        usage = Usage(db, owner_id, kb_id, lease, round_id)
+        usage = round_usage(db, owner_id, kb_id, lease, round_id)
         graph = build_graph(learning, db, owner_id, learning.tutor(lease.gateway, usage), True)
         cfg = config(round_id)
         if card.get("llm_calls", 0) >= MAX_CALLS_ADAPTIVE - WRAP_UP_MARGIN:

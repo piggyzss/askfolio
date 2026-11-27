@@ -12,7 +12,9 @@
  */
 
 import { useState } from "react";
+import { errorMessage } from "@askfolio/core/api";
 import { formatRelative } from "@askfolio/core/format";
+import type { ActionResult } from "@/lib/action-result";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -40,18 +42,19 @@ export function Memories({
   settings: MemorySettings;
   kbNames: Record<string, string>;
 }) {
-  const t = useT().settings.memory;
+  const dict = useT();
+  const t = dict.settings.memory;
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState<Memory | "all" | null>(null);
 
-  async function run(step: () => Promise<{ error: string } | null>) {
+  async function run(step: () => Promise<ActionResult>) {
     setBusy(true);
     setError(null);
     const r = await step();
     setBusy(false);
-    if (r) setError(r.error);
+    if (!r.ok) setError(errorMessage(r.error, dict));
   }
 
   return (
@@ -130,15 +133,16 @@ export function Memories({
 }
 
 function MemoryRow({ memory, kbName, onForget }: { memory: Memory; kbName?: string; onForget: () => void }) {
-  const t = useT().settings.memory;
+  const dict = useT();
+  const t = dict.settings.memory;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(memory.text);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
     const r = await editMemoryAction(memory.id, text.trim());
-    if (r) setError(r.error);
-    else setEditing(false);
+    if (r.ok) setEditing(false);
+    else setError(errorMessage(r.error, dict));
   }
 
   return (

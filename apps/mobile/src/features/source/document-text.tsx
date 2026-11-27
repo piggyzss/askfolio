@@ -8,7 +8,7 @@
 import { Text, View } from "react-native";
 import { alpha, alphas, border, font, radius, space, typo, ui } from "@/theme";
 import { fenceLanguage } from "@askfolio/core/code";
-import type { Block } from "./blocks";
+import type { Block } from "@askfolio/core/source-blocks";
 import { CodeLines } from "./code-block";
 import { formatBlock, type Run, splitByMark } from "./format";
 import { InlineCode } from "@/ui/inline-code";

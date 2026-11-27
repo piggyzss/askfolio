@@ -21,39 +21,70 @@ export function optionCardClasses(selected: boolean) {
 type RadioCardOption = {
   value: string;
   label: string;
-  description: string;
+  /** 选了会怎样; 选项本身已经说清楚时 (模拟卷的选择题) 可以不给 */
+  description?: string;
   icon?: React.ReactNode;
 };
 
+/**
+ * 两种用法:
+ *   表单里 (设置页「先用谁」): 给 defaultValue, 不受控, 随表单原生提交
+ *   受控 (模拟卷的选择题): 给 value + onChange, 选中状态由调用方保存
+ * 有 legend 时外面是 fieldset + legend (看得见的标题); 没有就是 role="radiogroup" 的 div, 名字用 label 给读屏软件
+ */
 export function RadioCards({
   name,
   options,
-  defaultValue,
   legend,
+  label,
+  defaultValue,
+  value,
+  onChange,
 }: {
   name: string;
   options: RadioCardOption[];
-  defaultValue: string;
-  legend: string;
+  legend?: string;
+  label?: string;
+  defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
 }) {
+  const cards = (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className="relative flex cursor-pointer flex-col gap-1 rounded-2xl border border-line-strong bg-surface p-3.5 transition hover:border-graphite/40 has-checked:border-brand has-checked:ring-3 has-checked:ring-brand/15 has-focus-visible:ring-3 has-focus-visible:ring-brand/30"
+        >
+          <input
+            type="radio"
+            name={name}
+            value={o.value}
+            {...(onChange
+              ? { checked: value === o.value, onChange: () => onChange(o.value) }
+              : { defaultChecked: o.value === defaultValue })}
+            className="peer sr-only"
+          />
+          <span className="flex items-center gap-1.5 text-sm font-medium text-ink peer-checked:text-brand">
+            {o.icon}
+            {o.label}
+          </span>
+          {o.description && <span className="text-xs leading-relaxed text-graphite">{o.description}</span>}
+        </label>
+      ))}
+    </div>
+  );
+  if (!legend) {
+    return (
+      <div role="radiogroup" aria-label={label}>
+        {cards}
+      </div>
+    );
+  }
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {options.map((o) => (
-          <label
-            key={o.value}
-            className="relative flex cursor-pointer flex-col gap-1 rounded-2xl border border-line-strong bg-surface p-3.5 transition hover:border-graphite/40 has-checked:border-brand has-checked:ring-3 has-checked:ring-brand/15 has-focus-visible:ring-3 has-focus-visible:ring-brand/30"
-          >
-            <input type="radio" name={name} value={o.value} defaultChecked={o.value === defaultValue} className="peer sr-only" />
-            <span className="flex items-center gap-1.5 text-sm font-medium text-ink peer-checked:text-brand">
-              {o.icon}
-              {o.label}
-            </span>
-            <span className="text-xs leading-relaxed text-graphite">{o.description}</span>
-          </label>
-        ))}
-      </div>
+      {cards}
     </fieldset>
   );
 }

@@ -13,6 +13,7 @@ from app.modules.auth.repositories import (
 from app.modules.documents.index.repositories import chunks, sections, suggestions
 from app.modules.documents.jobs import repository as jobs
 from app.modules.documents.photos import repository as photo_pages
+from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as documents
 from app.modules.knowledge_bases import repository as knowledge_bases
 from app.modules.knowledge_graph import repository as graph_repo
@@ -41,6 +42,7 @@ async def ensure_all_indexes(db: Database) -> None:
     for repo in (
         knowledge_bases,
         documents,
+        blobs,
         photo_pages,
         jobs,
         chunks,

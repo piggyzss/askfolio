@@ -4,6 +4,7 @@
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint"
   }
 }

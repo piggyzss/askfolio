@@ -18,17 +18,27 @@
     "electron-builder": "26.18.0",
     "typescript": "5.9.3"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": ["electron"]
-  },
   "build": {
     "appId": "app.askfolio.desktop",
     "productName": "Askfolio",
-    "files": ["dist/**/*", "package.json"],
-    "directories": { "output": "release" },
-    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
-    "win": { "target": "nsis" },
-    "linux": { "target": "AppImage", "category": "Office" }
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Office"
+    }
   },
   "askfolio": {
     "url": "http://localhost:3001"

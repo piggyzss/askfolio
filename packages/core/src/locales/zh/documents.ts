@@ -70,6 +70,8 @@ export const documents: Dictionary["documents"] = {
     preview: "预览",
     indexed: "索引文本",
     indexedHint: "Askfolio 检索和引用的就是这份文字，引用的段落会在这里高亮。",
+    /** 从引用点过来时, 框住被引用段落的卡片上方那一行 */
+    cited: "回答引用了这一段",
     openInNewTab: "在新标签页打开",
     docxLoading: "正在加载文档…",
     docxFailed: "这份文档没法显示。切换到「索引文本」可以看它的文字。",

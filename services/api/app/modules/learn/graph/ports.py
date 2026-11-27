@@ -1,6 +1,6 @@
 """图要用到的两件外部的事, 写成接口 (Protocol): 节点只认接口, 不认具体实现.
 
-    PassageSource   取出要考的原文片段           真的实现: app/modules/learn/graph/passages.py (按章节取)
+    PassageSource   取出要考的原文片段           真的实现: app/modules/learn/services/passages.py (按章节取)
     QuestionWriter  按原文和题型, 一次出一批题     真的实现: app/modules/learn/graph/tutor.py (调 LLM 网关)
     Grader          批改 "用自己的话讲", 出追问     真的实现: 同上
     Coach           自适应的一轮: 决定下一步        真的实现: 同上 (docs/ideas/agent/adaptive-tutor.md)

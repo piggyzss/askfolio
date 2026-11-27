@@ -18,6 +18,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { ProfileSettings } from "@/lib/api/client";
 import { avatarSrc } from "@/lib/auth/avatar";
+import { errorMessage } from "@askfolio/core/api";
+import { nicknameToSave, shownName } from "@askfolio/core/user";
 import {
   type ProfileResult,
   resetAvatarAction,
@@ -31,7 +33,8 @@ const AVATAR_PX = 256;
 const ACCEPT = "image/png,image/jpeg,image/webp";
 
 export function ProfileForm({ initial }: { initial: ProfileSettings }) {
-  const t = useT().settings.profile;
+  const dict = useT();
+  const t = dict.settings.profile;
   const [profile, setProfile] = useState(initial);
   // 输入框默认填现在显示的名字: 自己设过的昵称, 没设过就是登录方式带来的名字
   const [nickname, setNickname] = useState(shownName(initial));
@@ -48,12 +51,12 @@ export function ProfileForm({ initial }: { initial: ProfileSettings }) {
     startTransition(async () => {
       const result = await action();
       after?.();
-      if ("error" in result) {
-        setStatus({ error: result.error });
+      if (!result.ok) {
+        setStatus({ error: errorMessage(result.error, dict) });
         return;
       }
-      setProfile(result.profile);
-      setNickname(shownName(result.profile));
+      setProfile(result.data);
+      setNickname(shownName(result.data));
       setStatus("saved");
       // Server Action 这次响应里重新渲染页面时, 读到的还是请求带来的旧会话 cookie;
       // 再刷新一次 (带着刚写回的新 cookie), 页面顶部的名字和头像才换过来
@@ -141,17 +144,6 @@ export function ProfileForm({ initial }: { initial: ProfileSettings }) {
       <SaveNote status={status} saved={t.saved} />
     </Card>
   );
-}
-
-/** 现在显示的名字 (输入框的初始值) */
-function shownName(profile: ProfileSettings): string {
-  return profile.nickname ?? profile.provider_name ?? "";
-}
-
-/** 要存的昵称: 和登录方式带来的名字一样 = 不自定义 (存空), 以后那边改名这里跟着变 */
-function nicknameToSave(value: string, profile: ProfileSettings): string {
-  const v = value.trim();
-  return v === profile.provider_name ? "" : v;
 }
 
 /** 照片 → 居中裁成正方形, 缩到 size×size. 优先 WebP (小); 浏览器不会编码 WebP 时 (旧 Safari) 退回 JPEG */

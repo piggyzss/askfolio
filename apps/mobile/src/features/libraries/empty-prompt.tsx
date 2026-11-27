@@ -14,7 +14,7 @@ import { useT } from "@/i18n";
 import { font, iconSize, mix, radius, space, typo, ui } from "@/theme";
 
 /** 上传文件的线条图标 (作者给的参考): 文件的轮廓在右下角断开, 那里一个向上的箭头.
- *  线条粗细和颜色同「编辑 / 删除」小胶囊的图标 (ui/pill-button.tsx: Feather 13 号, 石墨灰): 画成 16 号, 线宽按比例缩到 1.6, 实际粗细一样 */
+ *  线条粗细和颜色和页面上其他小线条图标一样 (石墨灰, 线宽按 16 号图标缩到 1.6) */
 function UploadFileIcon() {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ui.graphite} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">

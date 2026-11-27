@@ -74,7 +74,7 @@ async def get_outline(ctx: ToolContext, args: OutlineArgs) -> ToolOutput:
     filename = await _filename(ctx, args.doc_id)
     sections = await documents.list_sections(ctx.db, ctx.kb_id, doc_id=args.doc_id)
     lines = [
-        f"- {documents.make_section_id(args.doc_id, s['seq'])}: {s.get('title') or '(untitled)'}"
+        f"- {s.section_id}: {s.title or '(untitled)'}"
         for s in sections
     ]
     return ToolOutput(
@@ -100,11 +100,11 @@ async def read_section(ctx: ToolContext, args: SectionArgs) -> ToolOutput:
     if not rows or parsed is None:
         raise ToolError(f"section {args.section_id!r} not found; use one from get_outline")
     row = rows[0]
-    start = int(row["char_start"])
-    end = min(int(row["char_end"]), start + SECTION_MAX_CHARS)
-    title = str(row.get("title") or "")
+    start = row.char_start
+    end = min(row.char_end, start + SECTION_MAX_CHARS)
+    title = row.title
     evidence = Evidence(doc_id, filename, start, end, parsed.text[start:end], where=title)
-    cut = " (only the beginning: the section is long)" if end < int(row["char_end"]) else ""
+    cut = " (only the beginning: the section is long)" if end < row.char_end else ""
     return ToolOutput(text=f"Read section {title or args.section_id}{cut}.", evidence=[evidence])
 
 

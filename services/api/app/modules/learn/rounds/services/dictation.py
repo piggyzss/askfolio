@@ -10,7 +10,6 @@
 
 from typing import Any
 
-from app.core.config import get_settings
 from app.core.db import Database
 from app.core.logs import LogEvent, log_event
 from app.llm import LLMGateway
@@ -50,8 +49,8 @@ async def fix(
     view = await learn_service.get_round(db, learning, owner_id, round_id)
     if not text.strip() or view.question is None or gateway is None:
         return text
-    if get_settings().is_demo_user(owner_id):
-        return text  # e2e 测试用户: 不调模型
+    if learning.demo:
+        return text  # e2e 测试用户: 不调模型 (是不是演示用户, 组装 learning 时已经决定)
     question = view.question
     try:
         passages = await learning.passages(db, owner_id).passages_for(

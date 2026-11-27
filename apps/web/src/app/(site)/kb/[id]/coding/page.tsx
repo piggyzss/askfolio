@@ -1,11 +1,11 @@
 /**
- * 编程练习的入口: 说明 + 「出一道题」(features/learn/components/coding.tsx). 属于 Learn: 网页版只给 App 用户;
+ * 编程练习的入口: 说明 + 「出一道题」(features/learn/components/coding/coding.tsx). 属于 Learn: 网页版只给 App 用户;
  * 门在后端 (出题时 403), 这里只做入口.
  */
 
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { CodingStart } from "@/features/learn/components/coding";
+import { CodingStart } from "@/features/learn/components/coding/coding";
 import { getKnowledgeBase } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { desktopPlatform } from "@/lib/desktop-server";

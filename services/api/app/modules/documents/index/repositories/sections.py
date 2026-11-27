@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pymongo import ReplaceOne
 
 from app.core.db import Database, MongoDoc
-from app.modules.documents.schemas import Document
+from app.modules.documents.schemas import Document, Section
 from app.rag.sections import Method, SectionSpan
 
 COLLECTION = "document_sections"
@@ -65,9 +65,21 @@ async def replace_for_document(
     await db[COLLECTION].delete_many({"doc_id": document.id, "seq": {"$gte": len(spans)}})
 
 
+def _to_section(doc: MongoDoc) -> Section:
+    doc_id, seq = str(doc["doc_id"]), int(doc["seq"])
+    return Section(
+        doc_id=doc_id,
+        seq=seq,
+        section_id=make_section_id(doc_id, seq),
+        title=str(doc.get("title") or ""),
+        char_start=int(doc["char_start"]),
+        char_end=int(doc["char_end"]),
+    )
+
+
 async def list_for(
     db: Database, kb_id: str, *, doc_id: str | None = None, seq: int | None = None
-) -> list[MongoDoc]:
+) -> list[Section]:
     """一个知识库的节 (可以只要某份文档, 或某一节), 按文档, 序号排."""
     query: MongoDoc = {"kb_id": kb_id}
     if doc_id is not None:
@@ -75,7 +87,7 @@ async def list_for(
     if seq is not None:
         query["seq"] = seq
     cursor = db[COLLECTION].find(query, {"_id": 0})
-    return await cursor.sort([("doc_id", 1), ("seq", 1)]).to_list(None)
+    return [_to_section(d) for d in await cursor.sort([("doc_id", 1), ("seq", 1)]).to_list(None)]
 
 
 async def delete_by_docs(db: Database, doc_ids: list[str]) -> None:

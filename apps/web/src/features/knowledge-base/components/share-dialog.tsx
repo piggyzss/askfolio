@@ -17,17 +17,19 @@ import { LinkIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import type { KnowledgeBaseShare } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
+import { errorMessage } from "@askfolio/core/api";
 import { getShareAction, startShareAction, stopShareAction } from "../actions";
 
 export function ShareDialog({ kbId, open, onClose }: { kbId: string; open: boolean; onClose: () => void }) {
-  const t = useT().kb.share;
+  const dict = useT();
+  const t = dict.kb.share;
   const [share, setShare] = useState<KnowledgeBaseShare | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
 
   useEffect(() => {
-    if (open) void getShareAction(kbId).then(setShare);
+    if (open) void getShareAction(kbId).then((r) => setShare(r.ok ? r.data : null));
   }, [open, kbId]);
 
   const url = share?.token ? `${window.location.origin}${routes.share(share.token)}` : "";
@@ -37,8 +39,8 @@ export function ShareDialog({ kbId, open, onClose }: { kbId: string; open: boole
     setError(null);
     const r = await startShareAction(kbId);
     setBusy(false);
-    if ("error" in r) setError(r.error);
-    else setShare(r);
+    if (r.ok) setShare(r.data);
+    else setError(errorMessage(r.error, dict));
   }
 
   return (
@@ -68,7 +70,7 @@ export function ShareDialog({ kbId, open, onClose }: { kbId: string; open: boole
         open={stopping}
         onClose={() => {
           setStopping(false);
-          void getShareAction(kbId).then(setShare);
+          void getShareAction(kbId).then((r) => setShare(r.ok ? r.data : null));
         }}
         tone="danger"
         title={t.stopTitle}

@@ -2,7 +2,7 @@
 
 import pytest
 from app.core.errors import NothingToLearnError
-from app.modules.learn.graph.passages import MAX_PASSAGES, DocumentPassages, spread
+from app.modules.learn.services.passages import MAX_PASSAGES, DocumentPassages, spread
 from bson import ObjectId
 
 

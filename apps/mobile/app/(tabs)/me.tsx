@@ -16,15 +16,17 @@
 
 import type { AnswerPreferences, LlmSettings, ProfileSettings } from "@askfolio/core/api";
 import { freeLeft, quotaSummary } from "@askfolio/core/quota";
+import { nicknameToSave, shownName } from "@askfolio/core/user";
 import { Feather } from "@expo/vector-icons";
 import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { router, useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useState } from "react";
+import { router } from "expo-router";
+import { type ReactNode, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { deleteAccount, getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
 import { errorText } from "@/api/error-text";
+import { useLoad } from "@/api/use-load";
 import { displayName, useSession } from "@/auth/session";
 import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
@@ -38,19 +40,10 @@ import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { onTile } from "@/ui/on-tile";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
+import { LoadState } from "@/ui/load-state";
 
 const AVATAR_PX = 256;
 
-/** 现在显示的名字 (昵称输入框的初始值): 自己设过的昵称, 没设过就是登录方式带来的名字 */
-function shownName(profile: ProfileSettings): string {
-  return profile.nickname ?? profile.provider_name ?? "";
-}
-
-/** 要存的昵称: 空或者和登录方式带来的名字一样 = 不自定义 (存 null), 以后那边改名这里跟着变 */
-function nicknameToSave(value: string, profile: ProfileSettings | null): string | null {
-  const v = value.trim();
-  return v && v !== profile?.provider_name ? v : null;
-}
 
 /** 设置卡的一行: 左边名字, 右边当前值; 点了展开 (下面放选项或输入框) */
 function Row({ label, value, open, onPress, last, navigate, children }: { label: string; value: string; open?: boolean; onPress?: () => void; last?: boolean; navigate?: boolean; children?: ReactNode }) {
@@ -100,8 +93,22 @@ export default function Me() {
   const p = t.settings.profile;
   const session = useSession();
   const { choice, choose } = useLocaleChoice();
-  const [profile, setProfile] = useState<ProfileSettings | null>(null);
-  const [llm, setLlm] = useState<LlmSettings | null>(null);
+  // 每次切到这个标签都拉一次 (网页上可能改过); 没取到时页面上方给「再试一次」
+  const profileLoad = useLoad(
+    () =>
+      getProfile().then((data) => {
+        setNicknameText(shownName(data));
+        return data;
+      }),
+    [],
+    { onFocus: true },
+  );
+  const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
+  const profile = profileLoad.data ?? null;
+  const setProfile = (data: ProfileSettings) => profileLoad.set(data);
+  const llm = llmLoad.data ?? null;
+  const setLlm = (data: LlmSettings) => llmLoad.set(data);
+  const loadFailed = (profileLoad.failed && !profile) || (llmLoad.failed && !llm);
   // 几个知识库: 四个标签页共用的知识库数据
   const libraries = useLibraryData().items?.length ?? null;
   const [nickname, setNicknameText] = useState("");
@@ -110,19 +117,6 @@ export default function Me() {
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   // 注销账号的确认抽屉: closed / 打开着 / 正在删; error 显示在抽屉里
   const [removing, setRemoving] = useState<{ busy: boolean; error: string | null } | null>(null);
-
-  // 每次切到这个标签都拉一次 (网页上可能改过)
-  useFocusEffect(
-    useCallback(() => {
-      getProfile()
-        .then((data) => {
-          setProfile(data);
-          setNicknameText(shownName(data));
-        })
-        .catch(() => null);
-      getLlmSettings().then(setLlm).catch(() => null);
-    }, []),
-  );
 
   const user = profile?.user ?? (session.status === "signedIn" ? session.user : null);
   const name = user ? displayName(user, t.common.header.phoneUser) : "";
@@ -198,6 +192,16 @@ export default function Me() {
   return (
       <Screen tab keyboard>
         <TabHeader title={m.title} />
+        {loadFailed && (
+          <LoadState
+            failed
+            onRetry={() => {
+              if (!profile) void profileLoad.reload();
+              if (!llm) void llmLoad.reload();
+            }}
+            style={{ marginTop: space[4] }}
+          />
+        )}
 
         {/* 头像和名字放在淡紫方块里 */}
         <Tile color="lilac" padding={18} style={{ marginTop: space[4] }}>

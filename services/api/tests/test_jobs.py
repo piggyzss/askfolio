@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.modules.documents.jobs import repository as job_repo
 from app.modules.documents.jobs import worker
+from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as doc_repo
 from app.modules.documents.schemas import IndexStats
 from bson import ObjectId
@@ -17,7 +18,7 @@ from tests.conftest import LEASE, run_worker
 async def seed_job(db, max_attempts=3) -> str:
     """插一个文档 + 一个任务, 不经过上传接口."""
     doc_id = doc_repo.new_id()
-    await doc_repo.save_blob(db, doc_id, "u1", b"hi")
+    await blobs.store().save(db, doc_id, "u1", b"hi")
     await doc_repo.insert(
         db,
         doc_id,

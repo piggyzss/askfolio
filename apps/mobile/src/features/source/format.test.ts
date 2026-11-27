@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toBlocks } from "./blocks";
+import { toBlocks } from "@askfolio/core/source-blocks";
 import { formatBlock, splitByMark } from "./format";
 
 describe("看原文的排版", () => {

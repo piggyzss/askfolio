@@ -1,6 +1,6 @@
 """学习者记忆: 后台整理 (写) 和按需取回 (读). 设计见 docs/ideas/agent/learner-agent.md 第 2 项.
 
-    写: 不在回答、作答的热路径上 (不拖慢它们). 后台隔一段时间整理一次 (run_forever, main.py 里启动),
+    写: 不在回答、作答的热路径上 (不拖慢它们). 每日后台 Agent (agenda 模块的 memory 那一步) 每天给活跃的人整理一次,
         或者用户在设置页点「现在整理」:
           这个人上次整理之后的作答 + 提问  ─┐
           已有的记忆                       ─┴─ 一次模型调用 ─▶ 新增 / 修改 / 删除 ─▶ 校验后写库
@@ -11,14 +11,11 @@
 为什么记忆少时全部放进提示词、不检索: 几十条以内放进去也就几百 token, 检索反而可能漏掉; 多了以后再改成检索.
 """
 
-import asyncio
-import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.core import tracing
-from app.core.config import get_settings
 from app.core.db import Database, MongoDoc
 from app.core.errors import DomainError
 from app.core.logs import LogEvent, log_event
@@ -27,7 +24,7 @@ from app.llm.structured import ask_json
 from app.modules.knowledge_bases.api import list_owned
 from app.modules.memory import prompts
 from app.modules.memory import repository as repo
-from app.modules.memory.schemas import Memory, MemoryKind
+from app.modules.memory.schemas import Memory, MemoryKind, MemorySettings
 from app.modules.settings import api as llm_access
 
 MAX_MEMORIES = 60  # 每人最多这么多条: 满了不再新增 (先让旧的被合并或删掉)
@@ -43,15 +40,12 @@ KINDS: tuple[MemoryKind, ...] = ("weak_point", "preference", "goal")
 # 作答归 learn, 提问归 ask, 而它们又要取记忆放进提示词 (调 memory 的 api).
 # memory 再 import 它们就成了循环, 所以反过来: 由接线层 (main.py) 把读的函数登记进来.
 Since = Callable[[Database, str, datetime], Awaitable[list[MongoDoc]]]
-OwnersSince = Callable[[Database, datetime], Awaitable[list[str]]]
 
 
 @dataclass(frozen=True)
 class Activity:
     answers_since: Since
     questions_since: Since
-    answer_owners_since: OwnersSince
-    question_owners_since: OwnersSince
 
 
 _activity_source: Activity | None = None
@@ -195,31 +189,6 @@ async def _apply(
         count += 1
 
 
-async def consolidate_due(db: Database, gateway: LLMGateway, now: datetime | None = None) -> int:
-    """后台的一次: 找出上一轮之后有新动静的人, 逐个整理. 返回调了几次模型."""
-    now = now or datetime.now(UTC)
-    window = now - timedelta(minutes=get_settings().memory_consolidate_minutes * 2 or 60)
-    source = _source()
-    owners = set(await source.answer_owners_since(db, window)) | set(
-        await source.question_owners_since(db, window)
-    )
-    calls = 0
-    for owner_id in sorted(owners):
-        try:
-            calls += await consolidate(db, gateway, owner_id, now)
-        except Exception:  # 一个人出问题不挡住别人
-            log_event(LogEvent.MEMORY_CONSOLIDATE_FAILED, exc_info=True, user=owner_id)
-    return calls
-
-
-async def run_forever(db: Database, gateway: LLMGateway, minutes: int) -> None:
-    """main.py 的 lifespan 里启动: 每隔 minutes 分钟整理一次. 第 3 项的后台 Agent 会接管它."""
-    while True:
-        await asyncio.sleep(minutes * 60)
-        with contextlib.suppress(Exception):
-            await consolidate_due(db, gateway)
-
-
 # ----------------------------------------------------------------------------- 设置页
 
 
@@ -237,3 +206,13 @@ async def forget(db: Database, owner_id: str, memory_id: str) -> None:
 
 async def forget_all(db: Database, owner_id: str) -> None:
     await repo.delete_all(db, owner_id)
+
+
+async def get_settings(db: Database, owner_id: str) -> MemorySettings:
+    return await repo.get_settings(db, owner_id)
+
+
+async def set_enabled(db: Database, owner_id: str, enabled: bool) -> MemorySettings:
+    """开 / 关记忆, 返回改完的设置."""
+    await repo.set_enabled(db, owner_id, enabled)
+    return await repo.get_settings(db, owner_id)

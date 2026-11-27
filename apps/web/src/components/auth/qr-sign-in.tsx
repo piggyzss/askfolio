@@ -13,6 +13,7 @@
 
 import QRCode from "qrcode";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePolling } from "@/lib/use-polling";
 import { pollQrLoginAction, startQrLoginAction, type QrPoll } from "@/lib/auth/actions";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -39,14 +40,15 @@ export function QrSignIn({ redirectTo, hint = true }: { redirectTo: string; hint
   // 等待中 / 已扫码时轮询; 其他状态停下, 等用户点「刷新」
   const id = state.at === "live" ? state.id : null;
   const open = state.at === "live" && (state.status === "pending" || state.status === "scanned");
-  useEffect(() => {
-    if (!id || !open) return;
-    const timer = setInterval(async () => {
+  usePolling(
+    async () => {
+      if (!id) return;
       const status = await pollQrLoginAction(id, redirectTo);
       setState((s) => (s.at === "live" && s.id === id ? { ...s, status } : s));
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [id, open, redirectTo]);
+    },
+    POLL_MS,
+    !!id && open,
+  );
 
   const status = state.at === "live" ? state.status : null;
   const message =
@@ -67,7 +69,7 @@ export function QrSignIn({ redirectTo, hint = true }: { redirectTo: string; hint
     <div className="flex flex-col items-center text-center">
       <div className="relative rounded-2xl border border-line bg-page p-3">
         {state.at === "live" ? (
-          <QrImage value={state.link} faded={status !== "pending"} />
+          <QrImage value={state.link} faded={status !== "pending"} label={t.image} />
         ) : (
           <div className="size-40 rounded-xl bg-page-ink/[0.04]" aria-hidden />
         )}
@@ -85,7 +87,7 @@ export function QrSignIn({ redirectTo, hint = true }: { redirectTo: string; hint
   );
 }
 
-function QrImage({ value, faded }: { value: string; faded: boolean }) {
+function QrImage({ value, faded, label }: { value: string; faded: boolean; label: string }) {
   const { size, cells } = useMemo(() => {
     const code = QRCode.create(value, { errorCorrectionLevel: "M" });
     const n = code.modules.size;
@@ -98,7 +100,7 @@ function QrImage({ value, faded }: { value: string; faded: boolean }) {
       viewBox={`-2 -2 ${size + 4} ${size + 4}`}
       className={`size-40 text-page-ink transition-opacity duration-300 ${faded ? "opacity-15" : ""}`}
       role="img"
-      aria-label="QR code"
+      aria-label={label}
       // 二维码的内容本来就是公开的 (谁都能扫): 放在属性上, e2e 测试从这里读
       data-qr-link={value}
       shapeRendering="crispEdges"

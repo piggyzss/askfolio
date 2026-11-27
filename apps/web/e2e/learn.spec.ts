@@ -59,9 +59,12 @@ test("Next up starts a round; a quick check is graded by the server", async ({ p
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByText("Not quite. Here's the idea:")).toBeVisible();
   await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
-  // 点出处: 文档抽屉里高亮那一句; 关掉还停在这一题的讲解上
+  // 点出处: 文档抽屉打开排好版的 Preview, 那一句框在引用卡片里; Indexed 里也标亮; 关掉还停在这一题的讲解上
   await page.getByRole("link", { name: /guide\.md/ }).click();
-  await expect(page.getByRole("dialog", { name: "guide.md" }).locator("mark")).toHaveText(point(0));
+  const guide = page.getByRole("dialog", { name: "guide.md" });
+  await expect(guide.getByTestId("cited")).toContainText(point(0));
+  await guide.getByRole("radio", { name: "Indexed" }).click();
+  await expect(guide.locator("mark")).toHaveText(point(0));
   await page.getByRole("dialog", { name: "guide.md" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByText("2 / 10")).toBeVisible();
@@ -175,9 +178,9 @@ test("a source opens the document over the section drawer, with the quoted sente
   await sectionDrawer.getByText("Which of these comes from “Topic 0”?").click();
   await sectionDrawer.getByRole("link", { name: /guide\.md/ }).click();
 
-  // 文档抽屉盖在章节抽屉上面: 高亮的正是出处那一句
+  // 文档抽屉盖在章节抽屉上面: 框出来的正是出处那一句
   const docDrawer = page.getByRole("dialog", { name: "guide.md" });
-  await expect(docDrawer.locator("mark")).toHaveText(point(0));
+  await expect(docDrawer.getByTestId("cited")).toContainText(point(0));
   // 关掉文档: 章节抽屉还在
   await docDrawer.getByRole("button", { name: "Close" }).click();
   await expect(docDrawer).toBeHidden();

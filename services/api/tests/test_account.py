@@ -105,6 +105,8 @@ async def test_delete_account_erases_everything_of_this_user_only(client, db, sm
     ):
         assert await db[coll].count_documents({}) >= 1, coll
     assert await db["ask_history"].count_documents({"owner_id": BOB}) == 1
+    # 原始文件只删了我的 (经 BlobStore.purge), Bob 那份还在
+    assert await db["document_blobs"].count_documents({}) == 1
 
     # 登录失效: 刷新令牌续不上; 手上的访问令牌读资料得到「登录失效」
     assert (
