@@ -145,7 +145,7 @@
 - [x] **第一次用 AI 前征得同意**（审核指南 5.1.2(i)）：登录后先看一页说明（`app/ai-consent.tsx`：发出去什么、发给谁、用来做什么 + 隐私政策链接），点「同意并继续」才进 App；「暂不同意」退出登录。发给谁变了就把 `features/consent/ai-consent.tsx` 的 `VERSION` 加一，所有人再问一次
 - [x] **加密出口合规**：`app.json` 加了 `ITSAppUsesNonExemptEncryption: false`
 - [x] **iPad**：支持，整个 App 在 iPad 上居中成一栏（最宽 640）；只竖屏、全屏（`requireFullScreen`，不参与分屏）
-- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（网页 `NEXT_PUBLIC_FEATURE_LOCALES`、手机 `src/i18n.tsx` 的 `LOCALE_SWITCH_ENABLED`、后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`）；`app.json` 声明开发语言 `en`、支持 `en` 和 `zh-Hans`，权限说明文字有中文版（`apps/mobile/locales/zh-Hans.json`）
+- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（网页 `NEXT_PUBLIC_FEATURE_LOCALES`、手机 `src/i18n.tsx` 的 `LOCALE_SWITCH_ENABLED`、后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`）；`app.json` 声明开发语言 `en`、只支持 `en`（商店页只显示英文；中文的权限说明文字 `apps/mobile/locales/zh-Hans.json` 留着，以后恢复中文时在 `app.json` 的 `CFBundleLocalizations` 加回 `zh-Hans`、`locales` 加回这个文件）
 - [x] **打包配置**：`apps/mobile/eas.json`（development / preview / production，production 的 build 号自动递增），`app.json` 版本 `1.0.0`
 - [x] 正式包没配线上地址时一打开就报错（`src/config.ts`），不会悄悄连 localhost
 - [x] **App 图标**：黄底 + 右上斜压一块天蓝 + 冲出画面的淡紫 Folio，平涂、不带星星（`apps/mobile/assets/icon.png` 1024×1024 不透明，源文件 `icon.svg`）

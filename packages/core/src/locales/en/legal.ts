@@ -18,6 +18,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
         "Things you create. Library names, the documents you upload and the text extracted from them, your questions and the answers, your practice answers and study reports, and the nickname and photo you set.",
         "Web pages you import. The text of the page, its address, the date it was retrieved, and its license if the page states one.",
         "Your own API key, if you add one. It is stored encrypted and is only used to call the model provider you chose.",
+        "Notes about your learning. To tailor answers and practice, Askfolio keeps short notes about you, such as your study goals, how you like things explained and the topics you keep getting wrong. They are written from your questions and practice answers. You can see, change or delete each note, or turn this off, in the app (Me → Preferences) or on the website (Settings → Memory).",
         "Usage records. How many answers and how many tokens you used each day, so we can apply the daily free limit and keep track of costs.",
         "Error reports. When something fails on our servers, or the iPhone app crashes, we record technical details (time, what failed, device and app version, your user ID) to fix it.",
         "Voice input. If you choose to answer by voice in the iPhone app, speech is turned into text by Apple's speech recognition. We never receive the audio, only the text you submit.",
@@ -52,6 +53,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
       title: "Your choices",
       body: [
         "You can delete any document or library at any time.",
+        "You can see, change or delete the notes Askfolio keeps about your learning, or turn them off, in the app (Me → Preferences) or on the website (Settings → Memory).",
         "You can delete your account in the app (Me → Delete account) or on the website (Settings → Profile → Delete account).",
         "You can contact us to ask what we hold about you or to have it corrected or deleted.",
       ],
