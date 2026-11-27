@@ -40,6 +40,7 @@ from app.modules.agenda import api as agenda_api
 from app.modules.agenda import router as agenda
 from app.modules.ask import api as ask_api
 from app.modules.ask import router as ask
+from app.modules.auth import api as auth_api
 from app.modules.auth import router_auth as auth
 from app.modules.auth import router_sessions as sessions
 from app.modules.documents import api as documents_api
@@ -54,6 +55,7 @@ from app.modules.learn.graph import checkpoint
 from app.modules.memory import api as memory_api
 from app.modules.memory import router as memory
 from app.modules.profile import router as profile
+from app.modules.settings import api as settings_api
 from app.modules.settings import router as settings
 
 
@@ -202,6 +204,9 @@ cleanup.on_knowledge_base_deleting(
 )
 cleanup.on_documents_deleted(learn_api.delete_for_docs)
 
+# 免费问答的次数按「在手机 App 里登录过没有」分 (网页 3 次 / App 用户 6 次); auth 又要用 settings, 所以由这里交给 settings
+settings_api.use_app_user_check(auth_api.is_app_user)
+
 # 记忆整理要读作答 (learn) 和提问 (ask); 它们又要取记忆, 所以由这里交给 memory, 不让 memory 自己 import
 memory_api.use_activity(
     memory_api.Activity(
@@ -230,6 +235,7 @@ for router in (
     ask.router,
     settings.router,
     learn.router,
+    learn.settings_router,
     profile.router,
     memory.router,
     agenda.router,

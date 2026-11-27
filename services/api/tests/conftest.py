@@ -215,6 +215,29 @@ class FakeEmbedder:
 
 
 @pytest.fixture(autouse=True)
+def everyone_is_app_user() -> Iterator[None]:
+    """免费问答的次数按「在 App 里登录过没有」分 (网页 3 次 / App 6 次). 别的测试按 App 用户算 (6 次);
+    测这条规则的测试用 real_app_user_check 把真的判断装回来 (见 test_llm_settings.py)."""
+    from app.modules.auth import api as auth_api
+    from app.modules.settings import api as settings_api
+
+    async def yes(db, user_id) -> bool:  # noqa: ANN001
+        return True
+
+    settings_api.use_app_user_check(yes)
+    yield
+    settings_api.use_app_user_check(auth_api.is_app_user)
+
+
+@pytest.fixture
+def real_app_user_check() -> None:
+    from app.modules.auth import api as auth_api
+    from app.modules.settings import api as settings_api
+
+    settings_api.use_app_user_check(auth_api.is_app_user)
+
+
+@pytest.fixture(autouse=True)
 def learn_open_to_everyone() -> Iterator[None]:
     """测 Learn 本身的测试不关心「是不是 App 用户」: 默认放行.
     测这道门的测试用 app_gate 把真的检查装回来 (见 test_app_unlock.py)."""

@@ -95,7 +95,7 @@ export function DocView({
             </div>
             <Button size="sm" className="group/start relative self-start sm:self-auto" onClick={() => onPractice(next.section.id)}>
               <StartLabel>
-                {next.resume && unfinished ? continueLabel(t, unfinished.answered) : againLabel(t, next.section.state, t.docView.start)}
+                {next.resume && unfinished ? continueLabel(t, unfinished) : againLabel(t, next.section.state, t.docView.start)}
               </StartLabel>
             </Button>
           </>
@@ -156,7 +156,7 @@ export function DocView({
                     aria-label={`${resumeHere ? t.docView.continue : againLabel(t, s.state, t.docView.practice)} ${s.title}`}
                     className={buttonClasses("primary", "xs", "ml-1")}
                   >
-                    {resumeHere ? continueLabel(t, resumeHere.answered) : againLabel(t, s.state, t.docView.practice)}
+                    {resumeHere ? continueLabel(t, resumeHere) : againLabel(t, s.state, t.docView.practice)}
                   </button>
                 </span>
               </span>

@@ -23,6 +23,7 @@ import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
 import { getToday, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { SHARE_LINKS_ENABLED } from "@/lib/features";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { getUserId } from "@/lib/auth/session";
@@ -57,7 +58,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     try {
       [mine, shared, today] = await Promise.all([
         listKnowledgeBases(),
-        listSharedKnowledgeBases(),
+        // 分享链接关着时不取「分享给你的」(后端也会拒绝)
+        SHARE_LINKS_ENABLED ? listSharedKnowledgeBases() : null,
         // 「今天」取不到 (比如后端还没部署这个接口) 不影响首页
         getToday().catch(() => null),
       ]);

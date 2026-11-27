@@ -45,6 +45,8 @@ export async function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] })
         {t.answeredBy}
         <span className="font-mono">{turns.model}</span>
       </p>
+      {/* 只用网页的人每天少几次: 告诉他怎么变多 (在 App 里登录过一次) */}
+      {turns.app_limit != null && <p className="mt-2 text-sm text-ink">{t.appMore(turns.app_limit)}</p>}
     </Card>
   );
 }

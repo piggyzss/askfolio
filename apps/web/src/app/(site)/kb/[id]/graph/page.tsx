@@ -6,6 +6,8 @@
  * 和知识库页是同一个抽屉 (features/documents/components/document-drawer.tsx); 图上选中的知识点 / 联系还在.
  */
 
+import { notFound } from "next/navigation";
+import { MORE_WAYS_ENABLED } from "@/lib/features";
 import { Suspense } from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,6 +27,8 @@ type Props = {
 };
 
 export default async function GraphPage({ params, searchParams }: Props) {
+  // 还没上线 (lib/features.ts): 线上直接打开也是 404
+  if (!MORE_WAYS_ENABLED) notFound();
   const { id } = await params;
   const { doc: docId, from, to } = await searchParams;
   const highlight = from && to ? { from: Number(from), to: Number(to) } : undefined;

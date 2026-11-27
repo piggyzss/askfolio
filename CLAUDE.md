@@ -7,7 +7,7 @@
 
 - `docs/architecture.md`：两条链路、五层、逐日计划表（**以它为准**，`PLAN.md` 已废弃）
 - `docs/codemap.md`：每个目录 / 文件做什么，前端目录的依赖方向
-- `docs/engineering/harness.md`：这套「约束 + 验证 + 反馈」环境的现状和计划；`harness-plan.md` 是按天推进的清单；`fault-drills.md` 是故障演练（开发环境的故障开关 `ASKFOLIO_FAULTS` 怎么用、每次演练的结果）
+- `docs/engineering/harness.md`：这套「约束 + 验证 + 反馈」环境的现状和计划；`harness-plan.md` 是按天推进的清单；`fault-drills.md` 是故障演练（开发环境的故障开关 `ASKFOLIO_FAULTS` 怎么用、每次演练的结果）；`scale-checklist.md` 是用户到了多少人要提前做哪些事（上架前、日活百 / 千 / 万）
 - 改界面之前：`.claude/skills/askfolio-ui-style/SKILL.md`（token、组件、禁止清单）
 
 ## 目录
@@ -18,7 +18,7 @@
 - `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：颜色（浅色 / 深色）三端只有这一份：手机直接用，网页的 `tokens.css` 由它生成（改完跑 `pnpm gen:tokens`，没重新生成测试会失败）
 - 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
-- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记，按方向分目录，总索引 `learning/README.md`）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
+- `docs/`：`architecture` / `codemap` / `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `release/`（上线：清单 checklist.md、定价操作 pricing.md、商店文案 app-store-listing.md）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记，按方向分目录，总索引 `learning/README.md`）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
 
 ## 命令
 

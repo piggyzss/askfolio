@@ -129,7 +129,7 @@ async def _to_sse(kb_id: str, events: AsyncIterator[ask_service.AskEvent]) -> As
         404: error_response_doc("知识库不存在，或不属于当前用户"),
         409: error_response_doc("知识库里还没有可用的文档（没有文档，或都还没处理完）"),
         422: error_response_doc("用户自己的 key / 模型被服务商拒绝了"),
-        429: error_response_doc("今天的免费额度用完了，用户也没有配置自己的 key"),
+        429: error_response_doc("今天的免费额度用完了（用户也没有配置自己的 key）/ 平台今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）/ 同时在出的回答太多（TOO_MANY_ANSWERS）"),
         502: error_response_doc("LLM 拒绝了平台的请求（key 无效、参数错误）"),
         503: error_response_doc("LLM 未配置或暂时不可用"),
     },

@@ -9,7 +9,7 @@
 
 import type { LearnSectionDetail } from "@askfolio/core/api";
 import { formatMonthDay } from "@askfolio/core/format";
-import { type LearnDocument, modeOfKind, ROUND_LENGTH, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
+import { type LearnDocument, modeOfKind, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -135,7 +135,7 @@ export function SectionSheet({
       </ScrollView>
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: space[2], backgroundColor: ui.paper, borderRadius: radius.md }}>
         {/* 没做完的一轮:「继续 · 2/10」; 这一节练过 (不是「没开始」):「再练一次」; 还没练过:「练习这一节」 */}
-        <Button label={open ? t.learn.continueAt(open.answered + 1, ROUND_LENGTH) : section.state !== "new" ? t.learn.tryAgain : t.learn.drawer.practice} height={52} onPress={practice} />
+        <Button label={open ? t.learn.continueAt(open.answered + 1, open.total) : section.state !== "new" ? t.learn.tryAgain : t.learn.drawer.practice} height={52} onPress={practice} />
       </View>
     </Sheet>
   );

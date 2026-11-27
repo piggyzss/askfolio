@@ -60,6 +60,8 @@ export const mobile: Dictionary["mobile"] = {
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total) => ` / ${total} 节`,
     // 学习页右下角「更多练法」: 点了进「更多练法」页 (docs/ideas/learn/mobile-more-ways.md); soon 用在那一页还没做好的几行
+    librariesTitle: "知识库",
+    librariesUnit: " 个",
     moreTile: { title: "更多练法", soon: "即将推出", sub: "换个方式，能帮你学得更扎实" },
     tryAsking: "可以问问",
     title: "学习",
@@ -214,6 +216,8 @@ export const mobile: Dictionary["mobile"] = {
   },
   me: {
     librariesTile: "个知识库",
+    perRound: (n: number) => `每轮 ${n} 题`,
+    aboutGroup: "关于",
     freeTile: "今天还剩的免费回答",
     title: "我的",
     signedIn: "已登录",

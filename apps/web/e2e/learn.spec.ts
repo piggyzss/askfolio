@@ -30,10 +30,14 @@ async function openLearn(page: Page, request: Parameters<typeof createKnowledgeB
   return kbId;
 }
 
-/** 首页角落的题型设置 */
+/** 题型设置在设置页 (Preferences → Learn, 每个人一份): Learn 首页的齿轮跳过去, 选好再回来 */
 async function alwaysUse(page: Page, option: "Always Explain it" | "Always Flashcards" | "Always Quick check") {
+  const back = page.url();
   await page.getByRole("button", { name: "Question types" }).click();
+  await expect(page).toHaveURL(/\/settings\?tab=preferences#learn$/);
   await page.getByRole("radio", { name: new RegExp(option) }).click();
+  await expect(page.getByText("Saved. Applies from your next round.")).toBeVisible();
+  await page.goto(back);
 }
 
 /** 答一道快速检查 (选正确的那一句), 看完讲解去下一题 */
@@ -99,17 +103,22 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
   await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
 });
 
-test("the question type is saved for this library; flashcards show their back", async ({ page, request }) => {
+test("question type and round size come from settings; flashcards show their back", async ({ page, request }) => {
   await openLearn(page, request);
   await alwaysUse(page, "Always Flashcards");
-  // 存在后端 (每个知识库各一份): 刷新以后还是闪卡
-  await page.reload();
+  // 每轮题数也在设置页: 改成 5 道
+  await page.goto("/settings?tab=preferences");
+  await page.getByRole("radio", { name: "5", exact: true }).click();
+  await expect(page.getByText("About 4 minutes. Applies from your next round.")).toBeVisible();
+  await expect(page.getByText("Saved. Applies from your next round.")).toBeVisible();
+  // 存在后端 (每个人一份, 所有知识库通用): 换一个新知识库也是闪卡, 一轮 5 道
+  await openLearn(page, request);
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
   await page.getByRole("button", { name: "Show the answer" }).click();
   await expect(page.getByText(point(0)).first()).toBeVisible();
   await page.getByRole("button", { name: "Knew it" }).click();
-  await expect(page.getByText(/2 \/ 10/).first()).toBeVisible();
+  await expect(page.getByText(/2 \/ 5/).first()).toBeVisible();
 });
 
 test("a whole round ends with what you picked up, and the section's state moves", async ({ page, request }) => {

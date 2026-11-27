@@ -8,7 +8,7 @@
  * 学习数据来自学习模块 (features/learn/store.ts, 和学习标签共用一份); 文件名来自知识库模块的数据.
  */
 
-import { nextSection, progressText, ROUND_LENGTH } from "@askfolio/core/learn";
+import { nextSection, progressText } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -100,7 +100,7 @@ export default function DocumentPage() {
         <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", gap: space[4] }}>
           {next ? (
             <Button
-              label={next.resume && unfinished ? t.learn.continueAt(unfinished.answered + 1, ROUND_LENGTH) : v.start}
+              label={next.resume && unfinished ? t.learn.continueAt(unfinished.answered + 1, unfinished.total) : v.start}
               height={40}
               icon={<Feather name="arrow-right" size={iconSize[14]} color={onTile.onFill} />}
               onPress={practiceNext}

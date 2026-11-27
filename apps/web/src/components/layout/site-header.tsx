@@ -1,3 +1,4 @@
+import { LOCALE_SWITCH_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { signOutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -28,7 +29,7 @@ export async function SiteHeader() {
         <Wordmark />
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
-            <LocaleToggle />
+            {LOCALE_SWITCH_ENABLED && <LocaleToggle />}
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}
             {user && (

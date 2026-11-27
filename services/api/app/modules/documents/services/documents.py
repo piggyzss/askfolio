@@ -37,7 +37,7 @@ from app.modules.documents.photos import service as photo_service
 from app.modules.documents.photos.service import PHOTOS_CONTENT_TYPE
 from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as doc_repo
-from app.modules.documents.schemas import Document, DocumentContent, ParentChunkSpan
+from app.modules.documents.schemas import Document, DocumentContent, ParentChunkSpan, WebSource
 from app.modules.knowledge_bases import api as knowledge_bases
 from app.modules.knowledge_bases.api import KbCheck, require_owned, require_readable
 from app.rag import parser
@@ -106,8 +106,9 @@ async def upload(
     data: bytes,
     *,
     max_bytes: int,
+    source: WebSource | None = None,
 ) -> tuple[Document, bool]:
-    """上传一个文档. 返回 (文档, 是否新建).
+    """上传一个文档. 返回 (文档, 是否新建). source: 从网页导入时记着来源 (services/web_import.py).
 
     幂等: 同一个文件 (按内容 hash) 重复上传到同一个知识库, 返回已有的那条, 不新建.
 
@@ -171,6 +172,7 @@ async def upload(
             content_type=content_type,
             size_bytes=len(data),
             sha256=sha256,
+            source=source,
         )
     except DuplicateKeyError:
         # 并发上传了同一个文件, 另一个请求先插进去了. 清掉自己的 blob, 返回对方那条.

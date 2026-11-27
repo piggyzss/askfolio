@@ -7,7 +7,7 @@
  *   还在上手阶段 (一份文档都没有, src/features/onboarding.ts): 三步进度
  *   文档: 每份一行 (文件小图块 + 文件名 + 大小 + 右边上传和索引的状态胶囊: 排队中 / 处理中 / 已就绪 / 失败); 刚上传的每 2 秒刷新一次.
  *         不显示学习状态 (在学 / 熟悉 / 金星): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
- *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面
+ *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面; 下面两行: 拍照上传, 从网页导入 (点了弹出贴网址的抽屉)
  * 数据来自几个标签页共用的知识库数据 (features/libraries/store.ts): 知识库 + 文档和处理状态, 不含学习数据.
  */
 
@@ -29,7 +29,8 @@ import { space, ui } from "@/theme";
 import { MenuSheet } from "@/ui/menu-sheet";
 import { DocRow, StatusPill } from "@/ui/doc-row";
 import { SwipeRow } from "@/ui/swipe-row";
-import { EmptyState, PhotoEntry, Steps, UploadTile } from "@/ui/empty";
+import { EmptyState, PhotoEntry, Steps, UploadTile, WebEntry } from "@/ui/empty";
+import { WebImportSheet } from "@/features/libraries/web-import-sheet";
 import { Item, Layout, Reveal, Swap } from "@/ui/motion";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { TabHeader } from "@/ui/tab-header";
@@ -44,6 +45,7 @@ export default function Library() {
   const { items, current, step } = { ...libs, items: libs.items ?? [] };
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [webOpen, setWebOpen] = useState(false);
   useProcessingPoll(current?.kb.id, current?.documents);
   const actions = useDocActions(current?.kb.id ?? "", current?.kb.name ?? "");
 
@@ -155,6 +157,7 @@ export default function Library() {
             <Layout style={{ gap: space[2] }}>
               <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
               <PhotoEntry onPress={() => router.push({ pathname: "/photos", params: { kb: current.kb.id } })} />
+              <WebEntry onPress={() => setWebOpen(true)} />
             </Layout>
             <Reveal show={!!note}>
               <T variant="small" color={ui.danger}>{note}</T>
@@ -164,6 +167,7 @@ export default function Library() {
       )}
 
       {actions.sheet}
+      {current && <WebImportSheet kbId={current.kb.id} open={webOpen} onClose={() => setWebOpen(false)} />}
       {current && (
         <MenuSheet
           open={menuOpen}

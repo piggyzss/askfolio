@@ -101,6 +101,8 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   // 提问框按页面上的文档状态自己解释原因 (ask-panel 的 BLOCKERS), 这两条只是兜底
   [ErrorCode.KB_HAS_NO_DOCUMENTS]: (_, m) => m.kbHasNoDocuments,
   [ErrorCode.KB_NOT_READY]: (_, m) => m.kbNotReady,
+  // 分享链接先关着 (后端 ASKFOLIO_SHARE_LINKS_ENABLED); 界面入口也藏起来了, 这条只是兜底
+  [ErrorCode.SHARE_LINKS_UNAVAILABLE]: (_, m) => m.shareLinksUnavailable,
 
   [ErrorCode.DOCUMENT_NOT_FOUND]: (_, m) => m.documentNotFound,
   [ErrorCode.UNSUPPORTED_FILE_TYPE]: (d, m) =>
@@ -109,12 +111,27 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
     typeof d.max_bytes === "number" ? m.fileTooLargeMax(formatBytes(d.max_bytes)) : m.fileTooLarge,
   [ErrorCode.DOCUMENT_NOT_RETRYABLE]: (_, m) => m.documentNotRetryable,
   [ErrorCode.DOCUMENT_UNREADABLE]: (_, m) => m.documentUnreadable,
+  // 网页导入: 后端在 details.reason 里说为什么不能导入, 每种原因一句人话 (告诉用户能怎么办); 不认识的原因用通用的一句
+  [ErrorCode.WEB_PAGE_NOT_IMPORTABLE]: (d, m) => {
+    const w = m.webPage;
+    if (d.reason === "daily_limit" && typeof d.limit === "number") return w.dailyLimitOf(d.limit);
+    // 只取字符串 (dailyLimitOf 是函数, 原型上的 toString 之类也是函数, 都不会被当成一句话)
+    const text = typeof d.reason === "string" ? (w as Record<string, unknown>)[d.reason] : undefined;
+    return typeof text === "string" ? text : w.generic;
+  },
 
   // 等多久都不会好: 是部署问题, 不要让用户 "稍后再试". 本地开发时顺便提示怎么修
   [ErrorCode.LLM_NOT_CONFIGURED]: (_, m) => m.llmNotConfigured + (IS_DEV ? m.llmNotConfiguredDevHint : ""),
   [ErrorCode.LLM_UNAVAILABLE]: (_, m) => m.llmUnavailable,
   [ErrorCode.LLM_REQUEST_REJECTED]: (_, m) => m.llmRequestRejected,
-  [ErrorCode.FREE_TURNS_EXHAUSTED]: (_, m) => m.freeTurnsExhausted,
+  // 只用网页的人 (没在手机 App 里登录过) 每天少几次: 说清楚是几次、在 App 里登录后能有几次, 不只说「用完了」
+  [ErrorCode.FREE_TURNS_EXHAUSTED]: (d, m) =>
+    typeof d.limit === "number" && typeof d.app_limit === "number"
+      ? m.freeTurnsExhaustedWeb(d.limit, d.app_limit)
+      : m.freeTurnsExhausted,
+  // 全平台今天的模型预算用完了 (熔断), 不是这个人用多了: 说清楚, 并告诉他自己的 key 照样能用
+  [ErrorCode.PLATFORM_BUDGET_EXHAUSTED]: (_, m) => m.platformBudgetExhausted,
+  [ErrorCode.TOO_MANY_ANSWERS]: (_, m) => m.tooManyAnswers,
   [ErrorCode.USER_LLM_REJECTED]: (_, m) => m.userLlmRejected,
 
   [ErrorCode.CREDENTIALS_NOT_CONFIGURED]: (_, m) => m.credentialsNotConfigured,
@@ -163,6 +180,8 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.AVATAR_NOT_FOUND]: (_, m) => m.avatarNotFound,
   [ErrorCode.AVATAR_TOO_LARGE]: (_, m) => m.avatarTooLarge,
   [ErrorCode.AVATAR_UNSUPPORTED]: (_, m) => m.avatarUnsupported,
+
+  [ErrorCode.MEMORY_NOT_FOUND]: (_, m) => m.memoryNotFound,
 
   [ErrorCode.PHOTO_PAGE_NOT_FOUND]: (_, m) => m.photoPageNotFound,
   [ErrorCode.PHOTO_UNSUPPORTED]: (_, m) => m.photoUnsupported,

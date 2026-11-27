@@ -24,7 +24,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { answerRound, fixDictation, getLearnOverview, getRound, startRound } from "@/api/client";
+import { answerRound, fixDictation, getRound, startRound } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
@@ -70,7 +70,6 @@ export default function Practice() {
       try {
         if (p.round) return setRound(await getRound(p.round));
         if (!p.kb) return;
-        const preference = await getLearnOverview(p.kb).then((o) => o.preference).catch(() => "auto" as const);
         setRound(
           await startRound(p.kb, {
             level: p.level ?? "mixed",
@@ -78,7 +77,7 @@ export default function Practice() {
             section_id: p.section ?? null,
             question: p.q ?? null,
             report_id: p.report ?? null,
-            preference: preference as LearnRoundCreate["preference"],
+            // 题型和每轮题数不传: 后端按这个人的学习设置 (「我的」→ Preferences)
             locale,
           }),
         );

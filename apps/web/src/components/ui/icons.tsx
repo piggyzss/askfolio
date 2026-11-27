@@ -122,6 +122,13 @@ export const UploadIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
   </svg>
 );
+// 从网页导入: 浏览器窗口 (顶栏两个小圆点) 里一个向下的箭头 = 把网页存进来. 手机端同一个形状在 apps/mobile/src/ui/web-page-icon.tsx
+export const WebPageIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base} strokeWidth={2}>
+    <rect x="2" y="3" width="20" height="18" rx="3" />
+    <path d="M2 8h20M5.5 5.5h.01M8.5 5.5h.01M12 11v6M9 14l3 3 3-3" />
+  </svg>
+);
 // 在新标签页打开: 圆角方框里一个指向右上的箭头. 方框的大小, 圆角和复制图标 (CopyIcon) 一样, 两个放在一起不显得一大一小
 export const ExternalLinkIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>

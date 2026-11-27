@@ -493,26 +493,67 @@ async def test_the_demo_tutor_follows_up_short_explanations(client, db, real_wir
     assert view["feedback"]["right"] is True
 
 
-async def test_question_type_is_saved_per_knowledge_base(client, learn) -> None:
+async def test_learn_settings_are_one_per_person(client, learn) -> None:
+    """学习设置每个人一份, 所有知识库通用: 题型 + 每轮几道题."""
     a = await make_kb(client, name="a")
     b = await make_kb(client, name="b")
-    r = await client.put(
-        f"/knowledge-bases/{a}/learn/preference",
-        json={"preference": "cards"},
-        headers=as_user(ALICE),
-    )
+    h = as_user(ALICE)
+    got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
+    assert got == {"preference": "auto", "round_length": 10}  # 没设过
+
+    r = await client.put("/me/learn-settings", json={"round_length": 5}, headers=h)
+    assert r.json()["data"] == {"preference": "auto", "round_length": 5}
+    # 旧接口 (手机 App 还在用) 改的也是这一份, 不动每轮题数; kb_id 只用来查权限
+    r = await client.put(f"/knowledge-bases/{a}/learn/preference", json={"preference": "cards"}, headers=h)
     assert r.status_code == 200
-
-    def pref(kb_id: str, user: str = ALICE):
-        return client.get(f"/knowledge-bases/{kb_id}/learn", headers=as_user(user))
-
-    assert (await pref(a)).json()["data"]["preference"] == "cards"
-    assert (await pref(b)).json()["data"]["preference"] == "auto"  # 别的知识库不受影响
-    # 别人的私有知识库: 不能设
+    got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
+    assert got == {"preference": "cards", "round_length": 5}
+    for kb_id in (a, b):  # 两个知识库一样
+        overview = (await client.get(f"/knowledge-bases/{kb_id}/learn", headers=h)).json()["data"]
+        assert overview["preference"] == "cards"
+    # 别人的学习设置不受影响
+    got = (await client.get("/me/learn-settings", headers=as_user(BOB))).json()["data"]
+    assert got == {"preference": "auto", "round_length": 10}
+    # 别人的私有知识库: 不能借旧接口设
     r = await client.put(
         f"/knowledge-bases/{a}/learn/preference", json={"preference": "quick"}, headers=as_user(BOB)
     )
     assert r.status_code == 404
+    # 不在 5 / 10 / 15 / 20 里的题数不收
+    r = await client.put("/me/learn-settings", json={"round_length": 7}, headers=h)
+    assert r.status_code == 422
+
+
+async def test_a_round_uses_the_learn_settings(client, learn) -> None:
+    kb_id = await make_kb(client)
+    h = as_user(ALICE)
+    await client.put("/me/learn-settings", json={"round_length": 5, "preference": "cards"}, headers=h)
+    # 请求里不带题型: 用设置里的; 题数也取自设置
+    data = (await client.post(f"/knowledge-bases/{kb_id}/learn/rounds", json={}, headers=h)).json()["data"]
+    assert data["total"] == 5
+    assert data["question"]["kind"] == "card"
+    # 首页的 Continue 知道这一轮一共几道
+    overview = (await client.get(f"/knowledge-bases/{kb_id}/learn", headers=h)).json()["data"]
+    assert overview["unfinished"]["total"] == 5
+
+
+async def test_old_per_library_question_type_is_still_read(client, db, learn) -> None:
+    """改成全局之前按知识库存的题型: 还没存过全局设置时, 用最近改过的那一份."""
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+    await db["learn_preferences"].insert_many(
+        [
+            {"_id": f"{ALICE}:kb1", "owner_id": ALICE, "kb_id": "kb1", "preference": "quick", "updated_at": now - timedelta(days=1)},
+            {"_id": f"{ALICE}:kb2", "owner_id": ALICE, "kb_id": "kb2", "preference": "explain", "updated_at": now},
+        ]
+    )
+    h = as_user(ALICE)
+    got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
+    assert got == {"preference": "explain", "round_length": 10}
+    # 第一次存全局时, 没改的题型沿用旧的
+    r = await client.put("/me/learn-settings", json={"round_length": 15}, headers=h)
+    assert r.json()["data"] == {"preference": "explain", "round_length": 15}
 
 
 async def test_a_dictated_answer_is_fixed_against_the_source(client, db, learn, use_llm) -> None:

@@ -2,6 +2,8 @@
  * 一套模拟卷: 没交卷时作答 (计时), 交了卷看分数和每题解析 (组件 features/learn/components/exam/exam-paper.tsx).
  */
 
+import { notFound } from "next/navigation";
+import { MORE_WAYS_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
@@ -14,6 +16,8 @@ import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 
 export default async function ExamPage({ params }: { params: Promise<{ id: string; examId: string }> }) {
+  // 还没上线 (lib/features.ts): 线上直接打开也是 404
+  if (!MORE_WAYS_ENABLED) notFound();
   const { id, examId } = await params;
   const exam = await loadPage(getExam(examId), routes.exam(id, examId));
   const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);

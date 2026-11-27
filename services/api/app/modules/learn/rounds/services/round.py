@@ -40,6 +40,7 @@ from app.modules.learn.graph import adaptive
 from app.modules.learn.graph.graph import initial_state
 from app.modules.learn.graph.state import Goal, Scope
 from app.modules.learn.repositories import answers as learn_answers
+from app.modules.learn.repositories import preferences as learn_preferences
 from app.modules.learn.repositories import reports as learn_reports
 from app.modules.learn.repositories import rounds as learn_rounds
 from app.modules.learn.review import service as review
@@ -84,7 +85,9 @@ async def start_round(
             scope["section_id"] = payload.section_id
         if payload.question:
             scope["question"] = payload.question
-        state = initial_state(scope, payload.preference)
+        # 题型: 请求里带了就用 (旧版 App), 否则用学习设置; 每轮几道题只看学习设置
+        prefs = await learn_preferences.get(db, owner_id)
+        state = initial_state(scope, payload.preference or prefs["preference"], prefs["round_length"])
 
     # 选 key, 扣一轮的额度 (自己的 key 不扣)
     now = datetime.now(UTC)
@@ -118,6 +121,7 @@ async def start_round(
         now=now,
         mode="adaptive" if adaptive_round else "fixed",
         locale=payload.locale,
+        total=view.total,
     )
     return view
 

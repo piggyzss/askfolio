@@ -58,6 +58,7 @@ async def create(
     now: datetime,
     mode: str = "fixed",
     locale: str = "en",
+    total: int = 10,
 ) -> None:
     await db[COLLECTION].insert_one(
         {
@@ -67,6 +68,7 @@ async def create(
             "scope": scope,
             "doc_ids": sorted(set(doc_ids)),
             "recorded": 0,
+            "total": total,  # 一共几道题 (首页 Continue 的「第 3 / 10 题」)
             "llm_source": llm_source,
             "llm_calls": llm_calls,
             "mode": mode,

@@ -28,6 +28,7 @@ async def get_graph(kb_id: str, db: Db, user_id: CurrentUserId) -> Resp[Knowledg
     responses={
         404: error_response_doc("知识库不存在或不是你的"),
         409: error_response_doc("正在生成, 或者刚生成过"),
+        429: error_response_doc("平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）"),
         503: error_response_doc("服务器没有配置模型"),
     },
 )

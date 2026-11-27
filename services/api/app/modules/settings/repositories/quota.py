@@ -25,6 +25,7 @@
 
 from datetime import datetime
 
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.db import Database
@@ -52,6 +53,34 @@ async def try_consume(db: Database, key: str, limit: int, expires_at: datetime) 
 async def refund(db: Database, key: str) -> None:
     """把扣掉的一次还回去: 请求在用户拿到任何内容之前就失败了, 这次不该算."""
     await db[COLLECTION].update_one({"_id": key, "count": {"$gt": 0}}, {"$inc": {"count": -1}})
+
+
+async def add(db: Database, key: str, amount: int, expires_at: datetime) -> int:
+    """不设上限地加 amount, 返回加完以后的总数 (平台模型当天花了多少 token 用它记).
+
+    find_one_and_update 是一个原子操作: 多个实例同时加, 每个拿到的都是 "加完我这一笔" 时的总数,
+    所以 "谁让总数第一次越过上限" 是确定的, 不会两个都以为自己是第一个.
+    """
+    doc = await db[COLLECTION].find_one_and_update(
+        {"_id": key},
+        {"$inc": {"count": amount}, "$setOnInsert": {"expires_at": expires_at}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    assert doc is not None  # upsert + 返回更新后的文档: 一定有
+    return int(doc["count"])
+
+
+async def mark_once(db: Database, key: str, flag: str) -> bool:
+    """在计数器上记一个标记; 只有第一次标记的那个调用返回 True.
+
+    用途: "今天的花费到上限了" 这类报警一天只报一次. 多个实例同时越线, 只有一个能把 flag 从无改成有.
+    计数器不存在时返回 False (还没开始计数, 没什么可报的).
+    """
+    result = await db[COLLECTION].update_one(
+        {"_id": key, flag: {"$ne": True}}, {"$set": {flag: True}}
+    )
+    return result.modified_count == 1
 
 
 async def used(db: Database, key: str) -> int:

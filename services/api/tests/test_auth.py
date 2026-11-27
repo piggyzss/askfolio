@@ -113,11 +113,16 @@ async def test_daily_send_limit_per_number(client, sms) -> None:
     assert r.json()["code"] == ErrorCode.PHONE_CODE_TOO_FREQUENT
     assert r.json()["details"]["retry_after"] > 0
     assert len(sms.sent) == 10
-    # 别的号码不受影响
-    assert (await send(client, phone="13900139000")).status_code == 200
+    # 别的号码不受影响 (换个 IP: 这个 IP 这一小时的 10 条也用完了)
+    assert (await send(client, phone="13900139000", ip="5.6.7.8")).status_code == 200
 
 
-async def test_daily_send_limit_per_ip(client, sms) -> None:
+async def test_daily_send_limit_per_ip(client, sms, monkeypatch) -> None:
+    # 只测按天的这一道: 每小时的和按号段的放宽 (它们在 test_abuse_limits.py 里测)
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sms_per_ip_per_hour", 100)
+    monkeypatch.setattr(get_settings(), "sms_per_prefix_per_day", 100)
     for i in range(30):
         assert (await send(client, phone=f"1390000{i:04d}")).status_code == 200
     assert (await send(client, phone="13700137000")).status_code == 429

@@ -15,6 +15,7 @@ import { QR_COOKIE, QR_COOKIE_MAX_AGE, deviceLabel, newPkce, packCookie, qrLink,
 import { safeRedirect } from "./redirect";
 import { ApiError, ErrorCode } from "@askfolio/core/api";
 import { type ActionResult, attempt, fail } from "@/lib/action-result";
+import { clientIp } from "@/lib/client-ip";
 import { routes } from "@/lib/routes";
 
 type SignInProvider = "github" | "google";
@@ -27,13 +28,9 @@ export async function signInAction(provider: SignInProvider, redirectTo: string)
 
 /** 发验证码. 失败时带错误码 (表单按它显示文案); 发太频繁时 details.retry_after 是要等多少秒 */
 export async function sendPhoneCodeAction(phone: string): Promise<ActionResult<{ resendAfter: number }>> {
-  // 按 IP 限制发送次数要知道是谁在发. 这段代码跑在 Vercel 上, Vercel 会覆盖客户端自己填的 x-forwarded-for
-  // (防伪造); x-vercel-forwarded-for 是同一个值, 但以后在 Vercel 前面再加一层代理也不会被改, 优先用它.
-  // 本地开发没有这两个头, 拿不到 IP 就不按 IP 限 (后端只按号码和全平台限)
-  const h = await headers();
-  const forwarded = h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || h.get("x-real-ip");
-  const result = await attempt(async () => ({ resendAfter: (await sendPhoneCode(phone, ip ?? null)).resend_after }));
+  // 按 IP 限制发送次数要知道是谁在发 (lib/client-ip.ts)
+  const ip = await clientIp();
+  const result = await attempt(async () => ({ resendAfter: (await sendPhoneCode(phone, ip)).resend_after }));
   // 后端连不上 / 出了意外: 对用户来说就是「手机号登录暂时用不了」
   if (!result.ok && result.error.code === ErrorCode.INTERNAL_ERROR) return fail(ErrorCode.PHONE_SIGN_IN_UNAVAILABLE);
   return result;

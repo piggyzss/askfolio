@@ -75,7 +75,7 @@ function LearnViews({
   notify: (error: ActionError) => void;
 }) {
   const t = useT().learn;
-  const { view, setView, overview, preference, changePreference, loadError, locked, reload, start, resume, practice, leave } = useLearnSession(kbId, summary.ready, notify);
+  const { view, setView, overview, preference, loadError, locked, reload, start, resume, practice, leave } = useLearnSession(kbId, summary.ready, notify);
   // "去问一问": 跳到 Ask 标签, 把要问的填进提问框 (?ask=)
   const askAbout = (text: string) => routes.knowledgeBaseTab(kbId, "ask", { ask: text });
 
@@ -150,8 +150,6 @@ function LearnViews({
           kbId={kbId}
           documents={overview.documents}
           unfinished={unfinished}
-          preference={preference}
-          onPreferenceChange={changePreference}
           onStart={(scope) => start(scope, view)}
           onPractice={(doc, sectionId) => practice(doc, sectionId, view)}
           onOpen={(docId) => setView({ at: "doc", docId })}

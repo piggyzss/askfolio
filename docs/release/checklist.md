@@ -34,16 +34,16 @@
 
 ## 二、苹果 App Store
 
-> 通用的流程（两个账号各管什么、为什么要签名、Expo Go / 开发版 / 正式包、双重认证的坑）见 [`docs/learning/mobile/app-release.md`](../../learning/mobile/app-release.md)。这里按**要做的先后顺序**排，办完一项打勾；文中的名词（EAS、`eas.json`、projectId、TestFlight……）在文档最后的「附：名词解释」里有说明。
+> 通用的流程（两个账号各管什么、为什么要签名、Expo Go / 开发版 / 正式包、双重认证的坑）见 [`docs/learning/mobile/app-release.md`](../learning/mobile/app-release.md)。这里按**要做的先后顺序**排，办完一项打勾；文中的名词（EAS、`eas.json`、projectId、TestFlight……）在文档最后的「附：名词解释」里有说明。
 
 ### 0. 定下来的
 
 - [x] **先上国外区，国内区以后再说**（2026-11-24）：App Store Connect 的「价格与销售范围」里先不勾中国大陆，其他地区照常上架。原因见下面「国内区」
-- [x] **付费下载 0.99 美元**（2026-11-24）：额度沿用现在的每日限制（每天 6 次免费回答、3 轮练习），用完了填自己的 API key
+- [x] **付费下载，首发 0.99 美元、第 4 周起 2.99 美元**（2026-11-24 定 0.99，2026-11-27 定以后涨到 2.99；怎么设价和排好涨价见 [`pricing.md`](pricing.md)，成本测算和订阅的打算见 [`../ideas/platform/pricing.md`](../ideas/platform/pricing.md)）：额度沿用现在的每日限制（每天 6 次免费回答、3 轮练习），用完了填自己的 API key
   - 为什么不按年给一个大额度：0.99 美元到手约 0.7 美元（苹果抽 15%，很多地区标价含增值税），能花在模型上的大约 0.5 美元，按实测单价（Gemini Flash-Lite：提问一次约 0.07–0.2 美分，练一轮约 1 美分）只够两三百次提问，比现在的每日限制低得多；而且一次付费、成本年年有，按年给额度第二年起没有收入
   - 为什么这样算得过来：每日限制给每个人的花费封了顶（每天用满的极端用户一年十几美元，平台每天还有总上限），大多数人用不满，一年在 0.5 美元上下
   - 几乎不用写代码：不用接内购、不用核实谁付过钱。上线后用 `scripts/llm_costs.py` 看真实的人均花费，再决定要不要改成订阅或终身额度
-- [x] **网页和桌面端照旧免费、同一套每日限制，但网页版的 Learn 只给 App 用户**（在 App 里登录过一次就永久解锁，见 [`../account/app-unlock-qr-login.md`](../account/app-unlock-qr-login.md)）
+- [x] **网页和桌面端照旧免费、同一套每日限制，但网页版的 Learn 只给 App 用户**（在 App 里登录过一次就永久解锁，见 [`../account/app-unlock-qr-login.md`](../ideas/account/app-unlock-qr-login.md)）
 - [x] **先用个人开发者账号**：商店里显示本人名字。以后注册了公司，可以把 App 转移到公司的开发者账号，现在用个人账号不会把路堵死
 - [x] **在欧盟也卖，声明为「交易商」**（2026-11-24，要填的东西见第 6 步）
 
@@ -78,12 +78,62 @@
 
 - [x] `eas device:create`：登记你的 iPhone（用手机打开它给的链接，装描述文件）。2026-11-26 已登记
 - [x] `eas build --profile development --platform ios`：云端打开发版，装到手机上（第一次打开要在「设置 → 隐私与安全性」里打开开发者模式）。2026-11-26 打好（第一次失败：分享扩展和主 App 的 target 重名，改名后成功，见下面「从别的 App 分享进来」）
-- [ ] 真机走通 Expo Go 里试不了的功能：
-  - [ ] **通过 Apple 登录**（后端要先配 `ASKFOLIO_APPLE_CLIENT_IDS`，见第 5 步；连本地后端试时，在 `services/api/.env` 加 `ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]` 再重启 `dev.sh`）
-  - [ ] 语音作答（麦克风）
-  - [ ] 用 iPhone 自带相机扫网页登录页的二维码，直接打开 App 的确认页
-  - [ ] 拍照上传：系统的文档扫描（`react-native-document-scanner-plugin`）
-  - [ ] 从别的 App 分享进来：微信 / 文件 App 里选一个 PDF → 分享 → 「Save to Askfolio」（第一次可能要在「更多」里把它加进来）；App 没开着和开着时各试一次
+- [x] **通过 Apple 登录**：2026-11-27 真机试过，能用
+- [ ] **真机测试清单**：见下面「真机测试清单」。开发版先走一遍；正式包上传后用 TestFlight 装上，连线上后端再走一遍（打 ★ 的是只有正式包才能确认的）
+
+#### 真机测试清单
+
+每次打正式包前走一遍。用一个新注册的测试账号，和审核员看到的一样。
+
+**登录和账号**
+- [ ] 第一次打开：介绍页 → 登录页；海外地区的系统显示 Apple / Google 登录，最下面一行小字「GitHub · Phone (China)」
+- [ ] 通过 Apple 登录（新账号、退出后再登）；通过 Google 登录
+- [ ] 审核账号：「Phone (China)」→ 审核号码 → 「Get code」→ 填固定验证码，能登进去
+- [ ] 第一次登录后出现 AI 同意页；点「暂不同意」会退出登录，点「Agree and continue」进 App
+- [ ] 扫码登录网页：App 右上角扫码图标扫网页登录页的二维码 → 确认 → 网页登进去；再用 iPhone 自带相机扫一次，直接打开 App 的确认页
+- [ ] 在 App 里登录过以后，网页上的 Learn 解锁
+- [ ] 退出登录；注销账号（用一个不要的测试号）：二次确认后删掉，回到登录页，再登录是新账号
+
+**知识库和文档**
+- [ ] 新建知识库、改名字和描述、删除
+- [ ] 上传 PDF / Word / Markdown（从「文件」App 选），状态走到就绪；失败的能重试，能删除
+- [ ] 文档详情：PDF 直接显示，Markdown / Word 显示排好版的预览
+- [ ] 拍照扫描（线上开了才测）：系统扫描、从相册选、太糊时的提示、逐页改字、放进知识库
+- [ ] 从别的 App 分享进来：「文件」App、微信（「用其他应用打开」和「分享」）、邮件附件、Safari 下载；App 没开着和开着各一次；第一次可能要在分享菜单的「更多」里把「Save to Askfolio」加进来
+
+**问答**
+- [ ] 提问：一边生成一边出字；可以中途停止
+- [ ] 引用的小角标点开原文，引用的段落被框出来
+- [ ] 追问（「那它和上一个有什么区别」这种）能接上上一轮
+- [ ] 跨几份文档的难题：能看到「查找过程」
+- [ ] 建议问题能点；问答历史能翻
+- [ ] 语音提问（Ask 输入框旁的麦克风）
+
+**学习**
+- [ ] 学习页：紫色大方块的 Start / Continue；右下角是「Library」方块（★ 正式包里没有「More ways」）
+- [ ] 一轮里三种题型都出现：快速检查、用自己的话讲（写得太短会追问一次）、闪卡
+- [ ] 语音作答：中文和英文各说一次；「中 / EN」切换；说完自动校对；拒绝麦克风权限时有提示
+- [ ] 中途退出，学习页显示「继续 3 / 10」，接着做
+- [ ] 一轮全对时的庆祝动画；做完的收获页；章节状态跟着变
+- [ ] 学习报告生成；从报告开自适应的一轮
+- [ ] 偏好页改成「总是闪卡」和每轮 5 道，回学习页开一轮，确认生效（显示「1 / 5」）
+
+**「我的」**
+- [ ] 头像：拍照、从相册选、移除；改昵称
+- [ ] 模型和用量：免费回答还剩几次；填自己的 key（保存并验证、删除）；temperature 和回答长度上限
+- [ ] 偏好页：回答长度、题型、每轮题数，改了网页上也跟着变
+- [ ] 隐私政策、用户协议、帮助与支持都能打开
+- [ ] ★ 没有回答语言、界面语言两行；系统是中文时界面也是英文
+
+**额度和出错**
+- [ ] 免费回答用完（每天 6 次）、练习用完（每天 3 轮）时的提示，能引导去填自己的 key
+- [ ] 断网时的提示和「再试一次」；切到后台再回来，正在生成的回答和一轮练习不丢
+
+**系统和设备**
+- [ ] 深色模式
+- [ ] iPad：整个 App 居中一栏，竖屏
+- [ ] 相机、麦克风、语音识别、相册的权限弹窗文字是英文，拒绝以后有提示
+- [ ] ★ 正式包连的是线上地址（不是本机）；崩溃上报（配了 Sentry 时）
 
 ### 5. 代码和线上配置
 
@@ -95,7 +145,7 @@
 - [x] **第一次用 AI 前征得同意**（审核指南 5.1.2(i)）：登录后先看一页说明（`app/ai-consent.tsx`：发出去什么、发给谁、用来做什么 + 隐私政策链接），点「同意并继续」才进 App；「暂不同意」退出登录。发给谁变了就把 `features/consent/ai-consent.tsx` 的 `VERSION` 加一，所有人再问一次
 - [x] **加密出口合规**：`app.json` 加了 `ITSAppUsesNonExemptEncryption: false`
 - [x] **iPad**：支持，整个 App 在 iPad 上居中成一栏（最宽 640）；只竖屏、全屏（`requireFullScreen`，不参与分屏）
-- [x] **语言**：默认英文，系统是中文才用中文（网页、手机一样）；`app.json` 声明开发语言 `en`、支持 `en` 和 `zh-Hans`，权限说明文字有中文版（`apps/mobile/locales/zh-Hans.json`）
+- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（网页 `NEXT_PUBLIC_FEATURE_LOCALES`、手机 `src/i18n.tsx` 的 `LOCALE_SWITCH_ENABLED`、后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`）；`app.json` 声明开发语言 `en`、支持 `en` 和 `zh-Hans`，权限说明文字有中文版（`apps/mobile/locales/zh-Hans.json`）
 - [x] **打包配置**：`apps/mobile/eas.json`（development / preview / production，production 的 build 号自动递增），`app.json` 版本 `1.0.0`
 - [x] 正式包没配线上地址时一打开就报错（`src/config.ts`），不会悄悄连 localhost
 - [x] **App 图标**：黄底 + 右上斜压一块天蓝 + 冲出画面的淡紫 Folio，平涂、不带星星（`apps/mobile/assets/icon.png` 1024×1024 不透明，源文件 `icon.svg`）
@@ -115,7 +165,9 @@
 
 线上要配的：
 
-- [ ] **Railway（后端）**：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）
+- [ ] **Railway（后端）**：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录，已试过能用）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）；Gemini 开通计费（付费层）以后加 `ASKFOLIO_PHOTO_UPLOAD_ENABLED=true`（拍照扫描）
+- [x] **入库内容审核**：Railway 配了 `ASKFOLIO_MODERATION_API_KEY`（OpenAI 审核接口，2026-11-27）
+- [ ] **Google Cloud**：平台 Gemini key 所在的项目开通计费（付费层：欧盟 / 英国 / 瑞士的用户只能用付费层，免费层的内容会被拿去改进产品），设一个每月预算提醒
 - [ ] **Vercel（网页）**：部署新版本，确认 `/privacy`、`/terms`、`/support` 不登录也能打开
 - [ ] **审核账号里放好示例数据**：用审核账号登录线上，建一个示例知识库（两三份文档，处理完成），审核员一进来就有东西可点
 
@@ -286,7 +338,7 @@
 
 ## 附：名词解释
 
-更完整的来龙去脉（为什么 iPhone 要签名、三种跑 App 的方式）见 [`docs/learning/mobile/app-release.md`](../../learning/mobile/app-release.md)。
+更完整的来龙去脉（为什么 iPhone 要签名、三种跑 App 的方式）见 [`docs/learning/mobile/app-release.md`](../learning/mobile/app-release.md)。
 
 **苹果这边**
 

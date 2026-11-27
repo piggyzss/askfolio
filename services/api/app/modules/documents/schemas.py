@@ -25,6 +25,18 @@ class IndexStats(BaseModel):
     chunks: int
 
 
+class WebSource(BaseModel):
+    """从网页导入的文档记着它从哪来 (docs/ideas/rag/web-docs-source.md): 显示「来自 xxx · 抓取于某天」, 能点回原网页.
+
+    存的是抓取那一刻的快照, 不自动重新抓 (网页之后改了, 出处位置也对得上这一份).
+    """
+
+    url: str  # 用户给的网址 (点回原网页用这个)
+    fetched_at: datetime
+    # 能读到的许可证: SPDX 名字 (MIT、Apache-2.0、CC-BY-4.0…) 或许可证页面的网址; 读不到是 None. 只记录, 不影响导入
+    license: str | None = None
+
+
 class Document(BaseModel):
     """文档的元数据.
 
@@ -41,6 +53,8 @@ class Document(BaseModel):
     status: DocumentStatus
     error: str | None = None
     stats: IndexStats | None = None
+    # 从网页导入的才有 (上传文件、拍照的是 None)
+    source: WebSource | None = None
     created_at: datetime
     updated_at: datetime
 

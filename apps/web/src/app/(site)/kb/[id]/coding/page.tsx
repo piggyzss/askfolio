@@ -3,6 +3,8 @@
  * 门在后端 (出题时 403), 这里只做入口.
  */
 
+import { notFound } from "next/navigation";
+import { MORE_WAYS_ENABLED } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { CodingStart } from "@/features/learn/components/coding/coding";
@@ -13,6 +15,8 @@ import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 
 export default async function CodingPage({ params }: { params: Promise<{ id: string }> }) {
+  // 还没上线 (lib/features.ts): 线上直接打开也是 404
+  if (!MORE_WAYS_ENABLED) notFound();
   const { id } = await params;
   const kb = await loadPage(getKnowledgeBase(id), routes.knowledgeBaseCoding(id));
   const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);

@@ -20,14 +20,14 @@ describe("library summary", () => {
 
 describe("home hero (what to do next in the current library)", () => {
   it("an unfinished round comes first", () => {
-    const u = { round_id: "r", level: "section", document_id: "d1", section_id: "d1:0", answered: 3, updated_at: "2026-11-18T10:00:00Z" } as const;
+    const u = { round_id: "r", level: "section", document_id: "d1", section_id: "d1:0", answered: 3, total: 10, updated_at: "2026-11-18T10:00:00Z" } as const;
     const hero = heroFor(summarize(kb("a"), overview(["learning", "review", "new"], u)));
     expect(hero?.kind).toBe("continue");
     expect(hero?.kind === "continue" && [hero.section?.title, hero.unfinished.answered]).toEqual(["S0", 3]);
   });
 
   it("an unfinished round from a study report can be resumed too (adaptive, no fixed section)", () => {
-    const u = { round_id: "r", level: "report", document_id: null, section_id: null, answered: 2, updated_at: "2026-11-22T10:00:00Z" } as const;
+    const u = { round_id: "r", level: "report", document_id: null, section_id: null, answered: 2, total: 10, updated_at: "2026-11-22T10:00:00Z" } as const;
     const hero = heroFor(summarize(kb("a"), overview(["learning", "new"], u)));
     expect(hero?.kind === "continue" && [hero.unfinished.level, hero.unfinished.roundId]).toEqual(["report", "r"]);
   });

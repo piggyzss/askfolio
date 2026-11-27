@@ -142,7 +142,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 10 | 新功能 | 3、6 | LangGraph 线性图（设计见 [`ideas/agent/learn-graph.md`](ideas/agent/learn-graph.md)） ✅ |
 | 11 | 支撑设施 + 新功能 | 2、3、5、6 | 驱动换成 PyMongo 异步客户端；`users` / `accounts` 集合；手机号验证码登录（阿里云短信认证）；LangGraph：interrupt + MongoDB checkpointer + 追问循环 + 三种题型 + 真模型出题批改 + 开始 / 作答 / 读取接口（设计讲解见 [`learn-loop.md`](learn-loop.md)） ✅ |
 | 12 | 新功能 | 3、5、6 | 切节（有标题按标题，没标题由模型按段落分、代码检查）+ 学习链路的评测（`eval/learn/`） ✅ |
-| 13 | 新功能 | 3、5 | 学习链路接上界面：作答记录、软状态、总览和章节接口，前端换成真接口（一轮由后端驱动）；题型设置按知识库存；Ask 的建议问题从文档里出（检索验证过） ✅ |
+| 13 | 新功能 | 3、5 | 学习链路接上界面：作答记录、软状态、总览和章节接口，前端换成真接口（一轮由后端驱动）；题型设置按知识库存（2026-11-27 改成每个人一份，设置页里改）；Ask 的建议问题从文档里出（检索验证过） ✅ |
 | 14 | 新客户端 | 1 | 桌面端（Electron 外壳加载网页；GitHub / Google 在系统浏览器里登录，再交回桌面窗口）（设计见 [`ideas/platform/multi-platform.md`](ideas/platform/multi-platform.md)） ✅ |
 | 15 | 支撑设施 | 2、3、5 | 给手机端铺路：后端令牌登录（手机号；GitHub / Google 在网页登录后用一次性登录码 + PKCE 交回 App；Apple 验身份令牌；刷新令牌轮换 + 被偷检测）；前端改成 pnpm 工作区，共享包 `packages/core`（接口类型、错误文案、中英文案、Learn 规则、格式化）和 `packages/tokens`（设计变量） ✅ |
 | 16–18 | 新客户端 | 1 | 手机端（Expo：iOS + 安卓一套代码）：登录、Learn、Ask，界面单独打磨得更精致。Day 16 骨架 + 登录 ✅；Day 17 视觉定稿（11-19 换成「学习笔记本」）+ 开屏 / 欢迎 / 学习 / 提问 / 知识库 / 我的 ✅；Day 18 做题 ✅ |
@@ -158,6 +158,20 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 2026-11-17 Day 11 插入了「用户表 + 手机号登录」（作者决定先做），原定 Day 11、12 的 LangGraph 内容（interrupt、存档器、追问、题型、真模型）也都并进了 Day 11，所以后面的天数往前收了一天，共 15 天。
 2026-11-18 作者决定先做多端（桌面端、手机端），插在工程化之前：Day 14 桌面端，Day 15 给手机端铺路（令牌登录 + 共享包），Day 16–18 手机端；原 Day 14、15 顺延为 Day 19、20。手机端的天数是估计，做的时候按进度调。
 2026-11-19 作者决定在验收前加一天自适应辅导（第一个真正由模型决定流程的智能体，和学习报告接起来），验收顺延为 Day 21。
+
+### 上架前要做的（2026-11-27 定）
+
+| 顺序 | 做什么 | 设计 |
+|---|---|---|
+| 1 | 上架前必做的五项：越权测试、平台模型每日花费熔断 + 短信防刷、每人同时在出的回答数上限、确认备份并恢复一次、花费和出错率报警 | [`ideas/engineering/production-readiness.md`](ideas/engineering/production-readiness.md) |
+| 2 | 分享链接先关掉（作者想清楚要不要再开）；入库时只拦违法内容 | [`ideas/platform/content-safety.md`](ideas/platform/content-safety.md) |
+| 3 | 网页文档导入（单页、llms.txt、GitHub 文档目录）：只进自己的知识库，安全、合法地存（见文档里「版权怎么规避」） | [`ideas/rag/web-docs-source.md`](ideas/rag/web-docs-source.md) |
+
+用户多起来以后每个阶段要提前做什么：[`engineering/scale-checklist.md`](engineering/scale-checklist.md)。
+
+### 上架后的目标
+
+- **把数据攒起来，训练以后再说**（2026-11-27 定）：现在就存好数字类的行为信号（点开了哪个出处、哪道题被标「出得不好」、复习记没记住），在出题 / 批改 / 出处上加「不对」的反馈按钮，用作者自己的使用和许可证允许的公开文档扩充评测集；上架 2–3 个月后看数据量，再决定加「帮助改进」开关（要改隐私政策）、做 FSRS 个人参数等训练。见 [`ideas/rag/data-flywheel.md`](ideas/rag/data-flywheel.md)
 
 **Day 1 做的是这两条链路的最简退化版**：
 链路 A 退化成「建一个空知识库」（没有文档、没有切分、没有嵌入），

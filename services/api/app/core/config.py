@@ -68,6 +68,23 @@ class Settings(BaseSettings):
     # 两项一起配, 只对这一个号码生效, 其他号码照常走上面的短信服务.
     # 验证码是 6 位数字, 不要用 000000.
     # 例: ASKFOLIO_REVIEW_PHONE=13800000000  ASKFOLIO_REVIEW_CODE=<自己定的 6 位数>
+    # 发验证码的上限 (都是 MongoDB 里的计数器, 多实例共享). 短信按条收费, 被脚本刷 (SMS pumping) 就是真金白银.
+    # 同一个号码两次之间至少隔 60 秒, 由短信服务自己限制; 下面是在那之上的几道:
+    sms_per_phone_per_day: int = 10
+    # 按发起请求的 IP: 每小时 + 每天. IP 怎么取见 client_ip_hops
+    sms_per_ip_per_hour: int = 10
+    sms_per_ip_per_day: int = 30
+    # 按号段 (手机号前 7 位, 对应一个地区的一段号码): 刷短信的脚本常按号段连续生成号码,
+    # 每个号码只发一两条, 按号码限不住. 一段号码 1 万个, 正常一天不会有几十个人从同一段注册
+    sms_per_prefix_per_day: int = 20
+    # 全平台: 每小时 + 每天. 每小时的这道到了会报一条警告 (L0510), 多半是被刷了
+    sms_per_hour: int = 100
+    sms_per_day: int = 1000
+    # 取客户端 IP 时信几层代理. 平台 (Railway) 的负载均衡把客户端地址追加在 X-Forwarded-For 的最后;
+    # 前面的部分是客户端自己填的, 随便伪造. 所以从右往左数第 client_ip_hops 个才可信.
+    # 0 = 不看这个头, 用连接的来源地址 (本地开发, 前面没有代理)
+    client_ip_hops: int = 1
+
     review_phone: str | None = None
     review_code: SecretStr | None = None
 
@@ -112,10 +129,27 @@ class Settings(BaseSettings):
     photo_model: str = "gemini-3.5-flash-lite"
     # 一份照片文档最多几页 (一页一张照片)
     photo_max_pages: int = 30
-    # 每个用户每天最多识别几页 (UTC 零点重置): 识别花的是平台的钱
-    photo_pages_per_day: int = 100
+    # 每个用户每天最多识别几页 (UTC 零点重置): 识别花的是平台的钱 (一页约 0.001 美元).
+    # 单独计数, 不和问答共用额度 (扫一章就是十来页, 共用的话一次扫描就把当天的问答用光了).
+    # 10 页够扫一小章, 一个人一天最多约 0.01 美元 (2026-11-27 从 100 降下来; 以后订阅 Pro 可以给更多, 见 docs/ideas/platform/pricing.md)
+    photo_pages_per_day: int = 10
     # 识别好、还没确认放进知识库的照片留多久 (用户中途放弃了, 到期自动清掉)
     photo_draft_hours: int = 24
+
+    # - 网页导入 (2026-11-27, docs/ideas/rag/web-docs-source.md, 代码在 app/rag/web/) -
+    # 抓取时自报的身份 (User-Agent 里的网址): 网站看得到是谁在抓、去哪里了解. 只写网站地址, 不写个人信息
+    web_fetch_info_url: str = "https://askfolio-opal.vercel.app"
+    # 一个网页最多下载多少字节 (HTML 本身, 不含图片); 抽出正文后还要过 max_document_chars
+    web_fetch_max_bytes: int = 5_000_000
+    # 取一个网页最多等多久 (包括跳转)
+    web_fetch_timeout_seconds: float = 20.0
+    # 每人每天最多导入几个网页 (UTC 零点重置): 防止有人拿我们的服务器当抓取代理去刷别的网站
+    web_imports_per_day: int = 50
+
+    # - 入库内容审核 (2026-11-27, 只拦违法内容, docs/ideas/platform/content-safety.md, 代码在 app/llm/moderation.py) -
+    # OpenAI 审核接口的 key. 不设 = 不审核 (开发环境这样); 线上没设, 入库时会报警 (L0208)
+    moderation_api_key: SecretStr | None = None
+    moderation_model: str = "omni-moderation-latest"
     # 照片的清晰度下限 (缩到长边 1000 像素后, 拉普拉斯算子结果的方差): 低于它说「太糊了」, 不花钱识别.
     # 数值要拿评测照片校准 (services/api/eval/ocr/), 先取一个只拦住明显糊掉的照片的值
     photo_min_sharpness: float = 25.0
@@ -127,10 +161,30 @@ class Settings(BaseSettings):
     # 不设: 本地开发用一把固定的开发密钥 (见 app/core/crypto.py); 线上不设则不允许保存 key (503).
     # 换掉这把密钥 = 之前存的 key 全部解不开, 用户需要重新填.
     credentials_key: SecretStr | None = None
-    # 每个用户每天能用平台的 key 回答几次 (UTC 零点重置)
+    # 每个用户每天能用平台的 key 回答几次 (UTC 零点重置). 在手机 App 里登录过的人 (= 买过 App) 是 free_turns_per_day,
+    # 只用网页 / 桌面端、没在 App 里登录过的是 free_turns_per_day_web (2026-11-27 定: 网页问答是纯成本, 留一个试用的口子,
+    # 也给一个买 App 的理由). 两种人用同一个计数器: 网页上用了 3 次再去 App 登录, 当天还剩 3 次
     free_turns_per_day: int = 6
+    free_turns_per_day_web: int = 3
     # 全平台每天最多用平台的 key 回答几次: 防止用户数涨上来之后账单失控. None = 不限
     platform_daily_turn_cap: int | None = 500
+    # 平台模型的每日花费熔断 (docs/ideas/engineering/production-readiness.md 第三节): 所有人加起来,
+    # 今天用平台的 key 花了多少 token (输入 + 输出, 问答、练习、出卷、后台小调用都算; 用户自己的 key 不算).
+    # 到了这个数: 新的免费回答 / 练习 / 图谱生成暂停到 UTC 零点 (PLATFORM_BUDGET_EXHAUSTED),
+    # 填了自己 key 的用户自动改用自己的 key, 不受影响. None = 不设熔断.
+    # 默认 500 万 (2026-11-27 从 2000 万降下来): 线上的平台模型是 Gemini 3.5 Flash-Lite, 按问答 "输入远多于输出"
+    # 的比例, 大约每天 1.5-3 美元封顶 (换成 Claude Sonnet 级别的模型要重新算, 同样的数约 20-25 美元).
+    # 上线后看 scripts/llm_costs 和账单再调 (docs/ideas/platform/pricing.md)
+    platform_daily_token_budget: int | None = 5_000_000
+    # 花到预算的这个比例时先报一次警告 (L0402), 给人留出反应的时间
+    platform_budget_warn_ratio: float = Field(default=0.8, gt=0, le=1)
+    # 每人同时在出的回答最多几个 (问答的流式回答 + 开一轮练习 / 出卷 / 出编程题这类要等模型的请求).
+    # 正常人一次只等一个; 防止脚本同时开几十个, 一个人占满模型的并发名额. 多个实例共享 (存在 MongoDB)
+    max_concurrent_answers: int = 2
+    # 一个名额最多占多久 (秒): 进程崩了来不及归还时, 到期自动作废. 要比最长的一次回答长
+    # (首字最多等 30 秒, 之后两段之间最多 60 秒, 智能体最多 6 次工具调用), 5 分钟足够
+    answer_slot_seconds: int = 300
+
     # 免费回答最长多少 token: 用户在设置页调大 "回答长度" 时, 平台的 key 最多给到这么多,
     # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制
     free_max_output_tokens: int = 4000
@@ -227,6 +281,15 @@ class Settings(BaseSettings):
     otlp_endpoint: str | None = None
     # 轨迹里记不记内容 (提示词、回答、用户的提问). 不设: 开发环境记, 其他环境不记 (用户的文档不发给第三方)
     trace_content: bool | None = None
+    # 回答语言能不能按用户设置固定 (中 / 英). 先只上海外、界面只有英文:
+    # 关着, 一律「用提问的语言回答」(app/modules/ask/services/prompt.py). 设置项和存的值都还在, 打开就恢复
+    answer_language_choice: bool = False
+    # 分享链接 (docs/ideas/account/share-link.md): 先关着 (2026-11-27 作者决定). 关着时:
+    # 生成 / 查看 / 停止分享、拿链接加入都返回 SHARE_LINKS_UNAVAILABLE, 「分享给我的」是空列表,
+    # 已经加入的读者也读不到 (和没加入一样 404). 库里的 share_token / readers 原样留着, 打开后照旧生效.
+    # 网页端的入口由 NEXT_PUBLIC_FEATURE_SHARE 控制, 两边一起开
+    share_links_enabled: bool = False
+
     e2b_api_key: SecretStr | None = None
     chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
     # 子块算向量前, 在前面拼上 "文件名 > 各级标题" (只影响向量, 存的块不变). 见 app/rag/headers.py

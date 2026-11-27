@@ -14,7 +14,7 @@ import { routes } from "@/lib/routes";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { fromOverview, type LearnDocument, type TypePreference, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import type { ActionError } from "@/lib/action-result";
-import { loadOverviewAction, loadRoundAction, savePreferenceAction, startRoundAction } from "../actions";
+import { loadOverviewAction, loadRoundAction, startRoundAction } from "../actions";
 import { reportScope, type Scope, sectionScope } from "../utils/scope";
 
 /** 首页 / 文档页 (section = 文档页上开着章节抽屉): 一轮结束或退出时回到这里 */
@@ -39,7 +39,7 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
   const dict = useT();
   const locale = useLocale();
   const t = dict.learn;
-  // 题型: 默认自动 (按章节的掌握程度安排); 首页角落可以改成总是某一种. 每个知识库各存一份 (后端), 总览里带回来
+  // 题型: 默认自动 (按章节的掌握程度安排); 设置页能改成总是某一种 (每个人一份, 所有知识库通用), 总览里带回来
   const [preference, setPreference] = useState<TypePreference>("auto");
   const [view, setView] = useState<View>({ at: "home" });
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -107,11 +107,6 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
   };
 
   // 先改界面, 再存; 存失败时提示, 这一次照样按新的题型出
-  const changePreference = (p: TypePreference) => {
-    setPreference(p);
-    void savePreferenceAction(kbId, p).then((r) => !r.ok && notify(r.error));
-  };
-
   // 带过来的问题: 就这一问开一轮 (同一个问题只开一次)
   const seenQuiz = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -136,5 +131,5 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report, ready]);
 
-  return { view, setView, overview, preference, changePreference, loadError, locked, reload, start, resume, practice, leave };
+  return { view, setView, overview, preference, loadError, locked, reload, start, resume, practice, leave };
 }

@@ -32,7 +32,7 @@
 
 ## 三、价格（Pricing and Availability）
 
-- **价格**：付费下载，[选价格档位，比如 $2.99 / $4.99]
+- **价格**：付费下载，首发 0.99 美元，第 4 周起 2.99 美元（具体怎么设、怎么排好涨价，见 [`pricing.md`](pricing.md)）
 - **地区**：选全部，**去掉中国大陆**（国内上架要做 ICP 和生成式 AI 备案，以后再说）
 - **iPad**：支持（`app.json` 里 `supportsTablet: true`），iPad 截图也要传
 

@@ -45,6 +45,29 @@ async def test_free_turns_run_out_after_the_daily_limit(client, db, use_llm):
     assert (turns["used"], turns["limit"], turns["available"]) == (6, 6, True)
 
 
+async def test_web_only_users_get_fewer_free_answers(client, db, use_llm, real_app_user_check):
+    """只用网页 (没在手机 App 里登录过) 每天 3 次; 用完时告诉他在 App 里登录后能有几次. 登录过 App 就是 6 次 (同一个计数器)."""
+    use_llm(FakeLLM(["ok"]))
+    kb_id = await make_ready_kb(client, db)
+    turns = (await get_settings_json(client))["free_turns"]
+    assert (turns["limit"], turns["app_limit"]) == (3, 6)
+
+    for _ in range(3):
+        assert (await ask(client, kb_id)).status_code == 200
+    r = await ask(client, kb_id)
+    assert r.status_code == 429
+    details = r.json()["details"]
+    assert (details["limit"], details["app_limit"]) == (3, 6)
+
+    # 在 App 里登录过以后: 当天还剩 3 次
+    from datetime import UTC, datetime
+
+    await db["users"].update_one({"_id": ALICE}, {"$set": {"app_since": datetime.now(UTC)}}, upsert=True)
+    turns = (await get_settings_json(client))["free_turns"]
+    assert (turns["used"], turns["limit"], turns["app_limit"]) == (3, 6, None)
+    assert (await ask(client, kb_id)).status_code == 200
+
+
 async def test_quota_is_per_user(client, db, use_llm):
     use_llm(FakeLLM(["ok"]))
     alice_kb = await make_ready_kb(client, db, ALICE)

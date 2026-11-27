@@ -1,6 +1,6 @@
 # 多端：桌面端和手机端
 
-> 状态：**✅ 已做完**（2026-11-18 定）。Day 14 桌面端 ✅，Day 15 给手机端铺路 ✅，Day 16–18 手机端 ✅（见 `architecture.md` 的计划表）。上线前还要办的账号、签名见 [`../platform/release.md`](../platform/release.md)。
+> 状态：**✅ 已做完**（2026-11-18 定）。Day 14 桌面端 ✅，Day 15 给手机端铺路 ✅，Day 16–18 手机端 ✅（见 `architecture.md` 的计划表）。上线前还要办的账号、签名见 [`docs/release/checklist.md`](../../release/checklist.md)。
 
 ## 定下来的方案
 

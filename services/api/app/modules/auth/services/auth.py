@@ -4,7 +4,7 @@
 "这个 GitHub 账号 / 这个手机号, 是我们的哪个用户?" 找不到就建一个, 返回用户 id.
 Auth.js 把它写进会话, 之后每个请求的 X-User-Id 都是它.
 
-手机号登录多两步: 先发验证码, 再核对. 短信按条收费, 所以发码要限次数 (_SEND_LIMITS),
+手机号登录多两步: 先发验证码, 再核对. 短信按条收费, 所以发码要限次数 (_send_limits),
 核对也要限次数 (6 位数字, 不限的话可以一个个试).
 """
 
@@ -13,8 +13,10 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import DomainError, PhoneCodeInvalidError, PhoneCodeTooFrequentError
+from app.core.logs import LogEvent, log_event
 from app.modules.auth.clients.sms import RESEND_SECONDS, SmsVerifier
 from app.modules.auth.repositories import accounts, users
 from app.modules.auth.schemas import SignedInUser
@@ -41,12 +43,29 @@ async def sign_in_oauth(
 
 @dataclass(frozen=True)
 class _Limit:
-    scope: str  # 计数器按什么分: phone / ip / all (全平台)
-    per_day: int
+    scope: str  # 计数器按什么分: phone / ip / prefix (号段) / all (全平台)
+    window: str  # hour / day (UTC)
+    limit: int
 
 
-# 每天最多发多少条. 同一个号码两次之间至少隔 RESEND_SECONDS, 由短信服务自己限制 (阿里云的 Interval)
-_SEND_LIMITS = (_Limit("phone", 10), _Limit("ip", 30), _Limit("all", 1000))
+def _send_limits() -> tuple[_Limit, ...]:
+    """发验证码的几道上限 (数值在 config 里, 说明也在那里). 每次现读设置 (测试里会改).
+
+    顺序有讲究: 先查 "这个人" 的 (号码, IP, 号段), 最后才查全平台的.
+    反过来的话, 一个被拦下的刷子每次请求都先占掉一个全平台名额, 正常用户就被他挤掉了.
+    (占了以后被后面的拦下, 前面占的会退回去, 但同一时刻的并发请求仍然会被挤掉.)
+    """
+    s = get_settings()
+    return (
+        _Limit("phone", "day", s.sms_per_phone_per_day),
+        _Limit("ip", "hour", s.sms_per_ip_per_hour),
+        _Limit("ip", "day", s.sms_per_ip_per_day),
+        _Limit("prefix", "day", s.sms_per_prefix_per_day),
+        _Limit("all", "hour", s.sms_per_hour),
+        _Limit("all", "day", s.sms_per_day),
+    )
+
+
 # 同一个号码每小时最多核对几次验证码
 CHECK_LIMIT_PER_HOUR = 10
 
@@ -56,23 +75,37 @@ def _phone_key(phone: str) -> str:
     return hashlib.sha256(phone.encode()).hexdigest()[:16]
 
 
+def _window(now: datetime, window: str) -> tuple[str, datetime]:
+    """这一个时间窗的名字 (写进计数器的 key) 和它结束的时刻 (告诉前端多久以后再试)."""
+    if window == "hour":
+        start = now.replace(minute=0, second=0, microsecond=0)
+        return start.strftime("%Y-%m-%dT%H"), start + timedelta(hours=1)
+    start = datetime.combine(now.date(), datetime.min.time(), UTC)
+    return now.date().isoformat(), start + timedelta(days=1)
+
+
 async def send_phone_code(db: Database, sms: SmsVerifier, phone: str, client_ip: str | None) -> int:
-    """发一条验证码, 返回多少秒后才能再发. 超过任何一项每日上限都不发."""
+    """发一条验证码, 返回多少秒后才能再发. 超过任何一道上限都不发 (PhoneCodeTooFrequentError).
+
+    号段 = 前 7 位: 只收大陆手机号 (schemas._normalize_phone), 所以不需要再按国家分.
+    """
     now = datetime.now(UTC)
-    day = now.date().isoformat()
     expires = now + timedelta(days=2)
-    who = {"phone": _phone_key(phone), "ip": client_ip, "all": "*"}
+    who = {"phone": _phone_key(phone), "ip": client_ip, "prefix": phone[:7], "all": "*"}
     consumed: list[str] = []
-    for limit in _SEND_LIMITS:
+    for limit in _send_limits():
         if who[limit.scope] is None:
             continue  # 拿不到 IP 就不按 IP 限
-        key = f"sms:{limit.scope}:{who[limit.scope]}:{day}"
-        if not await settings.try_consume_quota(db, key, limit.per_day, expires):
+        name, ends = _window(now, limit.window)
+        # 按天的 key 沿用以前的格式 (sms:phone:<哈希>:<日期>), 上线时当天已经数过的不会清零
+        scope = limit.scope if limit.window == "day" else f"{limit.scope}-hour"
+        key = f"sms:{scope}:{who[limit.scope]}:{name}"
+        if not await settings.try_consume_quota(db, key, limit.limit, expires):
             await _refund(db, consumed)
-            tomorrow = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
+            await _report_limit(db, limit, name, now)
             raise PhoneCodeTooFrequentError(
-                f"daily SMS limit reached ({limit.scope})",
-                details={"retry_after": int((tomorrow - now).total_seconds())},
+                f"SMS limit reached ({limit.scope} per {limit.window})",
+                details={"retry_after": int((ends - now).total_seconds())},
             )
         consumed.append(key)
     try:
@@ -81,6 +114,17 @@ async def send_phone_code(db: Database, sms: SmsVerifier, phone: str, client_ip:
         await _refund(db, consumed)  # 没发出去的不算
         raise
     return RESEND_SECONDS
+
+
+async def _report_limit(db: Database, limit: _Limit, window: str, now: datetime) -> None:
+    """被拦下时记日志. 全平台的上限到了多半是被刷了: 报警告 (Sentry 可以按它报警),
+    但一个时间窗只报一次 - 被刷的时候每秒几十次请求, 每次都报会把报警淹没."""
+    if limit.scope != "all":
+        log_event(LogEvent.SMS_LIMIT_HIT, scope=limit.scope, window=limit.window)
+        return
+    alert = f"sms:alert:{limit.window}:{window}"
+    if await settings.try_consume_quota(db, alert, 1, now + timedelta(days=2)):
+        log_event(LogEvent.SMS_GLOBAL_CAP_HIT, window=limit.window, limit=limit.limit)
 
 
 async def _refund(db: Database, keys: list[str]) -> None:

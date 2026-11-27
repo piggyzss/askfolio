@@ -1,53 +1,77 @@
-"""学习的题型设置: 每个人在每个知识库里各一份 (learn_preferences 集合).
+"""学习设置: 每个人一份, 所有知识库通用 (learn_preferences 集合, _id = 用户 id).
 
-    { _id: "github:1:kb_id", owner_id, kb_id, updated_at,
-      preference: "auto" | "quick" | "explain" | "cards" }
+    { _id: owner_id, owner_id, updated_at,
+      preference: "auto" | "quick" | "explain" | "cards",   ← 题型
+      round_length: 5 | 10 | 15 | 20 }                       ← 每轮几道题
 
-为什么按 "人 + 知识库" 存: 设置的入口在每个知识库的 Learn 标签里,
-用户会理解成 "这个知识库用这种题型";
-不同的资料适合的题型也不一样 (术语多的适合闪卡, 讲原理的适合用自己的话讲).
-不存在知识库上: 公开的知识库别人也能练, 每个人的偏好各是各的.
-没设过就是 auto. 删知识库时一起删.
+入口在设置页 (Preferences → Learn). 不存在知识库上: 公开的知识库别人也能练, 每个人的设置各是各的.
+没设过: 题型 auto, 每轮 10 道.
+
+以前 (2026-11-27 之前) 题型按 "人 + 知识库" 各存一份, 入口在每个知识库的 Learn 标签里:
+    { _id: "owner_id:kb_id", owner_id, kb_id, updated_at, preference }
+改成全局后不搬数据: 还没存过全局设置的人, 读的时候拿他最近改过的那一份旧设置当题型 (get 的兜底);
+存过一次全局的就不再看旧的. 旧文档跟着知识库删 (delete_for_kb), 跟着账号删 (owner_id).
 """
 
 from datetime import datetime
-from typing import Literal, cast
+from typing import Literal, TypedDict, cast
 
 from app.core.db import Database
 
 COLLECTION = "learn_preferences"
 Preference = Literal["auto", "quick", "explain", "cards"]
+RoundLength = Literal[5, 10, 15, 20]
+DEFAULT_ROUND_LENGTH: RoundLength = 10
 
 
-def _id(owner_id: str, kb_id: str) -> str:
-    return f"{owner_id}:{kb_id}"
+class LearnSettingsDoc(TypedDict):
+    preference: Preference
+    round_length: RoundLength
 
 
-async def get(db: Database, owner_id: str, kb_id: str) -> Preference:
-    doc = await db[COLLECTION].find_one({"_id": _id(owner_id, kb_id)}, {"preference": 1})
-    return cast(Preference, doc["preference"]) if doc else "auto"
+async def get(db: Database, owner_id: str) -> LearnSettingsDoc:
+    doc = await db[COLLECTION].find_one({"_id": owner_id})
+    if doc:
+        return {
+            "preference": cast(Preference, doc.get("preference", "auto")),
+            "round_length": cast(RoundLength, doc.get("round_length", DEFAULT_ROUND_LENGTH)),
+        }
+    # 兜底: 以前按知识库存的, 取最近改过的那一份
+    old = await db[COLLECTION].find_one(
+        {"owner_id": owner_id, "kb_id": {"$exists": True}}, sort=[("updated_at", -1)]
+    )
+    return {
+        "preference": cast(Preference, old["preference"]) if old else "auto",
+        "round_length": DEFAULT_ROUND_LENGTH,
+    }
 
 
-async def set(
-    db: Database, owner_id: str, kb_id: str, preference: Preference, now: datetime
-) -> None:
+async def update(
+    db: Database,
+    owner_id: str,
+    now: datetime,
+    *,
+    preference: Preference | None = None,
+    round_length: RoundLength | None = None,
+) -> LearnSettingsDoc:
+    """只改传了的; 没传的保留现在的值 (第一次存时, 现在的值可能来自旧的按知识库的设置)."""
+    current = await get(db, owner_id)
+    saved: LearnSettingsDoc = {
+        "preference": preference or current["preference"],
+        "round_length": round_length or current["round_length"],
+    }
     await db[COLLECTION].update_one(
-        {"_id": _id(owner_id, kb_id)},
-        {
-            "$set": {
-                "owner_id": owner_id,
-                "kb_id": kb_id,
-                "preference": preference,
-                "updated_at": now,
-            }
-        },
+        {"_id": owner_id},
+        {"$set": {"owner_id": owner_id, "updated_at": now, **saved}},
         upsert=True,
     )
+    return saved
 
 
 async def delete_for_kb(db: Database, kb_id: str) -> None:
-    await db[COLLECTION].delete_many({"kb_id": kb_id})
+    await db[COLLECTION].delete_many({"kb_id": kb_id})  # 只有旧的按知识库的设置带 kb_id
 
 
 async def ensure_indexes(db: Database) -> None:
     await db[COLLECTION].create_index("kb_id")  # 删知识库时
+    await db[COLLECTION].create_index([("owner_id", 1), ("updated_at", -1)])  # get 的兜底

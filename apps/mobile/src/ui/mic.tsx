@@ -12,19 +12,24 @@
 import { Feather } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { defaultSpeechLang, SPEECH_LANG_LABEL, SPEECH_LANG_NAME, type SpeechLang, speechHints } from "@askfolio/core/speech";
-import { ActivityIndicator, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 import { loadSetting, saveSetting } from "@/auth/storage";
 import { useLocale, useT } from "@/i18n";
 import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 
 type SpeechModule = typeof import("expo-speech-recognition").ExpoSpeechRecognitionModule;
 
-// 在 Expo Go 里 import 这个包就会因为找不到原生模块而报错: 包一层 try, 拿不到就当没有
+// 在 Expo Go 里 import 这个包就会因为找不到原生模块而报错: 包一层 try, 拿不到就当没有.
+// iOS 上不再用 isRecognitionAvailable() 决定显不显示按钮: 它查的是「手机当前地区的语言」
+// (SFSpeechRecognizer() 用系统的 Locale), 比如语言中文、地区美国 (zh_US) 就返回 false, 按钮整个消失 ——
+// 可我们开始识别时明确指定 zh-CN / en-US, 这两种 iOS 都支持. 真用不了 (关了听写、没网) 时, 点了会由 error 事件说明原因.
+// 安卓和网页照旧查: 安卓查的是手机有没有语音识别服务, 网页查浏览器支不支持.
 function loadSpeech(): SpeechModule | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require("expo-speech-recognition") as typeof import("expo-speech-recognition");
-    return mod.ExpoSpeechRecognitionModule.isRecognitionAvailable() ? mod.ExpoSpeechRecognitionModule : null;
+    const speech = mod.ExpoSpeechRecognitionModule;
+    return Platform.OS === "ios" || speech.isRecognitionAvailable() ? speech : null;
   } catch {
     return null;
   }

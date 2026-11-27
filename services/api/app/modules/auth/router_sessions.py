@@ -29,12 +29,12 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, status
 
 from app.core.config import get_settings
 from app.core.errors import AppleSignInUnavailableError, AppRequiredError, WebOnlyError
 from app.core.schemas import Resp, error_response_doc, ok
-from app.deps import CurrentUserId, Db, FromApp, Sms
+from app.deps import ClientIp, CurrentUserId, Db, FromApp, Sms
 from app.modules.auth.clients.apple import AppleVerifier, JwksAppleVerifier
 from app.modules.auth.schemas import (
     AccessToken,
@@ -88,11 +88,9 @@ _UNAVAILABLE = error_response_doc("令牌登录没开 (线上没配 token_secret
     },
 )
 async def send_phone_code(
-    payload: AppPhoneCodeRequest, request: Request, db: Db, sms: Sms
+    payload: AppPhoneCodeRequest, db: Db, sms: Sms, client_ip: ClientIp
 ) -> Resp[PhoneCodeSent]:
-    # 按 IP 限次数用的是连接的来源地址. 线上 uvicorn 开了 --proxy-headers,
-    # 这里是平台代理转过来的客户端地址 (见 Dockerfile)
-    client_ip = request.client.host if request.client else None
+    # 按 IP 限次数: App 直接连后端, IP 从请求本身取 (怎么取才不会被伪造见 deps.client_ip)
     resend_after = await auth.send_phone_code(db, sms, payload.phone, client_ip)
     return ok(PhoneCodeSent(resend_after=resend_after))
 
@@ -205,11 +203,18 @@ async def list_sign_in_methods(db: Db, user_id: CurrentUserId) -> Resp[list[Sign
     responses={429: error_response_doc("发得太频繁"), 503: error_response_doc("短信服务不可用")},
 )
 async def send_bind_phone_code(
-    payload: BindPhoneCode, request: Request, db: Db, sms: Sms, user_id: CurrentUserId
+    payload: BindPhoneCode,
+    db: Db,
+    sms: Sms,
+    user_id: CurrentUserId,
+    from_app: FromApp,
+    client_ip: ClientIp,
 ) -> Resp[PhoneCodeSent]:
-    # 和登录发码同一套限次数; 来源地址同 /session/phone/code 的说明
-    client_ip = request.client.host if request.client else None
-    resend_after = await auth.send_phone_code(db, sms, payload.phone, client_ip)
+    # 和登录发码同一套限次数. 手机 App 直接连后端: IP 从请求本身取.
+    # 网页经 Next.js 转过来: 连接的来源是 Vercel 的服务器 (所有网页用户共用几个), 要用 Next.js 转过来的
+    # 浏览器 IP (payload.client_ip, 和网页登录的 /auth/phone/code 一样); App 自己报的不信
+    ip = client_ip if from_app else (payload.client_ip or client_ip)
+    resend_after = await auth.send_phone_code(db, sms, payload.phone, ip)
     return ok(PhoneCodeSent(resend_after=resend_after))
 
 

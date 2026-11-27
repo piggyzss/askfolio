@@ -12,7 +12,7 @@ import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 
 from app.core.config import get_settings
 from app.core.db import Database, get_db
@@ -94,6 +94,30 @@ CurrentUserId = Annotated[str, Depends(get_current_user_id)]
 # 平台的 LLM 网关 (没配平台 key 时是 None) 和 "用用户自己的 key 建网关" 的工厂. 测试里各自换成假实现
 PlatformLlm = Annotated[LLMGateway | None, Depends(get_llm)]
 UserLlmFactory = Annotated[GatewayFactory, Depends(get_gateway_factory)]
+
+
+def client_ip(request: Request) -> str | None:
+    """发请求的客户端 IP (短信按 IP 限次数用). 直接连后端的请求 (手机 App) 用它.
+
+    线上请求先经过平台 (Railway) 的负载均衡, 连接的来源地址是负载均衡自己;
+    客户端的地址在 X-Forwarded-For 里: "客户端自己填的..., 负载均衡看到的地址", 负载均衡把它看到的追加在最后.
+    最左边的是客户端随便填的 (伪造一个就能绕过按 IP 的限制), 所以从右往左数第 client_ip_hops 个
+    (= 我们信任的代理有几层) 才是可信的.
+
+    注意 uvicorn 的 --proxy-headers --forwarded-allow-ips='*' (Dockerfile) 会把 request.client
+    改成 X-Forwarded-For 的**第一个** (可以伪造), 所以这里不用 request.client, 自己读原始的头.
+    client_ip_hops = 0 或者没有这个头 (本地开发, 测试): 用连接的来源地址.
+    """
+    hops = get_settings().client_ip_hops
+    forwarded = request.headers.get("x-forwarded-for")
+    if hops > 0 and forwarded:
+        hosts = [h.strip() for h in forwarded.split(",") if h.strip()]
+        if hosts:
+            return hosts[-hops] if len(hosts) >= hops else hosts[0]
+    return request.client.host if request.client else None
+
+
+ClientIp = Annotated[str | None, Depends(client_ip)]
 
 
 def _require_sms(sms: Annotated[SmsVerifier | None, Depends(get_sms)]) -> SmsVerifier:

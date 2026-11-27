@@ -1,6 +1,7 @@
 """Learn 标签的 "看" (不推进任何一轮): 首页和文档页要的总览, 章节抽屉要的一节详情.
 
 总览 = 这个知识库里处理好的文档 → 每份文档的节 (标题, 这个人的掌握程度) + 没做完的一轮 + 题型设置.
+学习设置 (题型, 每轮题数) 每个人一份, 读写也在这里 (settings / save_settings).
 节是知识库级的 (所有人一样, 索引时切好的); 掌握程度是用户级的 (从这个人的作答记录现算).
 """
 
@@ -28,6 +29,8 @@ from app.modules.learn.schemas import (
     LearnPastQuestion,
     LearnSectionDetail,
     LearnSectionView,
+    LearnSettings,
+    LearnSettingsUpdate,
     LearnSource,
     LearnUnfinished,
 )
@@ -39,11 +42,11 @@ async def overview(db: Database, owner_id: str, kb_id: str) -> LearnOverview:
     source = DocumentPassages(db, owner_id)
     # 没做完的轮次只查一次: 第一个是 Continue, 全部的 id 用来算软状态. 其余几样互不依赖, 一起查
     cards = await learn_rounds.unfinished(db, owner_id, kb_id)
-    sections, states, all_docs, preference = await asyncio.gather(
+    sections, states, all_docs, prefs = await asyncio.gather(
         source.sections(kb_id),
         source.states(kb_id, {str(c["_id"]) for c in cards}),
         documents_api.list_by_kb(db, kb_id),
-        learn_preferences.get(db, owner_id, kb_id),
+        learn_preferences.get(db, owner_id),
     )
     by_doc: dict[str, list[LearnSectionView]] = {}
     for s in sections:
@@ -79,16 +82,35 @@ async def overview(db: Database, owner_id: str, kb_id: str) -> LearnOverview:
             or None,
             section_id=scope.get("section_id"),
             answered=card.get("recorded", 0),
+            total=card.get("total", 10),
             updated_at=card["updated_at"],
         )
-    return LearnOverview(documents=documents, unfinished=unfinished, preference=preference)
+    return LearnOverview(
+        documents=documents, unfinished=unfinished, preference=prefs["preference"]
+    )
+
+
+async def settings(db: Database, owner_id: str) -> LearnSettings:
+    return LearnSettings(**(await learn_preferences.get(db, owner_id)))
+
+
+async def save_settings(db: Database, owner_id: str, payload: LearnSettingsUpdate) -> LearnSettings:
+    saved = await learn_preferences.update(
+        db,
+        owner_id,
+        datetime.now(UTC),
+        preference=payload.preference,
+        round_length=payload.round_length,
+    )
+    return LearnSettings(**saved)
 
 
 async def save_preference(
     db: Database, owner_id: str, kb_id: str, preference: learn_preferences.Preference
 ) -> None:
+    """旧接口 (按知识库存题型): 手机 App 还在用, 现在改的是全局的学习设置."""
     await require_readable(db, owner_id, kb_id)
-    await learn_preferences.set(db, owner_id, kb_id, preference, datetime.now(UTC))
+    await learn_preferences.update(db, owner_id, datetime.now(UTC), preference=preference)
 
 
 async def section_detail(

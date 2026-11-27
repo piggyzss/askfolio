@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core import tracing
 from app.core.db import Database, MongoDoc
-from app.core.errors import DomainError
+from app.core.errors import DomainError, MemoryNotFoundError
 from app.core.logs import LogEvent, log_event
 from app.llm import LLMGateway
 from app.llm.structured import ask_json
@@ -197,7 +197,10 @@ async def list_memories(db: Database, owner_id: str) -> list[Memory]:
 
 
 async def edit(db: Database, owner_id: str, memory_id: str, text: str) -> None:
-    await repo.update_text(db, owner_id, memory_id, text.strip(), datetime.now(UTC))
+    """改一条. 不存在 / 不是自己的: 404 (不能悄悄回 "成功", 用户会以为改上了).
+    删除不报错: 删两次结果一样, 别人的 id 也什么都删不掉 (越权扫描 tests/test_access_sweep.py 查过)."""
+    if not await repo.update_text(db, owner_id, memory_id, text.strip(), datetime.now(UTC)):
+        raise MemoryNotFoundError(f"memory {memory_id} not found")
 
 
 async def forget(db: Database, owner_id: str, memory_id: str) -> None:

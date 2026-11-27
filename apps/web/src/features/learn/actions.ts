@@ -33,7 +33,6 @@ import {
   type LearnRound,
   type LearnRoundCreate,
   type LearnSectionDetail,
-  saveLearnPreference,
   startLearnRound,
 } from "@/lib/api/client";
 import { type ActionResult, attempt } from "@/lib/action-result";
@@ -58,13 +57,6 @@ export async function answerAction(roundId: string, input: LearnAnswer): Promise
 
 export async function loadRoundAction(roundId: string): Promise<ActionResult<LearnRound>> {
   return attempt(() => getLearnRound(roundId));
-}
-
-export async function savePreferenceAction(
-  kbId: string,
-  preference: LearnRoundCreate["preference"] & string,
-): Promise<ActionResult<unknown>> {
-  return attempt(() => saveLearnPreference(kbId, preference));
 }
 
 /** 语音作答说完后的校对: 失败时原样返回 (校对只是锦上添花, 不能挡住作答) */

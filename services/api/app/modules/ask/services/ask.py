@@ -92,6 +92,9 @@ async def start_answer(
     而是在流取完 (或者用户停止、出错) 时由 _traced 结束; 每次取下一段时都把它设成「当前的 span」,
     这样流里面开的 span (智能体的一轮、写回答的那次模型调用) 都挂在它下面.
     """
+    # 同时在出的回答有上限 (settings/services/answer_slots.py): 最先检查, 超了什么都不做.
+    # 名额跟着回答流走: 准备阶段失败就马上还; 否则流结束 (写完 / 用户停止 / 出错) 时由 _traced 还
+    slot = await llm_access.take_answer_slot(db, owner_id)
     root = tracing.start_root("ask", **{"kb.id": kb_id, "ask.multi_turn": conversation_id is not None})
     tracing.content(root, "ask.question", question)
     try:
@@ -102,12 +105,15 @@ async def start_answer(
     except BaseException as e:
         tracing.fail(root, e)
         root.end()
+        await slot.release()
         raise
-    return _traced(events, root)
+    return _traced(events, root, slot)
 
 
-async def _traced(events: AsyncGenerator[AskEvent], root: object) -> AsyncGenerator[AskEvent]:
-    """原样转发回答流; 每取一段都挂在根 span 下面, 流结束 (写完 / 停止 / 出错) 时结束根 span."""
+async def _traced(
+    events: AsyncGenerator[AskEvent], root: object, slot: llm_access.AnswerSlot
+) -> AsyncGenerator[AskEvent]:
+    """原样转发回答流; 每取一段都挂在根 span 下面, 流结束 (写完 / 停止 / 出错) 时结束根 span, 归还名额."""
     try:
         while True:
             with tracing.use(root):
@@ -120,8 +126,11 @@ async def _traced(events: AsyncGenerator[AskEvent], root: object) -> AsyncGenera
         tracing.fail(root, e)
         raise
     finally:
-        await events.aclose()
-        root.end()  # type: ignore[attr-defined]
+        try:
+            await events.aclose()
+        finally:
+            root.end()  # type: ignore[attr-defined]
+            await slot.release()
 
 
 async def _start_answer(

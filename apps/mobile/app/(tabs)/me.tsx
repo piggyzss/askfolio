@@ -24,13 +24,13 @@ import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import { deleteAccount, getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
+import { deleteAccount, getLearnSettings, getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLoad } from "@/api/use-load";
 import { displayName, useSession } from "@/auth/session";
 import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
-import { type LocaleChoice, useLocaleChoice, useT } from "@/i18n";
+import { type LocaleChoice, LOCALE_SWITCH_ENABLED, useLocaleChoice, useT } from "@/i18n";
 import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -104,6 +104,8 @@ export default function Me() {
     { onFocus: true },
   );
   const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
+  // 学习设置: 只用来在「偏好」那一行右边写每轮几题
+  const learn = useLoad(getLearnSettings, [], { onFocus: true }).data ?? null;
   const profile = profileLoad.data ?? null;
   const setProfile = (data: ProfileSettings) => profileLoad.set(data);
   const llm = llmLoad.data ?? null;
@@ -112,7 +114,7 @@ export default function Me() {
   // 几个知识库: 四个标签页共用的知识库数据
   const libraries = useLibraryData().items?.length ?? null;
   const [nickname, setNicknameText] = useState("");
-  const [open, setOpen] = useState<null | "nickname" | "answer" | "length" | "app">(null);
+  const [open, setOpen] = useState<null | "nickname" | "answer" | "app">(null);
   const [busy, setBusy] = useState<"upload" | "other" | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   // 注销账号的确认抽屉: closed / 打开着 / 正在删; error 显示在抽屉里
@@ -153,7 +155,7 @@ export default function Me() {
     });
   }
 
-  // 回答语言 / 长度: 先在界面上换过来, 再存到后端 (网页设置页是同一个设置)
+  // 回答语言 (先隐藏, 见 LOCALE_SWITCH_ENABLED): 先在界面上换过来, 再存到后端; 回答长度在「偏好」页
   async function saveAnswer(change: Partial<AnswerPreferences>) {
     if (!llm) return;
     const answer = { ...llm.answer, ...change };
@@ -252,7 +254,8 @@ export default function Me() {
           </Tile>
         </View>
 
-        <View style={{ ...listCard, marginTop: space[3] }}>
+        <T variant="eyebrow" style={{ marginTop: space[5], marginBottom: space[2], marginLeft: space[1] }}>{t.settings.navGroups.account}</T>
+        <View style={listCard}>
           <View style={{ paddingHorizontal: space[4] }}>
             <Row label={m.nickname} value={profile ? shownName(profile) : ""} open={open === "nickname"} onPress={() => toggle("nickname")}>
               <View style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>
@@ -284,7 +287,10 @@ export default function Me() {
               })()}
               onPress={() => router.push("/model")}
               navigate
+              last={!LOCALE_SWITCH_ENABLED}
             />
+            {/* 回答语言、界面语言: 先不放 (只支持英文; 回答一律跟提问的语言), 开关在 src/i18n.tsx */}
+            {LOCALE_SWITCH_ENABLED && (
             <Row label={m.answerLanguage} value={llm ? langs[llm.answer.language] : ""} open={open === "answer"} onPress={llm ? () => toggle("answer") : undefined}>
               <Choices
                 options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: langs[v] }))}
@@ -295,14 +301,8 @@ export default function Me() {
                 {llm?.answer.language === "auto" ? t.settings.answerPrefs.languageAuto : t.settings.answerPrefs.languageFixed}
               </T>
             </Row>
-            <Row label={t.settings.answerPrefs.lengthLabel} value={llm ? t.settings.answerPrefs.lengths[llm.answer.length].label : ""} open={open === "length"} onPress={llm ? () => toggle("length") : undefined}>
-              <Choices
-                options={(["concise", "balanced", "detailed"] as const).map((v) => ({ value: v, label: t.settings.answerPrefs.lengths[v].label }))}
-                value={llm?.answer.length ?? "balanced"}
-                onPick={(length) => saveAnswer({ length })}
-              />
-              <T variant="small" style={{ marginTop: space[2] }}>{t.settings.answerPrefs.lengths[llm?.answer.length ?? "balanced"].hint}</T>
-            </Row>
+            )}
+            {LOCALE_SWITCH_ENABLED && (
             <Row label={m.appLanguage} value={m.appLanguages[choice]} open={open === "app"} onPress={() => toggle("app")} last>
               <Choices<LocaleChoice>
                 options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: m.appLanguages[v] }))}
@@ -310,13 +310,29 @@ export default function Me() {
                 onPick={choose}
               />
             </Row>
+            )}
+          </View>
+        </View>
+
+        {/* 学习: 偏好 (回答长度、题型、每轮题数) 单独一页 (app/preferences.tsx), 和网页设置页的 Preferences 一样; 以后加新的设置也放那里 */}
+        <T variant="eyebrow" style={{ marginTop: space[5], marginBottom: space[2], marginLeft: space[1] }}>{t.settings.navGroups.study}</T>
+        <View style={listCard}>
+          <View style={{ paddingHorizontal: space[4] }}>
+            <Row
+              label={t.settings.tabs.preferences}
+              value={llm && learn ? `${t.settings.answerPrefs.lengths[llm.answer.length].label} · ${m.perRound(learn.round_length)}` : ""}
+              onPress={() => router.push("/preferences")}
+              navigate
+              last
+            />
           </View>
         </View>
 
         {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: space[3], textAlign: "center" }}>{note.text}</T>}
 
         {/* 隐私政策 / 用户协议 / 帮助与支持: 网页上的公开页面 (App Store Connect 填的也是这三个网址) */}
-        <View style={{ ...listCard, marginTop: space[3] }}>
+        <T variant="eyebrow" style={{ marginTop: space[5], marginBottom: space[2], marginLeft: space[1] }}>{m.aboutGroup}</T>
+        <View style={listCard}>
           <View style={{ paddingHorizontal: space[4] }}>
             {(["privacy", "terms", "support"] as const).map((page, i) => (
               <Row key={page} label={legal[page]} value="" onPress={() => WebBrowser.openBrowserAsync(`${WEB_URL}/${page}`)} navigate last={i === 2} />

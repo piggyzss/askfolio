@@ -14,7 +14,7 @@ export type Library = {
   known: number;
   total: number;
   state: SectionState;
-  /** 题型设置 (自动 / 总是某一种), 每个知识库各一份 */
+  /** 题型设置 (自动 / 总是某一种), 每个人一份, 所有知识库通用 */
   preference: TypePreference;
 };
 

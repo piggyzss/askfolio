@@ -59,6 +59,23 @@ export const documents: Dictionary["documents"] = {
     unsupported: (filename: string, formats: string, accept: string) =>
       `不支持 ${filename} 的格式。请上传 ${formats}（${accept}）。`,
   },
+  webImport: {
+    button: "添加网页",
+    title: "添加一个网页",
+    description: "一篇文章、一页文档、GitHub 上的 Markdown 文件或 llms.txt。",
+    inputLabel: "网页链接",
+    placeholder: "https://",
+    submit: "导入",
+    importing: "正在导入…",
+    note: "只保存在你自己的知识库里，并附上原网页的链接。网站不允许的、要登录才能看的网页没法导入。",
+    emptyUrl: "先粘贴一个网页链接。",
+    duplicate: (filename: string) => `${filename} 已经导入过了，没有重复添加。`,
+    entry: "从网页导入",
+    entrySub: "粘贴一篇文章或文档页的链接",
+    from: "来自",
+    openSource: (host: string) => `在 ${host} 打开原网页`,
+    retrieved: (date: string) => `抓取于 ${date}`,
+  },
   detail: {
     indexingFailed: (error: string) => `建索引失败：${error}`,
     truncated: (shown: number, total: number) =>

@@ -1,0 +1,124 @@
+/**
+ * 偏好: 从「我的」点进来 (和「模型和用量」一样单独一页, 以后加新的设置也放得下).
+ * 和网页设置页的 Preferences 同一套接口、同一套文案 (settings.*), 也分两段:
+ *   Ask    回答长度 (说明跟着选中的变)                                ← PATCH /me/llm-settings
+ *   Learn  题型 (四张卡片) + 每轮几道题 (5 / 10 / 15 / 20, 默认 10)   ← PUT /me/learn-settings
+ * 每一段是一张白卡片 (ui/setting-card.tsx, 和「模型和用量」的模型参数同一种), 选项是撑满的 Segmented.
+ * 每个人一份, 所有知识库通用; 点了先在界面上换过来再存, 存失败退回原来的并说一句. 从下一轮 / 下一次提问开始生效.
+ */
+
+import type { LlmSettings } from "@askfolio/core/api";
+import type { TypePreference } from "@askfolio/core/learn";
+import { useState } from "react";
+import { View } from "react-native";
+import { getLearnSettings, getLlmSettings, saveLearnSettings, setAnswerPreferences } from "@/api/client";
+import { errorText } from "@/api/error-text";
+import { useLoad } from "@/api/use-load";
+import { QuestionTypeCards } from "@/features/learn/question-types";
+import { useT } from "@/i18n";
+import { space, ui } from "@/theme";
+import { LoadState } from "@/ui/load-state";
+import { RoundButton } from "@/ui/round-button";
+import { Screen } from "@/ui/screen";
+import { Segmented } from "@/ui/segmented";
+import { SettingCard, SettingItem } from "@/ui/setting-card";
+import { T } from "@/ui/text";
+
+type Length = LlmSettings["answer"]["length"];
+type RoundLength = 5 | 10 | 15 | 20;
+const LENGTHS: Length[] = ["concise", "balanced", "detailed"];
+const ROUND_LENGTHS: RoundLength[] = [5, 10, 15, 20];
+
+export default function Preferences() {
+  const t = useT();
+  const s = t.settings;
+  // 每次切回这一页都重新取 (网页上可能改过)
+  const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
+  const learnLoad = useLoad(getLearnSettings, [], { onFocus: true });
+  const llm = llmLoad.data ?? null;
+  const learn = learnLoad.data ?? null;
+  const [saving, setSaving] = useState<TypePreference | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function saveLength(length: Length) {
+    if (!llm) return;
+    setError(null);
+    llmLoad.set({ ...llm, answer: { ...llm.answer, length } });
+    try {
+      llmLoad.set(await setAnswerPreferences({ ...llm.answer, length }));
+    } catch (e) {
+      llmLoad.set(llm);
+      setError(errorText(e, t));
+    }
+  }
+
+  async function saveLearn(change: { preference?: TypePreference; round_length?: RoundLength }) {
+    if (!learn) return;
+    setError(null);
+    if (change.preference) setSaving(change.preference);
+    learnLoad.set({ ...learn, ...change });
+    try {
+      learnLoad.set(await saveLearnSettings(change));
+    } catch (e) {
+      learnLoad.set(learn);
+      setError(errorText(e, t));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const failed = llmLoad.failed || learnLoad.failed;
+  return (
+    <Screen>
+      <RoundButton icon="chevron-left" label={t.ui.back} />
+      <T variant="display" style={{ marginTop: space[4] }}>{s.tabs.preferences}</T>
+      {(!llm || !learn) && (
+        <LoadState
+          failed={failed}
+          onRetry={() => {
+            void llmLoad.reload();
+            void learnLoad.reload();
+          }}
+        />
+      )}
+
+      {llm && learn && (
+        <>
+          {/* Ask */}
+          <T variant="section" style={{ marginTop: space[6] }}>{s.sections.answers.title}</T>
+          <SettingCard style={{ marginTop: space[3] }}>
+            <SettingItem first title={s.answerPrefs.lengthLabel} description={s.answerPrefs.lengths[llm.answer.length].hint}>
+              <Segmented
+                fill
+                label={s.answerPrefs.lengthLabel}
+                options={LENGTHS.map((v) => ({ key: v, label: s.answerPrefs.lengths[v].label }))}
+                value={llm.answer.length}
+                onChange={(v) => void saveLength(v)}
+              />
+            </SettingItem>
+          </SettingCard>
+
+          {/* Learn */}
+          <T variant="section" style={{ marginTop: space[8] }}>{s.sections.learn.title}</T>
+          <SettingCard style={{ marginTop: space[3] }}>
+            <SettingItem first title={s.learnPrefs.questionTypes} description={s.learnPrefs.questionTypesHint}>
+              <QuestionTypeCards value={learn.preference} saving={saving} onPick={(preference) => void saveLearn({ preference })} />
+            </SettingItem>
+            <SettingItem title={s.learnPrefs.roundLength} description={s.learnPrefs.roundLengthHint(learn.round_length)}>
+              <Segmented
+                fill
+                label={s.learnPrefs.roundLength}
+                options={ROUND_LENGTHS.map((n) => ({ key: String(n), label: String(n) }))}
+                value={String(learn.round_length)}
+                onChange={(v) => void saveLearn({ round_length: Number(v) as RoundLength })}
+              />
+            </SettingItem>
+          </SettingCard>
+        </>
+      )}
+
+      {error && <T variant="small" color={ui.danger} style={{ marginTop: space[4], textAlign: "center" }}>{error}</T>}
+      <View style={{ height: space[8] }} />
+    </Screen>
+  );
+}

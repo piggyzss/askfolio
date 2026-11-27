@@ -23,6 +23,8 @@ export const routes = {
   settings: "/settings",
   /** 设置页的「模型和用量」: 填 key 的地方 (Ask 出错时的 "Open Settings") */
   settingsModel: "/settings?tab=model",
+  // 偏好页的 Learn 段 (题型, 每轮题数): Learn 首页的齿轮跳过来
+  settingsLearn: "/settings?tab=preferences#learn",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
   /**
    * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),

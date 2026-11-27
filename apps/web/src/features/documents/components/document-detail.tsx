@@ -9,15 +9,17 @@
  */
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { textLinkClasses } from "@/components/ui/button";
 import { StatusPill } from "./status-pill";
 import { type Document, getDocumentContent } from "@/lib/api/client";
 import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
-import { formatBytes, formatDate } from "@askfolio/core/format";
+import { formatBytes, formatCalendarDate, formatDate, urlHost } from "@askfolio/core/format";
 import { fileTypeLabel } from "@/lib/file-types";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { type Range, viewerFor } from "./viewers";
+import type { Dictionary } from "@askfolio/core/locales";
 
-/** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
+/** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 从网页导入的另起一行写出处; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
 export async function DocumentMeta({ doc }: { doc: Document }) {
   const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
   return (
@@ -27,8 +29,48 @@ export async function DocumentMeta({ doc }: { doc: Document }) {
         {fileTypeLabel(doc.content_type, t)} · {formatBytes(doc.size_bytes)}
         {doc.stats && ` · ${t.chars(doc.stats.chars)}`} · {t.added(formatDate(doc.created_at, locale))}
       </span>
+      {doc.source && (
+        <WebSourceLine
+          source={doc.source}
+          t={t.webImport}
+          retrieved={formatCalendarDate(doc.source.fetched_at, locale)}
+        />
+      )}
       {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">{t.detail.indexingFailed(doc.error)}</p>}
     </>
+  );
+}
+
+/**
+ * 出处: "From docs.example.org · Retrieved Nov 27, 2026 · MIT" (许可证有才写).
+ * 网站名是链接, 在新标签页打开原网页 (noopener noreferrer: 新页面拿不到这个页面的 window, 也不带来源地址)
+ */
+function WebSourceLine({
+  source,
+  t,
+  retrieved,
+}: {
+  source: NonNullable<Document["source"]>;
+  t: Dictionary["documents"]["webImport"];
+  retrieved: string;
+}) {
+  const host = urlHost(source.url);
+  return (
+    <span className="w-full">
+      {t.from}{" "}
+      <a
+        href={source.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={t.openSource(host)}
+        className={textLinkClasses}
+      >
+        {host}
+      </a>
+      {" · "}
+      {t.retrieved(retrieved)}
+      {source.license && ` · ${source.license}`}
+    </span>
   );
 }
 

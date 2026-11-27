@@ -44,17 +44,36 @@ class LearnUnfinished(BaseModel):
     document_id: str | None
     section_id: str | None
     answered: int
+    total: int = 10  # 这一轮一共几道题 (每轮题数能设了以后各轮不一样; 以前的轮次都是 10)
     updated_at: datetime
 
 
 class LearnPreference(BaseModel):
-    """题型设置: 自动 (按每一节的掌握程度), 或者总是某一种. 每个人在每个知识库各一份"""
+    """题型设置 (旧接口 PUT /knowledge-bases/{kb_id}/learn/preference 用, 现在改的是全局的学习设置)."""
 
     preference: Literal["auto", "quick", "explain", "cards"]
 
 
+class LearnSettings(BaseModel):
+    """学习设置: 每个人一份, 所有知识库通用 (设置页 Preferences → Learn).
+
+    preference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.
+    round_length: 每轮几道题.
+    """
+
+    preference: Literal["auto", "quick", "explain", "cards"] = "auto"
+    round_length: Literal[5, 10, 15, 20] = 10
+
+
+class LearnSettingsUpdate(BaseModel):
+    """只改传了的那几项."""
+
+    preference: Literal["auto", "quick", "explain", "cards"] | None = None
+    round_length: Literal[5, 10, 15, 20] | None = None
+
+
 class LearnOverview(BaseModel):
-    """Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个知识库的题型设置."""
+    """Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个人的题型设置."""
 
     documents: list[LearnDocumentView]
     unfinished: LearnUnfinished | None

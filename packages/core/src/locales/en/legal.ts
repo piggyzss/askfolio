@@ -16,6 +16,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
       body: [
         "Account details. If you sign in with a phone number, we keep the number so you can sign in again; everywhere else we only show its last four digits. If you sign in with GitHub, Google or Apple, we receive an account identifier and, if the service provides them, your name and profile picture. We do not store email addresses.",
         "Things you create. Library names, the documents you upload and the text extracted from them, your questions and the answers, your practice answers and study reports, and the nickname and photo you set.",
+        "Web pages you import. The text of the page, its address, the date it was retrieved, and its license if the page states one.",
         "Your own API key, if you add one. It is stored encrypted and is only used to call the model provider you chose.",
         "Usage records. How many answers and how many tokens you used each day, so we can apply the daily free limit and keep track of costs.",
         "Error reports. When something fails on our servers, or the iPhone app crashes, we record technical details (time, what failed, device and app version, your user ID) to fix it.",
@@ -33,6 +34,8 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
       title: "Who it is shared with",
       body: [
         "AI model providers. To answer a question or run a practice session, the relevant passages from your documents and what you typed are sent to an AI model provider. For free answers this is the model Askfolio provides (currently Google Gemini); if you add your own key, it is the provider you chose (such as Anthropic, OpenAI, Google, DeepSeek, Alibaba Cloud or OpenRouter). To make documents searchable, their text is sent to Google (Gemini embeddings). If you scan pages with the app, each photo is sent to Google Gemini to read the text on it; the original photos are stored with the document and deleted with it. These providers process the data to return a result for us.",
+        "Content checks. When a document is added to a library, its text (and, for scanned pages, the photos) is sent to OpenAI's moderation service to check for illegal content, such as sexual content involving minors. OpenAI processes it to return the result for us. If a document fails this check, its content is deleted and it is not added to your library.",
+        "Websites you import from. When you import a web page, our server downloads the page from that website for you. The website sees our server, not your device or your account.",
         "Sign-in and messaging. Your phone number is sent to Alibaba Cloud to deliver the verification code. GitHub, Google and Apple handle their own sign-in.",
         "Hosting. Our servers and database run on cloud providers (Railway for the backend, Vercel for the website, and a managed MongoDB database). Error reports are sent to Sentry.",
         "We do not share your data with anyone else, unless the law requires it.",
@@ -85,6 +88,9 @@ const terms: { title: string; intro: string; sections: Section[] } = {
       body: [
         "You keep all rights to what you upload. You give us permission to store and process it only to provide the service to you (see the Privacy Policy).",
         "Only upload documents you have the right to use. Do not upload illegal content or content that infringes the rights of others.",
+        "Web pages. A web page you import is saved only in your own library, with a link back to the original. Only import pages you are allowed to use. We follow each website's rules and don't import pages whose site asks not to be copied (for example through robots.txt or a \"noai\" tag) or that require signing in.",
+        "Illegal content. We check documents for illegal content when they are added and delete it if we find any. We may suspend accounts that upload illegal content.",
+        "Removal requests. If you hold the rights to something stored in Askfolio and want it removed, email us at the address on the Support page. We will review the request and remove the content if the request is valid.",
       ],
     },
     {

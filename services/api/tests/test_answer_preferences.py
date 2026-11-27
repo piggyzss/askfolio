@@ -49,7 +49,9 @@ async def test_out_of_range_values_are_rejected(client):
         assert r.json()["code"] == 4220001
 
 
-async def test_ask_uses_the_preferences(client, db, use_llm):
+async def test_ask_uses_the_preferences(client, db, use_llm, monkeypatch):
+    # 回答语言的设置默认关着 (只支持英文), 这里打开开关测「固定中文」还能生效
+    monkeypatch.setattr(get_settings(), "answer_language_choice", True)
     fake = use_llm(FakeLLM(["好"]))
     await client.patch(
         "/me/llm-settings",
@@ -86,8 +88,10 @@ def test_free_answers_are_capped_but_own_key_is_not():
     assert limit(None, "user") is None
 
 
-def test_language_rule_changes_with_the_preference():
+def test_language_rule_changes_with_the_preference(monkeypatch):
     from app.modules.ask.services.prompt import build_system_prompt
+
+    monkeypatch.setattr(get_settings(), "answer_language_choice", True)  # 默认关着, 见 config.py
 
     assert "language the user writes in" in build_system_prompt(AnswerPreferences())
     assert "Always reply in English" in build_system_prompt(AnswerPreferences(language="en"))

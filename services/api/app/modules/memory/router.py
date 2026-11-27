@@ -16,6 +16,7 @@ from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, PlatformLlm
 from app.modules.memory import service
 from app.modules.memory.schemas import Memory, MemorySettings, MemorySettingsUpdate, MemoryUpdate
+from app.modules.settings import api as llm_access
 
 router = APIRouter(tags=["memory"])
 
@@ -25,7 +26,11 @@ async def list_memories(db: Db, user_id: CurrentUserId) -> Resp[list[Memory]]:
     return ok(await service.list_memories(db, user_id))
 
 
-@router.patch("/me/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.patch(
+    "/me/memories/{memory_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: error_response_doc("这条记忆不存在, 或者不是你的")},
+)
 async def edit_memory(
     memory_id: str, payload: MemoryUpdate, db: Db, user_id: CurrentUserId
 ) -> None:
@@ -44,7 +49,10 @@ async def forget_all(db: Db, user_id: CurrentUserId) -> None:
 
 @router.post(
     "/me/memories/consolidate",
-    responses={503: error_response_doc("服务器没有配置模型")},
+    responses={
+        429: error_response_doc("平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）"),
+        503: error_response_doc("服务器没有配置模型"),
+    },
 )
 async def consolidate_now(
     db: Db, user_id: CurrentUserId, platform: PlatformLlm
@@ -52,6 +60,7 @@ async def consolidate_now(
     """现在整理一次: 读上次之后的作答和提问, 更新记忆. 用平台的模型, 不扣用户的次数 (照样记用量)."""
     if platform is None:
         raise LLMNotConfiguredError("memory needs the platform model")
+    await llm_access.ensure_platform_budget(db)  # 熔断: 今天平台的预算用完了就不整理
     await service.consolidate(db, platform, user_id)
     return ok(await service.list_memories(db, user_id))
 

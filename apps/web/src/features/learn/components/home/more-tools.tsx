@@ -3,12 +3,14 @@
  * 以前这四个是知识库标题旁的一排按钮 (和分享、设置、删除挤在一起, 分不清哪个是干什么的); 它们都属于学习, 也都是付费功能,
  * 所以收进 Learn (整个 Learn 标签本来就只给 App 用户, 不另外标). 主角还是上面的「接着练」, 这里只是入口.
  * 两列白卡: 左边彩色小图块里一个线条图标, 名字 + 一句说明, 右边小箭头; 点了进各自的页面.
+ * 线上只显示学习报告: 另外三项还没上线 (MORE_WAYS_ENABLED, lib/features.ts).
  */
 
 import Link from "next/link";
 import { useT } from "@/components/layout/locale-provider";
 import { panelClasses } from "@/components/ui/card";
 import { BookIcon, ChevronRightIcon, CodeIcon, GraphIcon, SparkleIcon } from "@/components/ui/icons";
+import { MORE_WAYS_ENABLED } from "@/lib/features";
 import { routes } from "@/lib/routes";
 
 export function MoreTools({ kbId }: { kbId: string }) {
@@ -19,7 +21,7 @@ export function MoreTools({ kbId }: { kbId: string }) {
     { href: routes.knowledgeBaseGraph(kbId), name: tg.open, note: t.tools.graph, Icon: GraphIcon, tile: "bg-art-sky/30" },
     { href: routes.knowledgeBaseCoding(kbId), name: t.coding.open, note: t.tools.coding, Icon: CodeIcon, tile: "bg-art-mint/30" },
     { href: routes.knowledgeBaseExams(kbId), name: t.exam.open, note: t.tools.exam, Icon: BookIcon, tile: "bg-cream" },
-  ];
+  ].filter((tool) => MORE_WAYS_ENABLED || tool.href === routes.knowledgeBaseReport(kbId));
   return (
     <section className="mt-9">
       <h3 className="text-sm font-medium text-ink">{t.tools.title}</h3>

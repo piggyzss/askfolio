@@ -28,18 +28,20 @@ import {
   deleteAccount,
   deleteLlmCredential,
   resetAvatar,
+  saveLearnSettings,
   saveLlmCredential,
   setNickname,
   updateLlmPreference,
   uploadAvatar,
 } from "@/lib/api/client";
-import type { AnswerPreferences, GenerationSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
+import type { AnswerPreferences, GenerationSettings, LearnSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
 import { avatarSrc } from "@/lib/auth/avatar";
 import { signIn, signOut, updateSession } from "@/lib/auth/config";
 import { BIND_COOKIE, BIND_COOKIE_MAX_AGE, type BindProvider, packBind } from "@/lib/auth/bind";
 import { getUserId } from "@/lib/auth/session";
 import { ErrorCode } from "@askfolio/core/api";
 import { type ActionResult, attempt, attemptVoid, fail } from "@/lib/action-result";
+import { clientIp } from "@/lib/client-ip";
 import { routes } from "@/lib/routes";
 
 type ProviderId = LlmSettings["providers"][number]["id"];
@@ -94,6 +96,11 @@ export async function saveAnswerAction(answer: AnswerPreferences): Promise<Actio
 
 export async function saveGenerationAction(generation: GenerationSettings): Promise<ActionResult> {
   return saveAndRefresh(() => updateLlmPreference({ generation }));
+}
+
+// 学习设置 (题型, 每轮题数): 整组传. 不用刷新页面: 只有设置页自己显示它, 本地状态已经是新的
+export async function saveLearnSettingsAction(learn: LearnSettings): Promise<ActionResult> {
+  return attemptVoid(() => saveLearnSettings(learn));
 }
 
 // - 个人资料: 改完把新的名字和头像写回登录会话 (页面顶部的头像读的是会话), 再刷新整个布局 -
@@ -153,7 +160,9 @@ export async function startBindAction(provider: BindProvider) {
 }
 
 export async function sendBindCodeAction(phone: string): Promise<ActionResult<{ resendAfter: number }>> {
-  return attempt(async () => ({ resendAfter: (await sendBindPhoneCode(phone)).resend_after }));
+  // 带上浏览器的 IP: 后端按 IP 限制发短信 (防刷), 和登录发码一样 (lib/client-ip.ts)
+  const ip = await clientIp();
+  return attempt(async () => ({ resendAfter: (await sendBindPhoneCode(phone, ip)).resend_after }));
 }
 
 export async function bindPhoneAction(phone: string, code: string): Promise<ActionResult> {

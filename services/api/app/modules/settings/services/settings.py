@@ -35,9 +35,10 @@ async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSet
     now = datetime.now(UTC)
     s = get_settings()
     # 两个查询互不依赖 (都只按当前用户查), 并发
-    stored, used = await asyncio.gather(
+    stored, used, (limit, app_limit) = await asyncio.gather(
         settings_repo.get(db, user_id),
         quota_repo.used(db, llm_access.quota_key(user_id, now)),
+        llm_access.free_turn_limit(db, user_id),
     )
     own, prefer_own_key = llm_access.own_key(stored)
     return LlmSettings(
@@ -64,7 +65,8 @@ async def get(db: Database, platform: LLMGateway | None, user_id: str) -> LlmSet
         prefer_own_key=prefer_own_key,
         free_turns=FreeTurns(
             available=platform is not None,
-            limit=s.free_turns_per_day,
+            limit=limit,
+            app_limit=app_limit,
             used=used,
             resets_at=llm_access.next_reset(now),
             model=s.llm_model,

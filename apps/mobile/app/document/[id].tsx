@@ -21,10 +21,11 @@
  */
 
 import type { Document, DocumentContent } from "@askfolio/core/api";
-import { formatDate } from "@askfolio/core/format";
+import { formatCalendarDate, formatDate, urlHost } from "@askfolio/core/format";
 import { formatBytes } from "@askfolio/core/format";
 import { formatOf } from "@askfolio/core/formats";
 import { router, useLocalSearchParams } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -150,6 +151,22 @@ export default function DocumentDetail() {
               <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, ...typo[11], color: ui.graphite }}>{metaLine}</Text>
               {meta && meta.status !== "ready" && <StatusPill status={meta.status} />}
             </View>
+            {/* 从网页导入的: 出处一行「来自 docs.example.org · 抓取于某天 · 许可证」, 点网站名在浏览器里打开原网页 */}
+            {meta?.source && (
+              <Text numberOfLines={1} style={{ marginTop: space[0.5], ...typo[11], fontFamily: font.regular, color: ui.graphite }}>
+                {`${t.documents.webImport.from} `}
+                <Text
+                  accessibilityRole="link"
+                  accessibilityLabel={t.documents.webImport.openSource(urlHost(meta.source.url))}
+                  onPress={() => meta.source && WebBrowser.openBrowserAsync(meta.source.url)}
+                  style={{ color: ui.ink, fontFamily: font.medium, textDecorationLine: "underline" }}
+                >
+                  {urlHost(meta.source.url)}
+                </Text>
+                {` · ${t.documents.webImport.retrieved(formatCalendarDate(meta.source.fetched_at, locale))}`}
+                {meta.source.license ? ` · ${meta.source.license}` : ""}
+              </Text>
+            )}
           </View>
         </View>
         {/* 预览 / 索引文本: 一条小的浅灰底分段按钮 (和 iOS 的分段控件一样), 右边「练习」小按钮 */}

@@ -5,7 +5,7 @@
  * 发出去的只有崩溃 / 未处理的错误和用户 id, 不带名字、手机号、IP (sendDefaultPii: false);
  * 隐私政策里写了「错误报告发给 Sentry」.
  * 打包时上传源码映射 (崩溃堆栈对应回源码) 要 Sentry 的密钥, 还没配: eas.json 里先关掉了自动上传,
- * 打开的步骤见 docs/ideas/platform/release.md.
+ * 打开的步骤见 docs/release/checklist.md.
  */
 
 import * as Sentry from "@sentry/react-native";

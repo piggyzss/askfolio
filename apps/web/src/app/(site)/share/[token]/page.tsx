@@ -5,16 +5,19 @@
  */
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { OopsArt } from "@/components/illustrations/scenes";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { joinShare } from "@/lib/api/client";
+import { SHARE_LINKS_ENABLED } from "@/lib/features";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 import { isApiError } from "@askfolio/core/api";
 
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
+  // 分享链接先关掉了 (lib/features.ts): 旧链接打开是 404
+  if (!SHARE_LINKS_ENABLED) notFound();
   const { token } = await params;
   let kbId: string | null = null;
   try {

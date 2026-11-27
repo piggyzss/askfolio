@@ -3,9 +3,18 @@
 读者能读 (知识库、文档列表、学习总览), 不能写 (上传、删除、改设置、提问); 停止分享后链接作废, 读者也看不到了.
 """
 
+import pytest
+from app.core.config import get_settings
+from app.core.errors import ErrorCode
 from tests.conftest import ALICE, BOB, as_user, code, make_kb, upload
 
 CAROL = "github:3"
+
+
+@pytest.fixture(autouse=True)
+def share_links_on(client, monkeypatch) -> None:
+    """分享链接默认关着 (config.share_links_enabled); 这个文件测的是打开时的行为."""
+    monkeypatch.setattr(get_settings(), "share_links_enabled", True)
 
 
 async def share(client, kb_id: str) -> str:
@@ -99,3 +108,28 @@ async def test_deleting_a_readers_account_takes_them_off_the_list(client, db) ->
     assert await code(client.delete("/me", headers=as_user(BOB))) == 204
     doc = await db["knowledge_bases"].find_one({})
     assert doc["readers"] == []
+
+
+async def test_turned_off_rejects_everything_but_keeps_the_data(client, db, monkeypatch) -> None:
+    """关掉开关: 生成 / 查看 / 停止 / 加入都拒绝, 已加入的读者也读不到; 数据原样留着, 再打开照旧."""
+    kb = await make_kb(client)
+    token = await share(client, kb)
+    assert (await join(client, token)).status_code == 200
+    bob = as_user(BOB)
+
+    monkeypatch.setattr(get_settings(), "share_links_enabled", False)
+    for r in (
+        await client.get(f"/knowledge-bases/{kb}/share", headers=as_user(ALICE)),
+        await client.post(f"/knowledge-bases/{kb}/share", headers=as_user(ALICE)),
+        await client.delete(f"/knowledge-bases/{kb}/share", headers=as_user(ALICE)),
+        await join(client, token, CAROL),
+    ):
+        assert r.status_code == 404
+        assert r.json()["code"] == ErrorCode.SHARE_LINKS_UNAVAILABLE
+    assert await code(client.get(f"/knowledge-bases/{kb}", headers=bob)) == 404
+    assert (await client.get("/knowledge-bases/shared", headers=bob)).json()["data"]["items"] == []
+    doc = await db.knowledge_bases.find_one({})
+    assert doc["share_token"] == token and doc["readers"] == [BOB]
+
+    monkeypatch.setattr(get_settings(), "share_links_enabled", True)
+    assert await code(client.get(f"/knowledge-bases/{kb}", headers=bob)) == 200

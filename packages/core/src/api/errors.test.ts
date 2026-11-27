@@ -42,6 +42,14 @@ describe("给用户看的一句话", () => {
   it("前端还不认识的错误码 (后端先部署了): 退回通用的一句, 不报错", () => {
     expect(errorMessage({ code: 999_999 as ErrorCode, details: {} }, en)).toBe(en.errors.codes.internal);
   });
+  it("网页导入不了: 按 details.reason 选一句, 不认识的原因 (或原型上的名字) 用通用的一句", () => {
+    const w = en.errors.codes.webPage;
+    const msg = (details: Record<string, unknown>) => errorMessage({ code: ErrorCode.WEB_PAGE_NOT_IMPORTABLE, details }, en);
+    expect(msg({ reason: "robots" })).toBe(w.robots);
+    expect(msg({ reason: "daily_limit", limit: 20 })).toBe(w.dailyLimitOf(20));
+    expect(msg({ reason: "daily_limit" })).toBe(w.daily_limit);
+    for (const reason of ["something_new", "toString", "dailyLimitOf", undefined]) expect(msg({ reason })).toBe(w.generic);
+  });
   it("中文也有每一条", () => {
     expect(errorMessage({ code: ErrorCode.KB_NOT_FOUND, details: {} }, DICTIONARIES.zh)).toBe(DICTIONARIES.zh.errors.codes.kbNotFound);
   });

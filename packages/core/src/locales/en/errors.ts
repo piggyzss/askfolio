@@ -39,6 +39,9 @@ export const errors = {
     llmUnavailable: "The model is busy right now. Try again in a moment.",
     llmRequestRejected: "The model rejected the request. This is a problem on our side.",
     freeTurnsExhausted: "You've used today's free answers. Add your own API key in Settings, or come back tomorrow.",
+    // 只用网页的人: 网页每天 limit 次, 在 App 里登录过一次就是 appLimit 次
+    freeTurnsExhaustedWeb: (limit: number, appLimit: number) =>
+      `You've used today's ${limit} free answers on the web. Sign in once in the Askfolio iPhone app to get ${appLimit} a day everywhere, add your own API key in Settings, or come back tomorrow.`,
     userLlmRejected: "Your model provider rejected the request. Check your API key, balance and model name in Settings.",
     credentialsNotConfigured: "Saving API keys isn't set up on this server yet.",
     apiKeyRequired: "Enter an API key for this provider.",
@@ -89,6 +92,28 @@ export const errors = {
     signInMethodExists: "You already have one of these linked. Remove it first to link a different one.",
     webOnly: "This can only be done on the Askfolio website.",
     accessTokenLimit: "You have too many access tokens. Revoke one you no longer use first.",
+    shareLinksUnavailable: "Sharing links isn't available right now.",
+    platformBudgetExhausted: "Free answers are paused for today because of high demand. They're back after midnight UTC, or add your own API key in Settings to keep going.",
+    tooManyAnswers: "You already have answers in progress. Wait for one to finish, then try again.",
+    memoryNotFound: "That memory isn't there anymore.",
+    /** 网页导入 (WEB_PAGE_NOT_IMPORTABLE): 按 details.reason 选一句, 不认识的原因用 generic */
+    webPage: {
+      generic: "This page can't be imported.",
+      blocked_address: "That isn't a public web address. Check the link: it should start with http:// or https://.",
+      robots: "This site doesn't allow its pages to be saved by tools like Askfolio, so it can't be imported.",
+      robots_unavailable: "We couldn't check whether this site allows importing. Try again in a little while.",
+      tdm_reserved: "This site reserves its content from being collected and analyzed, so it can't be imported.",
+      no_ai: "This page asks not to be saved or used by AI tools, so it can't be imported.",
+      login_required: "This page needs you to sign in, so it can't be imported. Copy the text into a file and upload that instead.",
+      not_found: "This page doesn't exist. Check the link and try again.",
+      unreachable: "We couldn't reach this site. Check the link, or try again later.",
+      timeout: "The site took too long to respond. Try again later.",
+      too_large: "This page is too large to import.",
+      unsupported_type: "This link isn't a web page (it may be a PDF or another file). Download the file and upload it instead.",
+      empty: "No readable text was found on this page. It may only work with JavaScript. Copy the text into a file and upload that instead.",
+      daily_limit: "You've reached today's limit for importing web pages. Try again tomorrow.",
+      dailyLimitOf: (n: number) => `You've imported ${n} web pages today, the daily maximum. Try again tomorrow.`,
+    },
     learnRequiresApp: "Learn on the web is for Askfolio app users. Sign in once in the app to unlock it.",
   },
 };

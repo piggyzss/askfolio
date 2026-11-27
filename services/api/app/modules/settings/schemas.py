@@ -36,8 +36,10 @@ class FreeTurns(BaseModel):
 
     # 平台有没有配 key; 没配时只能用自己的 key
     available: bool
-    limit: int
+    limit: int  # 这个人今天几次: 在 App 里登录过的 6 次, 只用网页的 3 次
     used: int
+    # 只用网页的人: 在 App 里登录后每天几次 (设置页和用完时的提示要说); 已经是 App 用户时是 None
+    app_limit: int | None = None
     resets_at: datetime
     # 免费额度用的是哪个模型 (平台定的, 用户不能选)
     model: str

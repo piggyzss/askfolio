@@ -11,7 +11,6 @@
  * 学习总览 (下一节、掌握几节、每份文档的进度) 是学习模块自己取的 (features/learn/store.ts). 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
  */
 
-import { ROUND_LENGTH } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
@@ -56,7 +55,7 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
   const eyebrow = u
     ? fromReport
       ? `${h.continueEyebrow} · ${u.library.kb.name}`
-      : `${h.continueEyebrow} · ${u.unfinished.answered + 1} / ${ROUND_LENGTH}`
+      : `${h.continueEyebrow} · ${u.unfinished.answered + 1} / ${u.unfinished.total}`
     : h.nextEyebrow;
   return (
     <Tile color="lilac" height={196} padding={20}>
@@ -76,7 +75,7 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
       </View>
       {/* 右上角: 题型设置, 只有图标 (features/learn/question-types.tsx) */}
       <View style={{ position: "absolute", top: 14, right: 14 }}>
-        <QuestionTypesButton kbId={hero.library.kb.id} preference={hero.library.preference} />
+        <QuestionTypesButton />
       </View>
     </Tile>
   );
@@ -148,8 +147,10 @@ export default function Learn() {
                 </Text>
                 <TileArrow />
               </Tile>
-              {/* 更多练法 (2026-11-26 代替「知识库」方块: 那块不属于学习过程). 点了进「更多练法」页 (app/more.tsx):
-                  现在只有知识点图谱能用, 模拟卷 / 编程练习写「即将推出」. 设计见 docs/ideas/learn/mobile-more-ways.md */}
+              {/* 右下角: 正式版是「知识库」方块 (几个知识库, 点了去知识库标签);
+                  开发版是「更多练法」(app/more.tsx: 知识点图谱 / 模拟卷 / 编程练习还在打磨, 只在本地调试时放开).
+                  设计见 docs/ideas/learn/mobile-more-ways.md */}
+              {__DEV__ ? (
               <Tile
                 color="sky"
                 height={82}
@@ -160,6 +161,16 @@ export default function Learn() {
                 <T variant="small" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ marginTop: space[1], ...typo[12], marginRight: space[6] }}>{h.moreTile.sub}</T>
                 <TileArrow />
               </Tile>
+              ) : (
+              <Tile color="sky" height={82} padding={15} onPress={() => router.navigate("/library")}>
+                <T variant="body" style={{ fontFamily: font.medium, ...typo[15] }}>{h.librariesTitle}</T>
+                <Text style={{ marginTop: space[1], ...typo[22], fontFamily: font.mono, color: onTile.ink }}>
+                  {items?.length ?? 0}
+                  <Text style={{ ...typo[13], color: alpha(onTile.ink, alphas[45]) }}>{h.librariesUnit}</Text>
+                </Text>
+                <TileArrow />
+              </Tile>
+              )}
             </View>
           </View>
           {/* 学习进度: 每份点进去练这份 (features/learn/documents-list.tsx) */}

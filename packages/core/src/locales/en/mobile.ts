@@ -75,6 +75,9 @@ export const mobile = {
     /** 学习报告方块: 大数字后面的单位 (已掌握几节 / 一共几节) */
     reportUnit: (total: number) => ` / ${total} sections`,
     // Bottom-right tile on Learn: still being polished, shows "Coming soon" for now; swap in sub when it ships
+    /** 知识库方块 (正式版右下角; 「更多练法」只在开发版): 标题 + 数量单位 */
+    librariesTitle: "Library", // same name as the tab
+    librariesUnit: " total",
     moreTile: { title: "More ways", soon: "Coming soon", sub: "A different way to make it stick" },
     tryAsking: "Try asking",
     title: "Learn",
@@ -238,6 +241,10 @@ export const mobile = {
   },
   me: {
     librariesTile: "libraries",
+    /** 「Preferences」那一行右边: 回答长度 · 每轮几题 */
+    perRound: (n: number) => `${n} per round`,
+    /** 隐私政策 / 用户协议 / 帮助与支持 那一组的小标题 */
+    aboutGroup: "About",
     freeTile: "free answers left today",
     title: "Me",
     signedIn: "Signed in",

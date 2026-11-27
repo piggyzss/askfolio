@@ -24,6 +24,7 @@ from app.modules.learn.exams.schemas import (
     ExamSummary,
 )
 from app.modules.learn.exams.writer import DemoExamWriter, LLMExamWriter
+from app.modules.settings import api as llm_access
 
 router = APIRouter()
 
@@ -63,7 +64,8 @@ async def read_exam_blueprint(
     kb_id: str, payload: ExamBlueprintRequest, db: Db, user_id: CurrentUserId, deps: ExamDeps
 ) -> Resp[ExamBlueprint]:
     """读样卷的格式 (几部分、题型、几道、分值、时间), 给用户确认. 不扣次数."""
-    return ok(await exams.read_blueprint(db, deps, user_id, kb_id, payload))
+    async with llm_access.hold_answer_slot(db, user_id):  # 要等模型: 占一个同时在出的名额
+        return ok(await exams.read_blueprint(db, deps, user_id, kb_id, payload))
 
 
 @router.post(
@@ -72,7 +74,7 @@ async def read_exam_blueprint(
     responses={
         404: error_response_doc("知识库不存在或没有权限"),
         409: error_response_doc("没有可以出题的原文"),
-        429: error_response_doc("今天免费的学习次数用完了"),
+        429: error_response_doc("今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多"),
         502: error_response_doc("模型出的题用不了, 可以重试"),
         503: error_response_doc("服务器没有配置模型"),
     },
@@ -81,7 +83,8 @@ async def create_exam(
     kb_id: str, payload: ExamCreate, db: Db, user_id: CurrentUserId, deps: ExamDeps
 ) -> Resp[Exam]:
     """按蓝图出一整套卷子. 扣一次学习的免费次数 (和开一轮练习一样)."""
-    return ok(await exams.create(db, deps, user_id, kb_id, payload))
+    async with llm_access.hold_answer_slot(db, user_id):
+        return ok(await exams.create(db, deps, user_id, kb_id, payload))
 
 
 @router.get(
@@ -106,4 +109,5 @@ async def submit_exam(
     exam_id: str, payload: ExamSubmit, db: Db, user_id: CurrentUserId, deps: ExamDeps
 ) -> Resp[Exam]:
     """交卷判分: 客观题程序判, 简答题模型批改 (不扣次数). 批改失败时作答已经存下, 重交一次就行."""
-    return ok(await exams.submit(db, deps, user_id, exam_id, payload))
+    async with llm_access.hold_answer_slot(db, user_id):
+        return ok(await exams.submit(db, deps, user_id, exam_id, payload))

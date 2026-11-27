@@ -3,16 +3,17 @@ import type { Dictionary } from "..";
 export const settings: Dictionary["settings"] = {
   back: "返回",
   title: "设置",
-  description: "你的个人资料，用哪个模型回答问题，怎么回答。",
+  description: "你的个人资料、回答用的模型，以及问答和学习怎么为你工作。",
   tabsLabel: "设置分类",
   tabs: {
     profile: "个人资料",
     model: "模型和用量",
-    answers: "回答",
-    parameters: "参数",
+    preferences: "偏好",
     connect: "连接",
     memory: "记忆",
   },
+  navGroups: { account: "账号", study: "学习" },
+  anchors: { ask: "问答", learn: "学习" },
   sections: {
     profile: { title: "个人资料", description: "页面顶部显示的名字和头像。" },
     signIn: {
@@ -32,7 +33,8 @@ export const settings: Dictionary["settings"] = {
         return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日以来的回答次数和 token 用量。中途停止的回答不计入。`;
       },
     },
-    answers: { title: "回答", description: "回答的写法。改了立即保存。" },
+    answers: { title: "问答", description: "回答的写法。改了立即保存。" },
+    learn: { title: "学习", description: "一轮练习怎么出题。改了立即保存。" },
     memory: {
       title: "Folio 记得的事",
       description: "Folio 会记下你的目标、学习习惯和总是出错的地方，在问答和练习里用上。每一条都能改、能删。",
@@ -42,14 +44,22 @@ export const settings: Dictionary["settings"] = {
       description: "让写代码的 AI 助手在干活时查你的知识库。它通过 MCP 用个人访问令牌来读，只能查，不能改。",
     },
     parameters: {
-      title: "模型参数",
+      title: "高级：temperature 和回答长度上限",
       description: "免费回答和你自己的模型都适用。改了立即保存。",
     },
+  },
+  learnPrefs: {
+    questionTypes: "题型",
+    questionTypesHint: "所有知识库通用。练习中仍然可以临时换。",
+    roundLength: "每轮题数",
+    roundLengthHint: (n: number) => `大约 ${Math.round(n * 0.8)} 分钟。从下一轮开始生效。`,
+    saved: "已保存，从下一轮开始生效。",
   },
   freeTurns: {
     unavailable: "这台服务器不提供免费回答。在下面*添加你自己的 API key*，就可以提问了。",
     remaining: (limit: number) => ({ before: "今天还剩 ", after: ` 次，共 ${limit} 次` }),
     resetsIn: (hours: number) => `${hours} 小时后重置`,
+    appMore: (appLimit: number) => `在 Askfolio iPhone App 里登录一次，在哪儿用都是每天 ${appLimit} 次免费回答。`,
     answeredBy: "回答模型：",
   },
   ownKey: {

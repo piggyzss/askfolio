@@ -34,7 +34,7 @@ from app.modules.learn.repositories import (
 from app.modules.learn.review import repository as review_cards
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
-from app.modules.settings.repositories import llm_usage, quota
+from app.modules.settings.repositories import answer_slots, llm_usage, quota
 
 
 async def ensure_all_indexes(db: Database) -> None:
@@ -47,6 +47,7 @@ async def ensure_all_indexes(db: Database) -> None:
         jobs,
         chunks,
         quota,
+        answer_slots,
         llm_usage,
         ask_history,
         accounts,

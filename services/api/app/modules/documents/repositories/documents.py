@@ -32,7 +32,7 @@ from bson import ObjectId
 
 from app.core.db import Database, MongoDoc, parse_object_id
 from app.core.soft_delete import ALIVE, deleted_fields, ensure_ttl_index
-from app.modules.documents.schemas import Document, DocumentStatus, IndexStats
+from app.modules.documents.schemas import Document, DocumentStatus, IndexStats, WebSource
 
 COLLECTION = "documents"
 
@@ -48,6 +48,7 @@ def _to_model(doc: MongoDoc) -> Document:
         status=doc["status"],
         error=doc.get("error"),
         stats=doc.get("stats"),
+        source=doc.get("source"),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"],
     )
@@ -68,8 +69,9 @@ async def insert(
     content_type: str,
     size_bytes: int,
     sha256: str,
+    source: WebSource | None = None,
 ) -> Document:
-    """插入一条 pending 状态的文档元数据.
+    """插入一条 pending 状态的文档元数据. source: 从网页导入的才有.
 
     撞上 (kb_id, sha256) 唯一索引时抛 DuplicateKeyError, 由调用方处理.
     """
@@ -86,6 +88,7 @@ async def insert(
         "deleted": False,
         "error": None,
         "stats": None,
+        "source": source.model_dump() if source else None,
         "created_at": now,
         "updated_at": now,
     }

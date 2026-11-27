@@ -127,3 +127,12 @@ export function formatCompact(n: number): string {
 export function hoursUntil(iso: string, now: number = Date.now()): number {
   return Math.max(1, Math.ceil((Date.parse(iso) - now) / 3_600_000));
 }
+
+/**
+ * 网址里的网站名 (去掉 www.): 从网页导入的文档写出处「来自 docs.example.org」.
+ * 不用 new URL(): React Native 里的 URL 不一定实现了 hostname. 认不出来时退回整个网址
+ */
+export function urlHost(url: string): string {
+  const m = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]+\]|[^/?#:]+)/i.exec(url.trim());
+  return m ? m[1].toLowerCase().replace(/^www\./, "") : url;
+}

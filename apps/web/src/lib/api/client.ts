@@ -201,6 +201,16 @@ export async function uploadDocument(kbId: string, file: File) {
   return { document, created: result.response.status === 201 };
 }
 
+/** 从网页导入一个文档: 后端去抓 (守 robots.txt 等规矩), 和上传一样排队建索引. 201 = 新建, 200 = 同一个网页 (内容也一样) 已经导入过 */
+export async function importWebPage(kbId: string, url: string) {
+  const result = await client.POST("/knowledge-bases/{kb_id}/documents/web", {
+    params: { path: { kb_id: kbId } },
+    body: { url },
+  });
+  const document = unwrap(result, "Import web page");
+  return { document, created: result.response.status === 201 };
+}
+
 export async function retryDocument(docId: string) {
   return unwrap(
     await client.POST("/documents/{doc_id}/retry", { params: { path: { doc_id: docId } } }),
@@ -495,12 +505,16 @@ export async function getLearnRound(roundId: string) {
   );
 }
 
-/** 这个知识库的题型设置 (每个人各一份), 从下一轮开始生效. */
-export async function saveLearnPreference(kbId: string, preference: components["schemas"]["LearnPreference"]["preference"]) {
-  return unwrap(
-    await client.PUT("/knowledge-bases/{kb_id}/learn/preference", { params: { path: { kb_id: kbId } }, body: { preference } }),
-    "Saving question type",
-  );
+export type LearnSettings = components["schemas"]["LearnSettings"];
+
+/** 学习设置: 题型 + 每轮几道题. 每个人一份, 所有知识库通用 (设置页 Preferences → Learn) */
+export async function getLearnSettings() {
+  return unwrap(await client.GET("/me/learn-settings", { cache: "no-store" }), "Loading learn settings");
+}
+
+/** 改学习设置 (只改传了的), 从下一轮开始生效 */
+export async function saveLearnSettings(input: components["schemas"]["LearnSettingsUpdate"]) {
+  return unwrap(await client.PUT("/me/learn-settings", { body: input }), "Saving learn settings");
 }
 
 /** Ask 的建议问题: 从这个知识库的文档里出, 检索验证过; 各文档轮流, 新的文档在前. */
@@ -552,8 +566,8 @@ export async function listSignInMethods() {
   return unwrap(await client.GET("/me/sign-in-methods", { cache: "no-store" }), "Loading sign-in methods");
 }
 
-export async function sendBindPhoneCode(phone: string) {
-  return unwrap(await client.POST("/me/sign-in-methods/phone/code", { body: { phone } }), "Sending code");
+export async function sendBindPhoneCode(phone: string, clientIp: string | null) {
+  return unwrap(await client.POST("/me/sign-in-methods/phone/code", { body: { phone, client_ip: clientIp } }), "Sending code");
 }
 
 export async function bindPhone(phone: string, code: string) {

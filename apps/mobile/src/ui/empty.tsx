@@ -4,6 +4,7 @@
  *               下面三步 (新建知识库 → 上传文件 → 提问或练习), 最下面这一步的黑色按钮
  *   Steps       三步进度: 三张贴纸卡 (奶油黄 / 天蓝 / 淡紫, 当前这一步深一档), 卡上是网页的小插画
  *   UploadTile  奶油黄的上传方块 (网页的上传插画): 空知识库里就放它, 不放引导图
+ *   PhotoEntry / WebEntry  上传方块下面的两行白卡: 拍照上传, 从网页导入
  * 有了文档以后, 各页面按自己的样子显示, 不再出现引导.
  */
 
@@ -16,6 +17,7 @@ import { listCard, Tile } from "./blocks";
 import { Button } from "./button";
 import { T } from "./text";
 import { onTile } from "@/ui/on-tile";
+import { WebPageIcon } from "./web-page-icon";
 
 /**
  * 三步进度: 三张往不同方向微微歪着的贴纸卡.
@@ -164,3 +166,27 @@ export function PhotoEntry({ onPress }: { onPress: () => void }) {
   );
 }
 
+/**
+ * 从网页导入的入口: 拍照上传下面同样的一行白卡 (淡天蓝圆底的「浏览器窗口 + 向下箭头」+「从网页导入」+ 一行说明 + 小箭头).
+ * 点了从底部弹出贴网址的抽屉 (features/libraries/web-import-sheet.tsx).
+ */
+export function WebEntry({ onPress }: { onPress: () => void }) {
+  const w = useT().documents.webImport;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={w.entry}
+      onPress={onPress}
+      style={({ pressed }) => ({ ...listCard, flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], opacity: pressed ? pressedOpacity : 1 })}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: alpha(ui.art.sky, alphas[30]), alignItems: "center", justifyContent: "center" }}>
+        <WebPageIcon size={iconSize[20]} color={ui.ink} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T variant="body" style={{ fontFamily: font.medium }}>{w.entry}</T>
+        <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>{w.entrySub}</T>
+      </View>
+      <Feather name="chevron-right" size={iconSize[20]} color={ui.soft} />
+    </Pressable>
+  );
+}

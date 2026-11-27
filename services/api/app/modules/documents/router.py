@@ -19,7 +19,7 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Response, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.schemas import Page, Resp, error_response_doc, ok
@@ -28,6 +28,7 @@ from app.modules.documents.photos import service as photos
 from app.modules.documents.photos.service import ConfirmedPage, PhotoPage
 from app.modules.documents.schemas import Document, DocumentContent, ParentChunkSpan
 from app.modules.documents.services import documents as service
+from app.modules.documents.services import web_import
 
 # 每个接口都可能返回的错误, 在 router 上统一声明一次
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: error_response_doc("不存在，或你没有权限")}
@@ -79,6 +80,27 @@ async def upload_document(
     document, created = await service.upload(
         db, owner_id, kb_id, file.filename or "", data, max_bytes=max_bytes
     )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return ok(document)
+
+
+class WebPageImport(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+
+
+@kb_documents.post(
+    "/web",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {"model": Resp[Document], "description": "同一个网页已经导入过，返回已有文档"},
+        413: error_response_doc("网页正文超过大小上限"),
+        422: error_response_doc("这个网页不能导入（WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因）"),
+    },
+)
+async def import_web_page(kb_id: str, body: WebPageImport, response: Response, db: Db, owner_id: CurrentUserId) -> Resp[Document]:
+    """从网页导入 (services/web_import.py): 抓取、抽正文, 存成一份 Markdown 文档, 和普通上传一样在后台索引."""
+    document, created = await web_import.import_web_page(db, owner_id, kb_id, body.url)
     if not created:
         response.status_code = status.HTTP_200_OK
     return ok(document)

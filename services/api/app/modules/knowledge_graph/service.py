@@ -116,6 +116,8 @@ async def start_build(
     await require_owned(db, owner_id, kb_id)
     if gateway is None:
         raise LLMNotConfiguredError("the concept map needs the platform model")
+    # 生成一次图谱要调几十次平台模型: 今天的平台预算用完了就不开始 (熔断, settings/services/platform_budget.py)
+    await llm_access.ensure_platform_budget(db)
     build = await repo.get_build(db, kb_id)
     now = datetime.now(UTC)
     if build and build["status"] == "building" and not _stale(build):

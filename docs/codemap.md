@@ -59,6 +59,7 @@ documents/jobs/worker.py run_forever
   → jobs.claim()                     原子领取 + 租约（处理期间每 1/3 个租约续一次：心跳）
   → documents/index/services/indexing.py index_document
       ├ rag/parser/ parse()            原始文件（md / txt / pdf / docx）→ 规范文本，存进 document_texts
+      ├ llm/moderation.py              入库审核（2026-11-27）：只拦违法内容（涉及未成年人的性内容），拍照的原图也看；拦下就删原文件、文档失败，一个块都不进库
       ├ rag/splitter.py split()        纯文本 → 父块[]，每个父块里有子块[]，都带原文区间
       ├ documents/index/repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
       ├ llm/embeddings.py              子块 → 向量，写回子块（被限流就等）
@@ -169,7 +170,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │                                 子目录有接口的，自己写 router.py，由上一级的 router.py 用 include_router 挂上（main.py 只挂模块的 router）。
 │                                 新加模块或子目录要登记进 pyproject.toml 的规则，漏了 tests/test_import_contracts.py 会失败
 ├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker；登记删除时的连带清理（谁跟着删）
-├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db
+├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db；client_ip（X-Forwarded-For 从右往左数第 ASKFOLIO_CLIENT_IP_HOPS 个：最左边那个客户端能随便填，按 IP 限制时不能信）
 ├── indexes.py                    ✅      启动时建所有集合的索引（ensure_all_indexes，各 repository 的 ensure_indexes）
 ├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）
 ├── core/                         ✅      基础设施，不依赖任何业务模块
@@ -187,9 +188,11 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   ├── rerank.py                 ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 │   ├── timing.py                 ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
 │   ├── structured.py             ✅      ask_json()：调一次模型要一个 JSON 回来（出题、批改、切节、建议问题、校对、报告点评都走它）；用户在等的步骤有时限（DEADLINES）；回复不是合法 JSON 自动再问一次（JSON_ATTEMPTS）
-│   └── pricing.py                ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
+│   ├── pricing.py                ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
+│   └── moderation.py             ✅      入库内容审核（2026-11-27）：OpenAI 审核接口，只拦违法类别（sexual/minors），文字分段、图片逐张；接口不可用就报错让任务重试（不当成没问题放过）；没配 ASKFOLIO_MODERATION_API_KEY 不审核，线上报警 L0208
 ├── sandbox/                      ✅      沙箱（2026-11-25）：运行不可信的代码。base.py 接口 CodeRunner；local.py 本机子进程 + 资源上限（不安全，只在开发环境）；e2b.py E2B 的 Firecracker 微虚拟机（线上）
 ├── rag/                          ✅ D5  纯函数，不碰数据库、不调模型
+│   ├── web/                      ✅      网页 → Markdown（2026-11-27，网页导入）：rules.py 网站让不让存（robots.txt、noai / noarchive、TDM 保留、许可证）；fetch.py 安全请求（只许 http/https 默认端口，自己解析域名、只连公网地址并直接连检查过的 IP 防 DNS 重绑定，每一跳都查，大小和超时上限）；extract.py 抽正文（trafilatura，GitHub 文件页换原始文件）；page.py 串起来，不能导入就抛 WebImportError(原因)
 │   ├── parser/                   ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
 │   │                             ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
 │   ├── splitter.py               ✅ D5  父块 / 子块两层切分；D8 大小由配置决定（chunk_*_max_tokens），用评测矩阵对比
@@ -213,7 +216,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── services/identity.py  ✅      登录身份：数据库里的用户资料 → 接口返回的「当前用户」；登录、/me、设置页都用它，一个口径
     │   ├── services/tokens.py    ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
     │   ├── clients/apple.py      ✅ D15 通过 Apple 登录：用 Apple 的公钥验身份令牌（签名、aud、过期、nonce）
-    │   ├── clients/sms.py        ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）
+    │   ├── clients/sms.py        ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）；发码前的防刷（2026-11-27，services/auth.py）：每个号码每天、每个 IP 每小时 / 每天、每个号段（前 7 位）每天、全平台每小时 / 每天各有上限（ASKFOLIO_SMS_*），全平台上限到了报警 L0510。网页的 IP 由 Next.js 转过来（apps/web/src/lib/client-ip.ts）
     │   └── repositories/
     │       ├── users.py          ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
     │       │                            自己设的 nickname / avatar 和登录方式带来的 name / image 分开存，显示时自己设的优先
@@ -234,19 +237,23 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── api.py                ✅      对外：选 key（acquire / refund）、记用量（UsageRecorder：每调一次模型记一条、数调了几次，问答、练习、出卷、编程题共用；platform_usage 是平台的后台小调用）、读设置、扣 / 退免费次数
     │   ├── services/settings.py  ✅      保存 key 前先验证；只回传后 4 位
     │   ├── services/llm_access.py ✅     每次提问用谁的 key + 每日免费额度（原子扣减、失败退回）
+    │   ├── services/platform_budget.py ✅ 平台模型的每日花费熔断（2026-11-27）：平台 key 今天一共用了多少 token（每次记用量时原子加一），超过预算（ASKFOLIO_PLATFORM_DAILY_TOKEN_BUDGET，默认 2000 万）就不再发新的免费调用（429 PLATFORM_BUDGET_EXHAUSTED，自己有 key 的照常）；到 80% 和熔断各报一次警（L0401 / L0402，Sentry）
+    │   ├── services/answer_slots.py ✅  每人同时在出的回答数上限（默认 2，2026-11-27）：问答流、开一轮、交答案、出卷、出编程题先占一个名额，结束 / 出错 / 断开都归还；名额带到期时间，进程崩了也会自动作废（429 TOO_MANY_ANSWERS）
     │   └── repositories/
     │       ├── user_settings.py  ✅      用户设置（存在 users 文档里）：加密的 key、模型、prefer_own_key、回答偏好；读出来就是带类型的 UserSettings
     │       ├── quota.py          ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
+    │       ├── answer_slots.py   ✅      answer_slots 集合：每人一条，正在出的回答名额和到期时间（TTL 索引自动清理）
     │       └── llm_usage.py      ✅      用量流水：每调一次模型一条——谁、用谁的 key、哪个模型、哪一步（step）、多少 token、首字和总耗时（D19）
     ├── knowledge_bases/          ✅      知识库的增删改查
     │   ├── api.py                ✅      对外：权限入口 require_readable / require_owned、文档计数
-    │   ├── service.py            ✅      权限入口 + 修改设置；删除时先发「知识库要删了」的通知，各模块删掉自己的数据，最后软删知识库；分享链接（2026-11-25：share_token + readers 存在知识库记录上，读者只读）
+    │   ├── service.py            ✅      权限入口 + 修改设置；删除时先发「知识库要删了」的通知，各模块删掉自己的数据，最后软删知识库；分享链接（2026-11-27 起由 ASKFOLIO_SHARE_LINKS_ENABLED 关掉，默认关：接口 404 SHARE_LINKS_UNAVAILABLE；2026-11-25：share_token + readers 存在知识库记录上，读者只读）
     │   └── repository.py
     ├── documents/                ✅      文档：上传、索引（链路 A）、检索
     │   ├── api.py                ✅      对外：检索 retrieve、章节（list_sections 返回带类型的 Section）、按节取文字（section_texts / ready_sections / read_section_texts，出卷、编程题、图谱、一轮练习共用）、原文、建议问题、按知识库删除（delete_for_kb）、注销时硬删原文件（purge_blobs）
     │   ├── router.py / schemas.py               上传、列表、删除的接口
     │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
     │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
+    │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因
     │   │   └── retrieval.py      ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
     │   │                         ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
     │   │                                各项由配置开关，默认只开标识符放行（评测结论见 eval/matrix.md）
@@ -303,7 +310,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
         └── repositories/
             ├── rounds.py         ✅ D11 learn_rounds：每一轮的「索引卡」（谁的、哪个知识库、交了几道）；完整状态在存档器里
             ├── answers.py        ✅ D13 learn_answers：每答一题一条 (哪一节, 对没对, 题目, 讲解, 出处)；软状态和答过的题按节查它
-            ├── preferences.py    ✅ D13 learn_preferences：题型设置，每个人在每个知识库各一份
+            ├── preferences.py    ✅ D13 learn_preferences：学习设置（题型 + 每轮题数），每个人一份、所有知识库通用（2026-11-27 前按知识库存，读的时候兜底）；接口 GET / PUT /me/learn-settings
             └── reports.py        ✅      learn_reports：生成过的学习报告
 
 services/api/eval/agent/      ✅      智能体轨迹评测（2026-11-25）：questions.jsonl 8 道跨文档题；trajectory.py 打分和失败归因（纯函数）；run.py 真的跑一遍（花钱）→ report.md / baseline.json；uv run python -m eval.agent.run
@@ -332,12 +339,12 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   └── use-follow-scroll.ts ✅   回答生成时整页跟着新字往下滚，用户往上翻了就不打扰
 │   └── utils/
 │       └── stream-pace.ts    ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
-├── settings/                 ✅      设置页（六个标签 ?tab=profile / model / answers / parameters / memory / connect；memory 是「Folio 记得的事」components/memories.tsx）：个人资料（components/profile-form.tsx：
+├── settings/                 ✅      设置页（左侧分组导航 components/ui/side-nav.tsx，窄屏换成一排标签：Account = profile / model，Study = preferences / memory / connect（connect 只在本地开发显示）；?tab= 记在地址里，旧的 answers / parameters 跳到 preferences；preferences 分 Ask、Learn 两段；memory 是「Folio 记得的事」components/memories.tsx）：个人资料（components/profile-form.tsx：
 │                                    头像在浏览器里先裁成 256px 再上传，改完写回登录会话）；免费额度、自己的 key 和模型、先用谁；
-│                                    这个月的用量（components/usage.tsx）；回答语言 / 长度（components/answer-preferences.tsx）；
-│                                    temperature / 回答长度上限（components/model-parameters.tsx）；改了就存（hooks/auto-save.ts）；
+│                                    这个月的用量（components/usage.tsx）；回答长度（components/answer-preferences.tsx，回答语言先隐藏）；
+│                                    temperature / 回答长度上限（components/model-parameters.tsx，Ask 段里收起来的「高级」）；题型和每轮题数（components/learn-preferences.tsx）；改了就存（hooks/auto-save.ts）；
 │                                    连接 Claude Code / Cursor：个人访问令牌和现成的配置命令（components/access-tokens.tsx）
-├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）
+├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）；从网页导入（components/web-import.tsx：「上传文件」左边的白色「添加网页」按钮 + 小窗，2026-11-27；文档抽屉头部显示「来自 xxx · 抓取于某天 · 许可证」）
 │   ├── actions.ts            ✅      上传、重试、删除的 Server Action
 │   ├── components/
 │   │   ├── panel-drop.tsx    ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
@@ -371,8 +378,8 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     │   ├── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用（各子目录共用）
     │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（插画 + 说明 + 扫码登录）
     │   ├── home/             Learn 标签的首页和文档页
-    │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落的题型设置
-    │   │   ├── question-types.tsx ✅ 题型设置弹窗：自动 / 总是某一种，选了立刻生效
+    │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落去题型设置的齿轮
+    │   │   ├── question-types.tsx ✅ 「Your documents」旁的齿轮：跳到设置页的 Learn 段（题型、每轮题数在那里改）
     │   │   ├── more-tools.tsx ✅     最下面的「更多练法」：学习报告 / 知识点图谱 / 编程练习 / 模拟卷的入口（两列白卡）
     │   │   ├── doc-view.tsx  🚧      「学到哪了」：进度 + Next up + 按文档顺序编号的章节目录（带搜索）；悬停一行，编号变成开练的小三角
     │   │   └── section-drawer.tsx 🚧 章节抽屉「掌握得怎样」：状态的依据、答过的题（点出处，文档抽屉盖在上面并高亮那一句）；只看，手机上底部才有 Practice
@@ -420,13 +427,13 @@ apps/web/src/app/tokens.css + tokens.test.ts  ✅      网页的颜色：由 @as
 
 apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + 安卓），直接调后端；怎么跑见 apps/mobile/README.md
 ├── app/                                            页面（Expo Router）：_layout.tsx 字体 + 开屏 + 按登录状态分组（Stack.Protected）；index.tsx 只分流（已登录 → 学习；没登录 → 介绍或登录页）；
-│                                                   ai-consent.tsx（登录后第一次进 App：用 AI 前征得同意，同意记在本机，见 src/features/consent/ai-consent.tsx）、welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、learn-doc/[id].tsx（一份文档的学习页：进度、下一节、章节目录，点一节看章节详情；和看原文的 document/[id].tsx 是两页）、model.tsx（模型和用量，最下面是模型参数）、practice.tsx（做题：一轮 10 道，D18）、report.tsx（学习报告）、more.tsx（更多练法：学习页右下角的方块点进来，现在只有知识点图谱能点，模拟卷 / 编程练习写「即将推出」）、graph/index.tsx + graph/[area].tsx（知识点图谱：全图 = 白卡里的小星团 + 两列领域方块，领域页 = 介绍、知识点标签、每条联系一张白卡，点了从底部升起出处；生成只在网页上）、graph/map.tsx（全屏地图：点小星团进来，双指缩放和拖动用自带的 PanResponder，越放大写得越细，点团名进联系图）、graph/cluster.tsx（一团的联系图：放射树在上、关系名一条带子、有联系的别的领域的知识点排在下面；点关系名看出处）、document/[id].tsx（文档详情：预览 / 索引文本，和网页文档抽屉同一套；PDF 在 iOS 上直接显示，拍照的看原照片；切换旁边「练习」；从回答 / 讲解的出处点进来带 from / to，引用的那几段框成卡片并高亮 features/source/cited-indexed.tsx：Markdown / Word / 纯文本默认停在排好版的预览，PDF / 拍照默认停在索引文本，以前单独的 source.tsx 合进来了）、photos.tsx（拍照上传：扫描 / 从相册选 → 一页一页认字 → 逐页对照照片改 → 放进知识库）、share.tsx（从别的 App 分享进来 / 用其他应用打开的文件：放进哪个知识库 → 上传）、+native-intent.ts（系统打开 App 时给的地址先过一遍：分享扩展的地址、file:// / content:// 都改成 /share）、scan.tsx + qr/[id].tsx（扫码登录网页：四个标签页右上角的扫码图标进扫码页，扫到或用 iPhone 相机扫 askfolio://qr/<id> 都进确认页）；
+│                                                   ai-consent.tsx（登录后第一次进 App：用 AI 前征得同意，同意记在本机，见 src/features/consent/ai-consent.tsx）、welcome.tsx（三页介绍，第一次没登录时看）、login.tsx（登录；进过一次以后没登录就直接到这）、phone.tsx（手机号）、new-library.tsx（新建知识库：只填名字等，建好跳到知识库标签再上传）、edit-library.tsx（知识库设置：改名字和描述，和新建同一张表单）、learn-doc/[id].tsx（一份文档的学习页：进度、下一节、章节目录，点一节看章节详情；和看原文的 document/[id].tsx 是两页）、model.tsx（模型和用量，最下面是模型参数）、preferences.tsx（偏好：「我的」→ Preferences 进来，分 Ask（回答长度）和 Learn（题型、每轮题数）两段，和网页设置页的 Preferences 同一套接口）、practice.tsx（做题：一轮默认 10 道，题型和题数按学习设置，D18）、report.tsx（学习报告）、more.tsx（更多练法：学习页右下角的方块点进来，现在只有知识点图谱能点，模拟卷 / 编程练习写「即将推出」）、graph/index.tsx + graph/[area].tsx（知识点图谱：全图 = 白卡里的小星团 + 两列领域方块，领域页 = 介绍、知识点标签、每条联系一张白卡，点了从底部升起出处；生成只在网页上）、graph/map.tsx（全屏地图：点小星团进来，双指缩放和拖动用自带的 PanResponder，越放大写得越细，点团名进联系图）、graph/cluster.tsx（一团的联系图：放射树在上、关系名一条带子、有联系的别的领域的知识点排在下面；点关系名看出处）、document/[id].tsx（文档详情：预览 / 索引文本，和网页文档抽屉同一套；PDF 在 iOS 上直接显示，拍照的看原照片；切换旁边「练习」；从回答 / 讲解的出处点进来带 from / to，引用的那几段框成卡片并高亮 features/source/cited-indexed.tsx：Markdown / Word / 纯文本默认停在排好版的预览，PDF / 拍照默认停在索引文本，以前单独的 source.tsx 合进来了）、photos.tsx（拍照上传：扫描 / 从相册选 → 一页一页认字 → 逐页对照照片改 → 放进知识库）、share.tsx（从别的 App 分享进来 / 用其他应用打开的文件：放进哪个知识库 → 上传）、+native-intent.ts（系统打开 App 时给的地址先过一遍：分享扩展的地址、file:// / content:// 都改成 /share）、scan.tsx + qr/[id].tsx（扫码登录网页：四个标签页右上角的扫码图标进扫码页，扫到或用 iPhone 相机扫 askfolio://qr/<id> 都进确认页）；
 │                                                   (tabs)/ 学习（彩色方块首页）· 提问（流式回答，对话气泡和网页一样；右上角时钟打开问答历史）· 知识库（知识库标签：一次看一个知识库）· 我的（头像、昵称、回答语言和长度、界面语言、隐私政策 / 用户协议 / 帮助与支持、退出、注销账号）
 ├── assets/icon.png + icon.svg                      App 图标（1024×1024，svg 是源文件）
-├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文 + 简体中文，locales/zh-Hans.json 是中文的权限说明）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/ideas/platform/release.md
+├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文 + 简体中文，locales/zh-Hans.json 是中文的权限说明）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/release/checklist.md
 ├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
-├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、graph/（知识点图谱：store.ts 每个知识库一份图谱数据、几个图谱页共用，点进去的页面存着就直接用、没有才取；parts.tsx 领域颜色、文档色块、知识点胶囊、联系卡；mini-map.tsx 小星团（core 的 starLayout 缩进手机宽度）；link-sheet.tsx 一条联系的抽屉；map-layout.ts 全屏地图在某个镜头下画什么（适配屏幕、团名、名字）、cluster-layout.ts 一团的联系图怎么排（树、关系名带子、下面的知识点），都是纯函数，测试在 layout.test.ts；pan-zoom.ts 双指缩放和拖动的换算 + 测试，use-pan-zoom.ts 接手势的 hook）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（store.ts 学习模块自己的数据：每个知识库一份学习总览（和图谱一样用 api/keyed-store.ts），useLearnLibrary 按知识库取、已就绪文档数变了重新取；summary.ts 一个知识库的学习概况 + 测试；section-sheet.tsx 章节详情抽屉、question-types.tsx 题型设置）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片；store.ts 四个标签页共用的知识库数据：知识库 + 文档（文件名、大小、上传和索引状态），**不含学习数据**，取一次大家用，上传 / 新建后 reloadLibraries；boundaries.test.ts 守依赖方向：这个目录不引用 features/learn、@askfolio/core/learn 和学习接口（学习模块可以引用这里，反过来不行）；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、documents/（pdf-view.tsx 文档详情里直接显示 PDF：iOS 用 WebView 带令牌取原文件，安卓和显示不了时退回「打开 PDF」；preview.ts 把原文件下载到本机交给系统预览）、learn/documents-list.tsx（学习标签的「学习进度」：进度圆环 + 数字）、libraries/library-card.tsx（知识库标签上当前知识库的一张卡：名字、简介、几份文档、「···」编辑 / 删除）、photos/（capture.ts 系统文档扫描 + 相册 + 统一成 JPEG；pages.ts 一页一页送去识别的小队列，pages-model.ts 状态和规则 + 测试）、share/（incoming.ts：从别的 App 进来、等着上传的文件，传完或取消删掉临时副本）、source/（原文查看：切段落、引用框哪几段的规则在 @askfolio/core/source-blocks（和网页共用），format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试；cited-indexed.tsx 带引用卡片的正文）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题；celebrate.tsx 全对通关的整屏彩蛋，动图在 assets/celebrate/）
+├── src/features/                                   onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、graph/（知识点图谱：store.ts 每个知识库一份图谱数据、几个图谱页共用，点进去的页面存着就直接用、没有才取；parts.tsx 领域颜色、文档色块、知识点胶囊、联系卡；mini-map.tsx 小星团（core 的 starLayout 缩进手机宽度）；link-sheet.tsx 一条联系的抽屉；map-layout.ts 全屏地图在某个镜头下画什么（适配屏幕、团名、名字）、cluster-layout.ts 一团的联系图怎么排（树、关系名带子、下面的知识点），都是纯函数，测试在 layout.test.ts；pan-zoom.ts 双指缩放和拖动的换算 + 测试，use-pan-zoom.ts 接手势的 hook）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（store.ts 学习模块自己的数据：每个知识库一份学习总览（和图谱一样用 api/keyed-store.ts），useLearnLibrary 按知识库取、已就绪文档数变了重新取；summary.ts 一个知识库的学习概况 + 测试；section-sheet.tsx 章节详情抽屉、question-types.tsx 题型的四张卡片（偏好页用）+ 学习页大方块右上角去偏好页的小圆钮）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（web-import-sheet.tsx 从网页导入的底部抽屉（知识库标签「扫描页面」下面那一行进来，2026-11-27）；library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片；store.ts 四个标签页共用的知识库数据：知识库 + 文档（文件名、大小、上传和索引状态），**不含学习数据**，取一次大家用，上传 / 新建后 reloadLibraries；boundaries.test.ts 守依赖方向：这个目录不引用 features/learn、@askfolio/core/learn 和学习接口（学习模块可以引用这里，反过来不行）；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、documents/（pdf-view.tsx 文档详情里直接显示 PDF：iOS 用 WebView 带令牌取原文件，安卓和显示不了时退回「打开 PDF」；preview.ts 把原文件下载到本机交给系统预览）、learn/documents-list.tsx（学习标签的「学习进度」：进度圆环 + 数字）、libraries/library-card.tsx（知识库标签上当前知识库的一张卡：名字、简介、几份文档、「···」编辑 / 删除）、photos/（capture.ts 系统文档扫描 + 相册 + 统一成 JPEG；pages.ts 一页一页送去识别的小队列，pages-model.ts 状态和规则 + 测试）、share/（incoming.ts：从别的 App 进来、等着上传的文件，传完或取消删掉临时副本）、source/（原文查看：切段落、引用框哪几段的规则在 @askfolio/core/source-blocks（和网页共用），format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试；cited-indexed.tsx 带引用卡片的正文）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题；celebrate.tsx 全对通关的整屏彩蛋，动图在 assets/celebrate/）
 ├── src/api/client.ts                               调后端的唯一出口：带访问令牌，收到 4010502 续一次再重发
 ├── src/api/use-load.ts、keyed-store.ts              取数据的两种方式：页面自己取一份（useLoad：没取到给「再试一次」，换了参数清掉旧的、只认最后一次请求）；几个页面共用、按知识库 id 存的（createKeyedStore：同一个 id 同时只有一个请求，再取失败留着旧数据，有测试）
 ├── src/api/tokens.ts                               令牌管理：续期同一时间只有一个（single-flight）+ 单元测试
@@ -441,7 +448,7 @@ packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层
 ├── src/math.ts                                      回答里的 LaTeX 公式 → 普通文字（CO₂、→、²），网页和手机的回答排版都先过一遍（有单元测试）
 ├── src/offsets.ts                                  后端的字符区间（Python 码点）→ JS 下标（网页高亮出处、手机看原文共用）+ 测试
 ├── src/source-blocks.ts                            看原文时把规范文本切成段落（标题、``` 代码块各自成段），引用的区间框住哪几段、在哪一节（网页的文档查看器和手机的文档详情共用）+ 测试
-├── src/format.ts                                   日期（固定东八区）、大小、单复数 + 测试
+├── src/format.ts                                   日期（固定东八区）、大小、单复数、网址的站点名 urlHost + 测试
 ├── src/concept-map/                                知识点图谱三端共用的数据规则和排版（见上面「共享包」那一行）
 ├── eslint.config.mjs                               lint 守「不依赖 React / Next / Expo / React Native / Electron」（依赖都装在仓库根，import 了也能编译过，只能靠 lint 拦）；tsconfig 不带浏览器类型（window、localStorage 在手机上没有）
 └── src/learn/model.ts                              Learn 的规则（软状态、Next up、状态的依据）+ model.test.ts
@@ -468,7 +475,7 @@ apps/desktop/                                 ✅ D14 桌面端（Electron 外�
    别的模块只能 import 你的 `api.py` 和 `schemas.py`；每个集合只归一个模块。删除时要连带清理的，在 `api.py` 写一个「按知识库 / 按文档删除」，到 `main.py` 登记（`core/cleanup.py`）。`uv run lint-imports` 会检查。
 
 2. **涉及知识库的操作，先选权限：** 读用 `require_readable`，写用 `require_owned`（都在 `knowledge_bases/service.py`）。
-   不要在别处再写一遍「查知识库 → 不存在就 404」。新接口记得在 `tests/test_visibility.py` 的权限矩阵里加一行。
+   不要在别处再写一遍「查知识库 → 不存在就 404」。新接口记得在 `tests/test_visibility.py` 的权限矩阵里加一行；`tests/test_access_sweep.py`（2026-11-27）会自动列出所有带 id 的接口，用 B 的身份拿 A 的 id 逐个调，全部要 404（不需要归属检查的接口要写进它的白名单并写明原因）。
 
 3. **新的后台任务 = 在 `documents/jobs/repository.py` 的 `JobKind` 加一个类型，再在 worker 的 handler 表里注册一个函数。**
    `documents/jobs/worker.py` 的 `DEFAULT_HANDLERS = {INDEX_JOB: index_document}`，按 `job.kind` 分发。

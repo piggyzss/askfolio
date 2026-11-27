@@ -67,7 +67,7 @@ export function SectionDrawer({
       footerClassName="md:hidden"
       footer={
         <Button className="w-full" onClick={() => onPractice(section.id)}>
-          {resume ? continueLabel(t, resume.answered) : againLabel(t, section.state, t.drawer.practice)}
+          {resume ? continueLabel(t, resume) : againLabel(t, section.state, t.drawer.practice)}
         </Button>
       }
     >

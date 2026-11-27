@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatCalendarDate, formatCompact, formatDate, formatRelative, hoursUntil, plural, pluralWord } from "./format";
+import { formatBytes, formatCalendarDate, formatCompact, formatDate, formatRelative, hoursUntil, plural, pluralWord, urlHost } from "./format";
 
 // 2026-11-06 06:53 UTC = 东八区 14:53: 日期都按东八区显示 (服务器在 UTC 也一样)
 const ISO = "2026-11-06T06:53:00Z";
@@ -42,5 +42,16 @@ describe("数字", () => {
     expect(formatCompact(12345)).toBe("12.3K");
     expect(hoursUntil(new Date(NOW + 9.2 * 3600000).toISOString(), NOW)).toBe(10);
     expect(hoursUntil(new Date(NOW - 3600000).toISOString(), NOW)).toBe(1);
+  });
+});
+
+describe("urlHost", () => {
+  it("只留网站名, 去掉 www., 端口, 账号, 路径", () => {
+    expect(urlHost("https://www.Example.org/docs/a?b=1#c")).toBe("example.org");
+    expect(urlHost("http://user:pw@docs.python.org:8080/3/")).toBe("docs.python.org");
+    expect(urlHost("https://raw.githubusercontent.com/a/b/main/README.md")).toBe("raw.githubusercontent.com");
+  });
+  it("认不出来: 退回整个网址", () => {
+    expect(urlHost("not a url")).toBe("not a url");
   });
 });

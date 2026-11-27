@@ -138,6 +138,8 @@ class SignInMethod(BaseModel):
 
 class BindPhoneCode(BaseModel):
     phone: PhoneNumber
+    # 网页 (Next.js 服务端) 转过来的浏览器 IP, 按 IP 限发短信用; 手机 App 发来的请求忽略这个字段
+    client_ip: str | None = Field(default=None, max_length=64)
 
 
 class BindPhone(BaseModel):

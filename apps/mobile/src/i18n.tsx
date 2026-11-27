@@ -14,6 +14,10 @@ export type LocaleChoice = Locale | "auto";
 
 const KEY = "locale";
 
+/** 界面语言切换 (中 / 英) 和回答语言设置: 先只上海外, 一律英文, 「我的」页也不显示这两项 (开发版也一样).
+ *  中文字典和切换的代码都留着, 改成 true 就恢复 (网页是 NEXT_PUBLIC_FEATURE_LOCALES, 后端是 ASKFOLIO_ANSWER_LANGUAGE_CHOICE) */
+export const LOCALE_SWITCH_ENABLED = false;
+
 function systemLocale(): Locale {
   return getLocales()[0]?.languageCode === "zh" ? "zh" : "en";
 }
@@ -33,7 +37,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     setChoice(next);
     saveSetting(KEY, next === "auto" ? null : next).catch(() => null);
   }
-  const locale = choice === "auto" ? systemLocale() : choice;
+  const locale = !LOCALE_SWITCH_ENABLED ? "en" : choice === "auto" ? systemLocale() : choice;
   return <LocaleContext.Provider value={{ locale, choice, choose }}>{children}</LocaleContext.Provider>;
 }
 

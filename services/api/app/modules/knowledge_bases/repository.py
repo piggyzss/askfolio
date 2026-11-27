@@ -105,18 +105,18 @@ async def list_public(db: Database, viewer_id: str, limit: int = 30) -> list[Kno
 # 调用方统一返回 404, 不泄露 "这个 id 存在".
 
 
-async def get_readable(db: Database, viewer_id: str, kb_id: str) -> KnowledgeBase | None:
+async def get_readable(
+    db: Database, viewer_id: str, kb_id: str, *, readers: bool = True
+) -> KnowledgeBase | None:
     oid = parse_object_id(kb_id)
     if oid is None:
         return None
-    # 读者 (readers): 通过分享链接加入的人 (share_token / readers 见下面「分享链接」)
-    doc = await db[COLLECTION].find_one(
-        {
-            "_id": oid,
-            "$or": [{"owner_id": viewer_id}, {"visibility": "public"}, {"readers": viewer_id}],
-            **ALIVE,
-        }
-    )
+    # 读者 (readers): 通过分享链接加入的人 (share_token / readers 见下面「分享链接」).
+    # readers=False: 分享链接关着, 读者不算 (数据留着, 打开后照旧)
+    who: list[dict[str, object]] = [{"owner_id": viewer_id}, {"visibility": "public"}]
+    if readers:
+        who.append({"readers": viewer_id})
+    doc = await db[COLLECTION].find_one({"_id": oid, "$or": who, **ALIVE})
     return _to_model(doc) if doc else None
 
 

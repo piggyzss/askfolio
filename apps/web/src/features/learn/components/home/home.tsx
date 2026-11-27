@@ -18,7 +18,7 @@ import { formatRelative } from "@askfolio/core/format";
 import { Button, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronRightIcon, SparkleIcon } from "@/components/ui/icons";
 import type { Dictionary } from "@askfolio/core/locales";
-import { documentState, type LearnDocument, nextUp, ROUND_LENGTH, type SectionState, type TypePreference, type Unfinished, progressText } from "@askfolio/core/learn";
+import { documentState, type LearnDocument, nextUp, type SectionState, type Unfinished, progressText } from "@askfolio/core/learn";
 import { StartLabel, StatePill, StateProgress } from "../parts";
 import { mixedScope, type Scope } from "../../utils/scope";
 import { againLabel } from "../../utils/text";
@@ -29,8 +29,6 @@ export function LearnHome({
   kbId,
   documents,
   unfinished,
-  preference,
-  onPreferenceChange,
   onStart,
   onPractice,
   onOpen,
@@ -40,8 +38,6 @@ export function LearnHome({
   documents: LearnDocument[];
   /** 上次没做完的一轮 (没有就是 null) */
   unfinished: Unfinished;
-  preference: TypePreference;
-  onPreferenceChange: (p: TypePreference) => void;
   /** 开始一轮 (混合练习) */
   onStart: (scope: Scope) => void;
   /** 练一节 (是没做完的那一轮就接着做) */
@@ -89,7 +85,7 @@ export function LearnHome({
 
       <div className="mt-7 flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-ink">{t.home.documents}</h3>
-        <QuestionTypes value={preference} onChange={onPreferenceChange} />
+        <QuestionTypes />
       </div>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
         {documents.map((doc, i) => (
@@ -114,7 +110,7 @@ function heroOf(documents: LearnDocument[], unfinished: Unfinished, t: Dictionar
     return {
       eyebrow: t.home.unfinished(when(unfinished.when)),
       title: resumeSection.title,
-      detail: t.home.unfinishedDetail(resumeDoc.title, unfinished.answered + 1, ROUND_LENGTH),
+      detail: t.home.unfinishedDetail(resumeDoc.title, unfinished.answered + 1, unfinished.total),
       action: t.home.continue,
       practice: { doc: resumeDoc, sectionId: resumeSection.id },
       resume: false,
@@ -130,7 +126,7 @@ function heroOf(documents: LearnDocument[], unfinished: Unfinished, t: Dictionar
       // 从报告开的一轮题数不固定, 不说 "共几题"
       detail: report
         ? t.home.unfinishedReportDetail(unfinished.answered + 1)
-        : t.home.unfinishedDetail(resumeDoc ? t.scope.wholeDocument : t.scope.mixedDetail, unfinished.answered + 1, ROUND_LENGTH),
+        : t.home.unfinishedDetail(resumeDoc ? t.scope.wholeDocument : t.scope.mixedDetail, unfinished.answered + 1, unfinished.total),
       action: t.home.continue,
       practice: undefined,
       resume: true,

@@ -200,6 +200,11 @@ export async function uploadDocument(kbId: string, file: { uri: string; name: st
   });
 }
 
+/** 从网页导入: 后端去抓这个网址 (守网站的规则), 之后和普通上传一样在后台处理. 同一个网页 (内容也一样) 导入过就返回原来那份 */
+export async function importWebPage(kbId: string, url: string) {
+  return unwrap(await api.POST("/knowledge-bases/{kb_id}/documents/web", { params: { path: { kb_id: kbId } }, body: { url } }));
+}
+
 /** 拍照上传: 识别一页照片 (JPEG), 返回识别出的文字 (草稿, 用户逐页确认前不进知识库). 同步完成, 一页几秒 */
 export async function addPhotoPage(kbId: string, uri: string) {
   // 网页预览里照片是浏览器的 blob: / data: 地址, 浏览器的 FormData 不认 {uri, name, type} (会当成一段文字发出去):
@@ -238,9 +243,14 @@ export async function getLearnSection(kbId: string, sectionId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn/sections/{section_id}", { params: { path: { kb_id: kbId, section_id: sectionId } } }));
 }
 
-/** 题型设置 (自动 / 总是某一种), 从下一轮开始生效 */
-export async function saveLearnPreference(kbId: string, preference: "auto" | "quick" | "explain" | "cards") {
-  return unwrap(await api.PUT("/knowledge-bases/{kb_id}/learn/preference", { params: { path: { kb_id: kbId } }, body: { preference } }));
+/** 学习设置: 题型 + 每轮几道题. 每个人一份, 所有知识库通用 (「我的」→ Preferences; 网页设置页是同一份) */
+export async function getLearnSettings() {
+  return unwrap(await api.GET("/me/learn-settings"));
+}
+
+/** 改学习设置 (只改传了的), 从下一轮开始生效 */
+export async function saveLearnSettings(body: { preference?: "auto" | "quick" | "explain" | "cards"; round_length?: 5 | 10 | 15 | 20 }) {
+  return unwrap(await api.PUT("/me/learn-settings", { body }));
 }
 
 /** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */

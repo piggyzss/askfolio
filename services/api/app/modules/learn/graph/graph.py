@@ -32,7 +32,7 @@ from app.modules.learn.graph import nodes
 from app.modules.learn.graph.ports import Grader, PassageSource, QuestionWriter
 from app.modules.learn.graph.state import Preference, RoundState, Scope
 
-ROUND_LENGTH = 10  # 一轮 10 道题, 和前端一致
+ROUND_LENGTH = 10  # 一轮默认 10 道题; 学习设置里能改 (5 / 10 / 15 / 20), 开一轮时传进 initial_state
 
 
 def build_round_graph(
@@ -71,6 +71,8 @@ def build_round_graph(
     return graph.compile(checkpointer=checkpointer)
 
 
-def initial_state(scope: Scope, preference: Preference = "auto") -> RoundState:
+def initial_state(
+    scope: Scope, preference: Preference = "auto", round_length: int = ROUND_LENGTH
+) -> RoundState:
     """调用图时的输入. results 要给初始值 (空列表): reducer 往它后面追加"""
-    return {"scope": scope, "preference": preference, "round_length": ROUND_LENGTH, "results": []}
+    return {"scope": scope, "preference": preference, "round_length": round_length, "results": []}

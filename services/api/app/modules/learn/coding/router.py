@@ -20,6 +20,7 @@ from app.modules.learn.coding.schemas import (
     CodingSubmit,
 )
 from app.modules.learn.coding.writer import DemoCodingWriter, LLMCodingWriter
+from app.modules.settings import api as llm_access
 from app.sandbox import CodeRunner, get_runner
 
 router = APIRouter()
@@ -51,7 +52,7 @@ CodingDeps = Annotated[coding.CodingDeps, Depends(get_coding_deps)]
     responses={
         404: error_response_doc("知识库不存在或没有权限"),
         409: error_response_doc("没有可以出题的节, 或者这一节不是编程内容"),
-        429: error_response_doc("今天免费的学习次数用完了"),
+        429: error_response_doc("今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多"),
         502: error_response_doc("模型出的题不合格 (参考答案没通过自己的测试), 可以重试"),
         503: error_response_doc("服务器不能运行代码, 或者没有配置模型"),
     },
@@ -60,7 +61,8 @@ async def create_coding(
     kb_id: str, payload: CodingCreate, db: Db, user_id: CurrentUserId, deps: CodingDeps
 ) -> Resp[CodingExercise]:
     """出一道编程题. 参考答案先在沙箱里跑通自己的测试才算合格. 扣一次学习的免费次数."""
-    return ok(await coding.create(db, deps, user_id, kb_id, payload.section_id))
+    async with llm_access.hold_answer_slot(db, user_id):  # 要等模型: 占一个同时在出的名额
+        return ok(await coding.create(db, deps, user_id, kb_id, payload.section_id))
 
 
 @router.get("/coding/{exercise_id}", responses={404: error_response_doc("题目不存在或不是你的")})

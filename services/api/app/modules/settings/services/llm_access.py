@@ -7,6 +7,10 @@
   4. 都没有 → FreeTurnsExhaustedError (前端提示 "明天重置, 或者去填自己的 key")
      如果平台根本没配 key, 用户也没有 → LLMNotConfiguredError (部署问题)
 
+平台模型的每日花费熔断 (platform_budget.py) 插在第 2 条前面: 全平台今天的预算用完了, 就当作免费额度没有了 -
+填了 key 的走第 3 条 (换成自己的 key), 没填的报 PlatformBudgetExhaustedError (不是 "你的次数用完了").
+已经开始的一轮练习 (lease_for_round) 不拦: 一轮有调用次数上限, 半路掐断比多花这一点更糟.
+
 额度按 "用户 + UTC 日期" 计, 不按会话: 按会话的话, 开一个新会话就绕过去了.
 
 学习 (acquire 传 purpose="learn") 是同样的四条规则, 只是额度单独算,
@@ -31,6 +35,7 @@ from app.core.errors import (
     LearnRoundsExhaustedError,
     LLMNotConfiguredError,
     LLMRequestError,
+    PlatformBudgetExhaustedError,
     UserLLMRejectedError,
 )
 from app.llm import (
@@ -51,6 +56,7 @@ from app.modules.settings.repositories import llm_usage as usage_repo
 from app.modules.settings.repositories import quota as quota_repo
 from app.modules.settings.repositories.llm_usage import Source
 from app.modules.settings.repositories.user_settings import UserSettings
+from app.modules.settings.services import platform_budget
 
 Purpose = Literal["ask", "learn"]
 
@@ -111,15 +117,47 @@ def user_gateway(
     return _UserKeyGateway(factory(provider, model, api_key))
 
 
+# 「这个人在手机 App 里登录过没有」由 auth 模块判断; auth 又要用 settings, 所以由入口 (main.py) 交过来, 不在这里 import.
+# 没交过来 (单独测这个文件时) 一律当作 App 用户
+AppUserCheck = Callable[[Database, str], Awaitable[bool]]
+_is_app_user: AppUserCheck | None = None
+
+
+def use_app_user_check(check: AppUserCheck) -> None:
+    global _is_app_user
+    _is_app_user = check
+
+
+async def free_turn_limit(db: Database, user_id: str) -> tuple[int, int | None]:
+    """这个人今天能有几次免费问答; 第二个值: 在手机 App 里登录过以后能有几次 (已经是 App 用户时是 None).
+
+    在 App 里登录过 (= 买过 App) 的人 6 次, 只用网页 / 桌面端的 3 次 (config 的两个数).
+    开发环境的 e2e 测试用户当作 App 用户 (和 Learn 的那道门一样).
+    """
+    s = get_settings()
+    if s.free_turns_per_day_web >= s.free_turns_per_day:
+        return s.free_turns_per_day, None
+    if _is_app_user is None or s.is_demo_user(user_id) or await _is_app_user(db, user_id):
+        return s.free_turns_per_day, None
+    return s.free_turns_per_day_web, s.free_turns_per_day
+
+
 @dataclass(frozen=True)
 class _Quota:
-    """一种免费额度: 计数器 key 的前缀, 每人每天几次, 全平台每天的上限, 用完了报什么错."""
+    """一种免费额度: 计数器 key 的前缀, 每人每天几次, 全平台每天的上限, 用完了报什么错.
+
+    per_user: (这个人今天几次, 在 App 里登录后能有几次 / None). 问答按是不是 App 用户分, 学习不分.
+    """
 
     prefix: str
     what: str  # 写进错误信息: 哪种功能没配 / 用完了
-    per_user: Callable[[], int]
+    per_user: Callable[[Database, str], Awaitable[tuple[int, int | None]]]
     platform_cap: Callable[[], int | None]
     exhausted: type[FreeTurnsExhaustedError] | type[LearnRoundsExhaustedError]
+
+
+async def _learn_limit(db: Database, user_id: str) -> tuple[int, int | None]:
+    return get_settings().learn_free_rounds_per_day, None
 
 
 # 提问按 "次" 扣, 学习按 "轮" 扣, 各算各的 (计数器 key 不同):
@@ -129,14 +167,14 @@ _QUOTAS: dict[Purpose, _Quota] = {
     "ask": _Quota(
         "",
         "Q&A",
-        lambda: get_settings().free_turns_per_day,
+        free_turn_limit,
         lambda: get_settings().platform_daily_turn_cap,
         FreeTurnsExhaustedError,
     ),
     "learn": _Quota(
         "learn:",
         "learning",
-        lambda: get_settings().learn_free_rounds_per_day,
+        _learn_limit,
         lambda: get_settings().platform_daily_learn_round_cap,
         LearnRoundsExhaustedError,
     ),
@@ -158,11 +196,14 @@ async def acquire(
         return _user_lease(factory, own)
 
     quota = _QUOTAS[purpose]
-    if platform is not None:
+    limit, app_limit = await quota.per_user(db, user_id)
+    # 熔断在扣次数之前查: 预算没了, 不该先扣掉用户的一次免费额度
+    budget_left = platform is not None and await platform_budget.left(db, now)
+    if platform is not None and budget_left:
         charged = await _charge(
             db,
             quota_key(user_id, now, purpose),
-            quota.per_user(),
+            limit,
             quota_key("*", now, purpose),
             quota.platform_cap(),
             now,
@@ -176,11 +217,16 @@ async def acquire(
         raise LLMNotConfiguredError(
             f"{quota.what} is not configured on this server: no LLM API key"
         )
-    limit = quota.per_user()
-    raise quota.exhausted(
-        f"free {quota.what} quota used up for today ({limit} per day)",
-        details={"limit": limit, "resets_at": next_reset(now).isoformat()},
-    )
+    if not budget_left:
+        raise PlatformBudgetExhaustedError(
+            "the platform model's daily budget is used up; free answers resume at 00:00 UTC",
+            details={"resets_at": next_reset(now).isoformat()},
+        )
+    # app_limit: 只用网页的人用完了 3 次 → 前端说清楚「在 App 里登录一次就是每天 6 次」, 不只说「用完了」
+    details: dict[str, object] = {"limit": limit, "resets_at": next_reset(now).isoformat()}
+    if app_limit is not None:
+        details["app_limit"] = app_limit
+    raise quota.exhausted(f"free {quota.what} quota used up for today ({limit} per day)", details=details)
 
 
 async def refund(db: Database, lease: Lease) -> None:
@@ -275,6 +321,35 @@ class _UserKeyGateway:
             raise UserLLMRejectedError(f"your model provider rejected the request: {e}") from e
 
 
+async def record_usage(
+    db: Database,
+    *,
+    user_id: str,
+    kb_id: str,
+    source: Source,
+    provider: str,
+    completion: Completion,
+    now: datetime,
+) -> str:
+    """记一条用量 (llm_usage); 用的是平台的 key 时, 同时计进今天的平台花费 (熔断按它判断).
+
+    所有记用量的地方都走这里 (UsageRecorder, 问答结束时的那一笔), 平台花了多少才不会漏算.
+    返回这条用量的 id.
+    """
+    usage_id = await usage_repo.record(
+        db,
+        user_id=user_id,
+        kb_id=kb_id,
+        source=source,
+        provider=provider,
+        completion=completion,
+        now=now,
+    )
+    if source == "platform":
+        await platform_budget.add(db, completion.input_tokens + completion.output_tokens, now)
+    return usage_id
+
+
 class UsageRecorder:
     """每调一次模型: 记一条用量进 llm_usage (问答、练习、出卷、后台小调用都记在同一个集合, 统计真实成本),
     再数一下一共调了几次 (calls).
@@ -317,7 +392,7 @@ class UsageRecorder:
 
     async def __call__(self, completion: Completion) -> None:
         self.calls += 1
-        await usage_repo.record(
+        await record_usage(
             self._db,
             user_id=self._user_id,
             kb_id=self._kb_id,

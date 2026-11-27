@@ -28,7 +28,8 @@ from datetime import UTC, datetime
 from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import PermanentJobError, UnreadableContentError
-from app.llm import embeddings, get_llm
+from app.core.logs import LogEvent, log_event
+from app.llm import embeddings, get_llm, moderation
 from app.modules.documents.index.repositories import chunks as chunk_repo
 from app.modules.documents.index.repositories import sections as section_repo
 from app.modules.documents.index.repositories import suggestions as suggestion_repo
@@ -37,6 +38,7 @@ from app.modules.documents.index.services import suggestions
 from app.modules.documents.index.services.cleanup import delete_index_data
 from app.modules.documents.index.services.sectioning import split_document
 from app.modules.documents.jobs.repository import Job
+from app.modules.documents.photos import repository as photo_repo
 from app.modules.documents.photos.service import PHOTOS_CONTENT_TYPE
 from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as doc_repo
@@ -83,6 +85,9 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         # 先存规范文本, 再切块: 块的字符区间指的就是这份文本里的位置, 查看页显示的也是它
         await text_repo.save(db, document.id, parsed)
     text = parsed.text
+
+    # 审核 (只拦违法内容): 在切块、算向量之前, 违法的东西一个块都不进库
+    await _moderate(db, document, text)
 
     s = get_settings()
     parents = split(
@@ -132,6 +137,34 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         parents=len(parents),
         chunks=sum(len(p.children) for p in parents),
     )
+
+
+async def _moderate(db: Database, document: Document, text: str) -> None:
+    """入库审核 (app/llm/moderation.py): 只拦违法内容 (涉及未成年人的性内容).
+
+    拦下时: 删掉原文件、规范文本和照片, 文档标成失败 (PermanentJobError, 不重试), 记一条 ERROR 让作者看一眼.
+    审核接口暂时不可用: 异常往上抛, 任务按退避重试 —— 不会因为没审成就放进库.
+    """
+    moderator = moderation.get_moderator()
+    if moderator is None:
+        return
+    verdict = await moderator.check_texts([text])
+    if not verdict.illegal and document.content_type == PHOTOS_CONTENT_TYPE:
+        # 拍照的原图也要看: 照片里可能没有字
+        images = []
+        for page_no in range(1, get_settings().photo_max_pages + 1):
+            image = await photo_repo.load_page(db, document.id, page_no)
+            if image is None:
+                break
+            images.append(image)
+        verdict = await moderator.check_images(images)
+    if not verdict.illegal:
+        return
+    await blobs.store().delete(db, document.id)
+    await text_repo.delete_by_docs(db, [document.id])
+    await photo_repo.soft_delete_by_docs(db, [document.id])
+    log_event(LogEvent.CONTENT_REJECTED, doc=document.id, owner=document.owner_id, kb=document.kb_id, category=verdict.category)
+    raise PermanentJobError("This file can't be added: it contains content that isn't allowed.")
 
 
 async def index_sections(db: Database, document: Document, text: str) -> None:

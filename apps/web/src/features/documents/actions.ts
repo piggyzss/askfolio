@@ -11,9 +11,9 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { deleteDocument, retryDocument, uploadDocument } from "@/lib/api/client";
+import { deleteDocument, importWebPage, retryDocument, uploadDocument } from "@/lib/api/client";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
-import { type ActionError, attempt, attemptVoid } from "@/lib/action-result";
+import { type ActionError, type ActionResult, attempt, attemptVoid, fail } from "@/lib/action-result";
 import { formatBytes } from "@askfolio/core/format";
 import { getT } from "@/lib/i18n-server";
 import type { Dictionary } from "@askfolio/core/locales";
@@ -63,6 +63,23 @@ function uploadErrorMessage(e: ActionError, filename: string, t: Dictionary["doc
     return t.unsupported(filename, t.formats, UPLOAD_RULES.accept);
   }
   return errorMessage(e, dict);
+}
+
+/**
+ * 从网页导入. 弹窗自己管输入框和提示 (失败时网址留在框里, 改一下再试), 所以返回 ActionResult, 文案由弹窗按错误码拼.
+ * 成功时 data 是 "已经导入过" 的提示 (没有就是 null): 新文档以 "Queued" 出现在列表里, 那就是反馈.
+ */
+export async function importWebPageAction(kbId: string, url: string): Promise<ActionResult<{ duplicate: string | null }>> {
+  const trimmed = url.trim();
+  if (!trimmed) return fail(ErrorCode.VALIDATION_FAILED);
+  const result = await attempt(
+    () => importWebPage(kbId, trimmed),
+    [ErrorCode.KB_NOT_FOUND, ErrorCode.WEB_PAGE_NOT_IMPORTABLE, ErrorCode.FILE_TOO_LARGE, ErrorCode.VALIDATION_FAILED],
+  );
+  if (!result.ok) return result;
+  revalidatePath(routes.knowledgeBase(kbId));
+  const { document, created } = result.data;
+  return { ok: true, data: { duplicate: created ? null : (await getT()).documents.webImport.duplicate(document.filename) } };
 }
 
 export async function retryDocumentAction(kbId: string, docId: string): Promise<void> {

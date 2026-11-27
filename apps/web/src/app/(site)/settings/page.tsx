@@ -1,30 +1,38 @@
 /**
  * 用户设置页: /settings (需要登录, middleware 会把没登录的人带去登录页).
  *
- * 六个标签 (地址里的 ?tab=, 见 TABS):
- *   Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换; 登录方式 (账号绑定); 最下面是注销账号
- *   Model & usage   Free answers (平台的 key, 每天几次) + Your own model (用户自己的 key)
- *                   + This month (这个月的用量, 免费回答 / 自己的 key 分开)
- *   Answers         回答的语言, 长度 (写进系统提示词)
- *   Parameters      temperature, 回答长度上限 (免费回答另有平台上限)
- *   Memory          Folio 记得的事: 记忆的开关、按类别列出 (能改能删)、现在整理 (app/modules/memory/)
- *   Connect         个人访问令牌: 让 Claude Code / Cursor 通过 MCP 查知识库 (services/api/app/mcp/server.py)
+ * 左边分组导航 (窄屏换成顶部一排标签), 当前一项记在地址里 (?tab=, 见 TABS):
+ *   Account
+ *     Profile         昵称和头像 (上传照片 / 选一个 Folio), 改完页面顶部跟着换; 登录方式 (账号绑定); 最下面是注销账号
+ *     Model & usage   Free answers (平台的 key, 每天几次) + Your own model (用户自己的 key)
+ *                     + This month (这个月的用量, 免费回答 / 自己的 key 分开)
+ *   Study
+ *     Preferences     按模块分两段 (导航里挂着两个页内锚点):
+ *                       Ask    回答长度 (写进系统提示词) + 收起来的「高级」: temperature, 回答长度上限 (只影响回答)
+ *                       Learn  题型, 每轮几道题 (每个人一份, 所有知识库通用; 后端 learn 模块的学习设置)
+ *     Memory          Folio 记得的事: 记忆的开关、按类别列出 (能改能删)、现在整理 (app/modules/memory/)
+ *     Connect         个人访问令牌: 让 Claude Code / Cursor 通过 MCP 查知识库 (只在本地开发时显示, lib/features.ts)
  * 规则在后端 (services/api/app/modules/settings/services/llm_access.py, ask.py), 这里只负责展示和提交.
- * 头像和后三组改了就存, 没有保存按钮; 昵称按「保存」.
+ * 头像和偏好改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
+import { MCP_ENABLED } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
+import { Collapsible } from "@/components/ui/collapsible";
 import { LinkTabs, TabPanel } from "@/components/ui/link-tabs";
+import { SideNav } from "@/components/ui/side-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DeleteAccount } from "@/features/settings/components/delete-account";
 import { AnswerPreferences } from "@/features/settings/components/answer-preferences";
 import { FreeTurns } from "@/features/settings/components/free-turns";
+import { LearnPreferences } from "@/features/settings/components/learn-preferences";
 import { ModelParameters } from "@/features/settings/components/model-parameters";
 import { OwnKey } from "@/features/settings/components/own-key";
 import { ProfileForm } from "@/features/settings/components/profile-form";
 import { Usage } from "@/features/settings/components/usage";
 import {
+  getLearnSettings,
   getLlmSettings,
   getProfile,
   getMemorySettings,
@@ -45,18 +53,28 @@ import { getT } from "@/lib/i18n-server";
 import { desktopPlatform } from "@/lib/desktop-server";
 import { routes } from "@/lib/routes";
 
-// 六个标签, 当前哪个记在地址里 (?tab=). 不带 tab (页面顶部的设置按钮) = 第一个「个人资料」;
+// 当前哪一项记在地址里 (?tab=). 不带 tab (页面顶部的设置按钮) = 第一个「个人资料」;
 // Ask 出错时的 "Open Settings" 要去填 key, 直接带 ?tab=model (routes.settingsModel).
-// 标签文字在 settings.tabs 里
-const TABS = ["profile", "model", "answers", "parameters", "memory", "connect"] as const;
-type Tab = (typeof TABS)[number];
+// 文字在 settings.tabs / settings.navGroups 里
+const GROUPS = [
+  { id: "account", tabs: ["profile", "model"] },
+  { id: "study", tabs: ["preferences", "memory", "connect"] },
+] as const;
+type Tab = (typeof GROUPS)[number]["tabs"][number];
+// 「连接」(MCP) 还没在真的客户端里验证过, 线上先不显示 (lib/features.ts)
+const visible = (id: Tab) => id !== "connect" || MCP_ENABLED;
+const VISIBLE_TABS = GROUPS.flatMap((g) => g.tabs).filter(visible);
+// 以前的地址 (Answers / Parameters 两个标签, 2026-11-27 并进 Preferences)
+const MOVED: Record<string, Tab> = { answers: "preferences", parameters: "preferences" };
+const hrefOf = (id: Tab) => (id === "profile" ? routes.settings : `${routes.settings}?tab=${id}`);
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: requested } = await searchParams;
-  const tab: Tab = TABS.find((id) => id === requested) ?? "profile";
+  const { tab: asked } = await searchParams;
+  const requested = (asked && MOVED[asked]) ?? asked;
+  const tab: Tab = VISIBLE_TABS.find((id) => id === requested) ?? "profile";
   const [t, desktop] = await Promise.all([getT().then((d) => d.settings), desktopPlatform()]);
   // 每个标签只请求自己用到的: 资料只有「个人资料」用, 用量只有「模型和用量」用; 互不依赖, 并发
-  const [profile, settings, usage, methods, tokens, memory] = await Promise.all([
+  const [profile, settings, usage, methods, tokens, memory, learn] = await Promise.all([
     tab === "profile" ? loadPage(getProfile(), routes.settings) : null,
     tab === "profile" || tab === "connect" || tab === "memory" ? null : loadPage(getLlmSettings(), routes.settings),
     tab === "model" ? loadPage(getUsage(), routes.settings) : null,
@@ -65,6 +83,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     tab === "memory"
       ? loadPage(Promise.all([listMemories(), getMemorySettings(), listKnowledgeBases()]), routes.settings)
       : null,
+    tab === "preferences" ? loadPage(getLearnSettings(), routes.settings) : null,
   ]);
   // 绑定 GitHub / Google 授权回来的结果 (lib/auth/config.ts 写的, 组件显示一次就删)
   const bindResult = ((await cookies()).get(BIND_RESULT_COOKIE)?.value ?? null) as BindResult | null;
@@ -77,21 +96,41 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <PageHeader title={t.title} description={t.description} />
       </section>
 
-      <div className="mt-7">
+      {/* 窄屏: 顶部一排标签; md 以上: 左边分组导航 */}
+      <div className="mt-7 md:hidden">
         <LinkTabs
           label={t.tabsLabel}
           current={tab}
-          tabs={TABS.map((id) => ({
-            id,
-            label: t.tabs[id],
-            href: id === "profile" ? routes.settings : `${routes.settings}?tab=${id}`,
-          }))}
+          tabs={VISIBLE_TABS.map((id) => ({ id, label: t.tabs[id], href: hrefOf(id) }))}
         />
       </div>
 
+      <div className="md:mt-8 md:grid md:grid-cols-[180px_1fr] md:gap-10">
+        <div className="hidden md:block">
+          <SideNav
+            label={t.tabsLabel}
+            current={tab}
+            groups={GROUPS.map((g) => ({
+              label: t.navGroups[g.id],
+              items: g.tabs.filter(visible).map((id) => ({
+                id,
+                label: t.tabs[id],
+                href: hrefOf(id),
+                anchors:
+                  id === "preferences"
+                    ? [
+                        { id: "ask", label: t.anchors.ask },
+                        { id: "learn", label: t.anchors.learn },
+                      ]
+                    : undefined,
+              })),
+            }))}
+          />
+        </div>
+
       <TabPanel id={tab}>
         {profile && (
-          <section className="mt-7">
+          <section className="mt-7 md:mt-0">
             <SectionHeader title={t.sections.profile.title} description={t.sections.profile.description} />
             <div className="mt-5">
               <ProfileForm initial={profile} />
@@ -119,7 +158,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {tab === "model" && settings && (
           <>
-            <section className="mt-7">
+            <section className="mt-7 md:mt-0">
               <SectionHeader title={t.sections.free.title} description={t.sections.free.description} />
               <div className="mt-5">
                 <FreeTurns turns={settings.free_turns} />
@@ -151,7 +190,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
 
         {memory && (
-          <section className="mt-7">
+          <section className="mt-7 md:mt-0">
             <SectionHeader title={t.sections.memory.title} description={t.sections.memory.description} />
             <div className="mt-5">
               <Memories
@@ -164,7 +203,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
 
         {tokens && (
-          <section className="mt-7">
+          <section className="mt-7 md:mt-0">
             <SectionHeader title={t.sections.connect.title} description={t.sections.connect.description} />
             <div className="mt-5">
               <AccessTokens tokens={tokens} mcpUrl={MCP_URL} />
@@ -172,27 +211,34 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </section>
         )}
 
-        {tab === "answers" && settings && (
-          <section className="mt-7">
-            <SectionHeader title={t.sections.answers.title} description={t.sections.answers.description} />
-            <div className="mt-5">
-              <AnswerPreferences initial={settings.answer} />
-            </div>
-          </section>
-        )}
+        {tab === "preferences" && settings && (
+          <>
+            <section id="ask" className="mt-7 scroll-mt-24 md:mt-0">
+              <SectionHeader title={t.sections.answers.title} description={t.sections.answers.description} />
+              <div className="mt-5">
+                <AnswerPreferences initial={settings.answer} />
+              </div>
+              {/* temperature 和回答长度上限: 只影响回答, 大多数人用不着, 收起来 */}
+              <div className="mt-3">
+                <Collapsible summary={<span className="flex-1 text-graphite">{t.sections.parameters.title}</span>}>
+                  <p className="px-2 pb-3 text-sm text-graphite">{t.sections.parameters.description}</p>
+                  <ModelParameters settings={settings} />
+                </Collapsible>
+              </div>
+            </section>
 
-        {tab === "parameters" && settings && (
-          <section className="mt-7">
-            <SectionHeader
-              title={t.sections.parameters.title}
-              description={t.sections.parameters.description}
-            />
-            <div className="mt-5">
-              <ModelParameters settings={settings} />
-            </div>
-          </section>
+            {learn && (
+              <section id="learn" className="mt-12 scroll-mt-24">
+                <SectionHeader title={t.sections.learn.title} description={t.sections.learn.description} />
+                <div className="mt-5">
+                  <LearnPreferences initial={learn} />
+                </div>
+              </section>
+            )}
+          </>
         )}
       </TabPanel>
+      </div>
     </>
   );
 }

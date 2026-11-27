@@ -30,6 +30,7 @@ from app.modules.learn.rounds.services import dictation
 from app.modules.learn.rounds.services import round as service
 from app.modules.learn.rounds.services import setup as round_setup
 from app.modules.learn.services.passages import DocumentPassages
+from app.modules.settings import api as llm_access
 
 router = APIRouter()
 
@@ -69,7 +70,7 @@ _ROUND_ERRORS: dict[int | str, dict[str, Any]] = {
     responses={
         404: error_response_doc("知识库不存在或没有权限"),
         409: error_response_doc("这个范围里没有可以出题的原文"),
-        429: error_response_doc("今天免费的学习轮数用完了"),
+        429: error_response_doc("今天免费的学习轮数用完了 / 平台今天的预算用完了 / 同时在出的太多"),
         502: error_response_doc("模型出题的输出用不了, 可以重试"),
         503: error_response_doc("服务器没有配置模型"),
     },
@@ -77,7 +78,9 @@ _ROUND_ERRORS: dict[int | str, dict[str, Any]] = {
 async def start_round(
     kb_id: str, payload: LearnRoundCreate, db: Db, user_id: CurrentUserId, learning: Learning
 ) -> Resp[LearnRound]:
-    return ok(await service.start_round(db, learning, user_id, kb_id, payload))
+    # 出题要等模型: 占一个 "同时在出的回答" 名额 (和提问共用上限), 处理完归还
+    async with llm_access.hold_answer_slot(db, user_id):
+        return ok(await service.start_round(db, learning, user_id, kb_id, payload))
 
 
 @router.post(
@@ -90,7 +93,8 @@ async def start_round(
 async def answer(
     round_id: str, payload: LearnAnswer, db: Db, user_id: CurrentUserId, learning: Learning
 ) -> Resp[LearnRound]:
-    return ok(await service.answer(db, learning, user_id, round_id, payload))
+    async with llm_access.hold_answer_slot(db, user_id):  # 批改 / 追问要等模型
+        return ok(await service.answer(db, learning, user_id, round_id, payload))
 
 
 @router.get("/learn/rounds/{round_id}", responses=_ROUND_ERRORS)

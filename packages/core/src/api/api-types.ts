@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{kb_id}/documents/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Web Page
+         * @description 从网页导入 (services/web_import.py): 抓取、抽正文, 存成一份 Markdown 文档, 和普通上传一样在后台索引.
+         */
+        post: operations["import_web_page_knowledge_bases__kb_id__documents_web_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{kb_id}/documents/photos": {
         parameters: {
             query?: never;
@@ -532,7 +552,7 @@ export interface paths {
         get?: never;
         /**
          * Save Preference
-         * @description 这个知识库的题型设置 (每个人各一份), 从下一轮开始生效.
+         * @description 题型设置, 从下一轮开始生效. 以前按知识库各存一份, 现在改的是全局的学习设置 (kb_id 只用来查权限).
          */
         put: operations["save_preference_knowledge_bases__kb_id__learn_preference_put"];
         post?: never;
@@ -829,6 +849,30 @@ export interface paths {
          * @description 交代码: 在沙箱里跑全部测试. 前两条给看输入和结果, 其余只说过没过; 没全过附一句提示.
          */
         post: operations["submit_coding_coding__exercise_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/learn-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Learn Settings
+         * @description 学习设置: 题型 + 每轮几道题. 没设过是 auto + 10.
+         */
+        get: operations["get_learn_settings_me_learn_settings_get"];
+        /**
+         * Save Learn Settings
+         * @description 改学习设置 (只改传了的), 从下一轮开始生效. 返回改完的全部.
+         */
+        put: operations["save_learn_settings_me_learn_settings_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1661,6 +1705,8 @@ export interface components {
         BindPhoneCode: {
             /** Phone */
             phone: string;
+            /** Client Ip */
+            client_ip?: string | null;
         };
         /** Body_add_photo_page_knowledge_bases__kb_id__photo_pages_post */
         Body_add_photo_page_knowledge_bases__kb_id__photo_pages_post: {
@@ -1832,6 +1878,7 @@ export interface components {
             /** Error */
             error?: string | null;
             stats?: components["schemas"]["IndexStats"] | null;
+            source?: components["schemas"]["WebSource"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2075,6 +2122,8 @@ export interface components {
             limit: number;
             /** Used */
             used: number;
+            /** App Limit */
+            app_limit?: number | null;
             /**
              * Resets At
              * Format: date-time
@@ -2439,7 +2488,7 @@ export interface components {
         };
         /**
          * LearnOverview
-         * @description Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个知识库的题型设置.
+         * @description Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个人的题型设置.
          */
         LearnOverview: {
             /** Documents */
@@ -2477,7 +2526,7 @@ export interface components {
         };
         /**
          * LearnPreference
-         * @description 题型设置: 自动 (按每一节的掌握程度), 或者总是某一种. 每个人在每个知识库各一份
+         * @description 题型设置 (旧接口 PUT /knowledge-bases/{kb_id}/learn/preference 用, 现在改的是全局的学习设置).
          */
         LearnPreference: {
             /**
@@ -2720,12 +2769,8 @@ export interface components {
             question?: string | null;
             /** Report Id */
             report_id?: string | null;
-            /**
-             * Preference
-             * @default auto
-             * @enum {string}
-             */
-            preference: "auto" | "quick" | "explain" | "cards";
+            /** Preference */
+            preference?: ("auto" | "quick" | "explain" | "cards") | null;
             /**
              * Locale
              * @default en
@@ -2759,6 +2804,37 @@ export interface components {
              * @enum {string}
              */
             state: "new" | "learning" | "review" | "familiar" | "star";
+        };
+        /**
+         * LearnSettings
+         * @description 学习设置: 每个人一份, 所有知识库通用 (设置页 Preferences → Learn).
+         *
+         *     preference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.
+         *     round_length: 每轮几道题.
+         */
+        LearnSettings: {
+            /**
+             * Preference
+             * @default auto
+             * @enum {string}
+             */
+            preference: "auto" | "quick" | "explain" | "cards";
+            /**
+             * Round Length
+             * @default 10
+             * @enum {integer}
+             */
+            round_length: 5 | 10 | 15 | 20;
+        };
+        /**
+         * LearnSettingsUpdate
+         * @description 只改传了的那几项.
+         */
+        LearnSettingsUpdate: {
+            /** Preference */
+            preference?: ("auto" | "quick" | "explain" | "cards") | null;
+            /** Round Length */
+            round_length?: (5 | 10 | 15 | 20) | null;
         };
         /**
          * LearnSource
@@ -2812,6 +2888,11 @@ export interface components {
             section_id: string | null;
             /** Answered */
             answered: number;
+            /**
+             * Total
+             * @default 10
+             */
+            total: number;
             /**
              * Updated At
              * Format: date-time
@@ -3350,6 +3431,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["LearnSectionDetail"];
+        };
+        /** Resp[LearnSettings] */
+        Resp_LearnSettings_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LearnSettings"];
         };
         /** Resp[LlmSettings] */
         Resp_LlmSettings_: {
@@ -3919,11 +4015,33 @@ export interface components {
             free: components["schemas"]["UsageBySource"];
             own_key: components["schemas"]["UsageBySource"];
         };
+        /** WebPageImport */
+        WebPageImport: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * WebSource
+         * @description 从网页导入的文档记着它从哪来 (docs/ideas/rag/web-docs-source.md): 显示「来自 xxx · 抓取于某天」, 能点回原网页.
+         *
+         *     存的是抓取那一刻的快照, 不自动重新抓 (网页之后改了, 出处位置也对得上这一份).
+         */
+        WebSource: {
+            /** Url */
+            url: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** License */
+            license?: string | null;
+        };
         /**
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4220204 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4290302 | 4290303 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701 | 4040801;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -4807,6 +4925,90 @@ export interface operations {
             };
         };
     };
+    import_web_page_knowledge_bases__kb_id__documents_web_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebPageImport"];
+            };
+        };
+        responses: {
+            /** @description 同一个网页已经导入过，返回已有文档 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Document_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_Document_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不存在，或你没有权限 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页正文超过大小上限 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这个网页不能导入（WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     create_photo_document_knowledge_bases__kb_id__documents_photos_post: {
         parameters: {
             query?: never;
@@ -5499,7 +5701,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 今天的免费额度用完了，用户也没有配置自己的 key */
+            /** @description 今天的免费额度用完了（用户也没有配置自己的 key）/ 平台今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）/ 同时在出的回答太多（TOO_MANY_ANSWERS） */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -6374,7 +6576,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 今天免费的学习轮数用完了 */
+            /** @description 今天免费的学习轮数用完了 / 平台今天的预算用完了 / 同时在出的太多 */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -6915,7 +7117,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 今天免费的学习次数用完了 */
+            /** @description 今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多 */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -7345,7 +7547,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 今天免费的学习次数用完了 */
+            /** @description 今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多 */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -7529,6 +7731,112 @@ export interface operations {
             };
             /** @description 服务器不能运行代码 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_learn_settings_me_learn_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_learn_settings_me_learn_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8014,6 +8322,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 这条记忆不存在, 或者不是你的 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 请求参数校验失败，details.fields 列出出错的字段 */
             422: {
                 headers: {
@@ -8067,6 +8384,15 @@ export interface operations {
             };
             /** @description 请求参数校验失败，details.fields 列出出错的字段 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED） */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8417,6 +8743,15 @@ export interface operations {
             };
             /** @description 请求参数校验失败，details.fields 列出出错的字段 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED） */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

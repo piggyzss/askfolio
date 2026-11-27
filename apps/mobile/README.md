@@ -16,7 +16,7 @@
 | 用 iPhone 自带相机扫网页二维码，直接打开 App | ✗（`askfolio://` 只认真正的 Askfolio App） | ✅ |
 | Apple 登录 | ✗（苹果的凭证是签给 Expo Go 的，后端会拒绝） | ✅ |
 
-开发版装一次就行；之后和 Expo Go 一样，连本机的打包服务、改代码自动刷新。**只有加了新的原生模块才要重新打**（改了 `app.json` 的 `plugins`，或者装了带原生代码的包）。现在要开发版才能用的原生模块：`expo-speech-recognition`（语音作答）、`expo-camera`（扫码，2026-11-24 加的）、`expo-apple-authentication`、`react-native-document-scanner-plugin`（拍照上传的文档扫描，2026-11-25 加的；没有它时只能从相册选）、`expo-share-intent`（分享进来，2026-11-25 加的：iOS 多了一个分享扩展和 App Group `group.app.askfolio.mobile`，第一次用 `eas build` 打时用 Apple 账号登录，EAS 会自动注册，见 `docs/ideas/platform/release.md`）。
+开发版装一次就行；之后和 Expo Go 一样，连本机的打包服务、改代码自动刷新。**只有加了新的原生模块才要重新打**（改了 `app.json` 的 `plugins`，或者装了带原生代码的包）。现在要开发版才能用的原生模块：`expo-speech-recognition`（语音作答）、`expo-camera`（扫码，2026-11-24 加的）、`expo-apple-authentication`、`react-native-document-scanner-plugin`（拍照上传的文档扫描，2026-11-25 加的；没有它时只能从相册选）、`expo-share-intent`（分享进来，2026-11-25 加的：iOS 多了一个分享扩展和 App Group `group.app.askfolio.mobile`，第一次用 `eas build` 打时用 Apple 账号登录，EAS 会自动注册，见 `docs/release/checklist.md`）。
 
 ### 每次开发
 

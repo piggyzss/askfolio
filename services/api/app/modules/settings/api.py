@@ -5,34 +5,50 @@
     用户设置            get_user_settings
     用量流水            record_usage, Source
     计数器              try_consume_quota, refund_quota   (登录发短信的频率限制也用它)
+    平台花费熔断        ensure_platform_budget (没预算了就报错), platform_budget_left (只问不报错)
+                        (见 platform_budget.py; 记账在 record_usage 里自动做)
+    同时在出的回答      take_answer_slot (流式回答: 流结束时 release), hold_answer_slot (普通请求: async with)
+                        (见 answer_slots.py)
 """
 
 from app.modules.settings.repositories.llm_usage import Source
-from app.modules.settings.repositories.llm_usage import record as record_usage
 from app.modules.settings.repositories.quota import refund as refund_quota
 from app.modules.settings.repositories.quota import try_consume as try_consume_quota
 from app.modules.settings.repositories.user_settings import UserSettings
 from app.modules.settings.repositories.user_settings import get as get_user_settings
+from app.modules.settings.services.answer_slots import Slot as AnswerSlot
+from app.modules.settings.services.answer_slots import hold as hold_answer_slot
+from app.modules.settings.services.answer_slots import take as take_answer_slot
 from app.modules.settings.services.llm_access import (
     Lease,
     UsageRecorder,
     acquire,
     lease_for_round,
     platform_usage,
+    record_usage,
     refund,
+    use_app_user_check,
 )
+from app.modules.settings.services.platform_budget import ensure as ensure_platform_budget
+from app.modules.settings.services.platform_budget import left as platform_budget_left
 
 __all__ = [
+    "AnswerSlot",
     "Lease",
     "Source",
     "UsageRecorder",
     "acquire",
     "UserSettings",
     "get_user_settings",
+    "ensure_platform_budget",
+    "hold_answer_slot",
     "lease_for_round",
+    "platform_budget_left",
     "platform_usage",
     "record_usage",
     "refund",
     "refund_quota",
+    "take_answer_slot",
     "try_consume_quota",
+    "use_app_user_check",
 ]

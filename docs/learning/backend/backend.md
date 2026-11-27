@@ -135,17 +135,105 @@ export class OrderModule {}
 
 **启动时，Nest 按清单把它们拼起来**
 
-0. 入口：`main.ts` 调 `NestFactory.create(AppModule)`，把根模块 `AppModule` 交给 Nest。Nest 从它的 `imports` 一层层往下找，找到 `OrderModule`（所以 `OrderModule` 必须被 `AppModule` 直接或间接 import，否则下面几步都不会发生，接口 404。启动细节见第四节）。
-1. 读 `OrderModule`：`providers` 里有 `OrderService`、`OrderRepository`，`controllers` 里有 `OrderController`。
-2. 按构造函数要什么，依次创建实例：`OrderRepository` 什么都不要，先 `new`；`OrderService` 要仓库，就 `new OrderService(repo)`；`OrderController` 要 Service，就 `new OrderController(service)`。这一步就是依赖注入（第五节）。
-3. 读 `OrderController` 上的 `@Controller('orders')` 和 `@Get(':id')`，在底层的 Express 上登记一条路由：`GET /orders/:id → OrderController.findOne`。
-4. 所有模块都这样处理完，`main.ts` 里的 `app.listen()` 才开始接请求。
+上面四个类写好了，还要让 Nest 知道它们的存在。整个过程分四步，从入口文件开始。
 
-所以 `providers` 里两个类都要写：依赖链上每个要被注入的类，Nest 都得先创建出来。少写一个，启动就报错。
+**第 1 步：入口 `main.ts`，把根模块交给 Nest**
 
-**一个请求进来**
+```typescript
+// main.ts
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);  // 第 2、3 步在这一行里发生
+  await app.listen(3000);                           // 第 4 步在这一行里发生
+}
+bootstrap();
+```
 
-`GET /orders/42` → Express 匹配到这条路由 → `ParseIntPipe` 把 `"42"` 转成数字 `42` → `OrderController.findOne(42)` → `OrderService.findOne(42)` → `OrderRepository.findById(42)` → 结果原路返回，变成 JSON。
+整个应用的代码，Nest 只从这里拿到一个东西：`AppModule`。其他所有模块，都要从它出发才能找到。
+
+**第 2 步：根模块 `app.module.ts`，把功能模块装上**
+
+```typescript
+// app.module.ts
+@Module({
+  imports: [OrderModule],  // 装上功能模块；有别的功能模块也都列在这里
+})
+export class AppModule {}
+```
+
+Nest 从 `AppModule` 的 `imports` 出发，一层层往下找，找到 `OrderModule`。
+
+- `AppModule` 只 `imports` 功能模块，不把 `OrderService` 这些类再写进自己的 `providers`。它们已经登记在 `OrderModule` 里了，重复写会 `new` 出两份实例（见下面「一个类归哪个模块」）。
+- `OrderModule` 没被 `AppModule` 直接或间接 import，Nest 就找不到它，下面两步都不会发生，接口 404。
+
+**第 3 步：读 `OrderModule` 的清单，把实例造出来**
+
+这一步和第 2 步一样，都发生在 `await NestFactory.create(AppModule)` 这一行里。找到的 `OrderModule` 长这样：
+
+```typescript
+// order.module.ts
+@Module({
+  controllers: [OrderController],              // 接 HTTP 的类
+  providers: [OrderService, OrderRepository],  // 归这个模块管、由 Nest 来 new 的类
+})
+export class OrderModule {}
+```
+
+Nest 看它的 `controllers` 和 `providers`，再看每个类的构造函数要什么，决定先造谁，相当于替你执行了：
+
+```typescript
+const repo       = new OrderRepository();         // 构造函数什么都不要，先造
+const service    = new OrderService(repo);        // 要一个 OrderRepository，把上一行的传进去
+const controller = new OrderController(service);  // 要一个 OrderService，把上一行的传进去
+```
+
+这就是依赖注入（第五节）：你只在构造函数里写「我要什么」，`new` 和传参都由 Nest 来做。所以 `providers` 里两个类都要写：少写 `OrderRepository`，第一行就没人执行，第二行拿不到参数，启动报错。
+
+**第 4 步：`app.listen()`，挂路由、开始接请求**
+
+`listen` 先把路由挂到底层的 Express 上，再开始监听端口。挂路由相当于：
+
+```typescript
+// 从 @Controller('orders') + @Get(':id') 拼出地址；ParseIntPipe 做的就是这里的 Number(...)
+expressApp.get('/orders/:id', (req, res) => res.json(controller.findOne(Number(req.params.id))));
+expressApp.listen(3000);
+```
+
+这里的 `controller` 就是第 3 步造好的那个实例。所有模块都处理完，服务器才开始接请求。
+
+**整个流程**
+
+- **启动**：`NestFactory.create(AppModule)` 从根模块顺着 `imports` 找到各功能模块，再按构造函数的依赖创建好 Repository → Service → Controller；`app.listen()` 根据 Controller 上的装饰器把路由挂到 Express 上，开始接请求。
+- **请求**：`GET /orders/1` 进来，Controller 取参数，Service 负责业务，Repository 查库，结果返回成 JSON。
+- **Module** 只在启动时用来拼装，不在请求的路线上。
+
+#### Q & A
+
+##### 问题1：Nest 怎么保证先造被依赖的类？
+
+靠构造函数倒推，跟 providers 数组的顺序无关
+
+1. 运行时读得到「构造函数要什么」：类上有 @Injectable() 这类装饰器，又开着 emitDecoratorMetadata（Nest 项目默认开），TypeScript 编译时就会把构造函数的参数类型记在类上。所以 Service 必须加 @Injectable()，不加 Nest 就不知道它要什么。
+2. 递归创建：要造 OrderController，读到它要 OrderService，就先去造 OrderService；又读到它要 OrderRepository，就再先去造 OrderRepository。最深的那个先 new，然后一层层往回造。造好的实例存起来复用，这也是默认单例的原因。
+
+##### 问题2：@Injectable是什么？
+@Injectable() 是贴在类上的一个标记，意思是「这个类交给 Nest 来创建」。它主要有两个作用。
+
+1. 让 Nest 知道「这个类的构造函数要什么」
+```typescript
+@Injectable()
+export class OrderService {
+  constructor(private repo: OrderRepository) {}
+}
+```
+TypeScript 编译成 JavaScript 后，类型本来会被擦掉，运行时就不知道 repo 是 OrderRepository 了。
+但类上只要有装饰器（@Injectable() 就是一个），编译器就会顺手把构造函数的参数类型记在类上：「OrderService 要 [OrderRepository]」。Nest 创建实例时就读这条记录，先造好 OrderRepository 再传进来。
+
+2. 它只是标记，不负责登记
+光写 @Injectable()，Nest 还不会去创建这个类。还得把它写进某个模块的 providers，Nest 才会真正去 new 它。
+
+##### 问题3：Controller 为什么不写 @Injectable()？
+@Controller() 本身也是装饰器，同样会让编译器记下构造函数的参数，所以不用再加。
+
 
 ### NestJS 的 Module 怎么工作
 
@@ -159,7 +247,7 @@ export class OrderModule {}
 @Module({
   imports:     [UserModule],                     // 要用别的模块导出的类：把那个模块整个装上
   controllers: [OrderController],                // 接 HTTP 的类：Nest 创建它，用来挂路由
-  providers:   [OrderService, OrderRepository],  // Nest 要 new 的类：Service、Repository、Resolver……
+  providers:   [OrderService, OrderRepository],  // Nest 要 new 实例的类：Service、Repository、Resolver……
   exports:     [OrderService],                   // providers 里允许别的模块注入的那几个，通常是 Service
 })
 export class OrderModule {}
@@ -168,16 +256,39 @@ export class OrderModule {}
 - 构造函数里要的类，必须在本模块的 `providers` 里，或者来自 `imports` 进来的模块的 `exports`；两边都找不到，启动就报错。
 - 引用的单位是**整个模块**：别的模块写 `imports: [OrderModule]`，不能写 `imports: [OrderService]`。装进来之后，能注入的只有 `exports` 里列出的类。`OrderRepository` 只在 `providers`、没导出，外面就注入不到。所以模块的切法是：放在一起用的类收进同一个模块，只把对外的那几个导出。
 
-**3. 一个类归哪个模块**
+**3. `providers` 和 `imports`：一个类归哪个模块**
 
-规则：**一个类只写进一个模块的 `providers`，那个模块就是它的「主人」**。判断时问两个问题：
+两者放的东西不一样：
+
+- `providers` 放**类**：这个模块自己的类，由 Nest 在这个模块里 new 出来。
+- `imports` 放**模块**：别的模块。装进来以后，可以注入那个模块 exports 出来的类，但这些类不在我这里创建，用的是对方模块造好的那一份。
+
+```typescript
+// user.module.ts：UserService 归 UserModule，在这里创建，并通过exports导出给别人用
+@Module({
+  providers: [UserService],
+  exports: [UserService],
+})
+export class UserModule {}
+
+// order.module.ts：OrderService 的构造函数要 UserService
+@Module({
+  imports: [UserModule],                       // 别人的：我要用 UserModule 导出的 UserService
+  providers: [OrderService, OrderRepository],  // 自己的：这两个类归我，由我这里创建
+})
+export class OrderModule {}
+```
+
+如果 `OrderModule` 不 import，而是把 `UserService` 也写进自己的 `providers`，就成了「我自己再造一份」：启动不报错，但会有**两份不同的实例**。`UserService` 里有缓存或连接的话，两份数据就对不上。
+
+由此得到规则：**一个类只写进一个模块的 `providers`，那个模块就是它的「主人」；其他模块要用，就 `imports` 主人模块**（主人要把它放进 `exports`）。新写一个类时，判断它归谁，问两个问题：
 
 1. 这个类是不是已经写在别的模块的 `providers` 里了？是的话它属于那个模块：`imports` 那个模块，并确认它 `exports` 了这个类，不要在自己这里重复登记。
 2. 还没登记的新类，看它给谁用：只给本功能用（比如 `OrderRepository`）就写进本模块；很多模块都要用（比如 `PrismaService`、配置）就单独建一个模块登记并导出，谁用谁 import。
 
 一般看目录就能判断：和 `order.module.ts` 在同一个目录的，属于本模块；别的目录里的类，去 import 它所在的模块。
 
-```
+```js
 src/
   orders/
     order.module.ts
@@ -190,8 +301,6 @@ src/
     prisma.module.ts
     prisma.service.ts     ← 属于 PrismaModule，大家都 import 它
 ```
-
-「只能 import、不重复登记」是约定，Nest 不会拦：把 `UserService` 同时写进两个模块的 `providers`，启动不报错，但会 **`new` 出两份不同的实例**。如果它里面有缓存或连接，两份数据就对不上。
 
 **4. `@Global()`：不用 import 也能注入**
 

@@ -2,7 +2,9 @@
 
     GET  /knowledge-bases/{kb_id}/learn          总览: 文档 → 节 (掌握程度), 没做完的一轮
     GET  /knowledge-bases/{kb_id}/learn/sections/{section_id}   一节: 状态 + 答过的题
-    PUT  /knowledge-bases/{kb_id}/learn/preference   这个知识库的题型偏好
+    PUT  /knowledge-bases/{kb_id}/learn/preference   题型 (旧接口, 现在改全局的学习设置; 手机 App 还在用)
+    GET  /me/learn-settings                      学习设置: 题型 + 每轮几道题 (每个人一份, 设置页用)
+    PUT  /me/learn-settings                      改学习设置 (只改传了的)
     POST /knowledge-bases/{kb_id}/learn/reports  生成一份学习报告
     GET  /knowledge-bases/{kb_id}/learn/reports/latest   最近一份学习报告
 
@@ -29,6 +31,8 @@ from app.modules.learn.schemas import (
     LearnReport,
     LearnReportCreate,
     LearnSectionDetail,
+    LearnSettings,
+    LearnSettingsUpdate,
 )
 from app.modules.learn.services import overview as learn_overview
 from app.modules.learn.services import report as learn_report
@@ -80,7 +84,7 @@ async def get_section(
 async def save_preference(
     kb_id: str, payload: LearnPreference, db: Db, user_id: CurrentUserId
 ) -> Resp[LearnPreference]:
-    """这个知识库的题型设置 (每个人各一份), 从下一轮开始生效."""
+    """题型设置, 从下一轮开始生效. 以前按知识库各存一份, 现在改的是全局的学习设置 (kb_id 只用来查权限)."""
     await learn_overview.save_preference(db, user_id, kb_id, payload.preference)
     return ok(payload)
 
@@ -114,3 +118,21 @@ async def latest_report(kb_id: str, db: Db, user_id: CurrentUserId) -> Resp[Lear
 
 for sub in (rounds, exams, review, coding):
     router.include_router(sub.router)
+
+
+# 学习设置不加 App 用户那道门: 设置页对所有登录的人都一样 (网页用户还没解锁 Learn 也能先看到)
+settings_router = APIRouter(prefix="/me/learn-settings", tags=["learn"])
+
+
+@settings_router.get("")
+async def get_learn_settings(db: Db, user_id: CurrentUserId) -> Resp[LearnSettings]:
+    """学习设置: 题型 + 每轮几道题. 没设过是 auto + 10."""
+    return ok(await learn_overview.settings(db, user_id))
+
+
+@settings_router.put("")
+async def save_learn_settings(
+    payload: LearnSettingsUpdate, db: Db, user_id: CurrentUserId
+) -> Resp[LearnSettings]:
+    """改学习设置 (只改传了的), 从下一轮开始生效. 返回改完的全部."""
+    return ok(await learn_overview.save_settings(db, user_id, payload))

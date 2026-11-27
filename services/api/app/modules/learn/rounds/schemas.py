@@ -1,4 +1,4 @@
-"""一轮练习的请求 / 响应模型 (一轮 10 道题, 见 docs/ideas/agent/learn-graph.md; 自适应的一轮见 adaptive-tutor.md)."""
+"""一轮练习的请求 / 响应模型 (一轮默认 10 道题, 学习设置里能改成 5 / 15 / 20, 见 docs/ideas/agent/learn-graph.md; 自适应的一轮见 adaptive-tutor.md)."""
 
 from typing import Literal
 
@@ -19,7 +19,8 @@ class LearnRoundCreate(BaseModel):
     section_id: str | None = None
     question: str | None = Field(default=None, max_length=2000)  # Ask 带过来的一问
     report_id: str | None = None
-    preference: Literal["auto", "quick", "explain", "cards"] = "auto"
+    # 不传: 用这个人的学习设置 (设置页 Preferences → Learn). 每轮几道题也取自学习设置
+    preference: Literal["auto", "quick", "explain", "cards"] | None = None
     locale: Literal["en", "zh"] = "en"
 
 

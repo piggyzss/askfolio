@@ -5,16 +5,18 @@ import { plural, pluralWord } from "../../format";
 export const settings = {
   back: "Back",
   title: "Settings",
-  description: "Your profile, which model answers your questions, and how it answers.",
+  description: "Your profile, the model behind your answers, and how Ask and Learn work for you.",
   tabsLabel: "Settings sections",
+  // 左侧导航 (窄屏是顶部一排标签). 分两组: 账号 / 学习; preferences 下面挂 Ask、Learn 两个页内锚点
   tabs: {
     profile: "Profile",
     model: "Model & usage",
-    answers: "Answers",
-    parameters: "Parameters",
+    preferences: "Preferences",
     connect: "Connect",
     memory: "Memory",
   },
+  navGroups: { account: "Account", study: "Study" },
+  anchors: { ask: "Ask", learn: "Learn" },
   sections: {
     profile: { title: "Profile", description: "Your name and picture, shown at the top of the page." },
     signIn: {
@@ -36,7 +38,8 @@ export const settings = {
       description: (since: string) =>
         `Answers and tokens since ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(since))}. Stopped answers aren't counted.`,
     },
-    answers: { title: "Answers", description: "How answers are written. Saved as you change them." },
+    answers: { title: "Ask", description: "How answers are written. Saved as you change them." },
+    learn: { title: "Learn", description: "How practice rounds are put together. Saved as you change them." },
     memory: {
       title: "What Folio remembers",
       description:
@@ -48,15 +51,26 @@ export const settings = {
         "Let your coding assistant search your libraries while it works. It reads through MCP with a personal access token; it can't change anything.",
     },
     parameters: {
-      title: "Model parameters",
+      // Ask 段里收起来的一行, 展开是 temperature 和回答长度上限 (只影响问答的回答, 不影响出题)
+      title: "Advanced: temperature and longest answer",
       description: "Apply to both free answers and your own model. Saved as you change them.",
     },
+  },
+  learnPrefs: {
+    questionTypes: "Question types",
+    questionTypesHint: "Used in every library. You can still switch during a round.",
+    roundLength: "Questions per round",
+    // 粗估: 一题 0.8 分钟左右 (闪卡快, 用自己的话讲慢)
+    roundLengthHint: (n: number) => `About ${Math.round(n * 0.8)} minutes. Applies from your next round.`,
+    saved: "Saved. Applies from your next round.",
   },
   freeTurns: {
     unavailable: "Free answers aren't available on this server. *Add your own API key* below to ask questions.",
     // 剩余次数放大显示, 夹在 before 和 after 中间: "5 of 10 left today"
     remaining: (limit: number) => ({ before: "", after: ` of ${limit} left today` }),
     resetsIn: (hours: number) => `Resets in ${plural(hours, "hour")}`,
+    // 只用网页的人 (每天少几次): 卡片底下一句
+    appMore: (appLimit: number) => `Sign in once in the Askfolio iPhone app to get ${appLimit} free answers a day everywhere.`,
     // 后面紧跟模型名 (等宽字体)
     answeredBy: "Answered by ",
   },

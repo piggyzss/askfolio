@@ -87,6 +87,9 @@ async def run(
 ) -> list[str]:
     """给一个人跑今天的三步, 跳过已经做完的. 返回这次做了哪几步. 某一步失败: 停在那里, 下次接着做."""
     now = now or datetime.now(UTC)
+    # 平台今天的预算用完了 (熔断): 当作没有平台模型 - 不整理记忆, 提醒用固定的文案; 到期数照算
+    if platform is not None and not await llm_access.platform_budget_left(db, now):
+        platform = None
     date, until = _today(now)
     done = set(((await repo.get(db, user_id, date)) or {}).get("steps_done", []))
     ran: list[str] = []

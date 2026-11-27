@@ -73,7 +73,8 @@ export type Source = LearnSource;
 
 export type Mode = "quick" | "explain" | "cards";
 
-/** 一轮的题数: 10 题 (够练出一点感觉, 又不会太累). 后端的 ROUND_LENGTH, 每一轮的 total 也会带回来 */
+/** 一轮默认的题数: 10 题 (够练出一点感觉, 又不会太累). 设置里能改成 5 / 15 / 20 (后端的学习设置);
+ *  每一轮的 total 会带回来, 显示「第几题 / 共几题」用 total, 这个常量只是旧数据的兜底 */
 export const ROUND_LENGTH = 10;
 
 /** 后端的题目种类 → 题型 */
@@ -93,6 +94,8 @@ export type Unfinished = {
   docId: string | null;
   sectionId: string | null;
   answered: number;
+  /** 这一轮一共几道 (每轮题数在设置里能改, 各轮可能不一样) */
+  total: number;
   when: string;
 } | null;
 
@@ -165,6 +168,7 @@ export function fromOverview(overview: LearnOverview): {
     docId: u.document_id ?? null,
     sectionId: u.section_id ?? null,
     answered: u.answered,
+    total: u.total ?? ROUND_LENGTH,
     when: u.updated_at,
   };
   return { documents, unfinished, preference: overview.preference ?? "auto" };

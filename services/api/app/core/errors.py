@@ -4,7 +4,7 @@
 不解析 message (message 是写给开发者和日志看的英文).
 
 编号规则: 7 位 = HTTP 状态码 (3 位) + 模块 (2 位) + 模块内序号 (2 位)
-  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录  06 学习  07 个人资料
+  模块: 00 通用  01 知识库  02 文档  03 问答  04 设置  05 登录  06 学习  07 个人资料  08 记忆
   例: 4090102 = 409 冲突 · 01 知识库 · 第 2 个
 
   - 模块按后端的业务对象分, 不按页面分: 同一个 "知识库不存在" 会出现在详情页, 上传, 提问里,
@@ -39,12 +39,15 @@ class ErrorCode(IntEnum):
     KB_HAS_NO_DOCUMENTS = 4090101
     KB_NOT_READY = 4090102
     GRAPH_BUILDING = 4090103
+    SHARE_LINKS_UNAVAILABLE = 4040102
     # 02 文档
     DOCUMENT_NOT_FOUND = 4040201
     UNSUPPORTED_FILE_TYPE = 4150201
     FILE_TOO_LARGE = 4130201
     DOCUMENT_NOT_RETRYABLE = 4090201
     DOCUMENT_UNREADABLE = 4220201
+    # 网页不能导入: details.reason 说明原因 (robots / no_ai / tdm_reserved / login_required / blocked_address ...)
+    WEB_PAGE_NOT_IMPORTABLE = 4220204
     # 02 文档 (拍照上传)
     PHOTO_PAGE_NOT_FOUND = 4040202
     PHOTO_UNSUPPORTED = 4150202
@@ -57,6 +60,8 @@ class ErrorCode(IntEnum):
     LLM_UNAVAILABLE = 5030302
     LLM_REQUEST_REJECTED = 5020301
     FREE_TURNS_EXHAUSTED = 4290301
+    PLATFORM_BUDGET_EXHAUSTED = 4290302
+    TOO_MANY_ANSWERS = 4290303
     USER_LLM_REJECTED = 4220301
     # 04 设置
     CREDENTIALS_NOT_CONFIGURED = 5030401
@@ -102,6 +107,8 @@ class ErrorCode(IntEnum):
     AVATAR_NOT_FOUND = 4040701
     AVATAR_TOO_LARGE = 4130701
     AVATAR_UNSUPPORTED = 4150701
+    # 08 记忆
+    MEMORY_NOT_FOUND = 4040801
 
     @property
     def http_status(self) -> int:
@@ -176,6 +183,13 @@ class GraphBuildingError(ConflictError):
     code = ErrorCode.GRAPH_BUILDING
 
 
+class ShareLinksUnavailableError(DomainError):
+    """分享链接功能没开 (config.share_links_enabled). 用 404: 对用户来说就是 "这个链接 / 这个功能不存在",
+    也不会像 5xx 那样被当成 "依赖出错" 记日志."""
+
+    code = ErrorCode.SHARE_LINKS_UNAVAILABLE
+
+
 class KnowledgeBaseEmptyError(ConflictError):
     """知识库里一份文档都没有, 没有可以回答的内容."""
 
@@ -210,6 +224,13 @@ class UnreadableContentError(DomainError):
     """文件内容无法按文本显示 (比如不是 UTF-8), 查看页打不开它."""
 
     code = ErrorCode.DOCUMENT_UNREADABLE
+
+
+class WebPageNotImportableError(DomainError):
+    """网页不能导入 (网站不允许、要登录、地址不安全、没有正文…). details.reason 是 app/rag/web 给的原因,
+    前端按它给一句说明; 不是重试就能好的, 换一个网页."""
+
+    code = ErrorCode.WEB_PAGE_NOT_IMPORTABLE
 
 
 class PermanentJobError(DomainError):
@@ -263,6 +284,26 @@ class FreeTurnsExhaustedError(DomainError):
     """
 
     code = ErrorCode.FREE_TURNS_EXHAUSTED
+
+
+class PlatformBudgetExhaustedError(DomainError):
+    """平台模型今天的总花费到了熔断线 (config.platform_daily_token_budget), 免费的部分暂停到 UTC 零点.
+
+    和 FreeTurnsExhaustedError 的区别: 那个是 "你今天的次数用完了", 这个是 "全平台今天的预算用完了",
+    不是用户自己用多了. 填自己的 key 照样能用. details 带 resets_at.
+    retryable: 过了零点 (或者作者调高了预算) 再试就好.
+    """
+
+    code = ErrorCode.PLATFORM_BUDGET_EXHAUSTED
+    retryable = True
+
+
+class TooManyAnswersError(DomainError):
+    """这个人同时在出的回答太多了 (config.max_concurrent_answers): 等前面的写完 / 停掉再问.
+    details 带 limit. retryable: 前面的一结束就能问."""
+
+    code = ErrorCode.TOO_MANY_ANSWERS
+    retryable = True
 
 
 class UserLLMRejectedError(LLMError):
@@ -514,6 +555,15 @@ class AvatarUnsupportedError(DomainError):
     """不是 PNG / JPEG / WebP (按文件开头的字节判断, 不信文件名和声明的类型)."""
 
     code = ErrorCode.AVATAR_UNSUPPORTED
+
+
+# - 记忆 -
+
+
+class MemoryNotFoundError(NotFoundError):
+    """这条记忆不存在 (在别处删掉了), 或者不是你的 (改记忆时)."""
+
+    code = ErrorCode.MEMORY_NOT_FOUND
 
 
 # - 拍照上传 (documents/photos) -

@@ -38,7 +38,7 @@ describe("sectionScope", () => {
 });
 
 describe("resumeScope: 回到没做完的一轮", () => {
-  const base = { roundId: "r", answered: 2, when: "2026-11-27T00:00:00Z" };
+  const base = { roundId: "r", answered: 2, total: 10, when: "2026-11-27T00:00:00Z" };
 
   it("有文档有节 → 那一节; 只有文档 → 整份文档", () => {
     expect(resumeScope(docs, { ...base, level: "section", docId: "d1", sectionId: "d1:3" }, t).sectionId).toBe("d1:3");

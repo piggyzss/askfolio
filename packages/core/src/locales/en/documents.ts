@@ -72,6 +72,28 @@ export const documents = {
     unsupported: (filename: string, formats: string, accept: string) =>
       `${filename} isn't supported. Upload ${formats} (${accept}).`,
   },
+  /** 从网页导入 (网页: 工具栏的 "Add web page" + 弹窗; 手机: 知识库标签里拍照上传下面一行 + 底部抽屉) */
+  webImport: {
+    button: "Add web page",
+    title: "Add a web page",
+    description: "An article, a docs page, a GitHub Markdown file or llms.txt.",
+    inputLabel: "Web page link",
+    placeholder: "https://",
+    submit: "Import",
+    importing: "Importing…",
+    note: "Saved only in your library, with a link back to the page. Sites that don't allow it and pages behind a login can't be imported.",
+    /** 什么都没填就点了导入 */
+    emptyUrl: "Paste a link to a web page first.",
+    /** 同一个网页 (内容也一样) 已经导入过 */
+    duplicate: (filename: string) => `${filename} was already imported. No duplicate was created.`,
+    /** 手机: 知识库标签里的那一行 */
+    entry: "From a web page",
+    entrySub: "Paste a link to an article or docs page",
+    /** 文档详情里的出处一行: "From docs.example.org · Retrieved Nov 27, 2026 · MIT"; 网站名是链接, 单独放 */
+    from: "From",
+    openSource: (host: string) => `Open the original page on ${host}`,
+    retrieved: (date: string) => `Retrieved ${date}`,
+  },
   /** 文档抽屉 */
   detail: {
     indexingFailed: (error: string) => `Indexing failed: ${error}`,

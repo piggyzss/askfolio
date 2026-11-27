@@ -11,8 +11,9 @@ import secrets
 from collections.abc import Awaitable, Callable
 
 from app.core import cleanup
+from app.core.config import get_settings
 from app.core.db import Database
-from app.core.errors import KnowledgeBaseNotFoundError
+from app.core.errors import KnowledgeBaseNotFoundError, ShareLinksUnavailableError
 from app.modules.knowledge_bases import repository as kb_repo
 from app.modules.knowledge_bases.schemas import (
     KnowledgeBase,
@@ -30,7 +31,7 @@ def _not_found(kb_id: str) -> KnowledgeBaseNotFoundError:
 
 
 async def require_readable(db: Database, user_id: str, kb_id: str) -> KnowledgeBase:
-    kb = await kb_repo.get_readable(db, user_id, kb_id)
+    kb = await kb_repo.get_readable(db, user_id, kb_id, readers=get_settings().share_links_enabled)
     if kb is None:
         raise _not_found(kb_id)
     return kb
@@ -86,9 +87,17 @@ async def delete(db: Database, owner_id: str, kb_id: str) -> None:
 
 
 # - 分享链接: 主人生成一个链接, 登录的人打开就成了读者 (只读: 看文档、练习; 提问暂时不行) -
+# 功能先关着 (config.share_links_enabled): 代码留着, 关着时下面的入口都直接拒绝.
+# 退出 (leave) 不拦: 它只会让自己少看到一个, 打开以后用户也希望这个操作还算数
+
+
+def _require_share_links() -> None:
+    if not get_settings().share_links_enabled:
+        raise ShareLinksUnavailableError("share links are turned off on this server")
 
 
 async def get_share(db: Database, owner_id: str, kb_id: str) -> KnowledgeBaseShare:
+    _require_share_links()
     found = await kb_repo.get_share(db, owner_id, kb_id)
     if found is None:
         raise _not_found(kb_id)
@@ -98,6 +107,7 @@ async def get_share(db: Database, owner_id: str, kb_id: str) -> KnowledgeBaseSha
 
 async def start_sharing(db: Database, owner_id: str, kb_id: str) -> KnowledgeBaseShare:
     """已经在分享: 原样返回同一个链接 (点两次不会让发出去的链接失效). 没有才生成."""
+    _require_share_links()
     current = await get_share(db, owner_id, kb_id)
     if current.token:
         return current
@@ -108,12 +118,14 @@ async def start_sharing(db: Database, owner_id: str, kb_id: str) -> KnowledgeBas
 
 async def stop_sharing(db: Database, owner_id: str, kb_id: str) -> KnowledgeBaseShare:
     """链接作废, 已经加入的读者也一起移除. 想换一个新链接: 停止再重新分享."""
+    _require_share_links()
     if not await kb_repo.stop_sharing(db, owner_id, kb_id):
         raise _not_found(kb_id)
     return KnowledgeBaseShare(token=None, readers=0)
 
 
 async def join(db: Database, user_id: str, token: str) -> KnowledgeBase:
+    _require_share_links()
     kb = await kb_repo.join(db, token, user_id)
     if kb is None:
         # 链接不对, 或者主人已经停止分享 / 删了知识库: 一律 404
@@ -126,5 +138,8 @@ async def leave(db: Database, user_id: str, kb_id: str) -> None:
 
 
 async def list_shared_with(db: Database, user_id: str) -> list[KnowledgeBase]:
+    # 关着时是空列表而不是报错: 首页 (网页, 手机) 会无条件调它, 不该因此整页报错
+    if not get_settings().share_links_enabled:
+        return []
     return await kb_repo.list_shared_with(db, user_id)
 

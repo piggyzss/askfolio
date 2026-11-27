@@ -132,3 +132,16 @@ def test_history_budget_drops_the_oldest_verbatim_turns() -> None:
     kept = [m.content for m in msgs if m.role == "user"][:-1]
     assert 1 <= len(kept) < 8 and kept[-1] == "q7"
     assert kept == [f"q{i}" for i in range(8 - len(kept), 8)]  # 丢的是最早的
+
+
+def test_answer_language_setting_is_off_by_default(monkeypatch) -> None:
+    """回答语言的设置先下线: 存过「固定中文」也按提问的语言回答; 打开开关就恢复."""
+    from app.modules.ask.services.prompt import build_system_prompt
+    from app.modules.settings.schemas import AnswerPreferences
+
+    zh = AnswerPreferences(language="zh")
+    assert "language the user writes in" in build_system_prompt(zh)
+    assert "Simplified Chinese" not in build_system_prompt(zh)
+
+    monkeypatch.setattr(get_settings(), "answer_language_choice", True)
+    assert "Simplified Chinese" in build_system_prompt(zh)

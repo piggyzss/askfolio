@@ -11,6 +11,7 @@
  * --header-h: 网页里吸顶的东西 (文档搜索框) 按网页顶栏的高度往下让; 桌面里工作区自己滚动, 不用让.
  */
 
+import { LOCALE_SWITCH_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
@@ -53,7 +54,7 @@ export async function DesktopChrome({
         </span>
         <div className="flex-1" />
         <div className={`flex items-center gap-0.5 ${NO_DRAG}`}>
-          <LocaleToggle tone="inverse" />
+          {LOCALE_SWITCH_ENABLED && <LocaleToggle tone="inverse" />}
           <ThemeToggle tone="inverse" />
           {user && (
             <>

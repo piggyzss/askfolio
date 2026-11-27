@@ -46,7 +46,7 @@ describe("软状态", () => {
 
 
 describe("Next up", () => {
-  const unfinished = { roundId: "r1", level: "section" as const, docId: "a", sectionId: "2", answered: 1, when: "2026-11-17T00:00:00Z" };
+  const unfinished = { roundId: "r1", level: "section" as const, docId: "a", sectionId: "2", answered: 1, total: 10, when: "2026-11-17T00:00:00Z" };
 
   it("没做完的那一轮只属于它那一节", () => {
     expect(unfinishedAt(unfinished, "a", "2")).toBe(unfinished);

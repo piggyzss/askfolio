@@ -1642,6 +1642,157 @@
         }
       }
     },
+    "/knowledge-bases/{kb_id}/documents/web": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Import Web Page",
+        "description": "从网页导入 (services/web_import.py): 抓取、抽正文, 存成一份 Markdown 文档, 和普通上传一样在后台索引.",
+        "operationId": "import_web_page_knowledge_bases__kb_id__documents_web_post",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebPageImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_Document_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "这个网页不能导入（WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在，或你没有权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "同一个网页已经导入过，返回已有文档",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_Document_"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "网页正文超过大小上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/knowledge-bases/{kb_id}/documents/photos": {
       "post": {
         "tags": [
@@ -2950,7 +3101,7 @@
             }
           },
           "429": {
-            "description": "今天的免费额度用完了，用户也没有配置自己的 key",
+            "description": "今天的免费额度用完了（用户也没有配置自己的 key）/ 平台今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）/ 同时在出的回答太多（TOO_MANY_ANSWERS）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4064,7 +4215,7 @@
           "learn"
         ],
         "summary": "Save Preference",
-        "description": "这个知识库的题型设置 (每个人各一份), 从下一轮开始生效.",
+        "description": "题型设置, 从下一轮开始生效. 以前按知识库各存一份, 现在改的是全局的学习设置 (kb_id 只用来查权限).",
         "operationId": "save_preference_knowledge_bases__kb_id__learn_preference_put",
         "parameters": [
           {
@@ -4619,7 +4770,7 @@
             }
           },
           "429": {
-            "description": "今天免费的学习轮数用完了",
+            "description": "今天免费的学习轮数用完了 / 平台今天的预算用完了 / 同时在出的太多",
             "content": {
               "application/json": {
                 "schema": {
@@ -5422,7 +5573,7 @@
             }
           },
           "429": {
-            "description": "今天免费的学习次数用完了",
+            "description": "今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多",
             "content": {
               "application/json": {
                 "schema": {
@@ -6305,7 +6456,7 @@
             }
           },
           "429": {
-            "description": "今天免费的学习次数用完了",
+            "description": "今天免费的学习次数用完了 / 平台今天的预算用完了 / 同时在出的太多",
             "content": {
               "application/json": {
                 "schema": {
@@ -6607,6 +6758,218 @@
           },
           "503": {
             "description": "服务器不能运行代码",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/learn-settings": {
+      "get": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Get Learn Settings",
+        "description": "学习设置: 题型 + 每轮几道题. 没设过是 auto + 10.",
+        "operationId": "get_learn_settings_me_learn_settings_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Save Learn Settings",
+        "description": "改学习设置 (只改传了的), 从下一轮开始生效. 返回改完的全部.",
+        "operationId": "save_learn_settings_me_learn_settings_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnSettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnSettings_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -7467,6 +7830,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "这条记忆不存在, 或者不是你的",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -7663,6 +8036,16 @@
           },
           "500": {
             "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）",
             "content": {
               "application/json": {
                 "schema": {
@@ -8335,6 +8718,16 @@
           },
           "409": {
             "description": "正在生成, 或者刚生成过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "平台模型今天的预算用完了（PLATFORM_BUDGET_EXHAUSTED）",
             "content": {
               "application/json": {
                 "schema": {
@@ -11392,6 +11785,18 @@
             "type": "string",
             "maxLength": 20,
             "title": "Phone"
+          },
+          "client_ip": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Ip"
           }
         },
         "type": "object",
@@ -11817,6 +12222,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/IndexStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSource"
               },
               {
                 "type": "null"
@@ -12392,6 +12807,17 @@
           "used": {
             "type": "integer",
             "title": "Used"
+          },
+          "app_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Limit"
           },
           "resets_at": {
             "type": "string",
@@ -13280,7 +13706,7 @@
           "unfinished"
         ],
         "title": "LearnOverview",
-        "description": "Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个知识库的题型设置."
+        "description": "Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个人的题型设置."
       },
       "LearnPastQuestion": {
         "properties": {
@@ -13352,7 +13778,7 @@
           "preference"
         ],
         "title": "LearnPreference",
-        "description": "题型设置: 自动 (按每一节的掌握程度), 或者总是某一种. 每个人在每个知识库各一份"
+        "description": "题型设置 (旧接口 PUT /knowledge-bases/{kb_id}/learn/preference 用, 现在改的是全局的学习设置)."
       },
       "LearnQuestion": {
         "properties": {
@@ -13913,15 +14339,21 @@
             "title": "Report Id"
           },
           "preference": {
-            "type": "string",
-            "enum": [
-              "auto",
-              "quick",
-              "explain",
-              "cards"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quick",
+                  "explain",
+                  "cards"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Preference",
-            "default": "auto"
+            "title": "Preference"
           },
           "locale": {
             "type": "string",
@@ -13994,6 +14426,76 @@
         ],
         "title": "LearnSectionView",
         "description": "目录里的一节: 标题, 这个人现在的掌握程度."
+      },
+      "LearnSettings": {
+        "properties": {
+          "preference": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "quick",
+              "explain",
+              "cards"
+            ],
+            "title": "Preference",
+            "default": "auto"
+          },
+          "round_length": {
+            "type": "integer",
+            "enum": [
+              5,
+              10,
+              15,
+              20
+            ],
+            "title": "Round Length",
+            "default": 10
+          }
+        },
+        "type": "object",
+        "title": "LearnSettings",
+        "description": "学习设置: 每个人一份, 所有知识库通用 (设置页 Preferences → Learn).\n\npreference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.\nround_length: 每轮几道题."
+      },
+      "LearnSettingsUpdate": {
+        "properties": {
+          "preference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quick",
+                  "explain",
+                  "cards"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preference"
+          },
+          "round_length": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  5,
+                  10,
+                  15,
+                  20
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Length"
+          }
+        },
+        "type": "object",
+        "title": "LearnSettingsUpdate",
+        "description": "只改传了的那几项."
       },
       "LearnSource": {
         "properties": {
@@ -14149,6 +14651,11 @@
           "answered": {
             "type": "integer",
             "title": "Answered"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 10
           },
           "updated_at": {
             "type": "string",
@@ -15314,6 +15821,29 @@
         ],
         "title": "Resp[LearnSectionDetail]"
       },
+      "Resp_LearnSettings_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LearnSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[LearnSettings]"
+      },
       "Resp_LlmSettings_": {
         "properties": {
           "code": {
@@ -16344,6 +16874,52 @@
         "title": "UsageSummary",
         "description": "这个月 (UTC) 的用量. 只算写完的回答: 中途停止的没有用量记录."
       },
+      "WebPageImport": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "WebPageImport"
+      },
+      "WebSource": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "fetched_at"
+        ],
+        "title": "WebSource",
+        "description": "从网页导入的文档记着它从哪来 (docs/ideas/rag/web-docs-source.md): 显示「来自 xxx · 抓取于某天」, 能点回原网页.\n\n存的是抓取那一刻的快照, 不自动重新抓 (网页之后改了, 出处位置也对得上这一份)."
+      },
       "ErrorCode": {
         "enum": [
           5000001,
@@ -16355,11 +16931,13 @@
           4090101,
           4090102,
           4090103,
+          4040102,
           4040201,
           4150201,
           4130201,
           4090201,
           4220201,
+          4220204,
           4040202,
           4150202,
           4220202,
@@ -16370,6 +16948,8 @@
           5030302,
           5020301,
           4290301,
+          4290302,
+          4290303,
           4220301,
           5030401,
           4220401,
@@ -16406,7 +16986,8 @@
           5030601,
           4040701,
           4130701,
-          4150701
+          4150701,
+          4040801
         ],
         "title": "ErrorCode",
         "type": "integer"

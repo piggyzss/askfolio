@@ -28,6 +28,7 @@ import { Rich, T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { RoundButton } from "@/ui/round-button";
 import { Segmented } from "@/ui/segmented";
+import { SettingCard, SettingItem } from "@/ui/setting-card";
 import { onTile } from "@/ui/on-tile";
 import { LoadState } from "@/ui/load-state";
 
@@ -339,10 +340,20 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
     <View style={{ marginTop: space[8] }}>
       <T variant="section">{section.title}</T>
       <T variant="small" style={{ marginTop: space[1], ...typo[13] }}>{section.description}</T>
-      <View style={{ ...listCard, marginTop: space[3], padding: space[4] }}>
-        <T variant="body" style={{ fontFamily: font.medium }}>{p.temperature}</T>
-        <T variant="small" style={{ marginTop: space[0.5], marginBottom: space[3], ...typo[13] }}>{p.temperatureDescription}</T>
+      <SettingCard style={{ marginTop: space[3] }}>
         {/* 一排分段按钮, 点一下就选 (以前是滑动条: 不好拖, 横着拖还会触发右滑返回) */}
+        <SettingItem
+          first
+          title={p.temperature}
+          description={p.temperatureDescription}
+          note={
+            ignoredBy.length > 0 ? (
+              <>
+                <Text style={{ fontFamily: font.mono }}>{ignoredBy.join(", ")}</Text> {p.ignoresTemperature(ignoredBy.length)}
+              </>
+            ) : null
+          }
+        >
         <Segmented
           fill
           label={p.temperature}
@@ -353,20 +364,10 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
             if (temperature !== nearestTemperature(gen.temperature)) save({ ...gen, temperature });
           }}
         />
-        {ignoredBy.length > 0 && (
-          <T variant="small" style={{ marginTop: space[2], ...typo[12] }}>
-            <Text style={{ fontFamily: font.mono }}>{ignoredBy.join(", ")}</Text> {p.ignoresTemperature(ignoredBy.length)}
-          </T>
-        )}
+        </SettingItem>
 
-        <View style={{ height: 1, backgroundColor: ui.line, marginVertical: space[4] }} />
-        <T variant="body" style={{ fontFamily: font.medium }}>{p.maxLength}</T>
-        <T variant="small" style={{ marginTop: space[0.5], ...typo[13] }}>
-          {p.maxLengthDescription}
-          {free.available ? p.freeCap(free.max_output_tokens) : ""}
-        </T>
         {/* 和温度同一种: 一排撑满的分段按钮 (ui/segmented.tsx 的 fill) */}
-        <View style={{ marginTop: space[3] }}>
+        <SettingItem title={p.maxLength} description={`${p.maxLengthDescription}${free.available ? p.freeCap(free.max_output_tokens) : ""}`}>
           <Segmented
             fill
             label={p.maxLength}
@@ -377,8 +378,8 @@ function Parameters({ settings, onSaved }: { settings: LlmSettings; onSaved: (s:
               if (v !== gen.max_output_tokens) save({ ...gen, max_output_tokens: v });
             }}
           />
-        </View>
-      </View>
+        </SettingItem>
+      </SettingCard>
       {status !== "idle" && (
         <T variant="small" color={status === "failed" ? ui.danger : alpha(ui.ink, alphas[45])} style={{ marginTop: space[2], ...typo[12] }}>
           {status === "saving" ? t.settings.saving : status === "saved" ? t.settings.saved : t.mobile.failed}
