@@ -76,6 +76,7 @@ eas build --profile development --platform ios     # 云端打开发版
 ```
 
 - 换了新手机才要重新 `eas device:create`，之后要再打一次包（开发版只能装在登记过的手机上）。
+- `eas build` 会把整个仓库传到 EAS 云端再打包。仓库根目录的 `.easignore` 决定哪些不传：商店截图和宣传视频（`store/`，约 100 MB）不传。**有了 `.easignore`，EAS 就不再看任何 `.gitignore`**，所以里面抄了一遍所有 `.gitignore` 的规则（包括 `.env`）；改 `.gitignore` 时要一起改它。想看实际会传哪些文件：`CI=1 npx eas-cli build:inspect --platform ios --profile production --stage archive --output <空目录>`（只在本机生成，不会打包）。
 - 打完会给一个链接或二维码，用手机打开安装；第一次打开要在「设置 → 隐私与安全性」里打开「开发者模式」。
 - 免费的 Expo 账号每月有打包次数限制，排队可能要等十几分钟。
 - 安卓：`eas build --profile development --platform android`，不用苹果账号，打出来的 APK 直接装。

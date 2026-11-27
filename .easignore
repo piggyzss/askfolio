@@ -1,0 +1,68 @@
+# EAS Build 上传时不带哪些文件 (eas build 会把整个仓库打包传到 EAS 的云端去打包).
+#
+# 注意: 只要有这个文件, EAS 就完全不看任何 .gitignore 了 (eas-cli 的 vcs/local.js),
+# 所以下面先把仓库里 5 个 .gitignore 的规则抄一遍 (尤其是 .env: 里面是密钥, 绝不能传上去),
+# 最后才是 EAS 专门要排除的. 改了哪个 .gitignore, 这里也要跟着改.
+
+# ---- 根目录 .gitignore ----
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+*.egg-info/
+*.db
+*.sqlite
+*.sqlite3
+.idea/
+.vscode/
+.claude/hooks/.state
+docs/learning/agent/sources/
+.expo/
+expo-env.d.ts
+*.archive
+services/api/eval/ocr/photos/
+services/api/eval/ocr/.cache/
+services/api/eval/graph/inputs/
+services/api/eval/graph/.cache/
+services/api/eval/graph/out/
+
+# ---- apps/desktop/.gitignore ----
+apps/desktop/release/
+apps/desktop/test-results/
+
+# ---- apps/mobile/.gitignore ----
+apps/mobile/ios
+apps/mobile/android
+
+# ---- apps/web/.gitignore ----
+apps/web/e2e/.auth/
+apps/web/test-results/
+apps/web/playwright-report/
+
+# ---- services/api/eval/.gitignore ----
+services/api/eval/.cache/
+
+# ---- 只对 EAS 排除 ----
+# 商店截图、宣传视频、封面: 上架和宣传用的素材 (约 100 MB), App 里没有用到, 打包不需要
+apps/mobile/store/
