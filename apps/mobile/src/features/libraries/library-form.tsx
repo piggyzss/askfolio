@@ -94,7 +94,7 @@ export function LibraryForm({
       <T variant="small" style={{ marginTop: space[5], marginBottom: space[2], color: ui.ink }}>{f.name}</T>
       <Field value={name} onChangeText={setName} placeholder={f.namePlaceholder} accessibilityLabel={f.name} autoFocus={!initial.name} />
       <T variant="small" style={{ marginTop: space[3], marginBottom: space[2], color: ui.ink }}>{f.description}</T>
-      <Field value={description} onChangeText={setDescription} placeholder={f.descriptionPlaceholder} accessibilityLabel={f.description} />
+      <Field value={description} onChangeText={setDescription} placeholder={f.descriptionPlaceholder} accessibilityLabel={f.description} multiline />
       <Reveal show={!!error}>
         <T variant="small" color={ui.danger} style={{ marginTop: space[3], textAlign: "center" }}>{error}</T>
       </Reveal>

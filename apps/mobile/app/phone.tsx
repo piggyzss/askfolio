@@ -16,6 +16,7 @@ import { errorText } from "@/api/error-text";
 import { PhoneArt } from "@/features/welcome/intro-art";
 import { useT } from "@/i18n";
 import { alpha, alphas, border, column, COLUMN_MAX, font, pressedOpacity, radius, space, typo, ui } from "@/theme";
+import { keyboardTaps } from "@/ui/screen";
 import { Button } from "@/ui/button";
 import { selectable } from "@/ui/blocks";
 import { T } from "@/ui/text";
@@ -72,7 +73,7 @@ export default function Phone() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingBottom: insets.bottom + space[6] }}>
+      <ScrollView {...keyboardTaps} contentContainerStyle={{ ...column, paddingBottom: insets.bottom + space[6] }}>
         <View>
           <PhoneArt width={width} height={insets.top + 210} />
           <RoundButton icon="chevron-down" label={t.ui.back} style={{ position: "absolute", top: insets.top + 10, left: 20 }} />

@@ -103,6 +103,25 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
   await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
 });
 
+test("explain it: with follow-up questions turned off, a short answer shows what was missed right away", async ({ page, request }) => {
+  await openLearn(page, request);
+  await alwaysUse(page, "Always Explain it");
+  // 设置页关掉追问 (说明跟着变)
+  const back = page.url();
+  await page.goto("/settings?tab=preferences");
+  await page.getByRole("radiogroup", { name: "Follow-up questions" }).getByRole("radio", { name: "Off" }).click();
+  await expect(page.getByText("Folio shows what you missed right away, without a follow-up.")).toBeVisible();
+  await expect(page.getByText("Saved. Applies from your next round.")).toBeVisible();
+  await page.goto(back);
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("textbox", { name: "Your answer" }).fill("short");
+  await page.getByRole("button", { name: "Submit" }).click();
+  // 没有追问框, 直接是讲解和原文
+  await expect(page.getByText(`The section says: ${point(0)}`)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Your answer to the follow-up" })).toBeHidden();
+});
+
 test("question type and round size come from settings; flashcards show their back", async ({ page, request }) => {
   await openLearn(page, request);
   await alwaysUse(page, "Always Flashcards");

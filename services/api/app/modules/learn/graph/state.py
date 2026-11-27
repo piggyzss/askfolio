@@ -121,6 +121,9 @@ class RoundState(TypedDict):
     scope: Scope
     preference: Preference
     round_length: int  # 固定的一轮: 题数; 自适应: 题数上限
+    # 「用自己的话讲」漏了要点时追问一次 (学习设置的 follow_up);
+    # 没有这个字段 = 追问 (以前开的轮)
+    allow_follow_up: NotRequired[bool]
     # 自适应的一轮 (docs/ideas/agent/adaptive-tutor.md): 没有这个字段的是固定的一轮
     mode: NotRequired[Literal["fixed", "adaptive"]]
     goals: NotRequired[list[Goal]]

@@ -75,7 +75,29 @@ def from_html(html: str, url: str) -> Extracted:
         or _first_heading(text or "")
         or (urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1] or urlsplit(url).hostname or "page")
     )
-    return Extracted(title=title.strip(), markdown=(text or "").strip())
+    return Extracted(title=title.strip(), markdown=tidy(text or ""))
+
+
+# 只有按钮文字的一行 (文档站页面上的「复制本页」「编辑本页」这类控件, trafilatura 会当成正文留下).
+# 整行只由这些词组成才删 (「Copy pageCopy page」是同一个按钮的两种状态拼在一起), 句子里出现不动
+_CHROME = re.compile(
+    r"^(?:\s*(?:copy page|copy|copied!?|edit this page|edit on github|on this page|"
+    r"was this page helpful\??|skip to (?:main )?content)\s*)+$",
+    re.IGNORECASE,
+)
+# 转换时为了「不被当成 Markdown 记号」加的反斜杠: create\_agent、\[1\]. 正文里要的是字本身
+_ESCAPED = re.compile(r"\\([_*\[\]<>#`|])")
+# 代码块和行内代码: 里面的反斜杠是内容本身 (比如 Python 教程讲转义的 `\`), 不动
+_CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)
+
+
+def tidy(markdown: str) -> str:
+    """trafilatura 输出的 Markdown 再清一遍: 去掉只有按钮文字的行, 去掉代码以外的转义反斜杠."""
+    lines = [line for line in markdown.splitlines() if not _CHROME.match(line)]
+    parts = _CODE.split("\n".join(lines))
+    # split 带分组: 奇数位是代码, 偶数位是正文
+    text = "".join(p if i % 2 else _ESCAPED.sub(r"\1", p) for i, p in enumerate(parts))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def from_text(text: str, url: str) -> Extracted:

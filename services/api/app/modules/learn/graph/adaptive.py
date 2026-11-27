@@ -255,8 +255,11 @@ def build_adaptive_graph(
     return graph.compile(checkpointer=checkpointer)
 
 
-def initial_state(scope: Scope, goals: list[Goal], notes: list[str] | None = None) -> RoundState:
+def initial_state(
+    scope: Scope, goals: list[Goal], notes: list[str] | None = None, follow_up: bool = True
+) -> RoundState:
     return {
+        "allow_follow_up": follow_up,
         "learner_notes": notes or [],
         "scope": scope,
         "preference": "auto",

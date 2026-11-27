@@ -6,6 +6,7 @@
  *
  *   题型      四张卡片 (图标 + 一句说明): 自动 (推荐, 按掌握程度安排) / 总是某一种. 一轮里仍然可以临时换
  *   每轮题数  5 / 10 / 15 / 20, 默认 10; 说明里粗估要几分钟
+ *   追问      开 / 关, 默认开: 「用自己的话讲」漏了要点时先追问一次; 关了直接给出讲解 (说明跟着变)
  */
 
 import { useT } from "@/components/layout/locale-provider";
@@ -75,6 +76,19 @@ export function LearnPreferences({ initial }: { initial: LearnSettings }) {
             options={ROUND_LENGTHS.map((n) => ({ value: n, label: String(n) }))}
             value={value.round_length}
             onChange={(round_length) => change({ ...value, round_length })}
+          />
+        </SettingRow>
+      </div>
+      <div className="border-t border-line pt-6">
+        <SettingRow title={t.followUp} description={t.followUpHint(value.follow_up)}>
+          <Segmented
+            label={t.followUp}
+            options={[
+              { value: "on", label: t.followUpOn },
+              { value: "off", label: t.followUpOff },
+            ]}
+            value={value.follow_up ? "on" : "off"}
+            onChange={(v) => change({ ...value, follow_up: v === "on" })}
           />
         </SettingRow>
       </div>

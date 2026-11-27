@@ -3,7 +3,7 @@
     GET  /knowledge-bases/{kb_id}/learn          总览: 文档 → 节 (掌握程度), 没做完的一轮
     GET  /knowledge-bases/{kb_id}/learn/sections/{section_id}   一节: 状态 + 答过的题
     PUT  /knowledge-bases/{kb_id}/learn/preference   题型 (旧接口, 现在改全局的学习设置; 手机 App 还在用)
-    GET  /me/learn-settings                      学习设置: 题型 + 每轮几道题 (每个人一份, 设置页用)
+    GET  /me/learn-settings                      学习设置: 题型 + 每轮几道题 + 追不追问 (每人一份)
     PUT  /me/learn-settings                      改学习设置 (只改传了的)
     POST /knowledge-bases/{kb_id}/learn/reports  生成一份学习报告
     GET  /knowledge-bases/{kb_id}/learn/reports/latest   最近一份学习报告

@@ -76,8 +76,11 @@ async def start_round(
     if adaptive_round:
         # 目标先取好 (报告不存在, 没有可练的): 在扣额度之前就报错
         goals = await _goals_from_report(db, owner_id, kb_id, payload.report_id)
-        # 记忆: 关于这个学习者的几条 (以前的薄弱点、偏好), 交给模型决定下一步时参考
-        state = adaptive.initial_state(scope, goals, await memory.for_prompt(db, owner_id, kb_id))
+        # 记忆: 关于这个学习者的几条 (以前的薄弱点、偏好), 交给模型决定下一步时参考;
+        # 追问开不开看学习设置
+        prefs = await learn_preferences.get(db, owner_id)
+        notes = await memory.for_prompt(db, owner_id, kb_id)
+        state = adaptive.initial_state(scope, goals, notes, prefs["follow_up"])
     else:
         if payload.document_id:
             scope["document_id"] = payload.document_id
@@ -87,7 +90,8 @@ async def start_round(
             scope["question"] = payload.question
         # 题型: 请求里带了就用 (旧版 App), 否则用学习设置; 每轮几道题只看学习设置
         prefs = await learn_preferences.get(db, owner_id)
-        state = initial_state(scope, payload.preference or prefs["preference"], prefs["round_length"])
+        preference = payload.preference or prefs["preference"]
+        state = initial_state(scope, preference, prefs["round_length"], prefs["follow_up"])
 
     # 选 key, 扣一轮的额度 (自己的 key 不扣)
     now = datetime.now(UTC)

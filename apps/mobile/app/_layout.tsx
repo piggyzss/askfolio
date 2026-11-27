@@ -94,6 +94,7 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
         <Stack.Screen name="preferences" />
+        <Stack.Screen name="memory" />
         <Stack.Screen name="report" />
         <Stack.Screen name="more" />
         <Stack.Screen name="graph/index" />

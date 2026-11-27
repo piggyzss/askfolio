@@ -9,7 +9,8 @@
     summarize      这一轮的收获                                (模板, 不调模型)
 
 两个条件边的判断函数:
-    after_grade   漏了要点, 还没追问过 → follow_up (再回 wait_answer 等第二次回答); 否则 → record
+    after_grade   漏了要点, 还没追问过, 设置里没关追问 → follow_up (再回 wait_answer 等第二次回答);
+                  否则 → record
     after_record  还有下一题 → make_question; 做完了 → summarize
 需要外部依赖的节点 (prepare_round, grade, follow_up) 由 graph.py 把依赖传进来; 其余是纯函数.
 """
@@ -160,8 +161,11 @@ async def grade(state: RoundState, *, grader: Grader) -> dict[str, object]:
 
 
 def after_grade(state: RoundState) -> str:
-    """条件边: 漏了要点并且还没追问过 → follow_up; 其余 → record. 每道题最多追问一次"""
-    if state.get("verdict") == "missing" and not state.get("followed_up"):
+    """条件边: 漏了要点并且还没追问过 → follow_up; 其余 → record. 每道题最多追问一次;
+    学习设置里关了追问 (allow_follow_up = False) 就直接 record:
+    记成没答对, 漏的那一点照样给出来"""
+    missing = state.get("verdict") == "missing"
+    if missing and not state.get("followed_up") and state.get("allow_follow_up", True):
         return "follow_up"
     return "record"
 

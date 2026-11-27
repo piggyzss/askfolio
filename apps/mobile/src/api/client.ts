@@ -243,14 +243,46 @@ export async function getLearnSection(kbId: string, sectionId: string) {
   return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn/sections/{section_id}", { params: { path: { kb_id: kbId, section_id: sectionId } } }));
 }
 
-/** 学习设置: 题型 + 每轮几道题. 每个人一份, 所有知识库通用 (「我的」→ Preferences; 网页设置页是同一份) */
+/** 学习设置: 题型 + 每轮几道题 + 追不追问. 每个人一份, 所有知识库通用 (「我的」→ Preferences; 网页设置页是同一份) */
 export async function getLearnSettings() {
   return unwrap(await api.GET("/me/learn-settings"));
 }
 
 /** 改学习设置 (只改传了的), 从下一轮开始生效 */
-export async function saveLearnSettings(body: { preference?: "auto" | "quick" | "explain" | "cards"; round_length?: 5 | 10 | 15 | 20 }) {
+export async function saveLearnSettings(body: { preference?: "auto" | "quick" | "explain" | "cards"; round_length?: 5 | 10 | 15 | 20; follow_up?: boolean }) {
   return unwrap(await api.PUT("/me/learn-settings", { body }));
+}
+
+// - 记忆: Folio 记得的事 (目标、学习习惯、总是出错的地方; 后端 memory 模块). 「我的」→ Preferences → 记忆 (app/memory.tsx) -
+
+export async function listMemories() {
+  return unwrap(await api.GET("/me/memories"));
+}
+
+export async function getMemorySettings() {
+  return unwrap(await api.GET("/me/memory-settings"));
+}
+
+/** 总开关: 关了不再记、也不再用; 已有的保留 */
+export async function setMemoryEnabled(enabled: boolean) {
+  return unwrap(await api.PUT("/me/memory-settings", { body: { enabled } }));
+}
+
+export async function editMemory(id: string, text: string) {
+  unwrapEmpty(await api.PATCH("/me/memories/{memory_id}", { params: { path: { memory_id: id } }, body: { text } }));
+}
+
+export async function forgetMemory(id: string) {
+  unwrapEmpty(await api.DELETE("/me/memories/{memory_id}", { params: { path: { memory_id: id } } }));
+}
+
+export async function forgetAllMemories() {
+  unwrapEmpty(await api.DELETE("/me/memories"));
+}
+
+/** 马上整理一次 (平时后台隔一段时间自动整理), 返回整理后的全部记忆 */
+export async function consolidateMemories() {
+  return unwrap(await api.POST("/me/memories/consolidate"));
 }
 
 /** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */

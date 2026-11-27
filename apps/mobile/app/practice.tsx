@@ -31,6 +31,7 @@ import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/pra
 import { Celebrate } from "@/features/practice/celebrate";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
+import { keyboardTaps } from "@/ui/screen";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
 import { column, font, radius, space, typo, ui } from "@/theme";
@@ -167,7 +168,7 @@ export default function Practice() {
         </View>
       )}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...column, paddingHorizontal: space[5], paddingBottom: insets.bottom + space[10] }}>
+      <ScrollView {...keyboardTaps} contentContainerStyle={{ ...column, paddingHorizontal: space[5], paddingBottom: insets.bottom + space[10] }}>
         <Swap id={stage}>
         {!round && !error && <Preparing scope={title} adaptive={adaptive} />}
         {!round && error && (

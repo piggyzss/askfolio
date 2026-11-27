@@ -22,6 +22,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAsk } from "@/features/ask/use-ask";
 import { useTypewriter } from "@/features/ask/use-typewriter";
+import { keyboardTaps } from "@/ui/screen";
 import { TypingDots } from "@/ui/typing-dots";
 import { ActionPill, AnswerText, citedSources, SourceChips } from "@/features/ask/answer";
 import { HistorySheet } from "@/features/ask/history";
@@ -102,7 +103,7 @@ export default function Ask() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
         ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
+        {...keyboardTaps}
         scrollEventThrottle={100}
         onScrollBeginDrag={() => (follow.current = false)}
         onScroll={(e) => {

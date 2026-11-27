@@ -4,7 +4,8 @@
  *   标题一行: 左边标题, 右边一行灰色小字 (可以没有).
  *   点外面的暗色背景, 或者安卓的返回键, 都会关上.
  * tall: 固定占屏幕的大半 (内容会变多的列表, 比如问答历史); 不传就按内容高度, 最多 75%.
- * keyboard: 里面有输入框 (新建 / 编辑知识库): 键盘弹起时抽屉跟着往上顶, 不被挡住.
+ * keyboard: 里面有输入框 (新建 / 编辑知识库、网页导入): 键盘弹起时抽屉跟着往上顶, 不被挡住;
+ *   点抽屉里的空白处收起键盘 (抽屉里没有滚动区, 系统不会自己收). 整页的输入见 screen.tsx, 两处一起保证「点空白收键盘」.
  * onClosed: 抽屉完全滑下去、卸掉以后再通知 (整页就是一个抽屉的路由, 等动画播完再退回上一页).
  * 动效 (motion.tsx 的 usePresence): 暗色背景淡入, 抽屉用和 iOS 一样不过冲的弹簧升上来; 关上时先滑下去、背景淡掉, 播完才卸掉.
  * 和 iOS 的抽屉一样能往下拖: 按住顶部 (小横条和标题那一截) 往下拖, 抽屉跟着手走、背景跟着变淡;
@@ -13,7 +14,7 @@
  */
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alpha, alphas, column, radius, space, typo, ui } from "@/theme";
 import { usePresence } from "./motion";
@@ -116,7 +117,12 @@ export function Sheet({
               </View>
             ) : null}
           </View>
-          {tall ? <View style={{ flex: 1 }}>{children}</View> : children}
+          {/* 有输入框时, 点内容区的空白处 (没被按钮、输入框接住的点按) 收起键盘.
+              只包内容、不包上面能拖的那一截: 外层一旦接住点按, 里面的拖动手势就收不到了.
+              accessible=false: 读屏不把整块当成一个按钮 */}
+          <Pressable accessible={false} disabled={!keyboard} onPress={Keyboard.dismiss} style={tall ? { flex: 1 } : undefined}>
+            {children}
+          </Pressable>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

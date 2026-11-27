@@ -72,7 +72,16 @@ def build_round_graph(
 
 
 def initial_state(
-    scope: Scope, preference: Preference = "auto", round_length: int = ROUND_LENGTH
+    scope: Scope,
+    preference: Preference = "auto",
+    round_length: int = ROUND_LENGTH,
+    follow_up: bool = True,
 ) -> RoundState:
     """调用图时的输入. results 要给初始值 (空列表): reducer 往它后面追加"""
-    return {"scope": scope, "preference": preference, "round_length": round_length, "results": []}
+    return {
+        "scope": scope,
+        "preference": preference,
+        "round_length": round_length,
+        "allow_follow_up": follow_up,
+        "results": [],
+    }

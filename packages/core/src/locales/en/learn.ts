@@ -92,7 +92,7 @@ export const learn = {
         text: "Picks by how well you know each section. New → Quick check, learning → Explain it, known → Flashcards.",
       },
       quick: { label: "Always Quick check", text: "Multiple choice. Fast, nothing to type." },
-      explain: { label: "Always Explain it", text: "In your own words, with one follow-up." },
+      explain: { label: "Always Explain it", text: "In your own words, and Folio checks what you wrote." },
       cards: { label: "Always Flashcards", text: "Flip a card and say how well you knew it." },
     },
   },

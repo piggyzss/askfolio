@@ -59,10 +59,13 @@ class LearnSettings(BaseModel):
 
     preference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.
     round_length: 每轮几道题.
+    follow_up: 「用自己的话讲」漏了要点时追问一次
+        (关掉就直接给出讲解, 记成没答对).
     """
 
     preference: Literal["auto", "quick", "explain", "cards"] = "auto"
     round_length: Literal[5, 10, 15, 20] = 10
+    follow_up: bool = True
 
 
 class LearnSettingsUpdate(BaseModel):
@@ -70,6 +73,7 @@ class LearnSettingsUpdate(BaseModel):
 
     preference: Literal["auto", "quick", "explain", "cards"] | None = None
     round_length: Literal[5, 10, 15, 20] | None = None
+    follow_up: bool | None = None
 
 
 class LearnOverview(BaseModel):

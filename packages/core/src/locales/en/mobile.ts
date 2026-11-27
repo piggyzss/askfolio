@@ -35,10 +35,10 @@ export const mobile = {
     title: "Before you start",
     sub: "Askfolio uses AI to answer your questions and to quiz you. Here's what that means for your data.",
     items: [
-      { title: "What is sent", body: "The parts of your documents that match your question, and what you type. If you scan pages, the whole photo is sent so the text can be read." },
+      { title: "What is sent", body: "The parts of your documents that match your question, and what you type. If you scan pages, the whole photo is sent so the text can be read. When you add a document, its text (and scanned photos) is sent once to be checked for illegal content." },
       {
         title: "Who receives it",
-        body: "Google Gemini, for free answers and for searching your documents. If you add your own API key, the provider you chose.",
+        body: "Google Gemini, for free answers and for searching your documents. OpenAI, only to check new documents for illegal content. If you add your own API key, the provider you chose.",
       },
       { title: "What it's for", body: "Only to send the result back to you. Never for ads or tracking." },
     ],

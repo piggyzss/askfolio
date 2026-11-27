@@ -2,21 +2,25 @@
  * 偏好: 从「我的」点进来 (和「模型和用量」一样单独一页, 以后加新的设置也放得下).
  * 和网页设置页的 Preferences 同一套接口、同一套文案 (settings.*), 也分两段:
  *   Ask    回答长度 (说明跟着选中的变)                                ← PATCH /me/llm-settings
- *   Learn  题型 (四张卡片) + 每轮几道题 (5 / 10 / 15 / 20, 默认 10)   ← PUT /me/learn-settings
+ *   Learn  题型 (四张卡片) + 每轮几道题 (5 / 10 / 15 / 20, 默认 10) + 追问 (开 / 关, 默认开)   ← PUT /me/learn-settings
+ *   记忆   一张卡片「Folio 记得的事」→ app/memory.tsx (能看、能改、能删)
  * 每一段是一张白卡片 (ui/setting-card.tsx, 和「模型和用量」的模型参数同一种), 选项是撑满的 Segmented.
  * 每个人一份, 所有知识库通用; 点了先在界面上换过来再存, 存失败退回原来的并说一句. 从下一轮 / 下一次提问开始生效.
  */
 
 import type { LlmSettings } from "@askfolio/core/api";
 import type { TypePreference } from "@askfolio/core/learn";
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { getLearnSettings, getLlmSettings, saveLearnSettings, setAnswerPreferences } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLoad } from "@/api/use-load";
 import { QuestionTypeCards } from "@/features/learn/question-types";
 import { useT } from "@/i18n";
-import { space, ui } from "@/theme";
+import { font, iconSize, pressedOpacity, space, typo, ui } from "@/theme";
+import { listCard } from "@/ui/blocks";
 import { LoadState } from "@/ui/load-state";
 import { RoundButton } from "@/ui/round-button";
 import { Screen } from "@/ui/screen";
@@ -52,7 +56,7 @@ export default function Preferences() {
     }
   }
 
-  async function saveLearn(change: { preference?: TypePreference; round_length?: RoundLength }) {
+  async function saveLearn(change: { preference?: TypePreference; round_length?: RoundLength; follow_up?: boolean }) {
     if (!learn) return;
     setError(null);
     if (change.preference) setSaving(change.preference);
@@ -113,7 +117,34 @@ export default function Preferences() {
                 onChange={(v) => void saveLearn({ round_length: Number(v) as RoundLength })}
               />
             </SettingItem>
+            <SettingItem title={s.learnPrefs.followUp} description={s.learnPrefs.followUpHint(learn.follow_up)}>
+              <Segmented
+                fill
+                label={s.learnPrefs.followUp}
+                options={[
+                  { key: "on", label: s.learnPrefs.followUpOn },
+                  { key: "off", label: s.learnPrefs.followUpOff },
+                ]}
+                value={learn.follow_up ? "on" : "off"}
+                onChange={(v) => void saveLearn({ follow_up: v === "on" })}
+              />
+            </SettingItem>
           </SettingCard>
+
+          {/* 记忆: 点进去看、改、删 */}
+          <T variant="section" style={{ marginTop: space[8] }}>{s.memory.switchLabel}</T>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={s.sections.memory.title}
+            onPress={() => router.push("/memory")}
+            style={({ pressed }) => ({ ...listCard, marginTop: space[3], padding: space[4], flexDirection: "row", alignItems: "center", gap: space[3], opacity: pressed ? pressedOpacity : 1 })}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T variant="body" style={{ fontFamily: font.medium }}>{s.sections.memory.title}</T>
+              <T variant="small" style={{ marginTop: space[0.5], ...typo[13] }}>{s.sections.memory.description}</T>
+            </View>
+            <Feather name="chevron-right" size={iconSize[16]} color={ui.off} />
+          </Pressable>
         </>
       )}
 

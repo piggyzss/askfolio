@@ -162,6 +162,19 @@ async def test_only_one_follow_up_per_question() -> None:
     assert (result["right"], result["followed_up"], result["missing"]) == (False, True, "point B")
 
 
+async def test_no_follow_up_when_it_is_turned_off() -> None:
+    """学习设置里关了追问: 漏了要点直接记下 (没答对, 留着漏的那一点), 进下一题."""
+    grader = FakeGrader(["missing"])
+    graph = make_graph(FakeSource([passage("s1")]), FakeWriter(), grader)
+    await graph.ainvoke(initial_state(SCOPE, "explain", follow_up=False), CONFIG)
+    await graph.ainvoke(Command(resume="only A"), CONFIG)
+    snapshot = await graph.aget_state(CONFIG)
+    assert grader.follow_ups == 0
+    assert snapshot.values["index"] == 1
+    result = snapshot.values["results"][0]
+    assert (result["right"], result["followed_up"], result["missing"]) == (False, False, "point B")
+
+
 def test_question_types_are_decided_before_the_round() -> None:
     passages = [passage("s1", "new"), passage("s2", "review"), passage("s3", "star")]
     # 自动: 按每段原文所在那一节的掌握程度

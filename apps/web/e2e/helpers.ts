@@ -59,7 +59,7 @@ export async function resetUser(request: APIRequestContext): Promise<void> {
   await request.put(`${API_URL}/me/profile/nickname`, { headers: headers(), data: { nickname: null } });
   await request.delete(`${API_URL}/me/profile/avatar`, { headers: headers() });
   // 学习设置 (每个人一份, 所有知识库通用) 改回默认: 自动题型, 一轮 10 道
-  await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { preference: "auto", round_length: 10 } });
+  await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { preference: "auto", round_length: 10, follow_up: true } });
 }
 
 export async function createKnowledgeBase(request: APIRequestContext, name: string): Promise<string> {

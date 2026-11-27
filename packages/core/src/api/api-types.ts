@@ -2811,6 +2811,8 @@ export interface components {
          *
          *     preference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.
          *     round_length: 每轮几道题.
+         *     follow_up: 「用自己的话讲」漏了要点时追问一次
+         *         (关掉就直接给出讲解, 记成没答对).
          */
         LearnSettings: {
             /**
@@ -2825,6 +2827,11 @@ export interface components {
              * @enum {integer}
              */
             round_length: 5 | 10 | 15 | 20;
+            /**
+             * Follow Up
+             * @default true
+             */
+            follow_up: boolean;
         };
         /**
          * LearnSettingsUpdate
@@ -2835,6 +2842,8 @@ export interface components {
             preference?: ("auto" | "quick" | "explain" | "cards") | null;
             /** Round Length */
             round_length?: (5 | 10 | 15 | 20) | null;
+            /** Follow Up */
+            follow_up?: boolean | null;
         };
         /**
          * LearnSource

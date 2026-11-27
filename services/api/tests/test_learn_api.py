@@ -499,21 +499,24 @@ async def test_learn_settings_are_one_per_person(client, learn) -> None:
     b = await make_kb(client, name="b")
     h = as_user(ALICE)
     got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
-    assert got == {"preference": "auto", "round_length": 10}  # 没设过
+    assert got == {"preference": "auto", "round_length": 10, "follow_up": True}  # 没设过
 
     r = await client.put("/me/learn-settings", json={"round_length": 5}, headers=h)
-    assert r.json()["data"] == {"preference": "auto", "round_length": 5}
+    assert r.json()["data"] == {"preference": "auto", "round_length": 5, "follow_up": True}
     # 旧接口 (手机 App 还在用) 改的也是这一份, 不动每轮题数; kb_id 只用来查权限
     r = await client.put(f"/knowledge-bases/{a}/learn/preference", json={"preference": "cards"}, headers=h)
     assert r.status_code == 200
     got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
-    assert got == {"preference": "cards", "round_length": 5}
+    assert got == {"preference": "cards", "round_length": 5, "follow_up": True}
+    # 关掉追问: 只改这一项, 其余不动
+    r = await client.put("/me/learn-settings", json={"follow_up": False}, headers=h)
+    assert r.json()["data"] == {"preference": "cards", "round_length": 5, "follow_up": False}
     for kb_id in (a, b):  # 两个知识库一样
         overview = (await client.get(f"/knowledge-bases/{kb_id}/learn", headers=h)).json()["data"]
         assert overview["preference"] == "cards"
     # 别人的学习设置不受影响
     got = (await client.get("/me/learn-settings", headers=as_user(BOB))).json()["data"]
-    assert got == {"preference": "auto", "round_length": 10}
+    assert got == {"preference": "auto", "round_length": 10, "follow_up": True}
     # 别人的私有知识库: 不能借旧接口设
     r = await client.put(
         f"/knowledge-bases/{a}/learn/preference", json={"preference": "quick"}, headers=as_user(BOB)
@@ -550,10 +553,10 @@ async def test_old_per_library_question_type_is_still_read(client, db, learn) ->
     )
     h = as_user(ALICE)
     got = (await client.get("/me/learn-settings", headers=h)).json()["data"]
-    assert got == {"preference": "explain", "round_length": 10}
+    assert got == {"preference": "explain", "round_length": 10, "follow_up": True}
     # 第一次存全局时, 没改的题型沿用旧的
     r = await client.put("/me/learn-settings", json={"round_length": 15}, headers=h)
-    assert r.json()["data"] == {"preference": "explain", "round_length": 15}
+    assert r.json()["data"] == {"preference": "explain", "round_length": 15, "follow_up": True}
 
 
 async def test_a_dictated_answer_is_fixed_against_the_source(client, db, learn, use_llm) -> None:

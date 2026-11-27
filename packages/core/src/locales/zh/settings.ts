@@ -53,6 +53,10 @@ export const settings: Dictionary["settings"] = {
     questionTypesHint: "所有知识库通用。练习中仍然可以临时换。",
     roundLength: "每轮题数",
     roundLengthHint: (n: number) => `大约 ${Math.round(n * 0.8)} 分钟。从下一轮开始生效。`,
+    followUp: "追问",
+    followUpHint: (on: boolean) => (on ? "用自己的话讲漏了要点时，Folio 先追问一次，再给出讲解。" : "漏了要点直接给出讲解，不追问。"),
+    followUpOn: "开",
+    followUpOff: "关",
     saved: "已保存，从下一轮开始生效。",
   },
   freeTurns: {

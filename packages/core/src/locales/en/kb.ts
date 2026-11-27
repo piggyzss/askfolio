@@ -49,9 +49,8 @@ export const kb = {
   },
   /** 主人的操作: 设置, 删除 */
   owner: {
-    /** 标题旁「···」菜单 (设置 / 删除) 的读屏说明 */
-    more: "More actions",
-    settings: "Settings",
+    /** 标题旁的两个按钮: 编辑 (名字和描述) / 删除 */
+    edit: "Edit",
     settingsTitle: "Library settings",
     save: "Save changes",
     saving: "Saving…",

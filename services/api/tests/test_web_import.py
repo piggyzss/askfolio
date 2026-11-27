@@ -336,3 +336,17 @@ def test_heading_title_is_plain_text():
     assert extract.from_text(readme, "https://raw.githubusercontent.com/f/r/main/README.md").title == "React"
     assert extract.from_text("# Using **hooks** in `React`\n", "https://a.com/x.md").title == "Using hooks in React"
 
+
+
+def test_tidy_drops_button_lines_and_stray_escapes():
+    raw = (
+        "LangChain provides create\\_agent, see \\[1\\].\n\n"
+        "Copy pageCopy page\n\n"
+        "Precede it with `\\` to escape. Never copy page numbers.\n\n"
+        "```\nprint('a\\_b')\n```\n"
+    )
+    assert extract.tidy(raw) == (
+        "LangChain provides create_agent, see [1].\n\n"
+        "Precede it with `\\` to escape. Never copy page numbers.\n\n"  # 句子里的 copy page 不动
+        "```\nprint('a\\_b')\n```"  # 代码里的反斜杠不动
+    )

@@ -62,6 +62,14 @@ export const settings = {
     roundLength: "Questions per round",
     // 粗估: 一题 0.8 分钟左右 (闪卡快, 用自己的话讲慢)
     roundLengthHint: (n: number) => `About ${Math.round(n * 0.8)} minutes. Applies from your next round.`,
+    // 「用自己的话讲」漏了要点时追问一次: 开 / 关
+    followUp: "Follow-up questions",
+    followUpHint: (on: boolean) =>
+      on
+        ? "When an explanation misses a point, Folio asks one follow-up before showing the answer."
+        : "Folio shows what you missed right away, without a follow-up.",
+    followUpOn: "On",
+    followUpOff: "Off",
     saved: "Saved. Applies from your next round.",
   },
   freeTurns: {

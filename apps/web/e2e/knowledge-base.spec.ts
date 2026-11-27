@@ -26,8 +26,7 @@ test("rename a library", async ({ page, request }) => {
   await page.goto(`/kb/${id}`);
 
   // 设置和删除收在标题旁的「···」菜单里
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Library settings" });
   await dialog.getByLabel("Name").fill("New name");
   await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -40,8 +39,7 @@ test("delete a library after confirming", async ({ page, request }) => {
   const id = await createKnowledgeBase(request, "To be deleted");
   await page.goto(`/kb/${id}`);
 
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Delete library" }).click();
+  await page.getByRole("button", { name: "Delete library" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete library" });
   // 危险操作默认停在 "取消" 上: 误按回车不会删东西
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();

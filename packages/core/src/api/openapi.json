@@ -14450,11 +14450,16 @@
             ],
             "title": "Round Length",
             "default": 10
+          },
+          "follow_up": {
+            "type": "boolean",
+            "title": "Follow Up",
+            "default": true
           }
         },
         "type": "object",
         "title": "LearnSettings",
-        "description": "学习设置: 每个人一份, 所有知识库通用 (设置页 Preferences → Learn).\n\npreference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.\nround_length: 每轮几道题."
+        "description": "学习设置: 每个人一份, 所有知识库通用 (设置页 Preferences → Learn).\n\npreference: 题型. 自动 (按每一节的掌握程度), 或者总是某一种; 一轮里仍然可以临时换.\nround_length: 每轮几道题.\nfollow_up: 「用自己的话讲」漏了要点时追问一次\n    (关掉就直接给出讲解, 记成没答对)."
       },
       "LearnSettingsUpdate": {
         "properties": {
@@ -14491,6 +14496,17 @@
               }
             ],
             "title": "Round Length"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up"
           }
         },
         "type": "object",

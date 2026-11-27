@@ -111,6 +111,75 @@ iPhone 不让来路不明的程序运行：每个 App 都必须带着苹果认�
 
 加了原生模块、手机上的开发版还是旧的时，一用到这个模块就报错（找不到原生模块）。稳妥的写法是先检查模块在不在（`requireOptionalNativeModule`），不在就提示用户更新 App，而不是让整个 App 崩掉。
 
+### 原理：开发版和正式包为什么不一样、为什么正式包要经过 TestFlight
+
+常见的困惑：手机上已经装了开发版，为什么测正式包还要再用 TestFlight 装一次？下面分四步讲。
+
+**1. App 由两层组成：原生外壳 + JS 代码**
+
+```
+ +------------------------------------------+
+ | Native shell (Swift / ObjC, compiled)    |  camera, Apple sign-in,
+ |  - runs JS engine                        |  share extension...
+ |  +------------------------------------+  |
+ |  | JS bundle (our TS/React code)      |  |  screens, logic, API calls
+ |  +------------------------------------+  |
+ +------------------------------------------+
+```
+
+- **原生外壳**：要编译（`eas build` 做的就是这件事），原生能力（相机、Apple 登录、分享扩展）都在这一层。装到手机上以后就固定了，改它只能重新打包。
+- **JS 代码**：我们写的界面和逻辑，跑在外壳里的 JS 引擎上。
+
+开发版和正式包的区别，就在 **JS 代码从哪来**：
+
+```
+ development build                         production build
+ +-------------+   load JS over Wi-Fi      +--------------------+
+ | shell       | <---------- Metro (Mac)   | shell + JS bundle  |
+ | (no JS)     |   save file -> refresh    | (packed inside)    |
+ +-------------+                           +--------------------+
+ API_URL = laptop backend                  API_URL = production backend
+```
+
+- 开发版：外壳里没有我们的代码，每次打开去电脑上的 Metro 拉最新的 JS，所以改了代码保存就刷新；离开电脑就用不了。连的一般是电脑上的本地后端，数据也在本地。
+- 正式包：打包时把 JS 编译好放进 App，`EXPO_PUBLIC_…` 这类配置（比如线上后端地址）也在这时写死进去，所以不依赖电脑，连的是线上后端。
+
+**2. 能装到哪里，由描述文件决定**
+
+第四节说过，iPhone 只运行签过名的 App，描述文件写明「能装在哪」。它有两种，正好对应这两个版本：
+
+```
+ Development / ad hoc profile             App Store profile
+ +--------------------------------+      +--------------------------------+
+ | bundle id                      |      | bundle id                      |
+ | allowed devices: [UDIDs]       |      | allowed devices: none listed   |
+ | -> install directly            |      | -> only via App Store /        |
+ |    (link / QR from expo.dev)   |      |    TestFlight (Apple re-signs) |
+ +--------------------------------+      +--------------------------------+
+```
+
+- 开发用的描述文件里列着登记过的手机编号（`eas device:create` 就是往这个名单里加），所以能用链接直接装，但只能装在名单里的手机上（每年最多 100 台）。
+- 上架用的描述文件不列手机，规定**只能经过苹果分发**：包传上去，苹果检查、重新签名后，通过 App Store 或 TestFlight 发到手机上。所以正式包没法用链接直接装。
+
+**3. TestFlight 是「还没上架的 App Store」**
+
+```
+ eas build ──> .ipa ──eas submit──> App Store Connect ──> Apple processing
+                                                              |
+                                  +---------------------------+---------------+
+                                  v                                           v
+                         TestFlight (testers)                    App Store (everyone,
+                         before review / quick                   after review)
+```
+
+TestFlight 和 App Store 发的是**同一个包、同一套签名**，只是给的人不同：TestFlight 只给指定的测试员（内部测试员不用等审核，处理完就能装），App Store 给所有人（要先过审核）。所以用 TestFlight 装到的，就是审核员和用户会拿到的那个包。要在线上环境准备数据、在真实条件下走一遍流程，就得用它。
+
+**4. 为什么两个不能同时装**
+
+iPhone 按 **Bundle ID** 认 App。开发版和正式包的 Bundle ID 一样，手机就当成同一个 App 的两个版本，后装的替换先装的。切回开发时，从 expo.dev 项目的 Builds 里找到开发版重新安装就行，不用重新打包。
+
+想两个并存，可以给开发版单独一个 Bundle ID（比如 `<原来的 Bundle ID>.dev`）。代价是 Apple 登录、分享扩展、App Group 这些和 Bundle ID 绑定的能力都要再配一套。
+
 ---
 
 ## 六、Expo / EAS 的步骤

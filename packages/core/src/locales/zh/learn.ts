@@ -82,7 +82,7 @@ export const learn: Dictionary["learn"] = {
         text: "按你对每个章节的熟悉程度来选：未开始用快速检查，在学用「用自己的话讲」，熟悉了用闪卡。",
       },
       quick: { label: "每次都用快速检查", text: "选择题，又快又不用打字。" },
-      explain: { label: "每次都用自己的话讲", text: "用自己的话回答，最多追问一次。" },
+      explain: { label: "每次都用自己的话讲", text: "用自己的话回答，Folio 看你讲到了哪些。" },
       cards: { label: "每次都用闪卡", text: "翻开卡片，说说自己记得怎么样。" },
     },
   },

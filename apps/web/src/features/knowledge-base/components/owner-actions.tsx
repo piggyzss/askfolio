@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 主人才有的操作: 知识库标题旁的 分享, 和「···」菜单里的 设置 / 删除.
+ * 主人才有的操作: 知识库标题旁的 (分享) / 编辑 / 删除.
  * 这些只是入口, 真正的权限在后端 (访客调用一样是 404).
  */
 
@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog, ConfirmSubject } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { EditIcon, LinkIcon, TrashIcon } from "@/components/ui/icons";
-import { Menu } from "@/components/ui/menu";
 import { ShareDialog } from "./share-dialog";
 import type { KnowledgeBase } from "@/lib/api/client";
 import { SHARE_LINKS_ENABLED } from "@/lib/features";
@@ -26,8 +25,8 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      {/* 头部只留两个 (2026-11-26): 分享, 和「···」里的设置 / 删除.
-          学习报告、知识点图谱、编程练习、模拟卷属于学习 (付费), 挪到 Learn 标签最下面的「更多练法」(features/learn/components/home/more-tools.tsx) */}
+      {/* 头部只放主人的操作 (2026-11-27 改: 原来编辑 / 删除收在「···」菜单里, 太不显眼, 直接摆出来).
+          学习报告、知识点图谱、编程练习、模拟卷属于学习 (付费), 在 Learn 标签最下面的「更多练法」(features/learn/components/home/more-tools.tsx) */}
       {/* 分享链接先关掉了 (lib/features.ts 的 SHARE_LINKS_ENABLED) */}
       {SHARE_LINKS_ENABLED && (
         <Button variant="ghost" size="sm" onClick={() => setDialog("share")} aria-label={ts.button} className="px-2 sm:px-3">
@@ -35,13 +34,14 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
           <span className="hidden sm:inline">{ts.button}</span>
         </Button>
       )}
-      <Menu
-        label={t.more}
-        items={[
-          { label: t.settings, icon: <EditIcon />, onSelect: () => setDialog("settings") },
-          { label: t.deleteLabel, icon: <TrashIcon />, tone: "danger", onSelect: () => setDialog("delete") },
-        ]}
-      />
+      <Button variant="ghost" size="sm" onClick={() => setDialog("settings")} aria-label={t.edit} className="px-2 sm:px-3">
+        <EditIcon />
+        <span className="hidden sm:inline">{t.edit}</span>
+      </Button>
+      <Button variant="ghost-danger" size="sm" onClick={() => setDialog("delete")} aria-label={t.deleteLabel} className="px-2 sm:px-3">
+        <TrashIcon />
+        <span className="hidden sm:inline">{t.delete}</span>
+      </Button>
 
       {SHARE_LINKS_ENABLED && <ShareDialog kbId={kb.id} open={dialog === "share"} onClose={close} />}
       <Dialog

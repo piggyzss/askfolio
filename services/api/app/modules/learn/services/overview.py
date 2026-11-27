@@ -101,6 +101,7 @@ async def save_settings(db: Database, owner_id: str, payload: LearnSettingsUpdat
         datetime.now(UTC),
         preference=payload.preference,
         round_length=payload.round_length,
+        follow_up=payload.follow_up,
     )
     return LearnSettings(**saved)
 

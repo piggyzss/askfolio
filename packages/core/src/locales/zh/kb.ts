@@ -40,8 +40,8 @@ export const kb: Dictionary["kb"] = {
     signInDescription: "知识库属于你的账号。登录后会直接回到这里。",
   },
   owner: {
-    more: "更多操作",
-    settings: "设置",
+    /** 标题旁的两个按钮: 编辑 (名字和描述) / 删除 */
+    edit: "编辑",
     settingsTitle: "知识库设置",
     save: "保存",
     saving: "正在保存…",
