@@ -16,8 +16,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
-          "en",
-          "zh-Hans"
+          "en"
         ],
         "NSSpeechRecognitionUsageDescription": "Askfolio turns what you say into text so you can answer a question by voice.",
         "NSMicrophoneUsageDescription": "Askfolio uses the microphone when you choose to say your answer instead of typing it.",
@@ -134,9 +133,6 @@
     ],
     "experiments": {
       "typedRoutes": true
-    },
-    "locales": {
-      "zh-Hans": "./locales/zh-Hans.json"
     },
     "extra": {
       "router": {
