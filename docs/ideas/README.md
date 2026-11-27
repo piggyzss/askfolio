@@ -50,6 +50,7 @@
 | ✅ | [多端：桌面端和手机端](platform/multi-platform.md) | Electron 桌面端 + Expo 手机端 | 基础 | — |
 | 🟡 | [上线前清单](platform/release.md) | 账号、签名、发布渠道；App Store 先上国外区 | 基础 | 你正在按清单推进（Railway 付费、提审） |
 | 🟡 | [宣传视频策划](platform/promo-videos.md) | YouTube 完整版（横竖两版）+ 模块视频 + 9 条亮点短视频；agent 机器人形象定稿，以后 agent 功能的视频都用它 | 产品 | 手机端新样式定下后统一重录；其余短视频和完整版 |
+| ⬜ | [媒体发布计划](platform/launch-media.md) | 上架前后在 YouTube / TikTok / Instagram / X / LinkedIn / Product Hunt / Reddit 发什么、什么时候发、每条的英文文案 | 产品 | 等新旁白配完、App Store 上架日期定下 |
 | ⬜ | [手机桌面小组件](platform/home-widget.md) | 桌面上看「接下来练哪一节」 | 产品 | 整个没做（WidgetKit 原生扩展，工作量大） |
 
 ## 后端工程（`engineering/`）

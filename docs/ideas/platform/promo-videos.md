@@ -108,7 +108,10 @@
 1. ✅ 手机端新样式下重录全部录屏（模块 1、2、3，S3 的两段，完整版的建库 + 拍照 + 提问），截图重截。
 2. ✅ 模块视频 1–4 和宣传片换成新画面，每条接品牌片头、配封面；App Store 版不接片头，时长压进 15–30 秒。
 3. 🟡 短视频 S1–S9 和完整版（横 / 竖）：画面和封面都做好了，已放进 `shorts/`、`youtube/`、`covers/`。除了 S9，现在都是**无声版**：新旁白 30 句等免费额度生成（每天有上限），生成后按旁白长度排节奏、合成，原地替换。
-4. ⬜ 模块视频的 YouTube 版把「等待」的地方换成 3–4 秒机器人镜头（第二节「在其他视频里怎么用」），还没做。
+4. ✅ 模块视频的 YouTube 版和社交媒体版（1080 宽）把「等待」的地方换成 3.4 秒以上的机器人镜头，手机往右让出位置，旁边的标签写真实发生的事（App Store 版不加）：
+   - 模块 1 文档处理中：Reading 3 documents → 14 sections, ready
+   - 模块 2 出题中：Reading "Text becomes tokens" → Writing 10 questions；批改中（扫描眼）：Checking your answer
+   - 模块 3 准备练习：Reading your report → 3 goals from your weak spots；一轮练习（思考眼）：Explain, or ask? → Ask: a flashcard
 
 ## 六、已定的事
 
