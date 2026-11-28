@@ -7,7 +7,7 @@
 
 | | 地址 | 在哪管 |
 |---|---|---|
-| 网页 | https://askfolio-opal.vercel.app | Vercel 的网页项目；连后端用的是它的环境变量 `ASKFOLIO_API_URL` |
+| 网页 | https://askfolio.net | Vercel 的网页项目；连后端用的是它的环境变量 `ASKFOLIO_API_URL`。旧地址 `askfolio-opal.vercel.app` 整站 308 跳到这里（`apps/web/next.config.ts`，换域名的步骤见 `domain.md`） |
 | 后端 | https://new-project-production-b62a.up.railway.app | Railway 的 `askfolio` 服务 → Settings → Networking（域名转发到 8080 端口；免费版不能绑自己的域名） |
 
 - 检查后端活着没有：浏览器打开 `<后端地址>/health/ready`。回 Railway 的「Application not found」（响应头带 `x-railway-fallback: true`）= 域名在，但背后没有在跑的部署：看 Deployments 里最新一次是不是 Crashed / Removed，或者免费额度用完、项目被暂停了。
@@ -59,9 +59,9 @@
 ### 2. 把项目关联到 EAS（不用等苹果）
 
 - [x] **`eas init`**：在 Expo 上建项目，把 projectId 写进 `app.json`（只做一次，结果要提交）。2026-11-25 已关联：项目 `@doudou.look/askfolio`（个人账号下），projectId `e1ff5e09-7e51-4c7d-94c9-138cfb2364ed`。实际是跑 `eas device:create` 时顺带建的（没关联的项目，EAS 的命令会先帮你建）
-- [x] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-28 确认：`EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`（`/health/ready` 返回 200）、`EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`
+- [x] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-28 确认：`EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`（`/health/ready` 返回 200）、`EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`（2026-11-28 换了域名，要改成 `https://askfolio.net`，见 `domain.md` 第四节）
   - `EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`
-  - `EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`
+  - `EXPO_PUBLIC_WEB_URL=https://askfolio.net`
   - **只设一次**：值存在 EAS 服务器上这个项目的 production 环境里，以后每次 `eas build --profile production` 自动带上（`eas.json` 的 production 写了 `"environment": "production"`），不用每次发包重跑，换电脑也不用重配
   - **地址变了才改**：`eas env:set --environment production --name EXPO_PUBLIC_API_URL --value https://<新地址> --visibility plaintext`（`env:set` 有就改、没有就建；旧的 `env:update` 已不推荐）。改完要重新打包，已经装在用户手机上的版本还是旧地址
   - 用 `plaintext`：这两个值会打进 App 里，拆包能看到，本来就不是秘密
@@ -167,7 +167,7 @@
 
 - [x] **Railway（后端）**（2026-11-28 都配好了）：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录，已试过能用）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）；`ASKFOLIO_PHOTO_UPLOAD_ENABLED=true`（拍照扫描，2026-11-28 已开）
 - [x] **入库内容审核**：Railway 配了 `ASKFOLIO_MODERATION_API_KEY`（OpenAI 审核接口，2026-11-27）
-- [x] **Google 登录的同意屏幕改成「正式发布」**（2026-11-27 已发布；保存品牌信息时第一次报错，重试后成功）：在「测试中」（Testing）时只有测试名单里的 Gmail 能用 Google 登录，审核员和真实用户都会被拒。Google 登录用的 OAuth 客户端在 Google Cloud 项目 **229647716816**（客户端 ID 以 `229647716816-36dan6` 开头，网页本地和线上同一个；控制台里的项目名是「Askfolio」（2026-11-27 从「Meme」改的，只改了显示名）、项目 ID `gen-lang-client-0239021352`，是在 Google AI Studio 建 Gemini key 时自动生成的项目，Gemini 的计费也开在它上面；在项目下拉框里搜编号就能找到）。步骤：Google Auth Platform → Branding 填完（App name `Askfolio`、支持邮箱、主页 / 隐私政策 / 服务条款链接、授权域名 `askfolio-opal.vercel.app`；Logo 先不传，传了要等品牌验证）→ Audience →「Publish app」。只申请 openid / profile / email（非敏感），发布后不用 Google 审核。发布后用一个不在测试名单里的 Gmail 试一次网页和 App 的 Google 登录
+- [x] **Google 登录的同意屏幕改成「正式发布」**（2026-11-27 已发布；保存品牌信息时第一次报错，重试后成功）：在「测试中」（Testing）时只有测试名单里的 Gmail 能用 Google 登录，审核员和真实用户都会被拒。Google 登录用的 OAuth 客户端在 Google Cloud 项目 **229647716816**（客户端 ID 以 `229647716816-36dan6` 开头，网页本地和线上同一个；控制台里的项目名是「Askfolio」（2026-11-27 从「Meme」改的，只改了显示名）、项目 ID `gen-lang-client-0239021352`，是在 Google AI Studio 建 Gemini key 时自动生成的项目，Gemini 的计费也开在它上面；在项目下拉框里搜编号就能找到）。步骤：Google Auth Platform → Branding 填完（App name `Askfolio`、支持邮箱、主页 / 隐私政策 / 服务条款链接、授权域名 `askfolio-opal.vercel.app`（2026-11-28 加了 `askfolio.net`）；Logo 先不传，传了要等品牌验证）→ Audience →「Publish app」。只申请 openid / profile / email（非敏感），发布后不用 Google 审核。发布后用一个不在测试名单里的 Gmail 试一次网页和 App 的 Google 登录
 - [x] **Google Cloud**（2026-11-27 已开计费）：平台 Gemini key 所在的项目开通计费（付费层：欧盟 / 英国 / 瑞士的用户只能用付费层，免费层的内容会被拿去改进产品），设一个每月预算提醒
 - [x] **Vercel（网页）**：部署新版本，确认 `/privacy`、`/terms`、`/support` 不登录也能打开（2026-11-27：合进 main 自动部署，隐私页已经是最新的，含「学习笔记（记忆）」那条）
 - [ ] **审核账号里放好示例数据**：用审核账号登录线上，建一个示例知识库（两三份文档，处理完成），审核员一进来就有东西可点

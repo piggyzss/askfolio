@@ -333,7 +333,7 @@ middleware 拦住未登录请求；`src/lib/api/client.ts` 发请求前**再取�
 - Homepage URL：`http://localhost:3001`（线上：Vercel 域名）
 - Redirect URI（旧版界面叫 Authorization callback URL）：
 `http://localhost:3001/api/auth/callback/github`（askfolio-local）
-`https://askfolio-opal.vercel.app/api/auth/callback/github`（askfolio-prod）
+`https://<线上域名>/api/auth/callback/github`（askfolio-prod）
 - Allow wildcard matching、Enable Device Flow 都不勾；Expire user access tokens 勾不勾都行（只在登录时用 token 取一次用户资料）
 
 新版 GitHub 一个 OAuth App 最多能登记 10 个 Redirect URI，但仍建议本地和线上各建一个，这样两边的 Client Secret 互相独立。
@@ -346,7 +346,7 @@ middleware 拦住未登录请求；`src/lib/api/client.ts` 发请求前**再取�
 Authorized JavaScript origins：留空
 Authorized redirect URIs： 
 `http://localhost:3001/api/auth/callback/google`（askfolio-local）
-`https://askfolio-opal.vercel.app/api/auth/callback/google`（askfolio-prod）
+`https://<线上域名>/api/auth/callback/google`（askfolio-prod）
 
 4. Authorized redirect URIs 加两条：本地和线上的 `/api/auth/callback/google`（Google 可以登记多条，一个 client 就够）
 

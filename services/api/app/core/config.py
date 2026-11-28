@@ -144,7 +144,7 @@ class Settings(BaseSettings):
 
     # - 网页导入 (2026-11-27, docs/ideas/rag/web-docs-source.md, 代码在 app/rag/web/) -
     # 抓取时自报的身份 (User-Agent 里的网址): 网站看得到是谁在抓、去哪里了解. 只写网站地址, 不写个人信息
-    web_fetch_info_url: str = "https://askfolio-opal.vercel.app"
+    web_fetch_info_url: str = "https://askfolio.net"
     # 一个网页最多下载多少字节 (HTML 本身, 不含图片); 抽出正文后还要过 max_document_chars
     web_fetch_max_bytes: int = 5_000_000
     # 取一个网页最多等多久 (包括跳转)
