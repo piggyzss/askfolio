@@ -41,7 +41,7 @@ export function resetPhoneUser(phone: string): void {
 
 export const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
-function headers(): Record<string, string> {
+export function headers(): Record<string, string> {
   const internalKey = process.env.ASKFOLIO_INTERNAL_API_KEY;
   return { "X-User-Id": E2E_USER.id, ...(internalKey ? { "X-Internal-Key": internalKey } : {}) };
 }

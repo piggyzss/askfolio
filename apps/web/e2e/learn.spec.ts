@@ -9,7 +9,7 @@
  */
 
 import { expect, type Page, test } from "@playwright/test";
-import { createKnowledgeBase, resetUser, uploadDocument, waitUntilReady } from "./helpers";
+import { API_URL, createKnowledgeBase, headers, resetUser, uploadDocument, waitUntilReady } from "./helpers";
 
 test.beforeEach(async ({ request }) => resetUser(request));
 
@@ -106,12 +106,12 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
 test("explain it: with follow-up questions turned off, a short answer shows what was missed right away", async ({ page, request }) => {
   await openLearn(page, request);
   await alwaysUse(page, "Always Explain it");
-  // 设置页关掉追问 (说明跟着变)
+  // 追问开关第一版不在设置页显示 (@askfolio/core/learn 的 FOLLOW_UP_SWITCH_ENABLED), 后端照常支持: 直接调接口关掉
   const back = page.url();
   await page.goto("/settings?tab=preferences");
-  await page.getByRole("radiogroup", { name: "Follow-up questions" }).getByRole("radio", { name: "Off" }).click();
-  await expect(page.getByText("Folio shows what you missed right away, without a follow-up.")).toBeVisible();
-  await expect(page.getByText("Saved. Applies from your next round.")).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Question types" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Follow-up questions" })).toHaveCount(0);
+  await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { follow_up: false } });
   await page.goto(back);
 
   await page.getByRole("button", { name: "Start", exact: true }).click();

@@ -59,7 +59,7 @@
 ### 2. 把项目关联到 EAS（不用等苹果）
 
 - [x] **`eas init`**：在 Expo 上建项目，把 projectId 写进 `app.json`（只做一次，结果要提交）。2026-11-25 已关联：项目 `@doudou.look/askfolio`（个人账号下），projectId `e1ff5e09-7e51-4c7d-94c9-138cfb2364ed`。实际是跑 `eas device:create` 时顺带建的（没关联的项目，EAS 的命令会先帮你建）
-- [ ] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-25 已存（`eas env:list --environment production` 能看到）；确认后端地址能通（`/health/ready`）再打勾
+- [x] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-28 确认：`EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`（`/health/ready` 返回 200）、`EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`
   - `EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`
   - `EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`
   - **只设一次**：值存在 EAS 服务器上这个项目的 production 环境里，以后每次 `eas build --profile production` 自动带上（`eas.json` 的 production 写了 `"environment": "production"`），不用每次发包重跑，换电脑也不用重配
@@ -69,8 +69,8 @@
 
 ### 3. 苹果开发者后台（开通以后）
 
-- [ ] 登记 Bundle ID `app.askfolio.mobile`，勾上「Sign in with Apple」能力。也可以不手动登记：第一次 `eas build` 时 EAS 会替你登记，之后到后台确认「Sign in with Apple」是开着的
-- [ ] 证书和描述文件：交给 EAS 自动管理（`eas build` 时按提示登录苹果账号，选 Yes），不用手动建
+- [x] 登记 Bundle ID `app.askfolio.mobile`，勾上「Sign in with Apple」能力（2026-11-26 第一次 `eas build` 时 EAS 替我们登记了，Apple 登录真机能用）。也可以不手动登记：第一次 `eas build` 时 EAS 会替你登记，之后到后台确认「Sign in with Apple」是开着的
+- [x] 证书和描述文件：交给 EAS 自动管理（2026-11-26 起，凭证存在 Expo 的服务器上，换电脑不影响）（`eas build` 时按提示登录苹果账号，选 Yes），不用手动建
 
 ### 4. 打开发版，真机验证（开通以后）
 
@@ -159,27 +159,29 @@
 
 - [ ] 隐私政策和同意页写的免费回答模型是 Google Gemini（2026-11-24 定：线上也用它）。以后换模型，三处一起改：`legal.ts`、`mobile.ts` 的 `aiConsent`、同意页的 `VERSION`
 - [ ] 注销时撤销「通过 Apple 登录」的授权（苹果建议做）：要用开发者账号里生成的密钥调 Apple 的接口，有了开发者账号再做
-- [ ] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）
-- [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization` 和 `project`；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
+- [x] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）。2026-11-28 建好并配上：Sentry 组织 `youqudao`、项目 `askfolio-mobile`（平台选 Expo）。**不要运行 Sentry 页面推荐的 `@sentry/wizard`**：它会把 DSN 写死进代码、改 metro 配置、加源码映射上传，和现有做法冲突。DSN 在项目 Settings → Client Keys (DSN)，配进 EAS：`eas env:create（新版 CLI 叫 env:set）--environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --visibility plaintext`
+- [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization`（`youqudao`）和 `project`（`askfolio-mobile`）；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
 - [ ] 邮箱登录：苹果不要求（要求的是有第三方登录就必须有 Apple 登录，已经有了），暂不做
 
 线上要配的：
 
-- [ ] **Railway（后端）**：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录，已试过能用）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）；Gemini 开通计费（付费层）以后加 `ASKFOLIO_PHOTO_UPLOAD_ENABLED=true`（拍照扫描）
+- [x] **Railway（后端）**（2026-11-28 都配好了）：`ASKFOLIO_APPLE_CLIENT_IDS=["app.askfolio.mobile"]`（Apple 登录，已试过能用）、`ASKFOLIO_REVIEW_PHONE` + `ASKFOLIO_REVIEW_CODE`（审核账号）；`ASKFOLIO_PHOTO_UPLOAD_ENABLED=true`（拍照扫描，2026-11-28 已开）
 - [x] **入库内容审核**：Railway 配了 `ASKFOLIO_MODERATION_API_KEY`（OpenAI 审核接口，2026-11-27）
-- [ ] **Google Cloud**：平台 Gemini key 所在的项目开通计费（付费层：欧盟 / 英国 / 瑞士的用户只能用付费层，免费层的内容会被拿去改进产品），设一个每月预算提醒
-- [ ] **Vercel（网页）**：部署新版本，确认 `/privacy`、`/terms`、`/support` 不登录也能打开
+- [x] **Google 登录的同意屏幕改成「正式发布」**（2026-11-27 已发布；保存品牌信息时第一次报错，重试后成功）：在「测试中」（Testing）时只有测试名单里的 Gmail 能用 Google 登录，审核员和真实用户都会被拒。Google 登录用的 OAuth 客户端在 Google Cloud 项目 **229647716816**（客户端 ID 以 `229647716816-36dan6` 开头，网页本地和线上同一个；控制台里的项目名是「Askfolio」（2026-11-27 从「Meme」改的，只改了显示名）、项目 ID `gen-lang-client-0239021352`，是在 Google AI Studio 建 Gemini key 时自动生成的项目，Gemini 的计费也开在它上面；在项目下拉框里搜编号就能找到）。步骤：Google Auth Platform → Branding 填完（App name `Askfolio`、支持邮箱、主页 / 隐私政策 / 服务条款链接、授权域名 `askfolio-opal.vercel.app`；Logo 先不传，传了要等品牌验证）→ Audience →「Publish app」。只申请 openid / profile / email（非敏感），发布后不用 Google 审核。发布后用一个不在测试名单里的 Gmail 试一次网页和 App 的 Google 登录
+- [x] **Google Cloud**（2026-11-27 已开计费）：平台 Gemini key 所在的项目开通计费（付费层：欧盟 / 英国 / 瑞士的用户只能用付费层，免费层的内容会被拿去改进产品），设一个每月预算提醒
+- [x] **Vercel（网页）**：部署新版本，确认 `/privacy`、`/terms`、`/support` 不登录也能打开（2026-11-27：合进 main 自动部署，隐私页已经是最新的，含「学习笔记（记忆）」那条）
 - [ ] **审核账号里放好示例数据**：用审核账号登录线上，建一个示例知识库（两三份文档，处理完成），审核员一进来就有东西可点
 
 ### 6. App Store Connect（开通以后）
 
 账号和钱：
 
-- [ ] **付费 App 协议**：「协议、税务和银行业务」里签「付费 App」协议（收费才需要，没签设不了价格）
-- [ ] **银行账户**：本人名下的银行卡（国内银行卡可以），苹果按月结算
-- [ ] **税务表格 W-8BEN**：非美国居民填它（中美税收协定，美国预扣税降低）；这笔收入在国内按规定报个税
-- [ ] **小型企业计划**：单独申请，抽成从 30% 降到 15%（一年收入不到 100 万美元都符合）
-- [ ] **欧盟「交易商」信息**（DSA）：会公开显示在欧盟各国的 App Store 页面上。2026-11-27：联系方式填好了，但苹果要上传**地址证明**（写着名字 + 所填地址的正式文件：银行对账单、信用卡账单、水电燃气账单、租房合同；快递单不行），手头暂时没有。**第一版先选「不是交易商 / 不在欧盟上架」**，「价格与销售范围」里去掉欧盟 27 国，其他地区照常上架。以后补上欧盟照 [`eu.md`](eu.md) 做，简要是：
+- [x] **付费 App 协议**：「协议、税务和银行业务」（新版叫「Business」）里签「付费 App」协议（收费才需要，没签设不了价格）。2026-11-27 已签，状态 Processing，等它变成 Active 再设价格。新版界面没有单独的「联系人」一项，不用填
+- [x] **银行账户**：本人名下的银行卡（国内银行卡可以），苹果按月结算。2026-11-27 填了招行借记卡：国家 China mainland、币种 CNY、开户人填拼音（姓在前）、类型 Individual、开户支行的 CNAPS 联行号；状态 Processing（24 小时内生效，期间不能再改）
+- [x] **税务表格 W-8BEN**：非美国居民填它（中美税收协定，美国预扣税降低）；这笔收入在国内按规定报个税。2026-11-27 已生效（Active）：美国税务问卷「在美国有没有业务」选 No → W-8BEN 第 6a 项填身份证号；Part II 勾第 9 项（中国大陆税务居民），第 10 项按协定第 **7** 条（营业利润）、税率 **0**%、收入类型「Income from the sale of applications」、条件写「The beneficial owner does not have a permanent establishment in the United States.」；签名人显示 Apple ID 的中文名，没关系。另一张「U.S. Certificate of Foreign Status of Beneficial Owner」（苹果自己的境外身份声明）也已生效：类型 Individual/Sole proprietor，勾声明，Title 填 `Owner`
+- [x] **国务院 810 号令（涉税信息报送）**：收款银行在中国大陆，Business 页的 Compliance 里要补身份证号（苹果要报给国内税务部门，不填可能影响打款）。2026-11-27 已填
+- [x] **小型企业计划**：单独申请，抽成从 30% 降到 15%（一年收入不到 100 万美元都符合）。2026-11-27 已提交申请（已接受付费协议选 Yes；四道关联账号的题都选 No；勾收入声明），等苹果邮件通知结果
+- [ ] **欧盟「交易商」信息**（DSA）：会公开显示在欧盟各国的 App Store 页面上。2026-11-27：联系方式填好了，但苹果要上传**地址证明**（写着名字 + 所填地址的正式文件：银行对账单、信用卡账单、水电燃气账单、租房合同；快递单不行），手头暂时没有。**2026-11-28 定：等招行信用卡第一张账单出来（几天内）再直接声明交易商、上传账单**，这期间 Business 页的 DSA 那一项先空着不提交；第一版的「价格与销售范围」先去掉欧盟 27 国，其他地区照常提审上架。如果 App Store Connect 因为没声明交易商身份不让提交审核，就先选「不是交易商 / 不在欧盟上架」，账单到了再改成交易商。以后补上欧盟照 [`eu.md`](eu.md) 做，简要是：
   1. 拿到地址证明（写着本人名字 + 所填地址，任选一份）：上海居住证（政府发的，最权威）；租房合同（承租人是本人、在租期内，传有双方姓名、地址、租期、签字的那几页）；招行信用卡第一张账单（账单日前消费一笔，确保会出账单）；去招行网点开借记卡的「资信证明 / 账户证明」并注明住址（当天能拿）。快递单、话费账单、在职证明不行
   2. Business 页 → DSA 那一项改成「I'm a trader」，联系方式照之前填的（电话用审核账号那个副号，邮箱用网页页脚的联系邮箱，地址只到楼号），证件语言选 **Chinese (Simplified)**，上传账单
   3. 苹果核实通过后，在「价格与销售范围」里勾上欧盟各国
@@ -191,7 +193,7 @@
 
 新建 App 和填材料：
 
-- [ ] **新建 App**：名字 Askfolio、主语言 English、Bundle ID `app.askfolio.mobile`、SKU（随便一个不重复的编号，比如 `askfolio-ios`）
+- [x] **新建 App**：名字 Askfolio、主语言 English、Bundle ID `app.askfolio.mobile`、SKU（随便一个不重复的编号，比如 `askfolio-ios`）。2026-11-27 已建
 - [ ] **价格**：选 0.99 美元那一档；「价格与销售范围」先不勾中国大陆和**欧盟 27 国**（交易商的地址证明还没准备好，第一版不在欧盟上架）
 - [ ] **审核联系人**：姓名、电话、邮箱（只给苹果看）。支持页和隐私政策上的公开邮箱是网页页脚那个（`apps/web/src/lib/contact.ts`），想换成专门的支持邮箱就改这一处
 - [ ] **商店页文案**：名称、副标题、关键词、描述、类别、隐私政策和支持网址（草稿见下面）
@@ -276,7 +278,7 @@
 
 ### 7. 打正式包、提交审核
 
-- [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）
+- [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）
 - [ ] `eas submit --platform ios`：把包传到 App Store Connect
 - [ ] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
 - [ ] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交

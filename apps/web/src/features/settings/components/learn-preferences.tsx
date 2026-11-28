@@ -15,7 +15,7 @@ import { BoltIcon, CardsIcon, EditIcon, SparkleIcon } from "@/components/ui/icon
 import { optionCardClasses } from "@/components/ui/radio-cards";
 import { Segmented } from "@/components/ui/segmented";
 import type { LearnSettings } from "@/lib/api/client";
-import type { TypePreference } from "@askfolio/core/learn";
+import { FOLLOW_UP_SWITCH_ENABLED, type TypePreference } from "@askfolio/core/learn";
 import { saveLearnSettingsAction } from "../actions";
 import { useAutoSave } from "../hooks/auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
@@ -79,6 +79,7 @@ export function LearnPreferences({ initial }: { initial: LearnSettings }) {
           />
         </SettingRow>
       </div>
+      {FOLLOW_UP_SWITCH_ENABLED && (
       <div className="border-t border-line pt-6">
         <SettingRow title={t.followUp} description={t.followUpHint(value.follow_up)}>
           <Segmented
@@ -92,6 +93,7 @@ export function LearnPreferences({ initial }: { initial: LearnSettings }) {
           />
         </SettingRow>
       </div>
+      )}
       <SaveNote status={status} saved={t.saved} />
     </Card>
   );

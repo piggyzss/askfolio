@@ -9,7 +9,7 @@
  */
 
 import type { LlmSettings } from "@askfolio/core/api";
-import type { TypePreference } from "@askfolio/core/learn";
+import { FOLLOW_UP_SWITCH_ENABLED, type TypePreference } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -117,6 +117,7 @@ export default function Preferences() {
                 onChange={(v) => void saveLearn({ round_length: Number(v) as RoundLength })}
               />
             </SettingItem>
+            {FOLLOW_UP_SWITCH_ENABLED && (
             <SettingItem title={s.learnPrefs.followUp} description={s.learnPrefs.followUpHint(learn.follow_up)}>
               <Segmented
                 fill
@@ -129,6 +130,7 @@ export default function Preferences() {
                 onChange={(v) => void saveLearn({ follow_up: v === "on" })}
               />
             </SettingItem>
+            )}
           </SettingCard>
 
           {/* 记忆: 点进去看、改、删 */}
