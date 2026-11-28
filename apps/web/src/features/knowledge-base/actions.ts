@@ -29,7 +29,9 @@ import {
   startSharing,
   stopSharing,
   updateKnowledgeBase,
+  getLearnerProfile,
 } from "@/lib/api/client";
+import { defaultPurpose, type Purpose } from "@askfolio/core/learner-profile";
 import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { type ActionResult, attempt, attemptVoid } from "@/lib/action-result";
 import { getT } from "@/lib/i18n-server";
@@ -57,7 +59,12 @@ export async function createKnowledgeBaseAction(
   redirect(routes.knowledgeBase(created.data.id));
 }
 
-/** 修改名称 / 描述 / 可见性. 成功返回 ok, 由表单关掉弹窗. */
+/** 新建知识库的「用来做什么」默认选哪个: 「关于你」里的第一项用途; 没选过 / 取不到 = 不预选 */
+export async function defaultPurposeAction(): Promise<Purpose | null> {
+  return defaultPurpose(await getLearnerProfile().catch(() => null));
+}
+
+/** 修改名称 / 描述 / 可见性 / 用途. 成功返回 ok, 由表单关掉弹窗. */
 export async function updateKnowledgeBaseAction(
   kbId: string,
   _prev: KnowledgeBaseFormState,

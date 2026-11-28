@@ -44,8 +44,12 @@ export const speechAvailable = Speech !== null;
 /**
  * value / onChange: 旁边那个输入框的值. 开始说话时记下已经写了的, 识别出来的字接在后面.
  * size: 按钮直径.
+ * look: outlined = 白底细边的圆 + 旁边一个语言标签 (练习里「用自己的话讲」, 默认);
+ *       plain = 只有一个麦克风图标, 不画圆、不放标签 (提问框里, 2026-11-29 作者选的方案 C).
+ *       plain 时换语言改成**长按**麦克风; 听中文时图标右上角一个小「中」, 听英文 (默认) 什么都不加.
  */
-export function MicButton({ value, onChange, disabled, size = 36, label, prompt, polish }: {
+export function MicButton({ value, onChange, disabled, size = 36, label, prompt, polish, look = "outlined" }: {
+  look?: "outlined" | "plain";
   /** 说完后的校对 (对照题目和原文改掉听错的字); 返回改好的整段文字 */
   polish?: (text: string) => Promise<string>;
   /** 题目: 用来猜听哪种语言 (题目里有中文就听中文, 见 @askfolio/core/speech) */
@@ -176,7 +180,8 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-      {/* 听哪种语言: 猜得不对时点一下 */}
+      {/* 听哪种语言: 猜得不对时点一下 (简洁样式不放这个标签, 改成长按麦克风) */}
+      {look === "outlined" && (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t.speechLanguage(SPEECH_LANG_NAME[lang])}
@@ -186,11 +191,14 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
       >
         <Text style={{ ...typo[12], fontFamily: font.mono, color: ui.graphite }}>{SPEECH_LANG_LABEL[lang]}</Text>
       </Pressable>
+      )}
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={look === "plain" ? t.speechLanguageHold(SPEECH_LANG_NAME[lang]) : undefined}
       accessibilityState={{ selected: listening, disabled }}
       onPress={toggle}
+      onLongPress={look === "plain" && !listening ? switchLang : undefined}
       disabled={disabled || polishing}
       style={{ width: size, height: size, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : 1 }}
     >
@@ -213,17 +221,25 @@ export function MicButton({ value, onChange, disabled, size = 36, label, prompt,
           borderRadius: radius.pill,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: live ? ui.danger : ui.paper,
-          borderWidth: live ? 0 : 1,
+          backgroundColor: live ? ui.danger : look === "plain" ? "transparent" : ui.paper,
+          borderWidth: live || look === "plain" ? 0 : 1,
           borderColor: ui.line,
         }}
       >
         {polishing ? (
           <ActivityIndicator size="small" color={ui.graphite} />
         ) : (
-          <Feather name={live ? "square" : "mic"} size={live ? iconSize[14] : iconSize[16]} color={live ? ui.onFill : ui.ink} />
+          <Feather
+            name={live ? "square" : "mic"}
+            size={live ? iconSize[14] : look === "plain" ? iconSize[20] : iconSize[16]}
+            color={live ? ui.onFill : look === "plain" ? ui.graphite : ui.ink}
+          />
         )}
       </Animated.View>
+      {/* 简洁样式听中文时: 右上角一个小「中」(长按换回英文) */}
+      {look === "plain" && !live && lang === "zh-CN" && (
+        <Text style={{ position: "absolute", top: 0, right: 0, ...typo[11], fontFamily: font.medium, color: ui.brand }}>{SPEECH_LANG_LABEL[lang]}</Text>
+      )}
     </Pressable>
     </View>
   );

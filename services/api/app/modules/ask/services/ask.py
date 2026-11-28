@@ -53,6 +53,7 @@ from app.modules.ask.services.stream_pace import StreamPace
 from app.modules.documents import api as documents
 from app.modules.documents.schemas import AnswerSource
 from app.modules.knowledge_bases.api import require_owned
+from app.modules.learner_profile import api as learner_profile
 from app.modules.memory import api as memory
 from app.modules.settings import api as llm_access
 from app.modules.tools import api as tools
@@ -158,12 +159,14 @@ async def _start_answer(
     # 只有主人能提问: 提问会消耗主人的 LLM 费用. 公开知识库的访客只能看, 不能问.
     # 两项检查必须按顺序: 并发的话, 别人的空知识库可能先报 "没有文档" (409) 而不是 404,
     # 等于告诉对方 "这个 id 存在"
-    await require_owned(db, owner_id, kb_id)
+    kb = await require_owned(db, owner_id, kb_id)
     await _require_ready_documents(db, kb_id)
 
     history = await conversation.load(db, owner_id, kb_id, conversation_id)
     # 记忆: 关于这个人的几条 (目标、偏好、薄弱点), 写回答时用来调整讲法
     notes = await memory.for_prompt(db, owner_id, kb_id)
+    # 关于你: 身份 + 这个知识库的用途 (系统提示词里的一段, 用来挑例子和深浅)
+    learner = learner_profile.prompt_block(await learner_profile.for_prompt(db, owner_id, kb.purpose))
     # 用户设置只读一次: "用谁的 key" 和 "回答偏好, 模型参数" 都从这里取
     stored = await llm_access.get_user_settings(db, owner_id)
     if history.empty:
@@ -193,11 +196,11 @@ async def _start_answer(
     if deep:
         # 智能体拿到的是改写后的问题: 指代已经换成具体的东西, 它不用再看历史
         events = _researched(
-            db, lease, owner_id, kb_id, query, context, stored, history, shown, notes
+            db, lease, owner_id, kb_id, query, context, stored, history, shown, notes, learner
         )
     else:
         events = _answered(
-            lease, question, context, stored, history=history, query=shown, notes=notes
+            lease, question, context, stored, history=history, query=shown, notes=notes, learner=learner
         )
     try:
         # 第一个事件最多等这么久 (故障演练发现: 服务商卡住时, SDK 的超时 + 重试最坏要 3 分钟).
@@ -255,6 +258,7 @@ async def _answered(
     history: conversation.History | None = None,
     query: str | None = None,
     notes: list[str] | None = None,
+    learner: str = "",
 ) -> AsyncGenerator[AskEvent]:
     """按这些段落写回答: 先发来源, 再转发模型的流. 快路直接用它; 智能体那条路查完以后也用它 (回答只写一份).
 
@@ -267,7 +271,7 @@ async def _answered(
     # timed: 在最后的「账单」上补上这一步的首字和总耗时 (从调模型算起, 不含检索), 一起记进 llm_usage
     events = timed(
         lease.gateway.stream(
-            system=build_system_prompt(stored.answer),
+            system=build_system_prompt(stored.answer, learner),
             messages=chat,
             options=generation_options(stored.generation, lease.source),
         ),
@@ -295,6 +299,7 @@ async def _researched(
     history: conversation.History | None = None,
     shown: str | None = None,
     notes: list[str] | None = None,
+    learner: str = "",
 ) -> AsyncGenerator[AskEvent]:
     """智能体那条路: 一边查一边发「查找过程」, 查完把证据池编号成来源, 再按它写回答.
 
@@ -330,7 +335,7 @@ async def _researched(
     )
     note = agent_prompts.LIMIT_NOTE if found.limited else ""
     async for event in _answered(
-        lease, question, evidence, stored, note, history=history, query=shown, notes=notes
+        lease, question, evidence, stored, note, history=history, query=shown, notes=notes, learner=learner
     ):
         yield event
 

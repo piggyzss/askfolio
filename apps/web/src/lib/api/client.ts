@@ -517,6 +517,16 @@ export async function saveLearnSettings(input: components["schemas"]["LearnSetti
   return unwrap(await client.PUT("/me/learn-settings", { body: input }), "Saving learn settings");
 }
 
+/** 关于你: 身份 + 主要用途 (后端 learner_profile 模块). answered=false 时首页弹「先认识一下你」 */
+export async function getLearnerProfile() {
+  return unwrap(await client.GET("/me/learner-profile", { cache: "no-store" }), "Loading about you");
+}
+
+/** 整份替换; 全空 = 跳过 (以后不再问) */
+export async function saveLearnerProfile(input: components["schemas"]["LearnerProfileUpdate"]) {
+  return unwrap(await client.PUT("/me/learner-profile", { body: input }), "Saving about you");
+}
+
 /** Ask 的建议问题: 从这个知识库的文档里出, 检索验证过; 各文档轮流, 新的文档在前. */
 export async function listSuggestions(kbId: string) {
   return unwrap(

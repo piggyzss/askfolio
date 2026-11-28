@@ -24,6 +24,7 @@ import { SideNav } from "@/components/ui/side-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DeleteAccount } from "@/features/settings/components/delete-account";
+import { AboutYou } from "@/features/settings/components/about-you";
 import { AnswerPreferences } from "@/features/settings/components/answer-preferences";
 import { FreeTurns } from "@/features/settings/components/free-turns";
 import { LearnPreferences } from "@/features/settings/components/learn-preferences";
@@ -32,6 +33,7 @@ import { OwnKey } from "@/features/settings/components/own-key";
 import { ProfileForm } from "@/features/settings/components/profile-form";
 import { Usage } from "@/features/settings/components/usage";
 import {
+  getLearnerProfile,
   getLearnSettings,
   getLlmSettings,
   getProfile,
@@ -72,9 +74,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { tab: asked } = await searchParams;
   const requested = (asked && MOVED[asked]) ?? asked;
   const tab: Tab = VISIBLE_TABS.find((id) => id === requested) ?? "profile";
-  const [t, desktop] = await Promise.all([getT().then((d) => d.settings), desktopPlatform()]);
+  const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);
+  const t = dict.settings;
   // 每个标签只请求自己用到的: 资料只有「个人资料」用, 用量只有「模型和用量」用; 互不依赖, 并发
-  const [profile, settings, usage, methods, tokens, memory, learn] = await Promise.all([
+  const [profile, settings, usage, methods, tokens, memory, learn, about] = await Promise.all([
     tab === "profile" ? loadPage(getProfile(), routes.settings) : null,
     tab === "profile" || tab === "connect" || tab === "memory" ? null : loadPage(getLlmSettings(), routes.settings),
     tab === "model" ? loadPage(getUsage(), routes.settings) : null,
@@ -84,6 +87,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ? loadPage(Promise.all([listMemories(), getMemorySettings(), listKnowledgeBases()]), routes.settings)
       : null,
     tab === "preferences" ? loadPage(getLearnSettings(), routes.settings) : null,
+    // 关于你: 取不到就不显示这一节 (不挡着别的设置)
+    tab === "preferences" ? getLearnerProfile().catch(() => null) : null,
   ]);
   // 绑定 GitHub / Google 授权回来的结果 (lib/auth/config.ts 写的, 组件显示一次就删)
   const bindResult = ((await cookies()).get(BIND_RESULT_COOKIE)?.value ?? null) as BindResult | null;
@@ -213,7 +218,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {tab === "preferences" && settings && (
           <>
-            <section id="ask" className="mt-7 scroll-mt-24 md:mt-0">
+            {about && (
+              <section id="about-you" className="mt-7 scroll-mt-24 md:mt-0">
+                <SectionHeader title={dict.learnerProfile.section} description={dict.learnerProfile.sectionHint} />
+                <div className="mt-5">
+                  <AboutYou initial={about} />
+                </div>
+              </section>
+            )}
+            <section id="ask" className={`scroll-mt-24 ${about ? "mt-12" : "mt-7 md:mt-0"}`}>
               <SectionHeader title={t.sections.answers.title} description={t.sections.answers.description} />
               <div className="mt-5">
                 <AnswerPreferences initial={settings.answer} />

@@ -72,12 +72,13 @@ _LENGTH_RULES = {
 }
 
 
-def build_system_prompt(answer: AnswerPreferences) -> str:
+def build_system_prompt(answer: AnswerPreferences, learner: str = "") -> str:
+    """learner: 「关于你」那段 (learner_profile.prompt_block 包好的), 放在最后; 没选过就是空."""
     # 回答语言的设置先下线 (只上海外、界面只有英文): 一律用提问的语言回答,
     # 以前存过「固定中文 / 英文」的也一样.
     # 开关 ASKFOLIO_ANSWER_LANGUAGE_CHOICE (默认关, 开发环境也一样)
     language = answer.language if get_settings().answer_language_choice else "auto"
-    return f"{SYSTEM_PROMPT}\n{_LANGUAGE_RULES[language]} {_LENGTH_RULES[answer.length]}"
+    return f"{SYSTEM_PROMPT}\n{_LANGUAGE_RULES[language]} {_LENGTH_RULES[answer.length]}{learner}"
 
 
 def generation_options(generation: GenerationSettings, source: Source) -> GenerationOptions:

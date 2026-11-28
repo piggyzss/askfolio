@@ -13,8 +13,9 @@ const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".
 describe("features/libraries boundaries", () => {
   it.each(files)("%s does not depend on learning", (f) => {
     const src = readFileSync(join(dir, f), "utf8");
-    expect(src).not.toMatch(/from ["']@\/features\/learn/);
-    expect(src).not.toMatch(/from ["']@askfolio\/core\/learn/);
+    // learn 后面必须是引号或斜杠: features/about-you、core/learner-profile (关于你) 不算学习
+    expect(src).not.toMatch(/from ["']@\/features\/learn["'/]/);
+    expect(src).not.toMatch(/from ["']@askfolio\/core\/learn["'/]/);
     expect(src).not.toMatch(/getLearnOverview|\.learn\./);
   });
 });

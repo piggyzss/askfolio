@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatCalendarDate, formatCompact, formatDate, formatRelative, hoursUntil, plural, pluralWord, urlHost } from "./format";
+import { formatBytes, formatCalendarDate, formatCompact, formatDate, formatRelative, hoursUntil, plural, pluralWord, relativeFallback, urlHost } from "./format";
 
 // 2026-11-06 06:53 UTC = 东八区 14:53: 日期都按东八区显示 (服务器在 UTC 也一样)
 const ISO = "2026-11-06T06:53:00Z";
@@ -53,5 +53,29 @@ describe("urlHost", () => {
   });
   it("认不出来: 退回整个网址", () => {
     expect(urlHost("not a url")).toBe("not a url");
+  });
+});
+
+describe("relative time without Intl.RelativeTimeFormat (the mobile JS engine)", () => {
+  it("falls back instead of crashing", () => {
+    // 模拟手机上没有这个 API (只读属性: 用 defineProperty 拿掉再放回)
+    const real = Object.getOwnPropertyDescriptor(Intl, "RelativeTimeFormat")!;
+    Object.defineProperty(Intl, "RelativeTimeFormat", { value: undefined, configurable: true });
+    try {
+      expect(formatRelative(new Date(NOW - 5 * 60000).toISOString(), "en", NOW)).toBe("5 minutes ago");
+      expect(formatRelative(ISO, "zh", NOW)).toBe("前天");
+    } finally {
+      Object.defineProperty(Intl, "RelativeTimeFormat", real);
+    }
+  });
+
+  it("reads like the system wording", () => {
+    expect(relativeFallback(-1, "hour", "en")).toBe("1 hour ago");
+    expect(relativeFallback(3, "day", "en")).toBe("in 3 days");
+    expect(relativeFallback(-1, "day", "en")).toBe("yesterday");
+    expect(relativeFallback(0, "minute", "en")).toBe("just now");
+    expect(relativeFallback(-3, "hour", "zh")).toBe("3小时前");
+    expect(relativeFallback(-1, "day", "zh")).toBe("昨天");
+    expect(relativeFallback(0, "minute", "zh")).toBe("刚刚");
   });
 });

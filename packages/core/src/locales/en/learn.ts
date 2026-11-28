@@ -175,6 +175,8 @@ export const learn = {
     slow: "Folio is reading it carefully — a few more seconds.",
     // The small switch next to the mic: which language to listen for
     speechLanguage: (name: string) => `Listening in ${name}. Tap to switch.`,
+    /** The bare mic in Ask's box: switching language is a long press */
+    speechLanguageHold: (name: string) => `Listening in ${name}. Touch and hold to switch.`,
     // Why voice input stopped (shown next to the mic)
     speechErrors: {
       denied: "Microphone is blocked. Allow it in the address bar, and in System Settings → Privacy → Microphone for this browser.",

@@ -40,3 +40,5 @@ export type LearnReport = components["schemas"]["LearnReport"];
 export type LearnSource = components["schemas"]["LearnSource"];
 export type SignedInUser = components["schemas"]["SignedInUser"];
 export type TokenPair = components["schemas"]["TokenPair"];
+export type LearnerProfile = components["schemas"]["LearnerProfile"];
+export type LearnerProfileUpdate = components["schemas"]["LearnerProfileUpdate"];

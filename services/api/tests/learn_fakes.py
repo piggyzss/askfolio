@@ -48,10 +48,14 @@ class FakeWriter:
 
     def __init__(self, drop: int = 0) -> None:
         self.plans: list[list[tuple[Passage, Mode]]] = []
+        self.learners: list[str] = []
         self.drop = drop  # 故意少出几道, 测 "题数不对" 的情况
 
-    async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
+    async def write_batch(
+        self, plan: Sequence[tuple[Passage, Mode]], learner: str = ""
+    ) -> list[Question]:
         self.plans.append(list(plan))
+        self.learners.append(learner)  # 出题时收到的「关于你」(测试看它有没有传到)
         questions: list[Question] = [
             {
                 "id": f"q{i}",
@@ -109,9 +113,9 @@ class FakeTutor:
                 Completion(model="fake", stop_reason="end_turn", input_tokens=1, output_tokens=1)
             )
 
-    async def write_batch(self, plan):
+    async def write_batch(self, plan, learner=""):
         await self._called()
-        return await self.writer.write_batch(plan)
+        return await self.writer.write_batch(plan, learner)
 
     async def grade_explanation(self, *args):
         await self._called()

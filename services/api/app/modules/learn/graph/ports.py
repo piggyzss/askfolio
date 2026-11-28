@@ -35,7 +35,9 @@ class PassageSource(Protocol):
 
 
 class QuestionWriter(Protocol):
-    async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
+    async def write_batch(
+        self, plan: Sequence[tuple[Passage, Mode]], learner: str = ""
+    ) -> list[Question]:
         """一次出一批题: plan 里每一项是 (出自哪段原文, 用什么题型), 返回同样多、同样顺序的题.
 
         一次调用出完一整轮 (docs/ideas/agent/learn-graph.md 第七节): 后面每道题都不用再等模型.

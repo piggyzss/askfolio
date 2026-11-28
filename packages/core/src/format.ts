@@ -90,12 +90,43 @@ export function formatMonthDay(iso: string, locale: Locale = "en"): string {
  * now 可以传进来 (测试, 服务端和浏览器算出同一个结果)
  */
 export function formatRelative(iso: string, locale: Locale = "en", now: number = Date.now()): string {
-  const rtf = new Intl.RelativeTimeFormat(INTL_LOCALE[locale], { numeric: "auto" });
+  const rtf = relativeFormatter(locale);
   const minutes = Math.round((new Date(iso).getTime() - now) / 60000);
   if (Math.abs(minutes) < 60) return rtf.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return rtf.format(hours, "hour");
   return rtf.format(Math.round(hours / 24), "day");
+}
+
+type Unit = "minute" | "hour" | "day";
+
+/**
+ * 手机 App 的 JS 引擎 (Hermes) 没有 Intl.RelativeTimeFormat: 直接 new 会崩 (2026-11-29 记忆页一打开就崩).
+ * 有就用系统的 (网页); 没有就自己拼, 说法尽量和系统的一样 (昨天 / 前天, yesterday).
+ */
+function relativeFormatter(locale: Locale): { format: (n: number, unit: Unit) => string } {
+  if (typeof Intl.RelativeTimeFormat === "function") {
+    return new Intl.RelativeTimeFormat(INTL_LOCALE[locale], { numeric: "auto" });
+  }
+  return { format: (n, unit) => relativeFallback(n, unit, locale) };
+}
+
+const ZH_UNIT: Record<Unit, string> = { minute: "分钟", hour: "小时", day: "天" };
+
+export function relativeFallback(n: number, unit: Unit, locale: Locale): string {
+  const abs = Math.abs(n);
+  if (locale === "zh") {
+    if (n === 0) return unit === "day" ? "今天" : "刚刚";
+    if (unit === "day" && n === -1) return "昨天";
+    if (unit === "day" && n === -2) return "前天";
+    if (unit === "day" && n === 1) return "明天";
+    return `${abs}${ZH_UNIT[unit]}${n < 0 ? "前" : "后"}`;
+  }
+  if (n === 0) return unit === "day" ? "today" : "just now";
+  if (unit === "day" && n === -1) return "yesterday";
+  if (unit === "day" && n === 1) return "tomorrow";
+  const words = `${abs} ${unit}${abs === 1 ? "" : "s"}`;
+  return n < 0 ? `${words} ago` : `in ${words}`;
 }
 
 // 十进制单位 (1 KB = 1000 B, 和 macOS Finder 一致): 后端的上限 4,000,000 显示为 "4 MB", 而不是 3.8 MB

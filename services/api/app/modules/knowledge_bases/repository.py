@@ -35,6 +35,7 @@ def _to_model(doc: MongoDoc) -> KnowledgeBase:
         name=doc["name"],
         description=doc.get("description", ""),
         visibility=doc["visibility"],
+        purpose=doc.get("purpose"),
         document_count=doc.get("document_count", 0),
         created_at=doc["created_at"],
     )
@@ -49,6 +50,7 @@ async def create(
         "name": payload.name,
         "description": payload.description,
         "visibility": payload.visibility,
+        "purpose": payload.purpose,
         "deleted": False,
         "document_count": 0,
         # 用 now(UTC) 而不是 utcnow(): 后者返回的是 "数值上是 UTC 但 tzinfo 为 None"

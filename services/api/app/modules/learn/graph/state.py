@@ -129,6 +129,9 @@ class RoundState(TypedDict):
     goals: NotRequired[list[Goal]]
     # 记忆 (memory 模块): 开局时取出的、关于这个学习者的几条 (薄弱点、偏好、目标), 交给模型决定下一步时参考
     learner_notes: NotRequired[list[str]]
+    # 关于你 (learner_profile 模块): 身份 + 这个知识库的用途, 已经包成系统提示词里的一段. 出题时接在提示词后面;
+    # 没有这个字段 / 空字符串 = 没选过 (以前开的轮也是这样)
+    learner: NotRequired[str]
 
     # ---- 跑的过程中变化的 (节点写)
     passages: NotRequired[list[Passage]]

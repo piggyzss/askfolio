@@ -157,6 +157,7 @@ export const learn: Dictionary["learn"] = {
     polishing: "正在对照原文校对…",
     slow: "Folio 正在仔细看你的回答，再等几秒。",
     speechLanguage: (name) => `现在按${name}识别，点一下切换`,
+    speechLanguageHold: (name) => `现在按${name}识别，长按切换`,
     speechErrors: {
       denied: "麦克风被拦住了：在地址栏里允许，并在「系统设置 → 隐私与安全性 → 麦克风」里勾上这个浏览器。",
       noMic: "没找到麦克风。",

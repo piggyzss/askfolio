@@ -28,7 +28,7 @@ import { ActionPill, AnswerText, citedSources, SourceChips } from "@/features/as
 import { HistorySheet } from "@/features/ask/history";
 import { isProcessing, useCurrentLibrary, useProcessingPoll, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, alphas, border, column, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
+import { border, column, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { useSession } from "@/auth/session";
 import { Mine, Say, tint } from "@/ui/blocks";
 import { OnTile, onTile } from "@/ui/on-tile";
@@ -44,6 +44,9 @@ import { T } from "@/ui/text";
 // 提问框上面渐隐的高度; 建议卡左边小图块的颜色 (轮流)
 const FADE = 24;
 const IDEA_COLORS = ["butter", "sky", "mint"] as const;
+
+/** 提问框和发送圆钮的高度: 两者一样高 (2026-11-29 作者在 40 / 42 / 44 / 48 里先选了 40, 真机上用着觉得矮, 同一天改成 48) */
+const COMPOSER = 48;
 
 export default function Ask() {
   const t = useT();
@@ -245,30 +248,40 @@ export default function Ask() {
             <Rect width="100%" height={FADE} fill="url(#askFade)" />
           </Svg>
           <View style={{ ...column, paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[1] }}>
-            {/* 胶囊提问框: 两头圆 + 细边框 + 浮起来的投影, 紫色圆形发送; 出字时变成淡紫底的停止 */}
-            <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, paddingLeft: space[5], paddingRight: space[1.5], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, boxShadow: shadow.composer }}>
-              <TextInput
-                ref={inputRef}
-                value={input}
-                onChangeText={setInput}
-                editable={!empty}
-                placeholder={empty ? (processing ? a.processing : a.disabledPlaceholder) : a.placeholder(kb.name)}
-                placeholderTextColor={ui.soft}
-                accessibilityLabel={t.ask.composer.label}
-                returnKeyType="send"
-                onSubmitEditing={() => send(input)}
-                style={{ flex: 1, minWidth: 0, ...typo[15], fontFamily: font.regular, color: ui.ink, paddingVertical: space[3] }}
-              />
-              {/* 语音提问: 和「用自己的话讲」同一个麦克风 (ui/mic.tsx); 字填进提问框, 不自动发. 没有语音识别模块时不显示 */}
-              {!streaming && !empty && <MicButton value={input} onChange={setInput} label={t.ask.composer.speak} prompt={kb.name} size={36} />}
+            {/* 提问框 (2026-11-29 作者选的方案 C): 胶囊里只有输入和一个麦克风图标; 发送是胶囊右边独立的圆钮,
+                没字时灰、有字时紫, 出字时变成停止 (紫底白方块); 胶囊和圆钮一样高 (COMPOSER 48, 够得上 44 的点击高度). 语音换中英文: 长按麦克风 (ui/mic.tsx 的 plain) */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+              <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", minHeight: COMPOSER, paddingLeft: space[5], paddingRight: space[1], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, boxShadow: shadow.composer }}>
+                <TextInput
+                  ref={inputRef}
+                  value={input}
+                  onChangeText={setInput}
+                  editable={!empty}
+                  placeholder={empty ? (processing ? a.processing : a.disabledPlaceholder) : a.placeholder(kb.name)}
+                  placeholderTextColor={ui.soft}
+                  accessibilityLabel={t.ask.composer.label}
+                  returnKeyType="send"
+                  onSubmitEditing={() => send(input)}
+                  // 只给字号, 不给行高: iOS 的单行输入框一设 lineHeight, 字就往下偏, 不在正中;
+                  // 高度撑满胶囊 (alignSelf stretch), iOS 自己把字垂直居中, 安卓靠 textAlignVertical
+                  style={{ flex: 1, minWidth: 0, alignSelf: "stretch", fontSize: typo[15].fontSize, fontFamily: font.regular, color: ui.ink, paddingVertical: 0, textAlignVertical: "center", includeFontPadding: false }}
+                />
+                {/* 语音提问: 和「用自己的话讲」同一个麦克风 (ui/mic.tsx); 字填进提问框, 不自动发. 没有语音识别模块时不显示 */}
+                {!streaming && !empty && <MicButton value={input} onChange={setInput} label={t.ask.composer.speak} prompt={kb.name} size={36} look="plain" />}
+              </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={streaming ? t.ask.composer.stop : t.ask.composer.send}
                 disabled={empty || (!streaming && !input.trim())}
                 onPress={() => (streaming ? stop() : send(input))}
-                style={{ width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: streaming ? alpha(ui.brand, alphas[12]) : input.trim() ? ui.brand : ui.track }}
+                hitSlop={4}
+                style={({ pressed }) => ({ width: COMPOSER, height: COMPOSER, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: streaming || input.trim() ? ui.brand : ui.track, opacity: pressed ? pressedOpacity : 1 })}
               >
-                {streaming ? <View style={{ width: 11, height: 11, borderRadius: radius.xs, backgroundColor: ui.brand }} /> : <Feather name="arrow-up" size={iconSize[20]} color={input.trim() ? ui.onFill : ui.soft} />}
+                {streaming ? (
+                  <View style={{ width: 12, height: 12, borderRadius: radius.xs, backgroundColor: ui.onFill }} />
+                ) : (
+                  <Feather name="arrow-up" size={iconSize[20]} color={input.trim() ? ui.onFill : ui.soft} />
+                )}
               </Pressable>
             </View>
           </View>

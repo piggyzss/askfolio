@@ -52,7 +52,7 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
       >
         <KnowledgeBaseForm
           action={updateKnowledgeBaseAction.bind(null, kb.id)}
-          defaults={{ name: kb.name, description: kb.description, visibility: kb.visibility }}
+          defaults={{ name: kb.name, description: kb.description, visibility: kb.visibility, purpose: kb.purpose ?? null }}
           submitLabel={t.save}
           pendingLabel={t.saving}
           onCancel={close}

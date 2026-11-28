@@ -10,6 +10,7 @@ import {
   ApiError,
   ErrorCode,
   type LearnAnswer,
+  type LearnerProfileUpdate,
   type LearnRoundCreate,
   type LlmSettings,
   type components,
@@ -20,6 +21,7 @@ import {
   unwrapEmpty,
 } from "@askfolio/core/api";
 
+import type { Purpose } from "@askfolio/core/learner-profile";
 import createClient from "openapi-fetch";
 import { Platform } from "react-native";
 import { API_URL } from "@/config";
@@ -138,12 +140,13 @@ export async function listKnowledgeBases() {
   return unwrap(await api.GET("/knowledge-bases"));
 }
 
-export async function createKnowledgeBase(body: { name: string; description: string; visibility: "private" | "public" }) {
+/** purpose: 用来做什么 (备考 / 面试 / 学新知识 / 工作查资料); 不传 = 跟着「关于你」 */
+export async function createKnowledgeBase(body: { name: string; description: string; visibility: "private" | "public"; purpose?: Purpose | null }) {
   return unwrap(await api.POST("/knowledge-bases", { body }));
 }
 
 /** 改知识库的名字 / 描述 / 谁能看见 */
-export async function updateKnowledgeBase(kbId: string, body: { name: string; description: string; visibility: "private" | "public" }) {
+export async function updateKnowledgeBase(kbId: string, body: { name: string; description: string; visibility: "private" | "public"; purpose?: Purpose | null }) {
   return unwrap(await api.PATCH("/knowledge-bases/{kb_id}", { params: { path: { kb_id: kbId } }, body }));
 }
 
@@ -251,6 +254,17 @@ export async function getLearnSettings() {
 /** 改学习设置 (只改传了的), 从下一轮开始生效 */
 export async function saveLearnSettings(body: { preference?: "auto" | "quick" | "explain" | "cards"; round_length?: 5 | 10 | 15 | 20; follow_up?: boolean }) {
   return unwrap(await api.PUT("/me/learn-settings", { body }));
+}
+
+// - 关于你: 身份 + 主要用途 (后端 learner_profile 模块). 注册后第一次进来问一次, 偏好页里随时改 (app/about-you.tsx) -
+
+export async function getLearnerProfile() {
+  return unwrap(await api.GET("/me/learner-profile"));
+}
+
+/** 整份替换; 全空 = 跳过 (以后不再问) */
+export async function saveLearnerProfile(body: LearnerProfileUpdate) {
+  return unwrap(await api.PUT("/me/learner-profile", { body }));
 }
 
 // - 记忆: Folio 记得的事 (目标、学习习惯、总是出错的地方; 后端 memory 模块). 「我的」→ Preferences → 记忆 (app/memory.tsx) -

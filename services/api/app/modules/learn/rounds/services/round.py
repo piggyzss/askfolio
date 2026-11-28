@@ -62,6 +62,7 @@ from app.modules.learn.rounds.services.setup import (
     round_lease,
     round_usage,
 )
+from app.modules.learner_profile import api as learner_profile
 from app.modules.memory import api as memory
 from app.modules.settings import api as llm_access
 
@@ -70,8 +71,11 @@ async def start_round(
     db: Database, learning: Learning, owner_id: str, kb_id: str, payload: LearnRoundCreate
 ) -> LearnRound:
     # 能读这个知识库就能在上面练 (自己的, 或别人公开的); 练习记录是自己的
-    await require_readable(db, owner_id, kb_id)
+    kb = await require_readable(db, owner_id, kb_id)
     scope: Scope = {"level": payload.level, "kb_id": kb_id}
+    # 关于你: 身份 + 用途. 用途是知识库主人选的, 练别人的知识库时不用它 (跟着自己的「关于你」走)
+    purpose = kb.purpose if kb.owner_id == owner_id else None
+    about = await learner_profile.for_prompt(db, owner_id, purpose)
     adaptive_round = payload.level == "report"
     if adaptive_round:
         # 目标先取好 (报告不存在, 没有可练的): 在扣额度之前就报错
@@ -80,6 +84,8 @@ async def start_round(
         # 追问开不开看学习设置
         prefs = await learn_preferences.get(db, owner_id)
         notes = await memory.for_prompt(db, owner_id, kb_id)
+        if about:  # 关于你放在最前面: 它是用户自己选的, 记忆是模型总结的
+            notes = [f"(chosen by the learner) {about}", *notes]
         state = adaptive.initial_state(scope, goals, notes, prefs["follow_up"])
     else:
         if payload.document_id:
@@ -92,6 +98,8 @@ async def start_round(
         prefs = await learn_preferences.get(db, owner_id)
         preference = payload.preference or prefs["preference"]
         state = initial_state(scope, preference, prefs["round_length"], prefs["follow_up"])
+        if about:
+            state["learner"] = learner_profile.prompt_block(about)
 
     # 选 key, 扣一轮的额度 (自己的 key 不扣)
     now = datetime.now(UTC)

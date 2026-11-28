@@ -30,6 +30,7 @@ from app.modules.learn.schemas import (
     LearnReportPrevious,
 )
 from app.modules.learn.services.overview import overview
+from app.modules.learner_profile import api as learner_profile
 from app.modules.settings import api as llm_access
 
 MAX_WEAK = 5
@@ -180,11 +181,15 @@ async def _commentary(
         else None,
     }
 
+    # 关于你: 点评的口吻和建议跟着目标走 (备考: 离考试还要补哪几节; 面试: 哪些点能讲清楚)
+    kb = await require_readable(db, owner_id, kb_id)
+    about = await learner_profile.for_prompt(db, owner_id, kb.purpose if kb.owner_id == owner_id else None)
     try:
         data = await ask_json(
             gateway,
             llm_access.platform_usage(db, owner_id, kb_id),
-            SYSTEM.format(language=LANGUAGES.get(locale, LANGUAGES["en"])),
+            SYSTEM.format(language=LANGUAGES.get(locale, LANGUAGES["en"]))
+            + learner_profile.prompt_block(about),
             f"<stats>\n{json.dumps(stats, ensure_ascii=False, default=str)}\n</stats>\n\n"
             "Reply with JSON only.",
             TOKENS,
