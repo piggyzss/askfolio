@@ -16,6 +16,72 @@ export const home = {
       { title: "Learn what's inside", text: "Short rounds of questions on each topic, checked against your files. No scores." },
     ],
   },
+  /**
+   * 没登录时首页的落地页部分 (features/home/components/landing/): 首屏 + 宣传片 + 卖点 + 价格 + 常见问题.
+   * 价格数字不写在这里, 来自 apps/web/src/lib/marketing.ts (涨价那天改一处)
+   */
+  landing: {
+    eyebrow: "AI study app",
+    title: "Turn your notes\ninto a *tutor.*",
+    lead: [
+      "Upload PDFs, docs or a photo of a page.",
+      "*Ask anything* and see the exact source. Then *practice* with an AI tutor that quizzes you on them.",
+    ],
+    appStore: { small: "Download on the", big: "App Store", soon: "Coming soon to the App Store" },
+    useWeb: "Use on the web",
+    note: (launchPrice: string | null) =>
+      launchPrice ? `iPhone & iPad · launch price ${launchPrice} · pay once` : "iPhone & iPad · pay once, no subscription",
+    heroVideo: "Askfolio on iPhone: a question answered with sources, then sections leveling up",
+    tour: { title: "See it in a minute", description: "The 70-second tour, with sound.", video: "Askfolio tour video" },
+    features: {
+      title: "What makes it different",
+      description: "Built for studying from your own materials.",
+      items: [
+        { title: "Answers with sources", text: "Every answer comes from your notes and points to the exact passage.", alt: "An answer with numbered sources" },
+        {
+          title: "An AI tutor that quizzes you",
+          text: "Questions written from each section. Explain it your way and see exactly what you missed.",
+          alt: "An explanation checked against the notes",
+        },
+        { title: "Know what to review", text: "Every section levels up as you practice. Your study report says what's next.", alt: "A study report" },
+      ],
+    },
+    pricing: {
+      title: "Pricing",
+      description: "One price. No subscription.",
+      launch: "Launch price",
+      launchText: (regular: string) => `For the first 4 weeks on the App Store, then ${regular}. Pay once, use it on iPhone and iPad.`,
+      regularText: "Pay once, use it on iPhone and iPad.",
+      included: [
+        "Free AI answers every day, no setup",
+        "Bring your own API key for more",
+        "Practice rounds, flashcards and a study report",
+        "Scan pages with your camera",
+        "Use it on the web with the same account",
+      ],
+    },
+    faq: {
+      title: "Questions",
+      items: [
+        {
+          q: "Is it a subscription?",
+          a: "No. You pay once on the App Store. Free AI answers every day are included, and if you want more, you can add your own API key.",
+        },
+        {
+          q: "Where are my notes stored?",
+          a: "In your private library on our servers. When you ask a question, only the passages needed for the answer are sent to the AI model. You can delete any document, or your whole account, at any time.",
+        },
+        {
+          q: "Can I use my own AI model?",
+          a: "Yes. In Settings, open Model & usage, pick a provider (OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen or OpenRouter) and paste your API key. It's stored encrypted.",
+        },
+        {
+          q: "What can I upload?",
+          a: "PDF, Word (.docx), Markdown and plain text files up to 4 MB, a link to a web page, or photos of pages taken in the app.",
+        },
+      ],
+    },
+  },
   /** 首页取不到知识库列表时 */
   loadError: {
     title: "Couldn't load your libraries",

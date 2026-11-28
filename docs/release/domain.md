@@ -4,7 +4,7 @@
 > 花费：只有域名本身，每年约 10–20 美元；邮件转发、网站绑定域名都免费。
 > 第一节用 `askfolio.app` 举例（当时还没买）；实际买的是 `askfolio.net`，后面都按它写。
 >
-> **进度（2026-11-28）**：✅ 在 Cloudflare 买了 **`askfolio.net`**（`.com`、`.app` 都已被注册）；✅ 邮件转发 `hello@askfolio.net` → 作者的 Gmail，网页的联系邮箱已换成它（`apps/web/src/lib/contact.ts`）；⬜ 用别的邮箱发一封测试信确认能收到；⬜ 第二节「发信」（可选）；✅ 第三节：Vercel 绑定 `askfolio.net`；✅ 第四节 1–2（Google 回调、旧地址跳转的代码）；⬜ 第四节 3–7（部署后切 GitHub、测试、App Store Connect、EAS 变量）
+> **进度（2026-11-28）**：✅ 在 Cloudflare 买了 **`askfolio.net`**（`.com`、`.app` 都已被注册）；✅ 邮件转发 `hello@askfolio.net` → 作者的 Gmail，网页的联系邮箱已换成它（`apps/web/src/lib/contact.ts`）；⬜ 用别的邮箱发一封测试信确认能收到；⬜ 第二节「发信」（可选）；✅ 第三节：Vercel 绑定 `askfolio.net`；✅ 第四节 1–3（Google、旧地址跳转已上线、GitHub 回调切到新域名）；✅ 第四节 4–6（三种登录都测过、App Store Connect、EAS 变量，2026-11-29）；⬜ 第七步对外链接（各平台主页建好后都用新域名）
 
 **先后顺序**：一、买域名 → 二、设邮箱（收信 + 发信）→ 三、网站绑定新域名 → 四、改登录和各处配置 → 五、告诉我改代码里的邮箱
 
@@ -67,11 +67,11 @@
 2026-11-28 App 还没提交审核，所以不分阶段，提交前一次切完，审核员看到的就是最终的样子。
 
 1. **Google 登录**（✅ 2026-11-28）：Google Cloud 控制台（项目编号 229647716816）→ **Google Auth Platform → Clients** → 网页用的客户端 `askfolio-prod`：「Authorized redirect URIs」加 `https://askfolio.net/api/auth/callback/google`（**旧的不要删**；「Authorized JavaScript origins」不用填，登录是服务端跳转）。填了以后 `askfolio.net` 会自动加进 **Branding** 的「已获授权的网域」。Branding 页的主页、隐私政策、服务条款三个链接也换成 `https://askfolio.net`、`/privacy`、`/terms`
-2. **旧地址跳转**（✅ 代码已写好，`apps/web/next.config.ts` 的 `redirects`）：访问 `askfolio-opal.vercel.app` 的所有请求（页面、`/api/auth`、图片都算）308 跳到 `askfolio.net` 的同一路径；只认这一个域名，Vercel 的预览地址不受影响。**推送部署后**打开旧地址，确认地址栏变成新域名
-3. **GitHub**（部署后马上做）：GitHub → Settings → Developer settings → OAuth Apps → 网页用的那个 → Authorization callback URL 改成 `https://askfolio.net/api/auth/callback/github`，Homepage URL 改成 `https://askfolio.net`（新版界面如果能填好几个回调地址，就加一条、旧的留着）。第 2 步部署到这一步之间新域名上的 GitHub 登录会失败几分钟
-4. **测试**：在新域名上用 Google、GitHub、手机号各登录一次；手机 App 再用 GitHub / Google 各登录一次（会经过旧地址 → 跳转 → 新域名）
-5. **App Store Connect**：Support URL、Marketing URL、Privacy Policy URL 换成新域名（值见 `app-store-listing.md`；隐私政策网址在 App Privacy 页），审核联系邮箱换成 `hello@askfolio.net`
-6. **手机 App 里的网页地址**：EAS 环境变量 `EXPO_PUBLIC_WEB_URL` 改成 `https://askfolio.net`，下一次打包时生效（有了跳转，构建版本 3 不改也能用，只是每次登录多一次跳转）
+2. **旧地址跳转**（✅ 2026-11-28 上线，`apps/web/next.config.ts` 的 `redirects`）：访问 `askfolio-opal.vercel.app` 的所有请求（页面、`/api/auth`、图片都算）308 跳到 `askfolio.net` 的同一路径；只认这一个域名，Vercel 的预览地址不受影响。**推送部署后**打开旧地址，确认地址栏变成新域名
+3. **GitHub**（✅ 2026-11-28）：GitHub → Settings → Developer settings → OAuth Apps → 网页用的那个 → Authorization callback URL 改成 `https://askfolio.net/api/auth/callback/github`，Homepage URL 改成 `https://askfolio.net`（新版界面如果能填好几个回调地址，就加一条、旧的留着）。第 2 步部署到这一步之间新域名上的 GitHub 登录会失败几分钟
+4. **测试**（✅ 2026-11-29）：在新域名上用 Google、GitHub、手机号各登录一次；手机 App 再用 GitHub / Google 各登录一次（会经过旧地址 → 跳转 → 新域名）
+5. **App Store Connect**（✅ 2026-11-29）：Support URL、Marketing URL、Privacy Policy URL 换成新域名（值见 `app-store-listing.md`；隐私政策网址在 App Privacy 页），审核联系邮箱换成 `hello@askfolio.net`
+6. **手机 App 里的网页地址**（✅ 2026-11-29）：EAS 环境变量 `EXPO_PUBLIC_WEB_URL` 改成 `https://askfolio.net`，下一次打包时生效（有了跳转，构建版本 3 不改也能用，只是每次登录多一次跳转）
 7. **对外的链接**（Product Hunt、各平台主页简介、博主邮件）：都用 `askfolio.net`
 
 不用改的：

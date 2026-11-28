@@ -24,9 +24,11 @@ export const ui = {
   },
   sourceDeleted: "This document was deleted",
   footer: {
-    tagline: "Turn your documents into answers. Upload files to a library, then ask questions about them.",
+    tagline: "Turn your notes into a tutor. Ask with sources, then practice with an AI tutor.",
     contact: "Contact",
     feedback: "Feedback and questions welcome.",
     builtWith: "Built with",
+    follow: "Follow",
+    getApp: "Get the iPhone app",
   },
 };

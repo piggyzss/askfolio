@@ -22,7 +22,11 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { getToday, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import {
+  getToday,
+  listKnowledgeBases,
+  listSharedKnowledgeBases,
+} from "@/lib/api/client";
 import { SHARE_LINKS_ENABLED } from "@/lib/features";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -30,6 +34,8 @@ import { getUserId } from "@/lib/auth/session";
 import { TodayCard } from "@/features/learn/components/review/today-card";
 import { AnswerPreview } from "@/features/home/components/answer-preview";
 import { HowItWorks } from "@/features/home/components/how-it-works";
+import { LandingHero } from "@/features/home/components/landing/landing-hero";
+import { LandingSections } from "@/features/home/components/landing/landing-sections";
 import { YourKnowledgeBases } from "@/features/knowledge-base/components/browser";
 import { NewKnowledgeBase } from "@/features/knowledge-base/components/new-knowledge-base";
 import { StarterGrid } from "@/features/knowledge-base/components/starter-grid";
@@ -39,7 +45,11 @@ import { redirect } from "next/navigation";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string }>;
+}) {
   // 首页对未登录用户开放: 没登录就不去后端取列表 (取了也只会是 401), 只展示介绍和 "新建" 入口
   const signedIn = (await getUserId()) !== null;
   // 桌面 App: 没有介绍页. 没登录去登录; 有知识库就打开最近的一个 (侧栏里切换); 一个都没有才显示欢迎页
@@ -71,40 +81,63 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 wallpaper" />
-      <section className="relative grid animate-rise gap-12 pt-2 md:grid-cols-12 md:items-stretch md:gap-10 md:pt-16">
-        {/* 手机上右边缘只伸到页面边距 (-right-6 = px-6), 再往外会撑出横向滚动条 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-6 -z-10 aspect-square w-72 aura opacity-60 md:top-0 md:-right-10 md:w-[30rem] md:opacity-100"
-        />
-        <div data-hero className="md:col-span-7">
-          <Eyebrow>{t.home.eyebrow}</Eyebrow>
-          {/* 手机上字号跟着屏幕宽度走 (7.4vw): 英文 "Too much to read?" 一行放得下, 标题两行; 又比屏幕窄一截, 右边留出呼吸的空间.
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 wallpaper"
+      />
+      {/* 没登录: 落地页的首屏 (App Store 下载 + 手机里的循环短片); 登录后: 原来的主视觉 (新建知识库) */}
+      {!signedIn ? (
+        <LandingHero />
+      ) : (
+        <section className="relative grid animate-rise gap-12 pt-2 md:grid-cols-12 md:items-stretch md:gap-10 md:pt-16">
+          {/* 手机上右边缘只伸到页面边距 (-right-6 = px-6), 再往外会撑出横向滚动条 */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 -right-6 -z-10 aspect-square w-72 aura opacity-60 md:top-0 md:-right-10 md:w-[30rem] md:opacity-100"
+          />
+          <div data-hero className="md:col-span-7">
+            <Eyebrow>{t.home.eyebrow}</Eyebrow>
+            {/* 手机上字号跟着屏幕宽度走 (7.4vw): 英文 "Too much to read?" 一行放得下, 标题两行; 又比屏幕窄一截, 右边留出呼吸的空间.
               手机上的节奏: 标题和段落挨得近 (一组), 段落和按钮之间多留一点 (下一步动作) */}
-          <h1 data-hero-title className="mt-3.5 text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.08] font-normal tracking-[-0.035em] text-ink md:mt-5 md:text-[clamp(2.5rem,4.8vw,3.75rem)] md:leading-[1.04]">
-            <Rich text={t.home.title} em="text-brand" slots={{ askfolio: <WordmarkLetters /> }} />
-          </h1>
-          {/* 手机上: 比标题窄, 字小一号, 行距松一点 - 和标题拉开层次; text-balance 让几行一样长, 最后一行不会只剩一两个词 */}
-          <p data-lead className="mt-4 max-w-[19.5rem] text-[15px] leading-[1.7] font-light text-balance text-graphite md:mt-6 md:max-w-md md:text-lg md:leading-relaxed md:text-pretty">
-            <Rich text={t.home.lead[0]} />
-            {/* 后半句另起一行: 前一句是 "放进来", 这一句是 "用起来" (问 → 学) */}
-            <span className="mt-2 block md:mt-3">
-              <Rich text={t.home.lead[1]} />
-            </span>
-          </p>
-          <div className="mt-7 md:mt-8">
-            <NewKnowledgeBase signedIn={signedIn} autoOpen={create === "1"} />
+            <h1
+              data-hero-title
+              className="mt-3.5 text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.08] font-normal tracking-[-0.035em] text-ink md:mt-5 md:text-[clamp(2.5rem,4.8vw,3.75rem)] md:leading-[1.04]"
+            >
+              <Rich
+                text={t.home.title}
+                em="text-brand"
+                slots={{ askfolio: <WordmarkLetters /> }}
+              />
+            </h1>
+            {/* 手机上: 比标题窄, 字小一号, 行距松一点 - 和标题拉开层次; text-balance 让几行一样长, 最后一行不会只剩一两个词 */}
+            <p
+              data-lead
+              className="mt-4 max-w-[19.5rem] text-[15px] leading-[1.7] font-light text-balance text-graphite md:mt-6 md:max-w-md md:text-lg md:leading-relaxed md:text-pretty"
+            >
+              <Rich text={t.home.lead[0]} />
+              {/* 后半句另起一行: 前一句是 "放进来", 这一句是 "用起来" (问 → 学) */}
+              <span className="mt-2 block md:mt-3">
+                <Rich text={t.home.lead[1]} />
+              </span>
+            </p>
+            <div className="mt-7 md:mt-8">
+              <NewKnowledgeBase signedIn={signedIn} autoOpen={create === "1"} />
+            </div>
           </div>
-        </div>
-        {/* 手机上卡片紧跟在按钮下面 (上方留出 Folio 小人探头的位置) */}
-        <div className="-mt-2 md:col-span-5 md:mt-0 md:pt-11">
-          <AnswerPreview />
-        </div>
-      </section>
+          {/* 手机上卡片紧跟在按钮下面 (上方留出 Folio 小人探头的位置) */}
+          <div className="-mt-2 md:col-span-5 md:mt-0 md:pt-11">
+            <AnswerPreview />
+          </div>
+        </section>
+      )}
 
       {/* 还没开始用的人 (没登录 / 没有知识库) 先看四步说明; 已经在用的人直接看自己的列表 */}
-      {(!signedIn || mine?.total === 0) && <HowItWorks className="mt-16 md:mt-24" />}
+      {(!signedIn || mine?.total === 0) && (
+        <HowItWorks className="mt-16 md:mt-24" />
+      )}
+
+      {/* 落地页的其余部分 (宣传片、卖点、价格、常见问题): 只给没登录的人看 */}
+      {!signedIn && <LandingSections />}
 
       {/* 未登录不展示列表: 知识库是私有的, 公开的也要登录后才能看.
           自己的知识库: 区块头右边是搜索框 (features/knowledge-base/components/browser.tsx) */}
@@ -121,10 +154,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <p>{t.home.loadError.body}</p>
               {IS_DEV && (
                 <>
-                  <p className="mt-3 font-mono text-xs break-all">{error.detail}</p>
+                  <p className="mt-3 font-mono text-xs break-all">
+                    {error.detail}
+                  </p>
                   <p className="mt-2 text-xs">
-                    Check, in order: is MongoDB running → is FastAPI up (curl $ASKFOLIO_API_URL/health) → do
-                    ASKFOLIO_API_URL and ASKFOLIO_INTERNAL_API_KEY match?
+                    Check, in order: is MongoDB running → is FastAPI up (curl
+                    $ASKFOLIO_API_URL/health) → do ASKFOLIO_API_URL and
+                    ASKFOLIO_INTERNAL_API_KEY match?
                   </p>
                 </>
               )}
@@ -157,7 +193,9 @@ async function DesktopHome({ signedIn }: { signedIn: boolean }) {
   const t = (await getT()).common.desktop;
   return (
     <section className="animate-rise">
-      <h1 className="text-3xl tracking-[-0.025em] text-ink">{t.welcomeTitle}</h1>
+      <h1 className="text-3xl tracking-[-0.025em] text-ink">
+        {t.welcomeTitle}
+      </h1>
       <p className="mt-2 max-w-lg text-graphite">{t.welcomeText}</p>
       <div className="mt-6">
         <NewKnowledgeBase signedIn />

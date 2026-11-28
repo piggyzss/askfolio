@@ -23,9 +23,11 @@ export const ui: Dictionary["ui"] = {
   },
   sourceDeleted: "这个文档已被删除",
   footer: {
-    tagline: "把文档变成答案。把文件上传到知识库，再就里面的内容提问。",
+    tagline: "把笔记变成你的私人导师：回答有出处，还会出题考你。",
     contact: "联系",
     feedback: "欢迎反馈和提问。",
+    follow: "关注",
+    getApp: "下载 iPhone App",
     builtWith: "技术栈",
   },
 };

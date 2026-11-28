@@ -59,7 +59,7 @@
 ### 2. 把项目关联到 EAS（不用等苹果）
 
 - [x] **`eas init`**：在 Expo 上建项目，把 projectId 写进 `app.json`（只做一次，结果要提交）。2026-11-25 已关联：项目 `@doudou.look/askfolio`（个人账号下），projectId `e1ff5e09-7e51-4c7d-94c9-138cfb2364ed`。实际是跑 `eas device:create` 时顺带建的（没关联的项目，EAS 的命令会先帮你建）
-- [x] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-28 确认：`EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`（`/health/ready` 返回 200）、`EXPO_PUBLIC_WEB_URL=https://askfolio-opal.vercel.app`（2026-11-28 换了域名，要改成 `https://askfolio.net`，见 `domain.md` 第四节）
+- [x] **EAS 环境变量（production）**：正式包要连的线上地址。2026-11-28 确认：`EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`（`/health/ready` 返回 200）、`EXPO_PUBLIC_WEB_URL=https://askfolio.net`（2026-11-29 从旧地址换过来，见 `domain.md` 第四节）
   - `EXPO_PUBLIC_API_URL=https://new-project-production-b62a.up.railway.app`
   - `EXPO_PUBLIC_WEB_URL=https://askfolio.net`
   - **只设一次**：值存在 EAS 服务器上这个项目的 production 环境里，以后每次 `eas build --profile production` 自动带上（`eas.json` 的 production 写了 `"environment": "production"`），不用每次发包重跑，换电脑也不用重配
