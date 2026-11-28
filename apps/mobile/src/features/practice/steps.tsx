@@ -98,7 +98,10 @@ export function ChoiceStep({ eyebrow, question, last, send, advance }: StepProps
                 )}
               </View>
               {/* 判完后的正确答案是薄荷色的块 (两种模式一样的浅色), 字用浅色模式的墨色 */}
-              <CitedText text={c} color={checked && !isAnswer ? ui.soft : checked && isAnswer ? onTile.ink : ui.ink} />
+              {/* flex: 1 占满字母圈之外的宽度, 长选项才会换行而不是顶出卡片 */}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <CitedText text={c} color={checked && !isAnswer ? ui.soft : checked && isAnswer ? onTile.ink : ui.ink} />
+              </View>
             </Pressable>
           );
         })}
