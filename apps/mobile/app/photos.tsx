@@ -1,7 +1,7 @@
 /**
  * 拍照上传 (docs/ideas/rag/photo-upload.md): 从知识库标签 / 知识库的「拍照上传」进来, 盖满整屏 (transition.cover).
  *
- *   还没有页    一句说明 + 「扫描页面」(系统的文档扫描, 自动找边拉正) / 「从相册选」
+ *   还没有页    一句说明 + 「扫描页面」(自己的拍照页 features/photos/page-camera.tsx: 按快门才拍, 可以连拍) / 「从相册选」
  *   有页了      名字输入框 → 每页一张卡 (缩略图 + 第几页 + 状态 / 认出来的字的开头);
  *              点一张展开: 大图 + 可以改的文字 (对照照片改认错的地方) + 往前挪 / 往后挪 / 删掉
  *              → 「再扫几页」/「从相册选」→ 底部黑色「放进知识库（n 页）」
@@ -19,7 +19,8 @@ import { ActivityIndicator, Image, Pressable, TextInput, View } from "react-nati
 import { createPhotoDocument } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { reloadLibraries } from "@/features/libraries/store";
-import { pickPhotos, scanAvailable, scanPages } from "@/features/photos/capture";
+import { PageCamera, pickPhotos, scanAvailable } from "@/features/photos/capture";
+import type { Shot } from "@/features/photos/page-camera";
 import { confirmable, type Page, usePages } from "@/features/photos/pages";
 import { useT } from "@/i18n";
 import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
@@ -44,12 +45,16 @@ export default function Photos() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const [camera, setCamera] = useState(false);
   const { ready, skipped, busy: reading } = confirmable(pages);
   const room = MAX_PAGES - pages.length;
 
-  async function scan() {
-    const uris = await scanPages();
-    add(uris.slice(0, room).map((uri) => ({ uri })));
+  function scan() {
+    setCamera(true);
+  }
+  function shot(shots: Shot[]) {
+    setCamera(false);
+    add(shots.slice(0, room).map((sh) => ({ uri: sh.uri, size: { width: sh.width, height: sh.height } })));
   }
   async function album() {
     const picked = await pickPhotos(room);
@@ -131,6 +136,8 @@ export default function Photos() {
       )}
 
       <T variant="small" style={{ marginTop: space[5], ...typo[12], textAlign: "center" }}>{p.privacy}</T>
+
+      {PageCamera && <PageCamera open={camera} limit={room} onClose={() => setCamera(false)} onDone={shot} />}
 
       <ConfirmSheet
         open={discarding}

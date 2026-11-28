@@ -20,6 +20,13 @@ export const mobile: Dictionary["mobile"] = {
     phoneChina: "中国大陆手机号",
   },
   phone: { title: "手机号登录", sub: "第一次用这个号码，会自动帮你建好账号", sentTo: (phone: string) => `验证码已发到 ${phone}，5 分钟内有效` },
+  /** 「请更新」整屏: 后端的最低版本比这个 App 新 (features/app-config) */
+  update: {
+    title: "该更新 Askfolio 了",
+    body: "这个版本已经连不上了。更新到最新版，知识库和练习都会照常继续。",
+    button: "去 App Store 更新",
+    current: (v: string) => `当前版本 ${v}`,
+  },
   aiConsent: {
     title: "开始之前",
     sub: "Askfolio 用 AI 回答你的提问、给你出题。先说清楚你的数据会怎么用。",
@@ -184,6 +191,19 @@ export const mobile: Dictionary["mobile"] = {
     discardBody: "已经认出来的字也会一起丢掉。",
     discard: "不要了",
     keep: "继续",
+    /** 自己的拍照页 (features/photos/page-camera.tsx): 按快门才拍 */
+    camera: {
+      close: "关闭相机",
+      done: (n: number) => (n === 0 ? "完成" : `完成（${n}）`),
+      shutter: "拍照",
+      hint: "把书页放平，按下面的按钮拍。",
+      tapToRemove: "点一页可以删掉。",
+      full: (n: number) => `已经 ${n} 页了，一次最多这么多。`,
+      removeShot: (n: number) => `删掉第 ${n} 页`,
+      permission: "Askfolio 需要用相机拍你的书页。",
+      allow: "允许使用相机",
+      openSettings: "去设置打开",
+    },
   },
   // 从别的 App 分享进来 (微信 / 邮件 / 文件里的 PDF 分享给 Askfolio): 上传页 app/share.tsx
   share: {

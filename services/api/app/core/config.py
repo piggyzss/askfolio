@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     # 0 = 不看这个头, 用连接的来源地址 (本地开发, 前面没有代理)
     client_ip_hops: int = 1
 
+    # - 手机 App 的最低版本 (GET /app/config, 不用登录) -
+    # 装在用户手机上的旧版 App 会一直在. 接口改了、旧版用不了的时候, 把这里设成新版的版本号 (例 "1.0.2"),
+    # 比它旧的 App 一打开就整屏提示「请更新」并带去 App Store, 不会带着错继续用. 不设 = 不拦.
+    # 只是兜底: 接口尽量只加不删, 让旧版照常能用, 这个开关很少需要动
+    min_app_version: str | None = None
+
     review_phone: str | None = None
     review_code: SecretStr | None = None
 
@@ -370,6 +376,14 @@ class Settings(BaseSettings):
                 names = ", ".join(f"ASKFOLIO_{n.upper()}" for n in missing)
                 raise ValueError(f"ASKFOLIO_SMS_PROVIDER=aliyun needs {names}")
         return self
+
+    @field_validator("min_app_version")
+    @classmethod
+    def _version_format(cls, v: str | None) -> str | None:
+        """写错了 (比如 "v1.2", "1.2-beta") 就拒绝启动: App 那边按「数字.数字.数字」比大小, 认不出来就不拦, 等于没设."""
+        if v is not None and not all(part.isdigit() for part in v.split(".")):
+            raise ValueError('ASKFOLIO_MIN_APP_VERSION must look like "1.0.2"')
+        return v
 
     @model_validator(mode="after")
     def _review_account_complete(self) -> "Settings":

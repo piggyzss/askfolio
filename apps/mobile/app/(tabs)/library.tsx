@@ -30,6 +30,7 @@ import { MenuSheet } from "@/ui/menu-sheet";
 import { DocRow, StatusPill } from "@/ui/doc-row";
 import { SwipeRow } from "@/ui/swipe-row";
 import { EmptyState, PhotoEntry, Steps, UploadTile, WebEntry } from "@/ui/empty";
+import { usePhotoUploadEnabled } from "@/features/app-config/app-config";
 import { WebImportSheet } from "@/features/libraries/web-import-sheet";
 import { Item, Layout, Reveal, Swap } from "@/ui/motion";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
@@ -46,6 +47,7 @@ export default function Library() {
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [webOpen, setWebOpen] = useState(false);
+  const photoUpload = usePhotoUploadEnabled();
   useProcessingPoll(current?.kb.id, current?.documents);
   const actions = useDocActions(current?.kb.id ?? "", current?.kb.name ?? "");
 
@@ -156,7 +158,8 @@ export default function Library() {
               ))}
             <Layout style={{ gap: space[2] }}>
               <UploadTile big={current.documents.length === 0} busy={uploading} onPress={upload} />
-              <PhotoEntry onPress={() => router.push({ pathname: "/photos", params: { kb: current.kb.id } })} />
+              {/* 线上没开拍照上传 (后端的功能开关) 就不显示入口, 免得点进去才看到「暂时不可用」 */}
+              {photoUpload && <PhotoEntry onPress={() => router.push({ pathname: "/photos", params: { kb: current.kb.id } })} />}
               <WebEntry onPress={() => setWebOpen(true)} />
             </Layout>
             <Reveal show={!!note}>

@@ -117,6 +117,7 @@
 | 每人并发上限 | ✅ | 默认同时 2 个（`ASKFOLIO_MAX_CONCURRENT_ANSWERS`），名额在 MongoDB 里带到期时间，断开、出错都归还 |
 | 报警 | 🟡 | 代码会发事件；**要作者在 Sentry 后台建报警规则**（见下） |
 | 备份恢复 | ⬜ | **要作者在 Atlas 上做**，步骤见 `docs/engineering/fault-drills.md` 最后一节 |
+| App 版本门槛 + 热更新（2026-11-28） | ✅ | `GET /app/config`（不用登录）给最低版本（`ASKFOLIO_MIN_APP_VERSION`）和拍照上传开关，旧版整屏提示更新；`expo-updates` 按版本号推 JS 修复（`eas update --channel production`）。要从下一个正式包开始带上，见 `docs/release/checklist.md` 第五节 |
 
 **Sentry 里要建的报警**：消息包含 `L0402`（熔断了）→ 马上通知；tag `log_event` = `L0401`（花到 80%）→ 通知；tag `log_event` = `L0510`（短信到了全平台上限，多半在被刷）→ 马上通知；消息包含 `L0502` / `L0503`（短信账号问题 / 发送失败）、`L0902`（每日 Agent 出错）→ 通知。
 

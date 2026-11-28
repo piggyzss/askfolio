@@ -6,9 +6,11 @@ key 只进不出: 保存时传明文 (经过 Next.js 服务端转发, 浏览器 
 
 from fastapi import APIRouter
 
+from app.core.config import get_settings
 from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.modules.settings.schemas import (
+    AppConfig,
     LlmCredentialSave,
     LlmPreferenceUpdate,
     LlmSettings,
@@ -17,6 +19,8 @@ from app.modules.settings.schemas import (
 from app.modules.settings.services import settings as service
 
 router = APIRouter(prefix="/me", tags=["settings"])
+# 不用登录的: App 一打开 (还没登录) 就要问
+public = APIRouter(prefix="/app", tags=["app"])
 
 
 @router.get("/llm-settings")
@@ -65,3 +69,10 @@ async def update_llm_preference(
 async def get_usage(db: Db, user_id: CurrentUserId) -> Resp[UsageSummary]:
     """这个月的用量 (回答次数, token), 按免费回答 / 自己的 key 分开."""
     return ok(await service.usage(db, user_id))
+
+
+@public.get("/config")
+async def app_config() -> Resp[AppConfig]:
+    """手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库."""
+    s = get_settings()
+    return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled))

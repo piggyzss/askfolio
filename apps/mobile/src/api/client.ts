@@ -28,7 +28,7 @@ import { createTokenKeeper } from "./tokens";
 
 type LlmProvider = LlmSettings["providers"][number]["id"];
 
-/** 不带令牌: 登录 / 续期 / 退出这几个 /session/* 接口 */
+/** 不带令牌: 登录 / 续期 / 退出这几个 /session/* 接口, 和一打开就问的 /app/config */
 const open = createClient<paths>({ baseUrl: API_URL });
 
 // 拆外壳 + 把错误变成 ApiError: 和网页同一个 unwrap (@askfolio/core/api 的 envelope.ts)
@@ -444,4 +444,9 @@ export function uploadedAvatarSource(version: number) {
     uri: `${API_URL}/me/profile/avatar?v=${version}`,
     headers: access ? { Authorization: `Bearer ${access}` } : undefined,
   };
+}
+
+/** 一打开就问 (不用登录): 最低版本, 哪些功能开着 (src/features/app-config) */
+export async function getAppConfig() {
+  return unwrap(await open.GET("/app/config"));
 }

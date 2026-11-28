@@ -250,6 +250,7 @@ internal.include_router(auth.router)
 app.include_router(internal)
 
 app.include_router(sessions.router)
+app.include_router(settings.public)  # GET /app/config: App 一打开就问 (还没登录)
 
 # MCP: 不走上面几组的认证 (客户端带的是个人访问令牌, 由 mcp_server.handle 自己认), 也不进 OpenAPI.
 # 用 Route 而不是 mount: mount 只匹配 /mcp/ 开头的路径, 客户端填的 /mcp 会先被 307 重定向一次

@@ -11298,6 +11298,58 @@
         }
       }
     },
+    "/app/config": {
+      "get": {
+        "tags": [
+          "app"
+        ],
+        "summary": "App Config",
+        "description": "手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库.",
+        "operationId": "app_config_app_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_AppConfig_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -11544,6 +11596,32 @@
         ],
         "title": "AnswerSource",
         "description": "回答引用的一段原文: 回答里的 [n] 对应这里的 n.\n\nchar_start / char_end 是这段在原文里的字符区间 (引用锚点): 前端打开文档时用它高亮.\ndeleted: 这份文档后来被删了 (历史里的回答): 前端显示成灰色, 点不开."
+      },
+      "AppConfig": {
+        "properties": {
+          "min_app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min App Version"
+          },
+          "photo_upload": {
+            "type": "boolean",
+            "title": "Photo Upload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_app_version",
+          "photo_upload"
+        ],
+        "title": "AppConfig",
+        "description": "App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.\n\n功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,\n而不是让用户点进去才看到「暂时不可用」."
       },
       "AppPhoneCodeRequest": {
         "properties": {
@@ -15491,6 +15569,29 @@
           "data"
         ],
         "title": "Resp[AccessTokenCreated]"
+      },
+      "Resp_AppConfig_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[AppConfig]"
       },
       "Resp_CodingExercise_": {
         "properties": {

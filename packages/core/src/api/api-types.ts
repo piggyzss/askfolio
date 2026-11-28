@@ -1474,6 +1474,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * App Config
+         * @description 手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库.
+         */
+        get: operations["app_config_app_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1595,6 +1615,19 @@ export interface components {
              * @default false
              */
             deleted: boolean;
+        };
+        /**
+         * AppConfig
+         * @description App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.
+         *
+         *     功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,
+         *     而不是让用户点进去才看到「暂时不可用」.
+         */
+        AppConfig: {
+            /** Min App Version */
+            min_app_version: string | null;
+            /** Photo Upload */
+            photo_upload: boolean;
         };
         /**
          * AppPhoneCodeRequest
@@ -3215,6 +3248,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["AccessTokenCreated"];
+        };
+        /** Resp[AppConfig] */
+        Resp_AppConfig_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["AppConfig"];
         };
         /** Resp[CodingExercise] */
         Resp_CodingExercise_: {
@@ -10330,6 +10378,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    app_config_app_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_AppConfig_"];
+                };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
             401: {

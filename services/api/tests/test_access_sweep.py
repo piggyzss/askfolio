@@ -61,8 +61,8 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ): "只给 Next.js (服务间密钥); 网页登录页轮询自己生成的二维码, 那时还没有用户",
 }
 
-# 不要身份的接口: 登录本身 (还不知道是谁), 健康检查
-PUBLIC_PREFIXES = ("/auth/", "/session/", "/health")
+# 不要身份的接口: 登录本身 (还不知道是谁), 健康检查, App 一打开就问的配置 (最低版本、功能开关; 不含任何用户数据)
+PUBLIC_PREFIXES = ("/auth/", "/session/", "/health", "/app/config")
 
 BLUEPRINT = {
     "title": "t",

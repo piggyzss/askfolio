@@ -278,7 +278,7 @@
 
 ### 7. 打正式包、提交审核
 
-- [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）
+- [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）。2026-11-28 构建版本 3 已打好并 `eas submit` 上传。注意：EAS 打包用的是工作区里的文件，这个包带进了另一个会话**还没提交**的改动（自己的拍书页相机代替系统文档扫描插件、`expo-updates` 远程更新和 `eas.json` 的更新渠道、「请更新」整屏提示）。提交审核前要确认这些改动已经提交并过了 CI，TestFlight 里重点测拍照扫描；没做完的话等提交后再打一个包
 - [ ] `eas submit --platform ios`：把包传到 App Store Connect
 - [ ] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
 - [ ] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交
@@ -338,8 +338,18 @@
 
 ## 五、手机 App 以后的更新
 
-- 只改了 JS 代码（界面、逻辑）：用 EAS Update 直接推到用户手机上，不用重新过商店审核
-- 改了原生部分（新加原生依赖、权限、图标）：重新打包、重新提交商店
+2026-11-28 接好了两样东西（要从下一个正式包开始才有：**第一版就得带上**，不然装了第一版的人永远收不到热更新，也没法被提醒升级）：
+
+**热更新（EAS Update，`expo-updates`）**：只改了 JS 代码（界面、逻辑、文案）的修复，直接推到用户手机上，不用重新过商店审核。
+- 怎么推：在 `apps/mobile` 下 `eas update --channel production --message "修了什么"`。用户下次打开 App 时在后台下载，**再下一次打开**才生效（不会在用的时候突然换掉界面）
+- 推给谁：`app.json` 的 `runtimeVersion` 用 `appVersion` 策略，热更新只发给**版本号相同**的 App（1.0.0 的更新只给 1.0.0）。改了原生部分就要升版本号（`app.json` 的 `version`）、重新打包，旧版本不会收到不兼容的 JS
+- 什么时候**不能**用热更新：新加原生依赖、改权限、改图标 / 启动画面、改 `app.json` 的插件 → 重新打包、重新提交商店
+- 苹果的规矩（审核指南 2.5.2 / 3.3.1(B)）：热更新只能修 bug、做小改动，不能借它改掉 App 的主要用途或者加审核时没有的大功能。大功能照常走审核
+- 推错了：`eas update:rollback`，或者再推一个修好的版本
+- 三套打包配置各有一个频道（`eas.json` 的 `channel`：development / preview / production），推到哪个频道就只到哪种包
+
+**最低版本门槛（`GET /app/config`）**：接口改得旧版 App 用不了时，在 Railway 设 `ASKFOLIO_MIN_APP_VERSION=1.0.2`（新版的版本号），比它旧的 App 一打开就整屏提示「该更新了」，按钮带去 App Store。平时不设（接口尽量只加不删，让旧版照常用）。问不到这个接口（没网）时不拦。
+- 同一个接口还告诉 App「拍照上传开没开」：线上没开时，知识库标签不显示「Scan pages」入口
 
 ---
 

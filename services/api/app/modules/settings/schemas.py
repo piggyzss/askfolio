@@ -101,6 +101,17 @@ class LlmPreferenceUpdate(BaseModel):
     generation: GenerationSettings | None = None
 
 
+class AppConfig(BaseModel):
+    """App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.
+
+    功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,
+    而不是让用户点进去才看到「暂时不可用」.
+    """
+
+    min_app_version: str | None  # 比它旧的 App 要先更新; null = 不拦
+    photo_upload: bool  # 拍照上传开没开
+
+
 class UsageBySource(BaseModel):
     answers: int
     input_tokens: int

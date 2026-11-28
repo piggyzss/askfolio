@@ -9,6 +9,7 @@
  * 直到确认完登录状态, 而且至少停 1.8 秒, 不会一闪而过 (1.2 秒作者觉得稍短, 2026-11-25). 开屏盖在页面上面 (Fader), 页面先在下面准备好,
  * 开屏再淡出, 不是一帧之内直接换掉.
  * 拍照上传 photos (盖满整屏, 不能下拉关掉: 免得认好的字一滑就没了).
+ * 版本太旧 (后端 GET /app/config 的最低版本比这个 App 新): 整屏「请更新」盖住所有页面 (src/features/app-config).
  * 从别的 App 进来的文件 (分享 / 用其他应用打开, src/features/share/incoming.ts): ShareBridge 收下, 能进 App 了 (登录、同意过) 就跳上传页 share.
  * 转场 (src/ui/motion.tsx 的 transition): 往里走一层是 push; 换「场景」(介绍, 登录, 同意, 标签页 ——
  * 登录状态一变整组换掉) 是 fade; 新建 / 编辑知识库是 sheet; 做题和扫码是 cover.
@@ -25,6 +26,8 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "@/auth/session";
 import { setCrashUser, withCrashReporting } from "@/crash";
+import { useAppConfigRefresh, useUpdateRequired } from "@/features/app-config/app-config";
+import { UpdateRequired } from "@/features/app-config/update-required";
 import { AiConsentProvider, useAiConsent } from "@/features/consent/ai-consent";
 import { setIncoming, useIncoming } from "@/features/share/incoming";
 import { Splash } from "@/features/splash/splash";
@@ -39,6 +42,8 @@ const MIN_SPLASH_MS = 1800;
 function Routes() {
   const session = useSession();
   const consent = useAiConsent().status;
+  useAppConfigRefresh();
+  const updateRequired = useUpdateRequired();
   const userId = session.status === "signedIn" ? session.user.id : null;
   useEffect(() => setCrashUser(userId), [userId]);
   const [minDone, setMinDone] = useState(false);
@@ -52,7 +57,7 @@ function Routes() {
   const ready = signedIn && consent === "given";
   return (
     <View style={{ flex: 1, backgroundColor: ui.paper }}>
-      {!booting && <Pages signedIn={signedIn} ready={ready} />}
+      {!booting && (updateRequired ? <UpdateRequired /> : <Pages signedIn={signedIn} ready={ready} />)}
       {!booting && <ShareBridge ready={ready} />}
       <Fader visible={booting || !minDone}>
         <Splash />

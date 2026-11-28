@@ -16,7 +16,7 @@
 | 用 iPhone 自带相机扫网页二维码，直接打开 App | ✗（`askfolio://` 只认真正的 Askfolio App） | ✅ |
 | Apple 登录 | ✗（苹果的凭证是签给 Expo Go 的，后端会拒绝） | ✅ |
 
-开发版装一次就行；之后和 Expo Go 一样，连本机的打包服务、改代码自动刷新。**只有加了新的原生模块才要重新打**（改了 `app.json` 的 `plugins`，或者装了带原生代码的包）。现在要开发版才能用的原生模块：`expo-speech-recognition`（语音作答）、`expo-camera`（扫码，2026-11-24 加的）、`expo-apple-authentication`、`react-native-document-scanner-plugin`（拍照上传的文档扫描，2026-11-25 加的；没有它时只能从相册选）、`expo-share-intent`（分享进来，2026-11-25 加的：iOS 多了一个分享扩展和 App Group `group.app.askfolio.mobile`，第一次用 `eas build` 打时用 Apple 账号登录，EAS 会自动注册，见 `docs/release/checklist.md`）。
+开发版装一次就行；之后和 Expo Go 一样，连本机的打包服务、改代码自动刷新。**只有加了新的原生模块才要重新打**（改了 `app.json` 的 `plugins`，或者装了带原生代码的包）。现在要开发版才能用的原生模块：`expo-speech-recognition`（语音作答）、`expo-camera`（扫码登录、拍照上传的拍书页，2026-11-24 加的；没有它时拍照上传只能从相册选）、`expo-apple-authentication`、`expo-share-intent`（分享进来，2026-11-25 加的：iOS 多了一个分享扩展和 App Group `group.app.askfolio.mobile`，第一次用 `eas build` 打时用 Apple 账号登录，EAS 会自动注册，见 `docs/release/checklist.md`）。
 
 ### 每次开发
 
@@ -103,6 +103,10 @@ eas build --profile development --platform ios     # 云端打开发版
 - `command not found: eas`：没装 eas-cli，见上面第 1 步。
 - `You have no team associated with your Apple account`：这个 Apple ID 还没有开通的付费开发者账号。要么还在审核（等开通邮件），要么用错了 Apple ID（换成报名开发者时用的那个）。
 - `xcode-select: error: tool 'xcodebuild' requires Xcode`：只有走「本机打」时才会遇到，见下面。
+
+### 正式包发出去以后：热更新和最低版本
+
+只改了 JS（界面、逻辑、文案）的修复不用重新提交审核：`eas update --channel production --message "修了什么"`，用户下次打开时后台下载、再下一次打开生效。改了原生部分（新的原生依赖、权限、`app.json` 的插件）要升 `version`、重新打包。接口改得旧版用不了时，后端设 `ASKFOLIO_MIN_APP_VERSION`，旧版一打开就提示更新。规矩和细节见 `docs/release/checklist.md` 的「五、手机 App 以后的更新」。
 
 ### 本机打（要装完整的 Xcode）
 

@@ -30,6 +30,13 @@ export const mobile = {
     sub: "First time with this number? We'll set up your account",
     sentTo: (phone: string) => `Code sent to ${phone}, valid for 5 minutes`,
   },
+  /** Full-screen "please update": the backend's minimum app version is newer than this app (features/app-config) */
+  update: {
+    title: "Time to update Askfolio",
+    body: "This version can't connect anymore. Update to the latest version to keep your libraries and practice going.",
+    button: "Update in the App Store",
+    current: (v: string) => `You have version ${v}`,
+  },
   /** First time after sign-in: what is sent to AI providers, agree before using the app (App Store guideline 5.1.2(i)) */
   aiConsent: {
     title: "Before you start",
@@ -208,6 +215,19 @@ export const mobile = {
     discardBody: "The text read so far will be lost.",
     discard: "Discard",
     keep: "Keep going",
+    /** Our own page camera (features/photos/page-camera.tsx): only shoots when you press the button */
+    camera: {
+      close: "Close camera",
+      done: (n: number) => (n === 0 ? "Done" : `Done (${n})`),
+      shutter: "Take photo",
+      hint: "Hold the page flat and press the button.",
+      tapToRemove: "Tap a page to remove it.",
+      full: (n: number) => `That's ${n} pages, the most for one go.`,
+      removeShot: (n: number) => `Remove page ${n}`,
+      permission: "Askfolio needs the camera to photograph your pages.",
+      allow: "Allow camera",
+      openSettings: "Open Settings",
+    },
   },
   // 从别的 App 分享进来 (微信 / 邮件 / 文件里的 PDF 分享给 Askfolio): 上传页 app/share.tsx
   share: {

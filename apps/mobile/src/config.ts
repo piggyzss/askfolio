@@ -8,6 +8,7 @@
  */
 
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 
 function devHost(): string {
   const hostUri = Constants.expoConfig?.hostUri; // "192.168.1.5:8081"
@@ -22,3 +23,12 @@ if (!__DEV__ && (!process.env.EXPO_PUBLIC_API_URL || !process.env.EXPO_PUBLIC_WE
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost()}:8000`;
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? `http://${devHost()}:3001`;
+
+/**
+ * App Store 上我们这个 App 的页面 (「请更新」整屏的按钮带去这里). id 来自 App Store Connect 的网址
+ * (appstoreconnect.apple.com/apps/<id>). 安卓还没上架商店, 没有地址: 按钮不显示.
+ */
+export const STORE_URL: string | null = Platform.OS === "ios" ? "https://apps.apple.com/app/id6839946554" : null;
+
+/** 自己的版本号 (app.json 的 version, 打包时写进 App) */
+export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
