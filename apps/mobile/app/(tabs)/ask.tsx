@@ -45,8 +45,8 @@ import { T } from "@/ui/text";
 const FADE = 24;
 const IDEA_COLORS = ["butter", "sky", "mint"] as const;
 
-/** 提问框和发送圆钮的高度: 两者一样高 (2026-11-29 作者在 40 / 42 / 44 / 48 里选了 40) */
-const COMPOSER = 40;
+/** 提问框和发送圆钮的高度: 两者一样高 (2026-11-29 作者在 40 / 42 / 44 / 48 里先选了 40, 真机上用着觉得矮, 同一天改成 48) */
+const COMPOSER = 48;
 
 export default function Ask() {
   const t = useT();
@@ -249,7 +249,7 @@ export default function Ask() {
           </Svg>
           <View style={{ ...column, paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[1] }}>
             {/* 提问框 (2026-11-29 作者选的方案 C): 胶囊里只有输入和一个麦克风图标; 发送是胶囊右边独立的圆钮,
-                没字时灰、有字时紫, 出字时变成停止 (紫底白方块); 胶囊和圆钮一样高 (COMPOSER), 圆钮外面多 4 的隐形点击区, 凑够 44. 语音换中英文: 长按麦克风 (ui/mic.tsx 的 plain) */}
+                没字时灰、有字时紫, 出字时变成停止 (紫底白方块); 胶囊和圆钮一样高 (COMPOSER 48, 够得上 44 的点击高度). 语音换中英文: 长按麦克风 (ui/mic.tsx 的 plain) */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", minHeight: COMPOSER, paddingLeft: space[5], paddingRight: space[1], borderRadius: radius.pill, backgroundColor: ui.card, borderWidth: border.hair, borderColor: ui.line, boxShadow: shadow.composer }}>
                 <TextInput
