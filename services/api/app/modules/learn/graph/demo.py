@@ -27,7 +27,9 @@ ENOUGH = 20
 
 
 class DemoTutor:
-    async def write_batch(self, plan: Sequence[tuple[Passage, Mode]]) -> list[Question]:
+    async def write_batch(
+        self, plan: Sequence[tuple[Passage, Mode]], learner: str = ""
+    ) -> list[Question]:
         questions: list[Question] = []
         for i, (p, mode) in enumerate(plan):
             point = lead_sentence(p["text"]) or p["text"].strip()[:160]

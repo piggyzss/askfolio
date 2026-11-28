@@ -7528,6 +7528,216 @@
         }
       }
     },
+    "/me/learner-profile": {
+      "get": {
+        "tags": [
+          "learner-profile"
+        ],
+        "summary": "Get Learner Profile",
+        "operationId": "get_learner_profile_me_learner_profile_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnerProfile_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "learner-profile"
+        ],
+        "summary": "Save Learner Profile",
+        "operationId": "save_learner_profile_me_learner_profile_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnerProfileUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_LearnerProfile_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "细分不属于所选的身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/memories": {
       "get": {
         "tags": [
@@ -13262,6 +13472,23 @@
             ],
             "title": "Visibility"
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "exam",
+                  "interview",
+                  "learn",
+                  "work"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
           "document_count": {
             "type": "integer",
             "title": "Document Count",
@@ -13306,6 +13533,23 @@
             ],
             "title": "Visibility",
             "default": "private"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "exam",
+                  "interview",
+                  "learn",
+                  "work"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
           }
         },
         "type": "object",
@@ -13381,6 +13625,23 @@
               }
             ],
             "title": "Visibility"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "exam",
+                  "interview",
+                  "learn",
+                  "work"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
           }
         },
         "type": "object",
@@ -14769,6 +15030,154 @@
         "title": "LearnUnfinished",
         "description": "最近一轮没做完的 (首页的 Continue): 练的是什么, 答到第几题."
       },
+      "LearnerProfile": {
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "student",
+                  "worker",
+                  "explorer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "middle_school",
+                  "high_school",
+                  "university",
+                  "graduate",
+                  "developer",
+                  "designer",
+                  "product",
+                  "finance",
+                  "teacher",
+                  "healthcare",
+                  "programming",
+                  "languages",
+                  "design",
+                  "business",
+                  "humanities",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "uses": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "exam",
+                "interview",
+                "learn",
+                "work"
+              ]
+            },
+            "type": "array",
+            "title": "Uses"
+          },
+          "answered": {
+            "type": "boolean",
+            "title": "Answered",
+            "default": false
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "title": "LearnerProfile",
+        "description": "answered: 回答过或跳过过 (两个客户端据此决定还要不要弹「先认识一下你」). 都没选 = 跳过了."
+      },
+      "LearnerProfileUpdate": {
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "student",
+                  "worker",
+                  "explorer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "middle_school",
+                  "high_school",
+                  "university",
+                  "graduate",
+                  "developer",
+                  "designer",
+                  "product",
+                  "finance",
+                  "teacher",
+                  "healthcare",
+                  "programming",
+                  "languages",
+                  "design",
+                  "business",
+                  "humanities",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "uses": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "exam",
+                "interview",
+                "learn",
+                "work"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Uses"
+          }
+        },
+        "type": "object",
+        "title": "LearnerProfileUpdate",
+        "description": "整份替换. 全空 = 跳过 (以后不再弹, 设置里随时能改)."
+      },
       "LlmCredential": {
         "properties": {
           "provider": {
@@ -15960,6 +16369,29 @@
           "data"
         ],
         "title": "Resp[LearnSettings]"
+      },
+      "Resp_LearnerProfile_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LearnerProfile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[LearnerProfile]"
       },
       "Resp_LlmSettings_": {
         "properties": {

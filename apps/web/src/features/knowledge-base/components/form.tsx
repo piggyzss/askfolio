@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * 知识库表单: 名称, 描述. "新建" 和 "设置" 两个弹窗共用, 只是 action 和默认值不同.
+ * 知识库表单: 名称, 描述, 用来做什么. "新建" 和 "设置" 两个弹窗共用, 只是 action 和默认值不同.
+ * 用来做什么 (用途胶囊, 单选, 和手机端同一套): 新建时默认选「关于你」里的第一项 (打开后去取, 用户点过就不再改);
+ *   设置里是这个知识库现在的; 一个都不选 = 跟着「关于你」走. 选中的通过隐藏的 purpose 字段交给 Server Action.
  * 「私有 / 公开」在界面上收起来了 (知识库一律私有, 见 docs/product/design-log.md); 后端的字段和权限还在.
  *
  * useActionState: 表单提交给 Server Action, Server Action 返回的状态 (字段错误, 成功) 回到这里显示.
@@ -9,12 +11,15 @@
  */
 
 import { KB_DESCRIPTION_MAX, KB_NAME_MAX } from "@askfolio/core/kb-form";
-import { useActionState, useEffect } from "react";
+import type { Purpose } from "@askfolio/core/learner-profile";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { PurposeChips } from "@/components/about-you/parts";
 import { useFormStatus } from "react-dom";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { DialogActions } from "@/components/ui/dialog";
 import { Field, FormError, Input, Textarea } from "@/components/ui/input";
+import { defaultPurposeAction } from "../actions";
 import type { KnowledgeBaseFormState, KnowledgeBaseFormValues } from "../utils/form-schema";
 
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
@@ -42,7 +47,22 @@ export function KnowledgeBaseForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction] = useActionState(action, {});
-  const t = useT().kb.form;
+  const dict = useT();
+  const t = dict.kb.form;
+  const p = dict.learnerProfile;
+  const [purpose, setPurpose] = useState<Purpose | null>(defaults.purpose ?? null);
+  const touched = useRef(false);
+  // 新建: 默认用「关于你」里的第一项用途
+  useEffect(() => {
+    if (defaults.purpose !== undefined) return;
+    let live = true;
+    void defaultPurposeAction().then((d) => {
+      if (live && !touched.current) setPurpose(d);
+    });
+    return () => {
+      live = false;
+    };
+  }, [defaults.purpose]);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state, onSuccess]);
@@ -72,6 +92,20 @@ export function KnowledgeBaseForm({
           aria-invalid={Boolean(state.fieldErrors?.description)}
         />
       </Field>
+
+      <div>
+        <p className="text-sm font-medium text-ink">{p.purposeLabel}</p>
+        <p className="mt-0.5 mb-2.5 text-xs text-graphite">{p.purposeHint}</p>
+        <PurposeChips
+          value={purpose ? [purpose] : []}
+          onToggle={(next) => {
+            touched.current = true;
+            setPurpose((now) => (now === next ? null : next));
+          }}
+          multiple={false}
+        />
+        <input type="hidden" name="purpose" value={purpose ?? ""} />
+      </div>
 
       <FormError>{state.error}</FormError>
       <DialogActions>

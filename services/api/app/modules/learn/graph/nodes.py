@@ -76,7 +76,7 @@ async def prepare_round(
 ) -> dict[str, object]:
     passages = await source.passages_for(state["scope"])
     plan = plan_modes(passages, state["preference"], state["round_length"])
-    questions = await writer.write_batch(plan)
+    questions = await writer.write_batch(plan, state.get("learner", ""))
     if len(questions) != len(plan):
         # 模型少出 / 多出了题: 宁可报错, 也不让一轮的题数和进度条对不上
         raise LearnGenerationError(f"expected {len(plan)} questions, got {len(questions)}")

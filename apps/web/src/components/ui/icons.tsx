@@ -148,6 +148,19 @@ export const RetryIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M20.5 3.5v5h-5" />
   </svg>
 );
+/** 奖章: 「关于你」的用途「升学考试」(和手机端 Feather 的 award 同形) */
+export const AwardIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <circle cx="12" cy="8" r="6" />
+    <path d="M8.5 13 7 22l5-3 5 3-1.5-9" />
+  </svg>
+);
+/** 对话气泡: 「关于你」的用途「求职面试」(和手机端 Feather 的 message-circle 同形) */
+export const ChatIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z" />
+  </svg>
+);
 export const SearchIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>
     <circle cx="11" cy="11" r="6.5" />

@@ -14,14 +14,16 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { getLearnSettings, getLlmSettings, saveLearnSettings, setAnswerPreferences } from "@/api/client";
+import { getLearnerProfile, getLearnSettings, getLlmSettings, saveLearnSettings, setAnswerPreferences } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLoad } from "@/api/use-load";
 import { QuestionTypeCards } from "@/features/learn/question-types";
+import { AboutYouCard } from "@/features/about-you/card";
 import { useT } from "@/i18n";
 import { font, iconSize, pressedOpacity, space, typo, ui } from "@/theme";
 import { listCard } from "@/ui/blocks";
 import { LoadState } from "@/ui/load-state";
+import { Appear } from "@/ui/motion";
 import { RoundButton } from "@/ui/round-button";
 import { Screen } from "@/ui/screen";
 import { Segmented } from "@/ui/segmented";
@@ -39,6 +41,8 @@ export default function Preferences() {
   // 每次切回这一页都重新取 (网页上可能改过)
   const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
   const learnLoad = useLoad(getLearnSettings, [], { onFocus: true });
+  // 关于你: 从修改页回来要看到新的, 所以也是每次切回来都取
+  const aboutLoad = useLoad(getLearnerProfile, [], { onFocus: true });
   const llm = llmLoad.data ?? null;
   const learn = learnLoad.data ?? null;
   const [saving, setSaving] = useState<TypePreference | null>(null);
@@ -84,6 +88,16 @@ export default function Preferences() {
             void learnLoad.reload();
           }}
         />
+      )}
+
+      {aboutLoad.data && (
+        <Appear>
+          <T variant="section" style={{ marginTop: space[6] }}>{t.learnerProfile.section}</T>
+          <T variant="small" style={{ marginTop: space[1], ...typo[13] }}>{t.learnerProfile.sectionHint}</T>
+          <View style={{ marginTop: space[3] }}>
+            <AboutYouCard profile={aboutLoad.data} />
+          </View>
+        </Appear>
       )}
 
       {llm && learn && (

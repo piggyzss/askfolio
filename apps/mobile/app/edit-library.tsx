@@ -18,7 +18,7 @@ export default function EditLibrary() {
   return (
     <LibraryForm
       title={o.settingsTitle}
-      initial={{ name: kb.name, description: kb.description ?? "", visibility: kb.visibility }}
+      initial={{ name: kb.name, description: kb.description ?? "", visibility: kb.visibility, purpose: kb.purpose ?? null }}
       submit={o.save}
       pending={o.saving}
       art={"folder_lilac_2"}

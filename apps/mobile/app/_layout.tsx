@@ -29,6 +29,7 @@ import { setCrashUser, withCrashReporting } from "@/crash";
 import { useAppConfigRefresh, useUpdateRequired } from "@/features/app-config/app-config";
 import { UpdateRequired } from "@/features/app-config/update-required";
 import { AiConsentProvider, useAiConsent } from "@/features/consent/ai-consent";
+import { LearnerProfileBridge } from "@/features/about-you/bridge";
 import { setIncoming, useIncoming } from "@/features/share/incoming";
 import { Splash } from "@/features/splash/splash";
 import { LocaleProvider } from "@/i18n";
@@ -59,6 +60,7 @@ function Routes() {
     <View style={{ flex: 1, backgroundColor: ui.paper }}>
       {!booting && (updateRequired ? <UpdateRequired /> : <Pages signedIn={signedIn} ready={ready} />)}
       {!booting && <ShareBridge ready={ready} />}
+      {!booting && <LearnerProfileBridge userId={ready ? userId : null} />}
       <Fader visible={booting || !minDone}>
         <Splash />
       </Fader>
@@ -99,6 +101,7 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
         <Stack.Screen name="preferences" />
+        <Stack.Screen name="about-you" options={transition.cover} />
         <Stack.Screen name="memory" />
         <Stack.Screen name="report" />
         <Stack.Screen name="more" />

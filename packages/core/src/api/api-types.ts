@@ -932,6 +932,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/learner-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Learner Profile */
+        get: operations["get_learner_profile_me_learner_profile_get"];
+        /** Save Learner Profile */
+        put: operations["save_learner_profile_me_learner_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/memories": {
         parameters: {
             query?: never;
@@ -2311,6 +2329,8 @@ export interface components {
              * @enum {string}
              */
             visibility: "private" | "public";
+            /** Purpose */
+            purpose?: ("exam" | "interview" | "learn" | "work") | null;
             /**
              * Document Count
              * @default 0
@@ -2337,6 +2357,8 @@ export interface components {
              * @enum {string}
              */
             visibility: "private" | "public";
+            /** Purpose */
+            purpose?: ("exam" | "interview" | "learn" | "work") | null;
         };
         /**
          * KnowledgeBaseShare
@@ -2362,6 +2384,8 @@ export interface components {
             description?: string | null;
             /** Visibility */
             visibility?: ("private" | "public") | null;
+            /** Purpose */
+            purpose?: ("exam" | "interview" | "learn" | "work") | null;
         };
         /** KnowledgeGraph */
         KnowledgeGraph: {
@@ -2942,6 +2966,37 @@ export interface components {
             updated_at: string;
         };
         /**
+         * LearnerProfile
+         * @description answered: 回答过或跳过过 (两个客户端据此决定还要不要弹「先认识一下你」). 都没选 = 跳过了.
+         */
+        LearnerProfile: {
+            /** Role */
+            role?: ("student" | "worker" | "explorer") | null;
+            /** Detail */
+            detail?: ("middle_school" | "high_school" | "university" | "graduate" | "developer" | "designer" | "product" | "finance" | "teacher" | "healthcare" | "programming" | "languages" | "design" | "business" | "humanities" | "other") | null;
+            /** Uses */
+            uses?: ("exam" | "interview" | "learn" | "work")[];
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * LearnerProfileUpdate
+         * @description 整份替换. 全空 = 跳过 (以后不再弹, 设置里随时能改).
+         */
+        LearnerProfileUpdate: {
+            /** Role */
+            role?: ("student" | "worker" | "explorer") | null;
+            /** Detail */
+            detail?: ("middle_school" | "high_school" | "university" | "graduate" | "developer" | "designer" | "product" | "finance" | "teacher" | "healthcare" | "programming" | "languages" | "design" | "business" | "humanities" | "other") | null;
+            /** Uses */
+            uses?: ("exam" | "interview" | "learn" | "work")[];
+        };
+        /**
          * LlmCredential
          * @description 存着的 key 的 "名片": 不含 key 本身, 只有最后 4 位, 用来认出是哪一把.
          */
@@ -3503,6 +3558,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["LearnSettings"];
+        };
+        /** Resp[LearnerProfile] */
+        Resp_LearnerProfile_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["LearnerProfile"];
         };
         /** Resp[LlmSettings] */
         Resp_LlmSettings_: {
@@ -8174,6 +8244,112 @@ export interface operations {
                 };
             };
             /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_learner_profile_me_learner_profile_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnerProfile_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_learner_profile_me_learner_profile_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnerProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_LearnerProfile_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 细分不属于所选的身份 */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -100,7 +100,7 @@ class Idle:
     async def passages_for(self, scope: Any) -> Any:
         raise RuntimeError("read-only graph")
 
-    async def write_batch(self, plan: Any) -> Any:
+    async def write_batch(self, plan: Any, learner: str = "") -> Any:
         raise RuntimeError("read-only graph")
 
     async def grade_explanation(self, *args: Any) -> Any:

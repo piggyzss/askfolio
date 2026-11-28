@@ -52,6 +52,7 @@ from app.modules.knowledge_graph import router as graph
 from app.modules.learn import api as learn_api
 from app.modules.learn import router as learn
 from app.modules.learn.graph import checkpoint
+from app.modules.learner_profile import router as learner_profile
 from app.modules.memory import api as memory_api
 from app.modules.memory import router as memory
 from app.modules.profile import router as profile
@@ -237,6 +238,7 @@ for router in (
     learn.router,
     learn.settings_router,
     profile.router,
+    learner_profile.router,
     memory.router,
     agenda.router,
     graph.router,

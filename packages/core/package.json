@@ -17,6 +17,7 @@
     "./i18n": "./src/i18n.ts",
     "./kb-form": "./src/kb-form.ts",
     "./learn": "./src/learn/model.ts",
+    "./learner-profile": "./src/learner-profile.ts",
     "./locales": "./src/locales/index.ts",
     "./locales/en": "./src/locales/en/index.ts",
     "./locales/zh": "./src/locales/zh/index.ts",

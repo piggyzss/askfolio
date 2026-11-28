@@ -59,6 +59,7 @@ from app.modules.learn.repositories import (
     rounds as learn_rounds,
 )
 from app.modules.learn.review import repository as review_cards
+from app.modules.learner_profile import repository as learner_profiles
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
 from app.modules.settings.repositories import answer_slots, llm_usage, quota
@@ -77,6 +78,7 @@ OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (coding_exercises.COLLECTION, "owner_id"),  # 编程题
     (memories.COLLECTION, "owner_id"),  # Folio 记得的事
     (memories.SETTINGS, "_id"),  # 记忆的开关
+    (learner_profiles.COLLECTION, "_id"),  # 关于你 (身份和用途)
     (daily_plans.COLLECTION, "user_id"),  # 每日计划 (后台 Agent)
     (graph_repo.BUILDS, "owner_id"),  # 知识点图谱的生成记录 (概念和关系按知识库删)
     (chunks.PARENTS, "owner_id"),  # 兜底: 正常情况下按文档已经删掉了

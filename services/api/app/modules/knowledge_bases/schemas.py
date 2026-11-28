@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.learner_profile.schemas import Purpose
+
 # 它是一个 Pydantic 模型, FastAPI 一看到这种类型, 就知道要从请求体 JSON 里解析
 # 校验不通过就自动返回 422, 函数根本不会被调用
 # 对应Express中step2: 自己读请求体, 自己校验
@@ -26,6 +28,9 @@ class KnowledgeBaseCreate(BaseModel):
     description: str = Field(default="", max_length=500)
     # 默认私有: 公开是一个需要用户主动做出的决定, 不能是默认值
     visibility: Visibility = "private"
+    # 用来做什么 (备考 / 面试 / 学新知识 / 工作查资料): 问答、出题、报告按它调整讲法.
+    # 客户端默认填「关于你」里的第一项; 没传 = 跟着「关于你」走
+    purpose: Purpose | None = None
 
 
 class KnowledgeBaseUpdate(BaseModel):
@@ -38,6 +43,7 @@ class KnowledgeBaseUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     visibility: Visibility | None = None
+    purpose: Purpose | None = None
 
 
 class KnowledgeBaseShare(BaseModel):
@@ -53,5 +59,6 @@ class KnowledgeBase(BaseModel):
     name: str
     description: str
     visibility: Visibility
+    purpose: Purpose | None = None
     document_count: int = 0
     created_at: datetime

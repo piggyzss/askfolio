@@ -29,12 +29,14 @@ import {
   deleteLlmCredential,
   resetAvatar,
   saveLearnSettings,
+  saveLearnerProfile,
   saveLlmCredential,
   setNickname,
   updateLlmPreference,
   uploadAvatar,
 } from "@/lib/api/client";
 import type { AnswerPreferences, GenerationSettings, LearnSettings, LlmSettings, ProfileSettings } from "@/lib/api/client";
+import type { LearnerProfile, LearnerProfileUpdate } from "@askfolio/core/api";
 import { avatarSrc } from "@/lib/auth/avatar";
 import { signIn, signOut, updateSession } from "@/lib/auth/config";
 import { BIND_COOKIE, BIND_COOKIE_MAX_AGE, type BindProvider, packBind } from "@/lib/auth/bind";
@@ -101,6 +103,14 @@ export async function saveGenerationAction(generation: GenerationSettings): Prom
 // 学习设置 (题型, 每轮题数): 整组传. 不用刷新页面: 只有设置页自己显示它, 本地状态已经是新的
 export async function saveLearnSettingsAction(learn: LearnSettings): Promise<ActionResult> {
   return attemptVoid(() => saveLearnSettings(learn));
+}
+
+// 关于你 (身份 + 主要用途): 首页的「先认识一下你」和设置页的「关于你」共用. 全空 = 跳过.
+// 刷新设置页: 「关于你」那张卡显示的是服务端取的
+export async function saveLearnerProfileAction(input: LearnerProfileUpdate): Promise<ActionResult<LearnerProfile>> {
+  const result = await attempt(() => saveLearnerProfile(input));
+  if (result.ok) revalidatePath(routes.settings);
+  return result;
 }
 
 // - 个人资料: 改完把新的名字和头像写回登录会话 (页面顶部的头像读的是会话), 再刷新整个布局 -
