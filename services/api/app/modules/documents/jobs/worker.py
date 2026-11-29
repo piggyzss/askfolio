@@ -1,9 +1,8 @@
 """后台 worker: 从 jobs 集合里领任务, 执行, 收尾.
 
-和 API 跑在**同一个进程, 同一个事件循环**里 (lifespan 里 create_task 启动).
-这能成立的前提是 handler 全程 await I/O, 不做长时间的 CPU 计算 -
-否则它会卡住事件循环, API 请求也跟着卡. Day 5 解析 PDF 时会遇到这个问题,
-到时用 asyncio.to_thread 或拆成独立进程.
+和 API 跑在**同一个进程, 同一个事件循环**里 (lifespan 里 create_task 启动; ASKFOLIO_ROLE=api 的实例不启动它,
+=worker 的实例只跑它). 这能成立的前提是 handler 全程 await I/O, 不做长时间的 CPU 计算 -
+否则它会卡住事件循环, API 请求也跟着卡. 吃 CPU 的解析 (PDF / DOCX) 放在子进程里 (rag/parser 的 parse_isolated).
 
 run_once 和 run_forever 分开: 测试直接调 run_once, 一步一步推进状态机,
 不用起后台循环, 不用 sleep 等待 - 确定性的测试才是可信的测试.
