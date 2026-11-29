@@ -27,6 +27,7 @@ dependencies = [
     "opentelemetry-sdk>=1.30",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "trafilatura>=2.0",
+    "redis>=5.2",
 ]
 
 [dependency-groups]

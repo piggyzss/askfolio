@@ -31,6 +31,7 @@ from pymongo.errors import OperationFailure
 from app.core.config import get_settings
 from app.core.db import Database, MongoDoc
 from app.llm.embeddings import Vector
+from app.modules.documents.index.repositories import versions
 from app.modules.documents.schemas import ChunkSpan, Document, ParentChunkSpan
 from app.rag.composer import ParentKey
 from app.rag.keyword import bm25_scores
@@ -83,6 +84,7 @@ async def replace_for_document(
                 ordered=False,
             )
         await db[coll].delete_many({"doc_id": document.id, "seq": {"$gte": len(docs)}})
+    await versions.bump(db, [document.kb_id])  # 检索结果的缓存跟着作废 (versions.py)
 
 
 async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector], model: str) -> None:
@@ -99,6 +101,9 @@ async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector], m
             ],
             ordered=False,
         )
+        first = await db[CHILDREN].find_one({"doc_id": doc_id}, {"kb_id": 1})
+        if first:
+            await versions.bump(db, [first["kb_id"]])
 
 
 async def count_by_embedding_model(db: Database) -> dict[str | None, int]:
@@ -277,8 +282,10 @@ async def list_spans(db: Database, doc_id: str) -> list[ParentChunkSpan]:
 
 async def delete_by_docs(db: Database, doc_ids: list[str]) -> None:
     if doc_ids:
+        kb_ids = await db[PARENTS].distinct("kb_id", {"doc_id": {"$in": doc_ids}})
         for coll in (PARENTS, CHILDREN):
             await db[coll].delete_many({"doc_id": {"$in": doc_ids}})
+        await versions.bump(db, kb_ids)
 
 
 async def ensure_indexes(db: Database) -> None:

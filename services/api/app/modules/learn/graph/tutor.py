@@ -15,8 +15,11 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.core.errors import LearnGenerationError
-from app.llm import LLMGateway, Step
+
+# 直接从定义的地方拿类型, 不经过 app.llm 的入口 (入口里有全局闸门 → 共享状态 → 数据库, 编排层不该连上它们)
+from app.llm.chat import LLMGateway
 from app.llm.structured import UsageHook, ask_json
+from app.llm.types import Step
 from app.modules.learn.graph import prompts
 from app.modules.learn.graph.ports import Decision, ExplainGrade, GoalView
 from app.modules.learn.graph.state import Lesson, Mode, Passage, Question, Source

@@ -1,7 +1,7 @@
 # CI: 每次推代码 / 开 PR, 在 GitHub 的干净机器上把检查全部重跑一遍 (本地漏跑的由它补上).
 # 三个任务并行, 互不依赖:
 #   frontend  网页 / 桌面 / 手机 / 共享包: 类型检查 + lint (网页 / 手机 / 共享包) + 单元测试  (harness-plan H4)
-#   api       后端: pytest (要 MongoDB) + ruff check + mypy + lint-imports      (H5)
+#   api       后端: pytest (要 MongoDB 和 Redis) + ruff check + mypy + lint-imports      (H5)
 #   contract  前后端接口一致: 重新生成前端的接口类型, 和提交的不一样就失败           (H6)
 # 都不调真的模型, 不需要任何密钥: 测试里的模型是假的.
 # e2e (Playwright) 还没进来: 要起整套服务, 见 docs/engineering/harness-plan.md 的 H9.
@@ -55,6 +55,12 @@ jobs:
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      # 共享状态 (app/core/kv) 的 Redis 实现: tests/test_kv.py 拿同一组测试分别跑 MongoDB 和 Redis
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -62,7 +68,14 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - name: Tests
+        env:
+          ASKFOLIO_TEST_REDIS_URL: redis://localhost:6379/15
         run: uv run pytest -q
+      - name: Shared state on Redis
+        # 缓存、模型闸门、锁换成 Redis 再跑一遍相关的测试: 线上配了 ASKFOLIO_REDIS_URL 时走的就是这条路
+        env:
+          ASKFOLIO_REDIS_URL: redis://localhost:6379/14
+        run: uv run pytest -q tests/test_llm_gate.py tests/test_retrieval.py tests/test_review_and_today.py
       - name: Lint
         # E501 (行太长) 先跳过: 已有的长注释还没整理, 和本地 hook 一样 (harness-plan「以后」)
         run: uv run ruff check --ignore E501 .

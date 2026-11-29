@@ -17,6 +17,7 @@ from typing import Any
 from app.core.db import Database
 from app.core.errors import PermanentJobError
 from app.core.logs import LogEvent, log_event
+from app.llm import gate
 from app.modules.documents.index.services.indexing import index_document
 from app.modules.documents.jobs import repository as job_repo
 from app.modules.documents.jobs.repository import INDEX_JOB, Job
@@ -155,6 +156,13 @@ async def run_forever(
 
     单个任务的意外异常只记日志, 不能让整个循环退出 - 否则一个 bug 会让所有后续任务都没人处理.
     """
+    # 这个循环里发起的模型调用 (分节、建议问题) 都算后台: 在全局模型闸门里排在用户的请求后面 (app/llm/gate.py).
+    # ContextVar 会被 create_task 复制进每个任务的处理函数里
+    with gate.background():
+        await _loop(db, worker_id=worker_id, lease=lease, poll_interval=poll_interval)
+
+
+async def _loop(db: Database, *, worker_id: str, lease: timedelta, poll_interval: float) -> None:
     while True:
         try:
             did_work = await run_once(db, worker_id=worker_id, lease=lease)

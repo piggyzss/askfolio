@@ -19,6 +19,10 @@ class Settings(BaseSettings):
 
     mongo_url: str = "mongodb://localhost:27017"
     db_name: str = "askfolio"
+    # 共享状态 (缓存 / 锁 / 信号量, app/core/kv/) 放在哪: 不设 = MongoDB 里带 TTL 的集合 (默认, 不多一个服务);
+    # 设了 = Redis (例 redis://localhost:6380/0). 量大、要很快时再设 (docs/engineering/scale-checklist.md 阶段 3).
+    # SecretStr: 托管 Redis 的地址里带密码
+    redis_url: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
 
     # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
@@ -190,6 +194,16 @@ class Settings(BaseSettings):
     # 一个名额最多占多久 (秒): 进程崩了来不及归还时, 到期自动作废. 要比最长的一次回答长
     # (首字最多等 30 秒, 之后两段之间最多 60 秒, 智能体最多 6 次工具调用), 5 分钟足够
     answer_slot_seconds: int = 300
+    # 全局模型闸门 (app/llm/gate.py): 所有实例加起来, 同一时刻最多几个平台模型请求. 按服务商的限速定:
+    # Gemini 付费第一档每分钟约 1000+ 次请求, 一个回答 5-20 秒, 20 个并发远够不到; 主要防的是突发 (一下子几百个)
+    # 把限速打满、所有人一起超时. 0 = 不设闸门
+    llm_gate_limit: int = 20
+    # 后台任务 (索引、每日 Agent、图谱) 最多占总名额的多少: 总给用户正在等的请求留着位置
+    llm_gate_background_share: float = Field(default=0.5, gt=0, le=1)
+    # 用户的请求在闸门口最多排几秒, 排不上就回「现在人多, 稍后再试」(快速失败, 不让所有人一起慢慢超时)
+    llm_gate_wait_seconds: float = 8.0
+    # 一个名额最多占多久 (进程崩了没还时到期作废). 和 answer_slot_seconds 一样要比最长的一次调用长
+    llm_gate_slot_seconds: int = 300
 
     # 免费回答最长多少 token: 用户在设置页调大 "回答长度" 时, 平台的 key 最多给到这么多,
     # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制

@@ -322,6 +322,7 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     from app.core.config import get_settings
     from app.llm import build_gateway, get_llm
     from app.llm.chat.openai import OpenAIGateway
+    from app.llm.gate import GatedGateway
 
     monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "qwen")
     monkeypatch.setenv("ASKFOLIO_LLM_MODEL", "qwen-plus")
@@ -329,8 +330,11 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     get_settings.cache_clear()
     build_gateway.cache_clear()
 
-    gateway = get_llm()
+    gated = get_llm()
 
+    # 平台的网关外面套着全局闸门 (app/llm/gate.py), 里面才是真正的网关
+    assert isinstance(gated, GatedGateway)
+    gateway = gated.inner
     assert isinstance(gateway, OpenAIGateway)
     assert str(gateway._client.base_url).startswith("https://dashscope.aliyuncs.com")
     get_settings.cache_clear()

@@ -20,6 +20,7 @@ from functools import lru_cache
 
 from app.core.config import get_settings
 from app.llm.chat import LLMGateway
+from app.llm.gate import GatedGateway
 from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
 from app.llm.timing import timed
 from app.llm.types import (
@@ -111,7 +112,10 @@ def get_llm() -> LLMGateway | None:
         return None
     provider = s.platform_provider
     # tuned: effort, 拒答兜底这些调优参数只有 Claude 支持, 别家不加
-    return build_gateway(provider, s.llm_model, key.get_secret_value(), provider == "anthropic")
+    inner = build_gateway(provider, s.llm_model, key.get_secret_value(), provider == "anthropic")
+    # 平台的 key 过全局闸门 (gate.py): 所有实例加起来同一时刻最多 llm_gate_limit 个请求.
+    # 用户自己的 key (build_gateway) 不过: 花的是他自己的限速和钱
+    return GatedGateway(inner) if s.llm_gate_limit else inner
 
 
 def get_gateway_factory() -> GatewayFactory:

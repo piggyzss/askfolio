@@ -29,7 +29,7 @@ from app.core.errors import (
     LLMUnavailableError,
 )
 from app.core.logs import LogEvent, log_event
-from app.llm import LLMGateway
+from app.llm import LLMGateway, gate
 from app.llm.structured import UsageHook, ask_json
 from app.modules.documents import api as documents
 from app.modules.knowledge_bases.api import require_owned, require_readable
@@ -144,7 +144,8 @@ async def start_build(
 
 async def _build_safely(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) -> None:
     try:
-        await build(db, gateway, owner_id, kb_id)
+        with gate.background():  # 没人在页面上等每一步: 在全局模型闸门里排在用户的请求后面
+            await build(db, gateway, owner_id, kb_id)
     except Exception as e:
         log_event(LogEvent.GRAPH_BUILD_FAILED, exc_info=True, kb=kb_id)
         await repo.set_build(db, kb_id, {"status": "failed", "error": str(e)[:300]})
