@@ -119,7 +119,7 @@
 | 备份恢复 | ⬜ | **要作者在 Atlas 上做**，步骤见 `docs/engineering/fault-drills.md` 最后一节 |
 | App 版本门槛 + 热更新（2026-11-28） | ✅ | `GET /app/config`（不用登录）给最低版本（`ASKFOLIO_MIN_APP_VERSION`）和拍照上传开关，旧版整屏提示更新；`expo-updates` 按版本号推 JS 修复（`eas update --channel production`）。要从下一个正式包开始带上，见 `docs/release/checklist.md` 第五节 |
 
-**Sentry 里要建的报警**：消息包含 `L0402`（熔断了）→ 马上通知；tag `log_event` = `L0401`（花到 80%）→ 通知；tag `log_event` = `L0510`（短信到了全平台上限，多半在被刷）→ 马上通知；消息包含 `L0502` / `L0503`（短信账号问题 / 发送失败）、`L0902`（每日 Agent 出错）→ 通知。
+**Sentry 里要建的报警**（连同出错率、健康检查两条，已列进 `docs/release/checklist.md` 的「还要做的」）：消息包含 `L0402`（熔断了）→ 马上通知；tag `log_event` = `L0401`（花到 80%）→ 通知；tag `log_event` = `L0510`（短信到了全平台上限，多半在被刷）→ 马上通知；消息包含 `L0502` / `L0503`（短信账号问题 / 发送失败）、`L0902`（每日 Agent 出错）→ 通知。
 
 **上线时要确认的配置**：`ASKFOLIO_CLIENT_IP_HOPS`（Railway 前面有几层代理，默认 1）；熔断预算按实际花费调。
 

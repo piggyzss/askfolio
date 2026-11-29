@@ -162,6 +162,16 @@
 - [x] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）。2026-11-28 建好并配上：Sentry 组织 `youqudao`、项目 `askfolio-mobile`（平台选 Expo）。**不要运行 Sentry 页面推荐的 `@sentry/wizard`**：它会把 DSN 写死进代码、改 metro 配置、加源码映射上传，和现有做法冲突。DSN 在项目 Settings → Client Keys (DSN)，配进 EAS：`eas env:create（新版 CLI 叫 env:set）--environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --visibility plaintext`
 - [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization`（`youqudao`）和 `project`（`askfolio-mobile`）；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
 - [ ] **网页的错误上报**（2026-11-29 代码已接好：`apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts`；只在线上、配了 DSN 才开，不带个人信息）：在 Sentry 同一个组织 `youqudao` 里新建一个项目，平台选 **Next.js**，名字 `askfolio-web`；**同样不要运行 `@sentry/wizard`**（它会改 `next.config.ts`、加源码映射上传）。把 Settings → Client Keys (DSN) 复制下来，在 Vercel 项目 → Settings → Environment Variables 加 `NEXT_PUBLIC_SENTRY_DSN`（Production 和 Preview 都勾），然后重新部署一次（`NEXT_PUBLIC_` 开头的变量是打包时写进去的，不重新部署不生效）。验证：打开线上网页，浏览器控制台里执行 `setTimeout(() => { throw new Error("sentry test") })`，一两分钟内 Sentry 的 Issues 里应该出现这一条，Environment 是 production
+- [ ] **数据库换到有自动备份的档位，并恢复一次**（上架前必做，要你在 Atlas 上操作）：Atlas 免费档（M0）**没有自动备份**，要换到 Flex 或 M10 起，确认每天的快照在生成；然后把最近一个快照恢复到一个**新的临时集群**（绝不覆盖线上那个），用本地后端连上去抽查，记下恢复花了多久、快照是几小时前的，最后删掉临时集群（按小时收费）。一步一步的做法见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」，结果也记在那里
+- [ ] **Sentry 报警规则**（上架前必做，要你在 Sentry 后台建）：后端出了要紧的事会往 Sentry 发一条带编号的事件（编号见 `services/api/app/core/logs.py`），但没有报警规则就只是躺在列表里，没人通知你。在后端的项目里 Alerts → Create Alert → Issues，建下面几条，通知发到你的邮箱：
+  - **花费熔断**：消息包含 `L0402`（平台模型今天的花费到了上限，免费回答、练习和概念图暂停到 UTC 零点）→ 马上通知
+  - **花费到 80%**：tag `log_event` 等于 `L0401` → 通知
+  - **短信被刷**：tag `log_event` 等于 `L0510`（短信到了全平台每小时或每天的上限）→ 马上通知
+  - **短信发不出去**：消息包含 `L0502` / `L0503`（短信账号出问题 / 发送失败）→ 通知
+  - **每日学习 Agent 出错**：消息包含 `L0902` → 通知
+  - **出错率**：任意新的错误（A new issue is created）→ 通知；同一个错误 1 小时内超过 20 次 → 马上通知。网页、手机两个项目各建一条同样的
+  - **健康检查失败**：Sentry 的 Uptime Monitor（Alerts → Uptime）盯线上后端的 `/health/ready`，连续失败就通知。它不依赖后端自己报错：整个服务挂了、后端发不出任何事件时也能知道
+  - 建好以后各触发一次试试（比如在开发环境把熔断预算调到很低），确认邮件收得到
 - [ ] 邮箱登录：苹果不要求（要求的是有第三方登录就必须有 Apple 登录，已经有了），暂不做
 
 线上要配的：
@@ -280,9 +290,9 @@
 ### 7. 打正式包、提交审核
 
 - [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）。2026-11-28 构建版本 3 已打好并 `eas submit` 上传。注意：EAS 打包用的是工作区里的文件，这个包带进了另一个会话**还没提交**的改动（自己的拍书页相机代替系统文档扫描插件、`expo-updates` 远程更新和 `eas.json` 的更新渠道、「请更新」整屏提示）。提交审核前要确认这些改动已经提交并过了 CI，TestFlight 里重点测拍照扫描；没做完的话等提交后再打一个包
-- [ ] `eas submit --platform ios`：把包传到 App Store Connect
+- [x] `eas submit --platform ios`：把包传到 App Store Connect（2026-11-28 构建版本 3）
 - [ ] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
-- [ ] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交
+- [x] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交。2026-11-29 已提交
 - [ ] **审核期间线上后端（Railway）一直在线**，平台模型的 key 和额度要够用
 - [ ] 审核通过后选发布方式：手动 / 自动 / 定时
 
