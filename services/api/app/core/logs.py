@@ -181,6 +181,11 @@ class LogEvent(Enum):
         WARNING,
         "preparing the next step of an adaptive round failed; it will be retried",
     )
+    LEARN_REST_FAILED = (
+        "L0607",
+        WARNING,
+        "writing the rest of a round's questions in the background failed; they are written when needed",
+    )
     LEARN_REPORT_FAILED = (
         "L0606",
         WARNING,

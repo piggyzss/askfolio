@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DICTIONARIES } from "../locales";
-import { ApiError, ErrorCode, errorMessage, isApiError, toErrorBody } from "./errors";
+import { ApiError, ErrorCode, MAX_AUTO_RETRY_MS, autoRetryDelay, errorMessage, isApiError, toErrorBody } from "./errors";
 
 const en = DICTIONARIES.en;
 
@@ -52,5 +52,14 @@ describe("给用户看的一句话", () => {
   });
   it("中文也有每一条", () => {
     expect(errorMessage({ code: ErrorCode.KB_NOT_FOUND, details: {} }, DICTIONARIES.zh)).toBe(DICTIONARIES.zh.errors.codes.kbNotFound);
+  });
+});
+
+describe("自动重试一次", () => {
+  it("只有模型那边人多、后端说了几秒后再试时才重试; 最多等 10 秒", () => {
+    expect(autoRetryDelay({ code: ErrorCode.LLM_UNAVAILABLE, details: { retry_after: 4 } })).toBe(4000);
+    expect(autoRetryDelay({ code: ErrorCode.LLM_UNAVAILABLE, details: { retry_after: 60 } })).toBe(MAX_AUTO_RETRY_MS);
+    expect(autoRetryDelay({ code: ErrorCode.LLM_UNAVAILABLE, details: {} })).toBeNull(); // 服务商超时这类: 不知道要等多久
+    expect(autoRetryDelay({ code: ErrorCode.TOO_MANY_ANSWERS, details: { retry_after: 4 } })).toBeNull();
   });
 });

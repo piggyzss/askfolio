@@ -100,7 +100,7 @@ class RoundState(TypedDict):
 
     # 跑的过程中变化的
     passages: list[Passage]       # prepare_round 取出的原文片段（出题和批改都要对照它）
-    questions: list[Question]     # 一次出好的一批题（10 道），题型在出题时就定了
+    questions: list[Question]     # 出好的题，题型在开局时就定了（2026-11-29 起开局先写 2 道，第 3 题时补上其余的）
     index: int                    # 第几题（从 0 开始）
     current: Question | None      # 正在答的这道题
     answer: str | None            # 用户这次的作答（interrupt 恢复时写进来）
@@ -120,8 +120,8 @@ class RoundState(TypedDict):
 
 | 节点 | 读 | 写 | 调模型？ | 说明 |
 |---|---|---|---|---|
-| `prepare_round` | scope, preference | passages, questions, index=0 | 是（出一批题） | 一节：取这一节的父块；一份文档：每节取一些；混合：按 Next up 规则挑节；Ask 带来的一问：用现有检索取相关块。然后一次出 10 道题；每道题的题型 = preference ≠ auto ? preference : 按它出自那一节的软状态自动选（规则和前端 `autoMode` 一致） |
-| `make_question` | questions, index | current, followed_up=False | 否 | 从 `questions` 里取第 `index` 道（题目在 `prepare_round` 一次出好，见第七节） |
+| `prepare_round` | scope, preference | passages, questions, index=0 | 是（出一批题） | 一节：取这一节的父块；一份文档：每节取一些；混合：按 Next up 规则挑节；Ask 带来的一问：用现有检索取相关块。然后定好整轮 10 道题出自哪段、什么题型，先写前 2 道（2026-11-29 起；其余的后台写，见 `learn-loop.md` 3.2）；每道题的题型 = preference ≠ auto ? preference : 按它出自那一节的软状态自动选（规则和前端 `autoMode` 一致） |
+| `make_question` | questions, index | current, followed_up=False（第 3 题时还有 questions） | 一般不调 | 从 `questions` 里取第 `index` 道；用完了（第 3 题）取后台写好的其余题目，取不到当场写 |
 | `wait_answer` | current | answer | 否 | `answer = interrupt({"question": current, ...})`：图停在这里存档，前端拿到题；用户提交后带着作答恢复 |
 | `grade` | current, answer, passages | verdict | 只有「用自己的话讲」调 | 快速检查：比对选项下标；闪卡：用户自评就是结论；用自己的话讲：模型对照原文判断讲到了没有、漏了哪一点 |
 | `follow_up` | current, verdict | current（换成追问题），followed_up=True | 是 | 针对漏掉的那一点问一句，回到 `wait_answer` |

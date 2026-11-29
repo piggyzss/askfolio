@@ -56,15 +56,23 @@ Reply with JSON only, no other text:
 For "quick", "answer" is the 0-based index of the correct option."""
 
 
-def write_batch_message(plan: Sequence[tuple[Passage, Mode]]) -> str:
+def write_batch_message(plan: Sequence[tuple[Passage, Mode]], avoid: Sequence[str] = ()) -> str:
+    """avoid: 这一轮已经出过的题干 (固定的一轮分两次写, 第二次带上第一次的), 别再出一样的."""
     items = "\n\n".join(
         f"Item {i + 1} (type: {mode})\n"
         f"From: {p['document_title']} / {p['section_title']}\n"
         f"<passage>\n{p['text']}\n</passage>"
         for i, (p, mode) in enumerate(plan)
     )
+    asked = ""
+    if avoid:
+        lines = "\n".join(f"- {q}" for q in avoid)
+        asked = (
+            "\n\nThese questions were already asked earlier in this round. "
+            f"Ask about something else:\n{lines}"
+        )
     return (
-        f"{items}\n\n"
+        f"{items}{asked}\n\n"
         f"Write exactly {len(plan)} questions, one per item, in order. Reply with JSON only."
     )
 

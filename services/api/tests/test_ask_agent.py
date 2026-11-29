@@ -231,3 +231,45 @@ async def test_repeating_the_same_call_is_not_run_again(
     result = fake.seen[2][-1]
     assert isinstance(result, ToolResults)
     assert result.results[0].content == graph.REPEATED_CALL_NOTE  # 告诉模型: 换个说法, 或者直接回答
+
+
+async def test_several_calls_in_one_turn_run_at_the_same_time_but_keep_their_order(
+    client, db, use_llm, use_embedder, agent_on, monkeypatch
+) -> None:
+    import asyncio
+    from dataclasses import replace
+
+    from app.modules.tools import api as tools
+
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    running = 0
+    peak = 0
+    spec = tools.REGISTRY["search"]
+
+    async def slow_search(ctx, args):
+        # 记下同时有几个搜索在跑: 串行时永远是 1
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await asyncio.sleep(0.05)
+        running -= 1
+        return await spec.run(ctx, args)
+
+    monkeypatch.setitem(tools.REGISTRY, "search", replace(spec, run=slow_search))
+    bad = ToolCall("c2", "read_section", {"doc_id": "nope", "section_id": "nope:0"})
+    turns = [("Need: states and refunds", [search("order states", "c1"), bad, search("refund", "c3")])]
+    fake = use_llm(ScriptedAgent(turns, ["Done."]))
+    r = await ask(client, kb_id, "List all the order states and refund steps")
+
+    assert peak == 2  # 两个搜索同时跑
+    # 「查找过程」和发回给模型的结果都按模型要的顺序, 不按谁先跑完; 出错的那个不影响另外两个
+    steps = [data for name, data in parse_sse(r.text) if name == "step" and data["kind"] == "tool"]
+    assert [(s["tool"], s["error"]) for s in steps] == [
+        ("search", False),
+        ("read_section", True),
+        ("search", False),
+    ]
+    result = fake.seen[1][-1]
+    assert isinstance(result, ToolResults)
+    assert [x.call_id for x in result.results] == ["c1", "c2", "c3"]
+    assert [x.is_error for x in result.results] == [False, True, False]

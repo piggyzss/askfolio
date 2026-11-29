@@ -161,6 +161,7 @@
 - [ ] 注销时撤销「通过 Apple 登录」的授权（苹果建议做）：要用开发者账号里生成的密钥调 Apple 的接口，有了开发者账号再做
 - [x] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）。2026-11-28 建好并配上：Sentry 组织 `youqudao`、项目 `askfolio-mobile`（平台选 Expo）。**不要运行 Sentry 页面推荐的 `@sentry/wizard`**：它会把 DSN 写死进代码、改 metro 配置、加源码映射上传，和现有做法冲突。DSN 在项目 Settings → Client Keys (DSN)，配进 EAS：`eas env:create（新版 CLI 叫 env:set）--environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --visibility plaintext`
 - [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization`（`youqudao`）和 `project`（`askfolio-mobile`）；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
+- [ ] **网页的错误上报**（2026-11-29 代码已接好：`apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts`；只在线上、配了 DSN 才开，不带个人信息）：在 Sentry 同一个组织 `youqudao` 里新建一个项目，平台选 **Next.js**，名字 `askfolio-web`；**同样不要运行 `@sentry/wizard`**（它会改 `next.config.ts`、加源码映射上传）。把 Settings → Client Keys (DSN) 复制下来，在 Vercel 项目 → Settings → Environment Variables 加 `NEXT_PUBLIC_SENTRY_DSN`（Production 和 Preview 都勾），然后重新部署一次（`NEXT_PUBLIC_` 开头的变量是打包时写进去的，不重新部署不生效）。验证：打开线上网页，浏览器控制台里执行 `setTimeout(() => { throw new Error("sentry test") })`，一两分钟内 Sentry 的 Issues 里应该出现这一条，Environment 是 production
 - [ ] 邮箱登录：苹果不要求（要求的是有第三方登录就必须有 Apple 登录，已经有了），暂不做
 
 线上要配的：
@@ -371,6 +372,9 @@ Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
 | 这个实例做什么 | `ASKFOLIO_ROLE` | `all`（接请求 + 跑后台） | 日活上千、要拆成两个服务时：一个 `api`、一个 `worker`（步骤见 `docs/engineering/scale-checklist.md`「怎么拆」） |
 | 共享状态放 Redis | `ASKFOLIO_REDIS_URL` | 用 MongoDB | 阶段 3：在 Railway 加一个 Redis，把地址填进来 |
 | 入库的简单活用便宜一档的模型 | `ASKFOLIO_LLM_LIGHT_MODEL` | 和平台模型一样 | 先跑评测确认建议问题质量不掉 |
+| 便宜一档的模型自己的闸门名额 | `ASKFOLIO_LLM_GATE_LIGHT_LIMIT` | 和 `ASKFOLIO_LLM_GATE_LIMIT` 一样 | 开了便宜模型以后，按它的限速定 |
+| 闸门满了时告诉前端几秒后再试（前端自动重试一次） | `ASKFOLIO_LLM_GATE_RETRY_AFTER_SECONDS` | 4 | 一般不用改 |
+| 同样的输入多久之内直接复用上一次的回答 | `ASKFOLIO_ANSWER_CACHE_SECONDS` | 86400（一天；0 = 不缓存） | 一般不用改 |
 
 `ASKFOLIO_FAKE_LLM_SECONDS`（压测用的假模型）线上不能设，设了服务拒绝启动。
 

@@ -43,13 +43,13 @@ class LLMTutor:
     # ------------------------------------------------------------------------- QuestionWriter
 
     async def write_batch(
-        self, plan: Sequence[tuple[Passage, Mode]], learner: str = ""
+        self, plan: Sequence[tuple[Passage, Mode]], learner: str = "", avoid: Sequence[str] = ()
     ) -> list[Question]:
         # learner: 关于你那段 (身份 + 用途), 接在系统提示词后面: 考试党多出辨析题, 面试党多出「讲讲你会怎么选」
         data = await self._ask(
             "questions",
             prompts.WRITE_BATCH_SYSTEM + learner,
-            prompts.write_batch_message(plan),
+            prompts.write_batch_message(plan, avoid),
             BATCH_TOKENS,
         )
         items = data.get("questions") if isinstance(data, dict) else None

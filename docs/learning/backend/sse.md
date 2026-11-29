@@ -553,6 +553,60 @@ WebSocket
 
 ---
 
+## 第七部分 · 等后台的结果：轮询、长轮询、SSE、WebSocket 怎么选
+
+场景：用户点了一下，服务器在**后台**做一件要几秒的事（请求已经返回了），页面要等它做完。
+
+### 1. 四种做法
+
+```text
+ polling       client: GET? ... GET? ... GET? ... GET -> done
+               (one request per second, most answers are "not yet")
+
+ long polling  client: GET ------------------------------> done
+               (server holds the request until done or a timeout, then client asks again)
+
+ SSE           client: GET ---- progress -- progress ----> done
+               (one response, server writes events into it)
+
+ WebSocket     client <=========== both ways ===========> server
+               (upgraded connection, either side can send any time)
+```
+
+| | 轮询 | 长轮询 | SSE | WebSocket |
+|---|---|---|---|---|
+| 好了以后多久知道 | 最多一个间隔（比如 1 秒） | 马上 | 马上 | 马上 |
+| 中间的进度 | 只能看到「好了没有」 | 只能看到「好了没有」 | 能一步一步推 | 能一步一步推 |
+| 请求数 | 多，大部分白问 | 少 | 一个 | 一条连接 |
+| 方向 | 客户端问 | 客户端问 | 服务器往下推 | 双向 |
+| 穿过代理 / 负载均衡 | 最省心 | 要注意超时 | 普通 HTTP，加 `X-Accel-Buffering: no` 一类的头 | 要支持连接升级 |
+| 写起来 | 最简单 | 简单 | 中等 | 最复杂（心跳、重连、鉴权） |
+
+**怎么选**：只要知道「好了没有」，而且晚一秒没关系，轮询最省事；要实时、要中间进度、只有服务器往下推，用 SSE；双方都要随时说话（聊天、协同编辑），才需要 WebSocket。
+
+### 2. 后台任务的进度怎么送到 SSE 请求手里
+
+后台任务和 SSE 请求是两段代码，中间要一个「广播站」：
+
+```text
+  background task ──push(stage)──▶ [ hub: round_id -> stages ] ──follow()──▶ SSE request ──▶ page
+```
+
+- **一个进程里**：一个按 id 存的内存对象就够（一个列表放已经报过的进度，一个 `asyncio.Event` 叫醒等着的人）。后来的订阅者从第一条开始读，不会漏。
+- **多个实例**：后台任务和 SSE 请求可能不在同一台上，内存里的看不到。两种办法：
+  1. 换成跨实例的发布订阅（Redis Pub/Sub、消息队列）；
+  2. 退一步：SSE 请求在自己这台上找不到，就每隔半秒读一次数据库里的状态，好了再推。页面拿到的结果一样，只是没有中间那几步。量不大时第 2 种更省事。
+
+### 3. 一个连接等多久
+
+连接不能无限挂着：代理和负载均衡会掐掉太久没动静的连接，部署时进程也会重启。常见做法：
+
+- 一次连接**最多等一段时间**（比如 45 秒），还没好就把当前状态发过去、结束；客户端隔一秒再连。
+- 长时间没事件时发一行**注释**（`: ping`），让中间的代理知道连接还活着。SSE 规定以冒号开头的行是注释，客户端会跳过。
+- 客户端的重连写成一个循环：连上 → 读事件 → 好了就返回；断了、超时、能重试的错误 → 等一秒再连；不能重试的错误（东西不存在了）→ 停下报错。
+
+---
+
 ## 自测
 
 1. 「SSE」和「EventSource」分别指什么？我们用了哪一个？

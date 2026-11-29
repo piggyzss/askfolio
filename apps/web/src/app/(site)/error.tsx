@@ -5,10 +5,11 @@
  * 预期内的错误 (404, 表单校验失败) 在各自的地方处理, 不会走到这里.
  *
  * 线上 Next.js 不会把服务端异常的原文传到浏览器 (可能含内部细节), 只给一个 digest (错误编号),
- * 这里把它显示出来: 用户反馈时报这个编号, 就能在服务端日志和 Sentry 里找到对应的那次报错.
+ * 这里把它显示出来: 用户反馈时报这个编号, 就能在服务端日志和 Sentry 里找到对应的那次报错 (配了 Sentry 时, 见 lib/sentry.ts).
  * 开发环境额外显示错误原文, 方便排查.
  */
 
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
@@ -26,7 +27,11 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   const t = useT().errors;
   const [pending, startTransition] = useTransition();
 
-  useEffect(() => console.error(error), [error]);
+  // 报给 Sentry (没开时什么都不做): 浏览器里渲染出错的原文在这里; 服务端的那次由 instrumentation.ts 报, 两边用 digest 对上
+  useEffect(() => {
+    console.error(error);
+    Sentry.captureException(error);
+  }, [error]);
 
   // 只调 reset() 只会重新渲染客户端部分; 出错的多半是 Server Component, 要先 refresh 让服务端重新取数
   function retry() {

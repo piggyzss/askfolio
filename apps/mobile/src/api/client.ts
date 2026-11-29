@@ -280,6 +280,17 @@ export async function askStream(kbId: string, question: string, signal: AbortSig
   return withRenewal(send, responseExpired);
 }
 
+/** 自适应的一轮: 后台准备下一步的推送 (SSE). 和 askStream 一样用 expo/fetch, 响应体能边到边读 */
+export async function roundEvents(roundId: string, signal: AbortSignal): Promise<Response> {
+  const { fetch: streamFetch } = await import("expo/fetch");
+  const send = () =>
+    streamFetch(`${API_URL}/learn/rounds/${encodeURIComponent(roundId)}/events`, {
+      headers: { Accept: "text/event-stream", Authorization: `Bearer ${tokens.accessToken() ?? ""}` },
+      signal,
+    }) as unknown as Promise<Response>;
+  return withRenewal(send, responseExpired);
+}
+
 // - 学习: 一轮练习 (一张 LangGraph 图, 状态在后端: 中途离开, 下次接着做. 见 docs/learn-loop.md) -
 
 // - 个人资料 (「我的」): 昵称和头像. 改完把新的用户资料交给 tokens, 界面各处 (学习页右上角的头像) 跟着换 -

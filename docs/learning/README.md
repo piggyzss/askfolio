@@ -26,6 +26,7 @@
 |---|---|
 | [`agent-basics.md`](./agent/agent-basics.md) | **入口篇**：智能体是什么、和工作流的区别、由哪几部分组成、工具怎么设计、怎么管住、怎么评测；先读这篇 |
 | [`langgraph-agent.md`](./agent/langgraph-agent.md) | LangGraph：编排多步的模型调用（工具调用、ReAct、存档器） |
+| [`langgraph-runtime.md`](./agent/langgraph-runtime.md) | LangGraph 进阶：把执行过程推给页面（流式模式）、节点重试、节点缓存和键的粒度、图外的后台工作和单写者、存档时机、时间旅行、`Send` 并行分支、上下文压缩 |
 | [`memory.md`](./agent/memory.md) | 记忆：让 AI 应用跨会话地「记住」用户 |
 | [`background-agents.md`](./agent/background-agents.md) | 后台 Agent：不等用户来，自己定时干活 |
 | [`mcp.md`](./agent/mcp.md) | MCP：让外部的 AI 工具调用你的服务 |

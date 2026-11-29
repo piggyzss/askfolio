@@ -19,6 +19,7 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from app.core.config import get_settings
+from app.llm import gate
 from app.llm.chat import LLMGateway
 from app.llm.gate import GatedGateway
 from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
@@ -126,14 +127,15 @@ def get_llm() -> LLMGateway | None:
 
 def get_light_llm() -> LLMGateway | None:
     """平台便宜一档的模型 (config.llm_light_model): 入库时切节、出建议问题这类简单的后台活.
-    没设就和 get_llm() 一样. 同样过全局闸门."""
+    没设就和 get_llm() 一样. 同样过全局闸门, 但是单独一个池 (llm_gate_light_limit)."""
     s = get_settings()
     key = s.llm_api_key
     if s.llm_light_model is None or key is None or s.fake_llm_seconds is not None:
         return get_llm()
     provider = s.platform_provider
     inner = build_gateway(provider, s.llm_light_model, key.get_secret_value(), provider == "anthropic")
-    return GatedGateway(inner) if s.llm_gate_limit else inner
+    # 自己一个闸门池 (gate.py「按模型分池」): 入库高峰不占用户提问的名额
+    return GatedGateway(inner, gate.LIGHT) if s.llm_gate_limit else inner
 
 
 def get_gateway_factory() -> GatewayFactory:

@@ -179,9 +179,15 @@ async def evidence_step(state: GraphState, *, ask: AskJson) -> GraphState:
     return {"relations": kept}
 
 
-def build_graph(*, ask: AskJson, progress: Progress):  # type: ignore[no-untyped-def]
+def build_graph(*, ask: AskJson, progress: Progress, extract_ask: AskJson | None = None):  # type: ignore[no-untyped-def]
+    """extract_ask: 抽取那一步专用的调用 (服务层传带缓存的, 见 service.remembering); 不给就和其他步一样用 ask.
+
+    为什么不用 LangGraph 自带的节点缓存 (add_node(..., cache_policy=CachePolicy(...))):
+    它按整个节点的输入算一个键, 这里的输入是全部章节, 加一份文档整个键就变了, 一批也用不上.
+    要的是 "每批一个键", 所以缓存放在节点里面那次模型调用上.
+    """
     graph = StateGraph(GraphState)
-    graph.add_node("extract", partial(extract, ask=ask, progress=progress))
+    graph.add_node("extract", partial(extract, ask=extract_ask or ask, progress=progress))
     graph.add_node("merge", merge_step)
     graph.add_node("organize", partial(organize_step, ask=ask))
     graph.add_node("check", check)

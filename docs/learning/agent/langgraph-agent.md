@@ -994,6 +994,8 @@ app.invoke({"messages": [HumanMessage("第二个问题")]}, config)
 - `"sync"`：每一步写完存档才开始下一步，最稳，稍慢；
 - `"exit"`：只在整个运行结束（或停下）时写一次，最快，但中途崩溃就从头来。
 
+三种怎么选、`exit` 为什么会让「按步回看」失效，见 [`langgraph-runtime.md`](langgraph-runtime.md) 第五、六部分。
+
 **一句话**：存档器在每一步结束时存一份完整状态；同一个 `thread_id` 就能接着跑——跨请求、跨进程、出错后都一样。
 
 ---

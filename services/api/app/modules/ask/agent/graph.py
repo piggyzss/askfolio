@@ -5,7 +5,7 @@
                    └─ 不调了 (它觉得够了) → END
 
   agent  调一次模型 (带工具, gateway.tool_turn): 第一轮先写一句计划, 停之前自查一遍
-  tools  执行模型要的工具 (modules/tools), 找到的原文放进证据池, 结果发回给模型
+  tools  执行模型要的工具 (modules/tools; 同一轮要了几个就同时跑), 找到的原文放进证据池, 结果发回给模型
 
 证据池: 找到的每段原文按顺序编号 E1, E2…; 同一段 (同一文档、区间重叠) 只收一次; 总字数有上限,
 满了就不再收 (告诉模型). 智能体只找证据, 不写回答: 图跑完, 问答的 service 把证据池编号成 [n] 写回答.
@@ -15,6 +15,7 @@
 service 收到一步就发一个 step 事件给前端.
 """
 
+import asyncio
 import json
 import operator
 import time
@@ -171,13 +172,21 @@ async def agent(
 
 
 async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, object]:
+    """执行模型这一轮要的工具. 分三步:
+
+      1. 按顺序过一遍: 超上限的、和之前一模一样的 (原地打转)、不认识的工具, 直接给结果, 不执行
+      2. 剩下的**同时**执行 (asyncio.gather): 模型一次要搜三个词时, 三次检索一起跑, 等最慢的那个就行,
+         不用一个接一个地等. 工具都是只读的 (搜索、看目录、读一节), 同时跑不会互相影响
+      3. 再按模型要的顺序收结果: 证据编号 (E1, E2…)、「查找过程」的顺序都和串行时一样, 不随谁先跑完而变
+    """
     write = get_stream_writer()
     pool = list(state["evidence"])
-    taken_all: list[tools.Evidence] = []
-    results: list[ToolResult] = []
     calls = state["calls"]
     seen = set(state["seen"])
     new_seen: list[str] = []
+    # 每个调用的结果先占一个位置 (按模型给的顺序): 不执行的现在就填好, 要执行的等第 2 步
+    results: list[ToolResult | None] = []
+    runnable: list[tuple[int, ToolCall, tools.ToolSpec]] = []
     for call in state["pending"]:
         if calls >= MAX_TOOL_CALLS:
             # 同一轮里要得太多: 超出的不执行, 也要回一个结果 (每个工具调用都要有对应的结果)
@@ -186,33 +195,30 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         calls += 1
         signature = _signature(call)
         if signature in seen:
-            # 原地打转: 和之前某一次一模一样的调用, 结果也会一模一样. 不执行 (省一次检索, 不重复显示一步),
-            # 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
+            # 原地打转: 和之前某一次 (或者这一轮前面的某一个) 一模一样, 结果也会一模一样. 不执行
+            # (省一次检索, 不重复显示一步), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
             continue
         seen.add(signature)
         new_seen.append(signature)
         spec = tools.REGISTRY.get(call.name)
-        target = _target(call)
         if spec is None:
             results.append(ToolResult(call.id, f"Unknown tool {call.name!r}.", is_error=True))
+            write(Step(kind="tool", tool=call.name, target=_target(call), error=True))
+            continue
+        runnable.append((len(results), call, spec))
+        results.append(None)
+
+    outcomes = await asyncio.gather(*(_call(ctx, call, spec) for _, call, spec in runnable))
+
+    taken_all: list[tools.Evidence] = []
+    for (slot, call, _), out in zip(runnable, outcomes, strict=True):
+        target = _target(call)
+        if isinstance(out, tools.ToolError):
+            results[slot] = ToolResult(call.id, str(out), is_error=True)
             write(Step(kind="tool", tool=call.name, target=target, error=True))
             continue
-        # 轨迹: 每次工具调用一个 span: 哪个工具、对象 (搜索词 / 章节)、结果摘要、出没出错
-        with tracing.span(f"tool.{call.name}", **{"tool.name": call.name}) as span:
-            tracing.content(span, "tool.target", target)
-            try:
-                out = await spec.call(ctx, call.arguments)
-            except tools.ToolError as e:
-                tracing.set_attributes(span, **{"tool.error": True})
-                tracing.content(span, "tool.error_message", str(e))
-                results.append(ToolResult(call.id, str(e), is_error=True))
-                write(Step(kind="tool", tool=call.name, target=target, error=True))
-                continue
-            tracing.set_attributes(
-                span, **{"tool.summary": out.summary, "tool.evidence": len(out.evidence)}
-            )
         taken, full = _admit([*pool, *taken_all], out.evidence)
         start = len(pool) + len(taken_all) + 1
         taken_all += taken
@@ -223,19 +229,37 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
             body += "\n(All of these passages were already found.)"
         if full:
             body += "\n(The evidence pool is full; stop searching and finish.)"
-        results.append(ToolResult(call.id, body))
+        results[slot] = ToolResult(call.id, body)
         write(_tool_step(call, target, out, taken))
     limited = calls >= MAX_TOOL_CALLS
     if limited:
         write(Step(kind="limit"))
     return {
-        "messages": [ToolResults(tuple(results))],
+        "messages": [ToolResults(tuple(r for r in results if r is not None))],
         "evidence": taken_all,
         "calls": calls,
         "seen": new_seen,
         "pending": [],
         "limited": limited,
     }
+
+
+async def _call(
+    ctx: tools.ToolContext, call: ToolCall, spec: tools.ToolSpec
+) -> tools.ToolOutput | tools.ToolError:
+    """执行一个工具. 参数不对、文档不在这个知识库 (ToolError) 不往外抛, 当作结果返回:
+    同时跑的几个里有一个出错, 其他的照常收下, 模型看到错误会换个调用.
+    轨迹: 每次工具调用一个 span: 哪个工具、对象 (搜索词 / 章节)、结果摘要、出没出错."""
+    with tracing.span(f"tool.{call.name}", **{"tool.name": call.name}) as span:
+        tracing.content(span, "tool.target", _target(call))
+        try:
+            out = await spec.call(ctx, call.arguments)
+        except tools.ToolError as e:
+            tracing.set_attributes(span, **{"tool.error": True})
+            tracing.content(span, "tool.error_message", str(e))
+            return e
+        tracing.set_attributes(span, **{"tool.summary": out.summary, "tool.evidence": len(out.evidence)})
+        return out
 
 
 REPEATED_CALL_NOTE = (
