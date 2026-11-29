@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     environment: str = "production"
     # 故障演练 (app/core/faults.py): 让指定的步骤故意失败 / 变慢, 只许在开发环境设. 例: "grade=error,sms=account"
     faults: str = ""
+    # 压测用的假模型 (app/llm/fake.py): 设了 (秒) 就把平台的模型换成它, 每次回答花这么多秒、不联网不花钱.
+    # 只许在开发环境设 (和 faults 一样). 用法见 services/api/loadtest/README.md
+    fake_llm_seconds: float | None = None
     # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
     # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
     # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
@@ -125,6 +128,10 @@ class Settings(BaseSettings):
     llm_provider: str = "anthropic"
     llm_api_key: SecretStr | None = None
     llm_model: str = "claude-sonnet-5-5"
+    # 便宜一档的模型 (同一个服务商、同一个 key), 给「简单、没人在等」的活用: 入库时切节、出建议问题 (只看文档骨架).
+    # 不设 = 和 llm_model 一样. 例: llm_model=gemini-3.6-flash 时设 gemini-3.5-flash-lite;
+    # 换之前先跑评测 (eval/), 看建议问题的质量有没有掉
+    llm_light_model: str | None = None
     # 单次回答的输出上限. 设太低会把回答截断在半句话上; 成本主要靠下面的 effort 控制.
     llm_max_tokens: int = 16000
     # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
@@ -372,6 +379,8 @@ class Settings(BaseSettings):
         """故障演练开关 (app/core/faults.py) 会让真的请求失败: 只许在开发环境开."""
         if self.faults and self.environment != "development":
             raise ValueError("ASKFOLIO_FAULTS is only allowed with ASKFOLIO_ENVIRONMENT=development")
+        if self.fake_llm_seconds is not None and self.environment != "development":
+            raise ValueError("ASKFOLIO_FAKE_LLM_SECONDS is only allowed with ASKFOLIO_ENVIRONMENT=development")
         return self
 
     @model_validator(mode="after")
