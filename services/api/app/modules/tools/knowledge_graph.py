@@ -79,7 +79,8 @@ LIST_TOPICS = ToolSpec(
 CONCEPT_RELATIONS = ToolSpec(
     "concept_relations",
     "Show how one concept relates to others (is a kind of, part of, depends on, easily confused "
-    "with), each with the section it comes from. Use it for questions about how things relate.",
+    "with), with the section it comes from when there is one. Use it for questions about how things "
+    "relate.",
     ConceptArgs,
     concept_relations,
 )

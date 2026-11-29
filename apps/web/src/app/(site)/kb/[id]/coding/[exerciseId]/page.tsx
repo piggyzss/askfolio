@@ -3,7 +3,7 @@
  */
 
 import { notFound } from "next/navigation";
-import { MORE_WAYS_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { CodingStart, CodingWorkspace } from "@/features/learn/components/coding/coding";
@@ -15,7 +15,7 @@ import { routes } from "@/lib/routes";
 
 export default async function CodingExercisePage({ params }: { params: Promise<{ id: string; exerciseId: string }> }) {
   // 还没上线 (lib/features.ts): 线上直接打开也是 404
-  if (!MORE_WAYS_ENABLED) notFound();
+  if (!(await getFeatures()).more_ways) notFound();
   const { id, exerciseId } = await params;
   const exercise = await loadPage(getCodingExercise(exerciseId), routes.codingExercise(id, exerciseId));
   const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);

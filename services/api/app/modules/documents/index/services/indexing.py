@@ -117,7 +117,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
             ]
         # patient: 后台任务不着急, 被限流就等一等接着算 (见 embeddings.py)
         vectors = await embedder.embed(texts, patient=True)
-        await chunk_repo.set_embeddings(db, document.id, vectors)
+        await chunk_repo.set_embeddings(db, document.id, vectors, s.embedding_model)
 
     # 切节 (学习按节出题). 有标题的不调模型; 没标题的用平台的模型分, 模型用不了就均匀分 -
     # 切节本身不会让索引失败

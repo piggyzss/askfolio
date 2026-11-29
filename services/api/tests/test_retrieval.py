@@ -29,6 +29,30 @@ async def test_indexing_stores_a_vector_on_every_child_chunk(client, db, use_emb
 
     children = await db.child_chunks.find().to_list(None)
     assert children and all(len(c["embedding"]) == 64 for c in children)
+    # 每块记下是哪个模型算的: 换模型时靠它找出要重算的块 (scripts/embedding_models.py)
+    assert all(c["embedding_model"] == get_settings().embedding_model for c in children)
+
+
+async def test_embedding_models_are_counted_and_old_chunks_backfilled(client, db, use_embedder):
+    from app.modules.documents.index.repositories import chunks
+    from scripts.embedding_models import describe
+
+    use_embedder(FakeEmbedder())
+    await kb_with(client, db, ("deploy.md", DEPLOY), ("pasta.md", COOKING))
+    current = get_settings().embedding_model
+    total = await db.child_chunks.count_documents({})
+    # 假装有一块是 2026-11-28 以前算的 (没记模型), 一块是别的模型算的
+    first, second = await db.child_chunks.find().limit(2).to_list(None)
+    await db.child_chunks.update_one({"_id": first["_id"]}, {"$unset": {"embedding_model": ""}})
+    await db.child_chunks.update_one({"_id": second["_id"]}, {"$set": {"embedding_model": "old-model"}})
+
+    counts = await chunks.count_by_embedding_model(db)
+    assert counts == {None: 1, "old-model": 1} | ({current: total - 2} if total > 2 else {})
+    report = "\n".join(describe(counts, current))
+    assert "STALE" in report and "not recorded" in report
+
+    assert await chunks.backfill_embedding_model(db, current) == 1  # 只补没记的那块
+    assert await chunks.count_by_embedding_model(db) == {current: total - 1, "old-model": 1}
 
 
 async def test_embedding_failure_retries_the_job_instead_of_marking_ready(client, db, use_embedder):

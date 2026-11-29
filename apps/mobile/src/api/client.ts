@@ -9,9 +9,6 @@ import {
   type AnswerPreferences,
   ApiError,
   ErrorCode,
-  type LearnAnswer,
-  type LearnerProfileUpdate,
-  type LearnRoundCreate,
   type LlmSettings,
   type components,
   type paths,
@@ -21,8 +18,8 @@ import {
   unwrapEmpty,
 } from "@askfolio/core/api";
 
-import type { Purpose } from "@askfolio/core/learner-profile";
 import createClient from "openapi-fetch";
+import { createEndpoints } from "@askfolio/core/api/endpoints";
 import { Platform } from "react-native";
 import { API_URL } from "@/config";
 import { loadRefreshToken, saveRefreshToken } from "@/auth/storage";
@@ -74,6 +71,59 @@ async function authedFetch(request: Request): Promise<Response> {
 
 /** 带令牌: 其余所有接口 */
 export const api = createClient<paths>({ baseUrl: API_URL, fetch: authedFetch });
+
+// 网页和手机共用的接口封装 (@askfolio/core/api/endpoints): 一个接口只写一遍. 这里只剩手机自己才有的接口,
+// 和在共用的基础上多做一步的 (改了资料通知页面、注销后清令牌、语音改字失败时原样返回)
+const shared = createEndpoints(api);
+export const {
+  listKnowledgeBases,
+  createKnowledgeBase,
+  updateKnowledgeBase,
+  deleteKnowledgeBase,
+  listSuggestions,
+  getGraph,
+  listDocuments,
+  getDocument,
+  getDocumentContent,
+  retryDocument,
+  deleteDocument,
+  importWebPage,
+  getLearnOverview,
+  getLearnSection,
+  startLearnRound,
+  getLearnRound,
+  answerLearnRound,
+  generateReport,
+  getLatestReport,
+  getLearnSettings,
+  saveLearnSettings,
+  getLearnerProfile,
+  saveLearnerProfile,
+  getProfile,
+  getLlmSettings,
+  getUsage,
+  listMemories,
+  editMemory,
+  forgetMemory,
+  forgetAllMemories,
+  consolidateMemories,
+  getMemorySettings,
+  setMemoryEnabled,
+} = shared;
+
+/** 问答历史: 手机上一次取 20 条 (往下滑再取下一页) */
+export function listAskHistory(kbId: string, before?: string) {
+  return shared.listAskHistory(kbId, before, 20);
+}
+
+/** 语音作答说完后: 对照题目和原文改掉听错的字 (中英混说时英文术语常被听成汉字); 失败时原样返回 */
+export async function fixDictation(roundId: string, text: string): Promise<string> {
+  try {
+    return (await shared.fixDictation(roundId, text)).text;
+  } catch {
+    return text;
+  }
+}
 
 /**
  * 上传文件 (文档, 头像) 用 XMLHttpRequest, 不用 fetch:
@@ -136,34 +186,6 @@ export async function signOut() {
 
 // - 业务接口 -
 
-export async function listKnowledgeBases() {
-  return unwrap(await api.GET("/knowledge-bases"));
-}
-
-/** purpose: 用来做什么 (备考 / 面试 / 学新知识 / 工作查资料); 不传 = 跟着「关于你」 */
-export async function createKnowledgeBase(body: { name: string; description: string; visibility: "private" | "public"; purpose?: Purpose | null }) {
-  return unwrap(await api.POST("/knowledge-bases", { body }));
-}
-
-/** 改知识库的名字 / 描述 / 谁能看见 */
-export async function updateKnowledgeBase(kbId: string, body: { name: string; description: string; visibility: "private" | "public"; purpose?: Purpose | null }) {
-  return unwrap(await api.PATCH("/knowledge-bases/{kb_id}", { params: { path: { kb_id: kbId } }, body }));
-}
-
-/** 删除知识库: 里面的文档、问答历史、学习记录一起删 (后端 services/knowledge_bases.delete) */
-export async function deleteKnowledgeBase(kbId: string) {
-  unwrapEmpty(await api.DELETE("/knowledge-bases/{kb_id}", { params: { path: { kb_id: kbId } } }));
-}
-
-export async function listDocuments(kbId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/documents", { params: { path: { kb_id: kbId } } }));
-}
-
-/** 一份文档的元数据 (状态, 类型, 大小, 字数, 上传时间): 文档详情的头部 */
-export async function getDocument(docId: string) {
-  return unwrap(await api.GET("/documents/{doc_id}", { params: { path: { doc_id: docId } } }));
-}
-
 /** 拍照上传的文档: 第 n 页照片 (从 1 数). Image 的 source 可以带请求头, 和头像一样带上令牌 */
 export function documentPhotoSource(docId: string, page: number) {
   const access = tokens.accessToken();
@@ -183,11 +205,6 @@ export async function documentFileRequest(docId: string) {
   };
 }
 
-/** 文档的规范文本 (索引用的那份): 出处的字符区间就是在它上面算的, 看原文时照它高亮 */
-export async function getDocumentContent(docId: string) {
-  return unwrap(await api.GET("/documents/{doc_id}/content", { params: { path: { doc_id: docId } } }));
-}
-
 /**
  * 上传一个文件到知识库. uri: 系统文件选择器给的本机文件 (已经拷进 App 的缓存);
  * React Native 的 FormData 收 {uri, name, type}, 由系统去读文件 (和上传头像一样).
@@ -201,11 +218,6 @@ export async function uploadDocument(kbId: string, file: { uri: string; name: st
     else form.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
     return form;
   });
-}
-
-/** 从网页导入: 后端去抓这个网址 (守网站的规则), 之后和普通上传一样在后台处理. 同一个网页 (内容也一样) 导入过就返回原来那份 */
-export async function importWebPage(kbId: string, url: string) {
-  return unwrap(await api.POST("/knowledge-bases/{kb_id}/documents/web", { params: { path: { kb_id: kbId } }, body: { url } }));
 }
 
 /** 拍照上传: 识别一页照片 (JPEG), 返回识别出的文字 (草稿, 用户逐页确认前不进知识库). 同步完成, 一页几秒 */
@@ -226,88 +238,7 @@ export async function createPhotoDocument(kbId: string, title: string, pages: { 
   return unwrap(await api.POST("/knowledge-bases/{kb_id}/documents/photos", { params: { path: { kb_id: kbId } }, body: { title, pages } }));
 }
 
-/** 提问框下面的建议问题 (从文档里出的, 后端检索验证过); 取不到就用通用的几句 */
-export async function listSuggestions(kbId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/suggestions", { params: { path: { kb_id: kbId } } }));
-}
-
-/** 删除一份文档 (后端先软删除, 派生数据随后清理); 成功没有内容 */
-export async function deleteDocument(docId: string) {
-  unwrapEmpty(await api.DELETE("/documents/{doc_id}", { params: { path: { doc_id: docId } } }));
-}
-
-/** 处理失败的文档重新排队处理 */
-export async function retryDocument(docId: string) {
-  return unwrap(await api.POST("/documents/{doc_id}/retry", { params: { path: { doc_id: docId } } }));
-}
-
-/** 一节的详情 (章节详情抽屉): 状态 + 这个人在这一节答过的题 */
-export async function getLearnSection(kbId: string, sectionId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn/sections/{section_id}", { params: { path: { kb_id: kbId, section_id: sectionId } } }));
-}
-
-/** 学习设置: 题型 + 每轮几道题 + 追不追问. 每个人一份, 所有知识库通用 (「我的」→ Preferences; 网页设置页是同一份) */
-export async function getLearnSettings() {
-  return unwrap(await api.GET("/me/learn-settings"));
-}
-
-/** 改学习设置 (只改传了的), 从下一轮开始生效 */
-export async function saveLearnSettings(body: { preference?: "auto" | "quick" | "explain" | "cards"; round_length?: 5 | 10 | 15 | 20; follow_up?: boolean }) {
-  return unwrap(await api.PUT("/me/learn-settings", { body }));
-}
-
-// - 关于你: 身份 + 主要用途 (后端 learner_profile 模块). 注册后第一次进来问一次, 偏好页里随时改 (app/about-you.tsx) -
-
-export async function getLearnerProfile() {
-  return unwrap(await api.GET("/me/learner-profile"));
-}
-
-/** 整份替换; 全空 = 跳过 (以后不再问) */
-export async function saveLearnerProfile(body: LearnerProfileUpdate) {
-  return unwrap(await api.PUT("/me/learner-profile", { body }));
-}
-
 // - 记忆: Folio 记得的事 (目标、学习习惯、总是出错的地方; 后端 memory 模块). 「我的」→ Preferences → 记忆 (app/memory.tsx) -
-
-export async function listMemories() {
-  return unwrap(await api.GET("/me/memories"));
-}
-
-export async function getMemorySettings() {
-  return unwrap(await api.GET("/me/memory-settings"));
-}
-
-/** 总开关: 关了不再记、也不再用; 已有的保留 */
-export async function setMemoryEnabled(enabled: boolean) {
-  return unwrap(await api.PUT("/me/memory-settings", { body: { enabled } }));
-}
-
-export async function editMemory(id: string, text: string) {
-  unwrapEmpty(await api.PATCH("/me/memories/{memory_id}", { params: { path: { memory_id: id } }, body: { text } }));
-}
-
-export async function forgetMemory(id: string) {
-  unwrapEmpty(await api.DELETE("/me/memories/{memory_id}", { params: { path: { memory_id: id } } }));
-}
-
-export async function forgetAllMemories() {
-  unwrapEmpty(await api.DELETE("/me/memories"));
-}
-
-/** 马上整理一次 (平时后台隔一段时间自动整理), 返回整理后的全部记忆 */
-export async function consolidateMemories() {
-  return unwrap(await api.POST("/me/memories/consolidate"));
-}
-
-/** 问答历史, 最新的在前, 一次一页. before: 上一页最后 (最早) 那条的 id, 取比它更早的 */
-export async function listAskHistory(kbId: string, before?: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/history", { params: { path: { kb_id: kbId }, query: { before, limit: 20 } } }));
-}
-
-/** 模型设置: 「我的」里显示免费回答还剩几次, 改回答语言 */
-export async function getLlmSettings() {
-  return unwrap(await api.GET("/me/llm-settings"));
-}
 
 export async function setAnswerPreferences(answer: AnswerPreferences) {
   return unwrap(await api.PATCH("/me/llm-settings", { body: { answer } }));
@@ -332,11 +263,6 @@ export async function removeCredential() {
   return unwrap(await api.DELETE("/me/llm-settings/credential"));
 }
 
-/** 这个月 (UTC) 回答了几次, 用了多少 token: 免费回答和自己的 key 分开 */
-export async function getUsage() {
-  return unwrap(await api.GET("/me/usage"));
-}
-
 /**
  * 提问: 后端用 SSE 一段段推回答 (见 features/ask/use-ask.ts). 要读流, 所以不走 openapi-fetch,
  * 用 Expo 的 fetch (expo/fetch: 响应体可以边到边读; React Native 自带的 fetch 要等全部到齐).
@@ -356,50 +282,6 @@ export async function askStream(kbId: string, question: string, signal: AbortSig
 
 // - 学习: 一轮练习 (一张 LangGraph 图, 状态在后端: 中途离开, 下次接着做. 见 docs/learn-loop.md) -
 
-/** 开一轮: 练什么 (一节 / 一份文档 / 混合 / 从提问来的一问) + 题型设置. 后端当场出题, 要几秒钟 */
-export async function startRound(kbId: string, body: LearnRoundCreate) {
-  return unwrap(await api.POST("/knowledge-bases/{kb_id}/learn/rounds", { params: { path: { kb_id: kbId } }, body }));
-}
-
-/** 交一次答案: index 是这一题的序号 (后端用它挡住连点两下), follow_up = 这是在回答追问 */
-export async function answerRound(roundId: string, body: LearnAnswer) {
-  return unwrap(await api.POST("/learn/rounds/{round_id}/answer", { params: { path: { round_id: roundId } }, body }));
-}
-
-/** 读一轮现在的状态 (接着做没做完的那一轮) */
-export async function getRound(roundId: string) {
-  return unwrap(await api.GET("/learn/rounds/{round_id}", { params: { path: { round_id: roundId } } }));
-}
-
-/** 语音作答说完后: 对照题目和原文改掉听错的字 (中英混说时英文术语常被听成汉字); 失败时原样返回 */
-export async function fixDictation(roundId: string, text: string): Promise<string> {
-  try {
-    return unwrap(await api.POST("/learn/rounds/{round_id}/dictation", { params: { path: { round_id: roundId } }, body: { text } })).text;
-  } catch {
-    return text;
-  }
-}
-
-/** 最近一份学习报告; 还没生成过是 null */
-export async function getLatestReport(kbId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn/reports/latest", { params: { path: { kb_id: kbId } } }));
-}
-
-/** 生成一份学习报告 (数字后端算, 点评用界面语言写, 存一份快照) */
-export async function generateReport(kbId: string, locale: "en" | "zh") {
-  return unwrap(await api.POST("/knowledge-bases/{kb_id}/learn/reports", { params: { path: { kb_id: kbId } }, body: { locale } }));
-}
-
-/** 知识点图谱 (能读这个知识库就能看; 还没生成时 status = "none") */
-export async function getGraph(kbId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/graph", { params: { path: { kb_id: kbId } } }));
-}
-
-/** 一个知识库的 Learn 总览: 文档 → 章节 (带软状态), 没做完的那一轮 */
-export async function getLearnOverview(kbId: string) {
-  return unwrap(await api.GET("/knowledge-bases/{kb_id}/learn", { params: { path: { kb_id: kbId } } }));
-}
-
 // - 个人资料 (「我的」): 昵称和头像. 改完把新的用户资料交给 tokens, 界面各处 (学习页右上角的头像) 跟着换 -
 
 function updated(profile: ProfileSettings) {
@@ -407,12 +289,18 @@ function updated(profile: ProfileSettings) {
   return profile;
 }
 
-export async function getProfile() {
-  return unwrap(await api.GET("/me/profile"));
+export async function setNickname(nickname: string | null) {
+  return updated(await shared.setNickname(nickname));
 }
 
-export async function setNickname(nickname: string | null) {
-  return updated(unwrap(await api.PUT("/me/profile/nickname", { body: { nickname } })));
+export async function resetAvatar() {
+  return updated(await shared.resetAvatar());
+}
+
+/** 注销账号: 后端删掉这个用户的全部数据; 之后本机的令牌也清掉 (刷新令牌在后端已经没了, 不用再调退出接口) */
+export async function deleteAccount() {
+  await shared.deleteAccount();
+  await tokens.clear();
 }
 
 /** uri: 本机图片 (已经裁好缩好的 JPEG). React Native 的 FormData 收 {uri, name, type}, 由系统去读文件 */
@@ -439,16 +327,6 @@ export async function approveQrLogin(id: string) {
 /** 不是我: 网页显示「已在手机上取消」 */
 export async function rejectQrLogin(id: string) {
   unwrapEmpty(await api.POST("/qr/{qr_id}/reject", { params: { path: { qr_id: id } } }));
-}
-
-/** 注销账号: 后端删掉这个用户的全部数据; 之后本机的令牌也清掉 (刷新令牌在后端已经没了, 不用再调退出接口) */
-export async function deleteAccount() {
-  unwrapEmpty(await api.DELETE("/me"));
-  await tokens.clear();
-}
-
-export async function resetAvatar() {
-  return updated(unwrap(await api.DELETE("/me/profile/avatar")));
 }
 
 /** 自己上传的头像: 后端地址 + 带令牌的请求头 (Image 的 source 可以带 headers). version 变了地址就变, 不会显示旧图 */

@@ -9,8 +9,10 @@ from fastapi import APIRouter
 from app.core.config import get_settings
 from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
+from app.modules.auth import api as auth_api
 from app.modules.settings.schemas import (
     AppConfig,
+    Features,
     LlmCredentialSave,
     LlmPreferenceUpdate,
     LlmSettings,
@@ -73,6 +75,15 @@ async def get_usage(db: Db, user_id: CurrentUserId) -> Resp[UsageSummary]:
 
 @public.get("/config")
 async def app_config() -> Resp[AppConfig]:
-    """手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库."""
+    """网页和手机 App 都来问: 最低版本 (比它旧的 App 先更新), 哪些功能开着. 不用登录, 不碰数据库."""
     s = get_settings()
-    return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled))
+    features = Features(
+        photo_upload=s.photos_enabled,
+        phone_sign_in=auth_api.phone_sign_in_available(),
+        share_links=s.share_links_enabled,
+        locale_switch=s.answer_language_choice,
+        follow_up_switch=s.follow_up_switch_enabled,
+        more_ways=s.more_ways_on,
+        mcp=s.mcp_on,
+    )
+    return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled, features=features))

@@ -27,7 +27,7 @@
   - `ASKFOLIO_ALIYUN_ACCESS_KEY_ID` / `ASKFOLIO_ALIYUN_ACCESS_KEY_SECRET`
   - `ASKFOLIO_ALIYUN_SMS_SIGN_NAME` / `ASKFOLIO_ALIYUN_SMS_TEMPLATE_CODE`
   - `ASKFOLIO_TOKEN_SECRET`（手机 App 的令牌登录；生成方法见 `services/api/.env.example`）
-- [x] 网页（Vercel）环境变量：`NEXT_PUBLIC_FEATURE_PHONE=on`（不设，线上登录页不显示手机号表单）
+- [x] 网页登录页的手机号表单：2026-11-28 起看后端开关（配了短信服务就显示），Vercel 上的 `NEXT_PUBLIC_FEATURE_PHONE` 不再用，可以删掉
 - [x] 线上用自己的号码走一遍：网页登录、手机 App 登录
 
 阿里云四项少配一项，后端启动就失败（`config.py` 的 `_aliyun_sms_complete`），不会带着半套配置上线。
@@ -145,7 +145,7 @@
 - [x] **第一次用 AI 前征得同意**（审核指南 5.1.2(i)）：登录后先看一页说明（`app/ai-consent.tsx`：发出去什么、发给谁、用来做什么 + 隐私政策链接），点「同意并继续」才进 App；「暂不同意」退出登录。发给谁变了就把 `features/consent/ai-consent.tsx` 的 `VERSION` 加一，所有人再问一次
 - [x] **加密出口合规**：`app.json` 加了 `ITSAppUsesNonExemptEncryption: false`
 - [x] **iPad**：支持，整个 App 在 iPad 上居中成一栏（最宽 640）；只竖屏、全屏（`requireFullScreen`，不参与分屏）
-- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（网页 `NEXT_PUBLIC_FEATURE_LOCALES`、手机 `src/i18n.tsx` 的 `LOCALE_SWITCH_ENABLED`、后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`）；`app.json` 声明开发语言 `en`、只支持 `en`（商店页只显示英文；中文的权限说明文字 `apps/mobile/locales/zh-Hans.json` 留着，以后恢复中文时在 `app.json` 的 `CFBundleLocalizations` 加回 `zh-Hans`、`locales` 加回这个文件）
+- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（开关只有一个：后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`，网页和 App 都按 `GET /app/config` 的 `features.locale_switch` 显示）；`app.json` 声明开发语言 `en`、只支持 `en`（商店页只显示英文；中文的权限说明文字 `apps/mobile/locales/zh-Hans.json` 留着，以后恢复中文时在 `app.json` 的 `CFBundleLocalizations` 加回 `zh-Hans`、`locales` 加回这个文件）
 - [x] **打包配置**：`apps/mobile/eas.json`（development / preview / production，production 的 build 号自动递增），`app.json` 版本 `1.0.0`
 - [x] 正式包没配线上地址时一打开就报错（`src/config.ts`），不会悄悄连 localhost
 - [x] **App 图标**：黄底 + 右上斜压一块天蓝 + 冲出画面的淡紫 Folio，平涂、不带星星（`apps/mobile/assets/icon.png` 1024×1024 不透明，源文件 `icon.svg`）
@@ -349,7 +349,21 @@
 - 三套打包配置各有一个频道（`eas.json` 的 `channel`：development / preview / production），推到哪个频道就只到哪种包
 
 **最低版本门槛（`GET /app/config`）**：接口改得旧版 App 用不了时，在 Railway 设 `ASKFOLIO_MIN_APP_VERSION=1.0.2`（新版的版本号），比它旧的 App 一打开就整屏提示「该更新了」，按钮带去 App Store。平时不设（接口尽量只加不删，让旧版照常用）。问不到这个接口（没网）时不拦。
-- 同一个接口还告诉 App「拍照上传开没开」：线上没开时，知识库标签不显示「Scan pages」入口
+- 同一个接口还给出**所有界面开关**（`features`，2026-11-28 起网页和 App 都只看它）。改开关 = 改 Railway 的环境变量，网页最多 1 分钟后跟上，App 回到前台（隔 30 分钟）或下次打开时跟上，**不用重新部署网页、不用发版**：
+
+| 开关 | 环境变量 | 不设时 |
+|---|---|---|
+| 拍照上传 | `ASKFOLIO_PHOTO_UPLOAD_ENABLED` | 只在开发环境开 |
+| 手机号登录 | 配了短信服务（`ASKFOLIO_SMS_PROVIDER=aliyun` 等）就开 | 开发环境用假短信，也开 |
+| 分享链接 | `ASKFOLIO_SHARE_LINKS_ENABLED` | 关 |
+| 语言切换（界面中文 + 回答语言） | `ASKFOLIO_ANSWER_LANGUAGE_CHOICE` | 关 |
+| 学习偏好里的追问开关 | `ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED` | 关 |
+| 网页「更多练法」（图谱、模拟卷、编程练习） | `ASKFOLIO_MORE_WAYS_ENABLED` | 只在开发环境开 |
+| 设置页「连接」（MCP） | `ASKFOLIO_MCP_ENABLED` | 只在开发环境开 |
+
+Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
+
+**部署 2026-11-28 的代码健康这批以后，跑一次**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（给以前的文本块补记向量模型；线上从 Day 6 起一直是这个模型），之后再跑不带参数的看一眼，应该全是 current。
 
 ---
 

@@ -4,6 +4,16 @@
 > 起因：学习报告（[`learning-report.md`](../learn/learning-report.md)）能说出「哪里不行」，但看完没有直接的下一步；现在的一轮是固定的 10 道题，答错了也不会调整。讨论「项目里哪里该用真正的智能体」时，定下先做这个（讨论过程见本文第二节；问答改成智能体式检索放到以后，和 [`mcp.md`](../agent/mcp.md) 一起做）。
 > 概念见 [`learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md)（智能体和工作流、`interrupt`、存档器）；现在的一轮怎么实现见 [`learn-loop.md`](../../learn-loop.md)。
 
+
+> **和现在代码的差别**（2026-11-28 核对），以 [`docs/agents.md`](../../agents.md) 第四部分为准：
+> - 调用上限：`plan` 不调模型；一轮最多 50 次，用到 47 次就收尾（`wrap_up`），到 50 次拒绝再答
+> - 模型的决定不合法时，先**再问一次模型**，还不行才退回规则（给第一个还在练的目标出一道快速选择题）；「该不该结束」由代码在问模型**之前**判断
+> - 教练看到的是：记忆（`<learner_notes>`）、每个还在练的目标的原文和这次的作答（只给「漏了什么」，不给「讲到了什么」）、还剩几题；不告诉它调用了多少次
+> - 问一道题的决定是 `{action, section_id, note, question{type, ...}}`，没有 `focus`
+> - 目标由服务在图开始之前从报告里取（`plan` 只取原文）；状态里没有 `asked`，用的是 `questions`、`lessons`、`action`、`wrap_up`
+> - 答题请求跑到 `decide` **之前**就返回（`interrupt_before=["decide"]`），下一步在后台准备，不是 `interrupt_after=["record"]`
+> - 看完讲解的确认，答案可以是任何字符串（一般是 "ok"）；收获里没有新报告的 id
+
 ---
 
 ## 一、要解决什么

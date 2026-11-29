@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./api": "./src/api/index.ts",
+    "./api/endpoints": "./src/api/endpoints.ts",
     "./api/openapi.json": "./src/api/openapi.json",
     "./app-version": "./src/app-version.ts",
     "./citations": "./src/citations.ts",
@@ -43,5 +44,8 @@
     "eslint": "9.39.5",
     "typescript": "^5.6",
     "vitest": "3.2.4"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
   }
 }

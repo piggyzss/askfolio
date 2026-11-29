@@ -3,6 +3,17 @@
 > 状态：**Day 10 ✅ 线性图已跑通**（`services/api/app/modules/learn/graph/`，日志 [`day10.md`](../../log/day10.md)），**Day 11 ✅ interrupt + MongoDB 存档器 + 追问 + 三种题型 + 真模型 + 三个接口**（日志 [`day11.md`](../../log/day11.md) 第五、六部分；**现在的实现以 [`docs/learn-loop.md`](../../learn-loop.md) 为准**，这份是动手前的设计稿），**Day 12 ✅ 切节 + 学习链路评测**（日志 [`day12.md`](../../log/day12.md)），**Day 13 ✅ 接上界面**（日志 [`day13.md`](../../log/day13.md)）。产品形态见 [`learning-loop.md`](../learn/learning-loop.md)（第七、八节），LangGraph 的基础概念见 [`docs/learning/agent/langgraph-agent.md`](../../learning/agent/langgraph-agent.md)。
 > 前端已经按这里的数据形状做好了假数据界面：`features/learn/utils/model.ts`（类型，现在在 `packages/core/src/learn/model.ts`）和 `mock.ts`（假数据，已删）。
 
+
+> **和现在代码的差别**（2026-11-28 核对）：这是动手前的设计稿，下面这些地方实现时改了，以 [`docs/agents.md`](../../agents.md) 第三部分和 [`learn-loop.md`](../../learn-loop.md) 为准：
+> - 每轮题数由用户设置定（5 / 10 / 15 / 20，默认 10），不是固定 10 道
+> - 状态里没有 `kb_id`、`user_id` 字段（知识库在 `scope` 里）；`Result` 还记着节、讲到了什么、漏了什么
+> - 混合范围和从 Ask 带来的一问，都是在范围内均匀挑段落，不是按 Next up 规则或检索
+> - `interrupt` 的内容是 `{"index", "follow_up"}`；追问不换掉 `current`，追问的问题放在 `follow_up` 字段，而且通常在批改的同一次调用里写好，不单独调模型
+> - `summarize` 只用模板，不调模型，也不更新各节状态（状态每次从作答记录现算）
+> - `after_grade` 还要看用户设置允许追问（`allow_follow_up`）
+> - `learn_rounds` 记的是「停在哪一步」（`waiting`）和交了几道（`recorded`）；没有 `?status=unfinished` 这个接口（没做完的一轮从学习总览里来）
+> - 节点都在一个 `nodes.py` 里；接口在 `learn/rounds/router.py`
+
 ---
 
 ## 一、先分清：我们做的是「工作流」，不是 Agent

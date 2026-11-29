@@ -15,7 +15,8 @@ import { BoltIcon, CardsIcon, EditIcon, SparkleIcon } from "@/components/ui/icon
 import { optionCardClasses } from "@/components/ui/radio-cards";
 import { Segmented } from "@/components/ui/segmented";
 import type { LearnSettings } from "@/lib/api/client";
-import { FOLLOW_UP_SWITCH_ENABLED, type TypePreference } from "@askfolio/core/learn";
+import type { TypePreference } from "@askfolio/core/learn";
+import { useFeatures } from "@/components/layout/features-provider";
 import { saveLearnSettingsAction } from "../actions";
 import { useAutoSave } from "../hooks/auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
@@ -33,6 +34,7 @@ const ROUND_LENGTHS: LearnSettings["round_length"][] = [5, 10, 15, 20];
 export function LearnPreferences({ initial }: { initial: LearnSettings }) {
   const { value, change, status } = useAutoSave(initial, saveLearnSettingsAction);
   const dict = useT();
+  const followUpSwitch = useFeatures().follow_up_switch;
   const t = dict.settings.learnPrefs;
   const types = dict.learn.questionTypes;
 
@@ -79,7 +81,7 @@ export function LearnPreferences({ initial }: { initial: LearnSettings }) {
           />
         </SettingRow>
       </div>
-      {FOLLOW_UP_SWITCH_ENABLED && (
+      {followUpSwitch && (
       <div className="border-t border-line pt-6">
         <SettingRow title={t.followUp} description={t.followUpHint(value.follow_up)}>
           <Segmented

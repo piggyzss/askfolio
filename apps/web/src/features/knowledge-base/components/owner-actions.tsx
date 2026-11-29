@@ -14,7 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EditIcon, LinkIcon, TrashIcon } from "@/components/ui/icons";
 import { ShareDialog } from "./share-dialog";
 import type { KnowledgeBase } from "@/lib/api/client";
-import { SHARE_LINKS_ENABLED } from "@/lib/features";
+import { useFeatures } from "@/components/layout/features-provider";
 import { deleteKnowledgeBaseAction, leaveShareAction, updateKnowledgeBaseAction } from "../actions";
 
 export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
@@ -22,13 +22,14 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
   const close = () => setDialog(null);
   const t = useT().kb.owner;
   const ts = useT().kb.share;
+  const shareLinks = useFeatures().share_links;
 
   return (
     <div className="flex shrink-0 items-center gap-1">
       {/* 头部只放主人的操作 (2026-11-27 改: 原来编辑 / 删除收在「···」菜单里, 太不显眼, 直接摆出来).
           学习报告、知识点图谱、编程练习、模拟卷属于学习 (付费), 在 Learn 标签最下面的「更多练法」(features/learn/components/home/more-tools.tsx) */}
-      {/* 分享链接先关掉了 (lib/features.ts 的 SHARE_LINKS_ENABLED) */}
-      {SHARE_LINKS_ENABLED && (
+      {/* 分享链接先关掉了 (后端开关 features.share_links) */}
+      {shareLinks && (
         <Button variant="ghost" size="sm" onClick={() => setDialog("share")} aria-label={ts.button} className="px-2 sm:px-3">
           <LinkIcon />
           <span className="hidden sm:inline">{ts.button}</span>
@@ -43,7 +44,7 @@ export function KnowledgeBaseActions({ kb }: { kb: KnowledgeBase }) {
         <span className="hidden sm:inline">{t.delete}</span>
       </Button>
 
-      {SHARE_LINKS_ENABLED && <ShareDialog kbId={kb.id} open={dialog === "share"} onClose={close} />}
+      {shareLinks && <ShareDialog kbId={kb.id} open={dialog === "share"} onClose={close} />}
       <Dialog
         open={dialog === "settings"}
         onClose={close}

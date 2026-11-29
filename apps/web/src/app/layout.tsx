@@ -10,8 +10,10 @@ import "misans/lib/Normal/MiSans-Medium.min.css";
 // 首页中文大标题: 京华老宋体 (老式铅字印刷的宋体, 笔画边缘有油墨扩散的感觉; 只用这一处, 按字符切块, 只下载标题里用到的字).
 // 标题里的英文 (askfolio.) 配打字机字体 Special Elite (下面的 next/font). 合起来是 "机打油墨" 的感觉
 import "@chinese-fonts/jhlst/dist/京華老宋体v2_002/result.css";
+import { FeaturesProvider } from "@/components/layout/features-provider";
 import { LocaleProvider } from "@/components/layout/locale-provider";
 import { HTML_LANG } from "@askfolio/core/i18n";
+import { getFeatures } from "@/lib/features";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -37,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [locale, desktop] = await Promise.all([getLocale(), desktopPlatform()]);
+  const [locale, desktop, features] = await Promise.all([getLocale(), desktopPlatform(), getFeatures()]);
   return (
     // suppressHydrationWarning: THEME_SCRIPT 会在水合前给 <html> 加上 .dark, 和服务端渲染的 class 不一样, 这是预期的
     <html
@@ -51,7 +53,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="flex min-h-screen flex-col bg-canvas font-sans text-graphite antialiased">
         {/* 顶栏, 页脚在路由分组的布局里: 普通页面 (site) 有, 单独看文档的页面 (viewer) 没有. 见 components/layout/site-chrome.tsx */}
-        <LocaleProvider locale={locale}>{children}</LocaleProvider>
+        <LocaleProvider locale={locale}>
+          <FeaturesProvider features={features}>{children}</FeaturesProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

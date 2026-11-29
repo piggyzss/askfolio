@@ -11514,7 +11514,7 @@
           "app"
         ],
         "summary": "App Config",
-        "description": "手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库.",
+        "description": "网页和手机 App 都来问: 最低版本 (比它旧的 App 先更新), 哪些功能开着. 不用登录, 不碰数据库.",
         "operationId": "app_config_app_config_get",
         "responses": {
           "200": {
@@ -11823,15 +11823,19 @@
           "photo_upload": {
             "type": "boolean",
             "title": "Photo Upload"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
           }
         },
         "type": "object",
         "required": [
           "min_app_version",
-          "photo_upload"
+          "photo_upload",
+          "features"
         ],
         "title": "AppConfig",
-        "description": "App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.\n\n功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,\n而不是让用户点进去才看到「暂时不可用」."
+        "description": "一打开就问的几件事 (不用登录): 这个版本的 App 还能不能用, 哪些功能开着."
       },
       "AppPhoneCodeRequest": {
         "properties": {
@@ -13081,6 +13085,50 @@
         ],
         "title": "ExamSummary",
         "description": "知识库里做过的卷子 (列表用)."
+      },
+      "Features": {
+        "properties": {
+          "photo_upload": {
+            "type": "boolean",
+            "title": "Photo Upload"
+          },
+          "phone_sign_in": {
+            "type": "boolean",
+            "title": "Phone Sign In"
+          },
+          "share_links": {
+            "type": "boolean",
+            "title": "Share Links"
+          },
+          "locale_switch": {
+            "type": "boolean",
+            "title": "Locale Switch"
+          },
+          "follow_up_switch": {
+            "type": "boolean",
+            "title": "Follow Up Switch"
+          },
+          "more_ways": {
+            "type": "boolean",
+            "title": "More Ways"
+          },
+          "mcp": {
+            "type": "boolean",
+            "title": "Mcp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo_upload",
+          "phone_sign_in",
+          "share_links",
+          "locale_switch",
+          "follow_up_switch",
+          "more_ways",
+          "mcp"
+        ],
+        "title": "Features",
+        "description": "界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,\n改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."
       },
       "FreeTurns": {
         "properties": {

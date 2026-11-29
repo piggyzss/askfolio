@@ -75,7 +75,7 @@ Auth.js 没有现成的短信登录，用 **Credentials**（自定义登录方�
 
 **防刷**（短信按条收费）：每个号码每天 10 条、每个 IP 每天 30 条、全平台每天 1000 条；同一个号码 60 秒内不能重发（阿里云自己限制）；每个号码每小时最多核对 10 次验证码（6 位数字，不限的话可以一个个试）。发送失败的不计数。
 
-**开发环境**：短信服务写成接口（`app/modules/auth/clients/sms.py`），本地用假的：不发短信，验证码固定 `000000`。假短信只在开发环境生效，线上忘了配阿里云时手机号登录直接关闭，不会带着万能验证码上线；前端的表单也由开关 `NEXT_PUBLIC_FEATURE_PHONE` 控制，线上配好之前不显示。
+**开发环境**：短信服务写成接口（`app/modules/auth/clients/sms.py`），本地用假的：不发短信，验证码固定 `000000`。假短信只在开发环境生效，线上忘了配阿里云时手机号登录直接关闭，不会带着万能验证码上线；前端的表单也看后端的开关（`GET /app/config` 的 `features.phone_sign_in`：配了短信服务才开），线上配好之前不显示。
 
 **登录页版式**：手机号表单在上面，「或」下面是 GitHub / Google（三个方案里选的 A，理由见 `docs/product/design-log.md`）。
 
@@ -140,7 +140,7 @@ Day 10 的作答是写死在输入里的。现在一轮跨很多次 HTTP 请求�
 1. 阿里云实名认证，开通「号码认证服务 → 短信认证」；建一个只有短信认证权限的 RAM 子账号，拿 AccessKey。
 2. 控制台「赠送签名配置」「赠送模板配置」里查签名名称和模板编号。
 3. Railway：`ASKFOLIO_SMS_PROVIDER=aliyun` 和四个 `ASKFOLIO_ALIYUN_*`（见 `app/core/config.py`）。
-4. Vercel：`NEXT_PUBLIC_FEATURE_PHONE=on`。
+4. 网页不用另外配：登录页按后端的开关显示手机号表单（2026-11-28 以前要在 Vercel 设 `NEXT_PUBLIC_FEATURE_PHONE=on`）。
 5. 部署后看一眼启动日志：`user_settings` 会自动并进 `users`。
 6. **手机号登录线上打开之前加人机验证**（比如 Cloudflare Turnstile）：发验证码有「全平台每天 1000 条」的上限，不加验证的话，有人用很多 IP 轮流发就能把当天的额度刷满，所有人都收不到验证码，还要付这 1000 条短信的钱。
 7. 学习：平台的模型就是问答用的那个，不用另配；每天免费几轮由 `ASKFOLIO_LEARN_FREE_ROUNDS_PER_DAY` 决定（默认 3）。

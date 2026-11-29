@@ -1,4 +1,4 @@
-"""出题, 批改, 追问的真实现: 调 LLM 网关 (QuestionWriter 和 Grader 两个接口都由它实现).
+"""出题, 批改, 追问, 辅导决定下一步的真实现: 调 LLM 网关 (QuestionWriter、Grader、Coach 三个接口都由它实现).
 
 每次调用:
   1. 发提示词 (app/modules/learn/graph/prompts.py), 把流式返回的文字拼起来 (这里不需要一个字一个字给用户看)
