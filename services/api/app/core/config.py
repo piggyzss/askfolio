@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # 软删除的保留期: 删除后数据先留着, 满这么多天由 MongoDB 的 TTL 索引自动清掉
     soft_delete_retention_days: int = 30
     worker_poll_seconds: float = 1.0
+    # 这个实例做什么 (同一个镜像, 用环境变量区分; docs/engineering/scale-checklist.md 阶段 2):
+    #   all     接请求 + 跑后台 (文档处理、每日 Agent). 本地开发和只开一个实例时用这个
+    #   api     只接请求. 可以开好几个, 前面的负载均衡轮流分请求
+    #   worker  只跑后台 (也照常回 /health, 平台的健康检查要用). 上传高峰时多开几个, 不影响提问
+    # 后台任务的队列在 MongoDB 里, 领任务带租约, 开几个 worker 都不会重复处理同一份文档
+    role: Literal["all", "api", "worker"] = "all"
 
     # 运行环境. 默认按线上处理 (fail closed): 少配一个变量时, 宁可启动失败, 也不要悄悄变得不安全.
     # 本地开发在 .env 里写 ASKFOLIO_ENVIRONMENT=development, 才会放开下面两处开发用的便利:

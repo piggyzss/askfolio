@@ -45,7 +45,7 @@ from app.modules.documents.repositories import documents as doc_repo
 from app.modules.documents.schemas import Document, IndexStats
 from app.modules.settings import api as llm_access
 from app.rag.headers import headings, path_at, with_header
-from app.rag.parser import parse_in_thread
+from app.rag.parser import parse_isolated
 from app.rag.splitter import split
 
 
@@ -70,7 +70,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         # 转成永久错误, 不浪费重试次数.
         # 解析 PDF / DOCX 是吃 CPU 的同步代码: 放到线程里, 别卡住事件循环 (API 请求和 worker 共用它)
         try:
-            parsed = await parse_in_thread(
+            parsed = await parse_isolated(
                 data, document.content_type, timeout=get_settings().parse_timeout_seconds
             )
         except UnreadableContentError as e:

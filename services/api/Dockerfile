@@ -38,4 +38,6 @@ EXPOSE 8000
 #                         不加 exec 的话 sh 是 1 号进程，信号到不了 uvicorn，平台等超时后直接 kill。
 #   --proxy-headers       平台前面有一层负载均衡，客户端真实 IP 和协议在 X-Forwarded-* 头里
 #   单进程（不加 --workers）  worker 跑在进程内，多进程 = 多个 worker；要扩容就加实例数，见 day03.md
+#   拆成两种实例：同一个镜像，在 Railway 上建两个服务，环境变量 ASKFOLIO_ROLE=api / worker（默认 all 两样都做），
+#                 见 docs/engineering/scale-checklist.md「怎么拆」
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
