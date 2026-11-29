@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#cfc3fb"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.4, `Launch price:<br><span style="color:#e85a45">$0.99</span>`, { sub: "Then $2.99. Pay once, no subscription.", ox: 540, oy: 1200 });
+const title = makeTitle(3.0, 9.4, "Just launched!", "Launch price for the first 4 weeks");
+const box = addEl(`<svg viewBox="0 0 400 360" width="400" height="360" style="overflow:visible"><rect x="20" y="120" width="360" height="240" rx="24" fill="#ff9f88"/><rect x="175" y="120" width="50" height="240" fill="#ffd966"/>
+  <g id="lid"><rect x="0" y="70" width="400" height="70" rx="20" fill="#ff8b7a"/><rect x="175" y="70" width="50" height="70" fill="#ffd966"/><path d="M200 70q-70-80-90-20t90 20q70-80 90-20t-90 20z" fill="#ffd966" stroke="#e0a422" stroke-width="5"/></g></svg>`, 400, 360);
+const folio = makeFolio($("stage"), 360);
+const tag = addEl(tagHTML("$0.99", "$2.99"), 300, 260);
+tag.firstChild.style.transformOrigin = "150px 0";
+const conf = Array.from({ length: 26 }, (_, i) => addEl(`<div style="width:22px;height:34px;border-radius:5px;background:${["#ff9f88", "#ffd966", "#86dcae", "#ab9ff2", "#94c3f5"][i % 5]}"></div>`, 22, 34));
+const BX = 540, BY = 1390;
+window.render = (t) => {
+  // 盒子蹦三下 (0.3–2.0), 2.2 盖子弹飞, Folio 跳出来; 3.4 价签荡进来
+  const bump = [0.4, 1.0, 1.6].reduce((m, a) => m + hopY(t, a, 60, 0.35), 0);
+  const squash = [0.4, 1.0, 1.6].some((a) => t > a + 0.35 && t < a + 0.45);
+  pos(box, BX, BY - bump, Math.sin(t * 9) * (t < 2.2 ? 3 : 0), 1.35);
+  box.querySelector("svg").style.transform = squash ? "scale(1.06,.92)" : ""; box.querySelector("svg").style.transformOrigin = "50% 100%";
+  const lid = k(t, 2.2, 3.0, 0, 1, "out");
+  box.querySelector("#lid").style.opacity = 1 - k(t, 2.7, 3.0, 0, 1);
+  box.querySelector("#lid").setAttribute("transform", `translate(${lid * 380} ${-Math.sin(lid * Math.PI) * 420 + lid * 600}) rotate(${lid * 120} 200 100)`);
+  const pop = k(t, 2.2, 2.8, 0, 1, "back");
+  folio.set({ x: BX, y: BY - 200 - pop * 380 + k(t, 2.8, 3.3, 0, 240, "bounce") - hopY(t, 5.0, 90, 0.4) - hopY(t, 7.0, 90, 0.4), eyes: t < 2.2 ? "closed" : "stars", mouth: "grin", opacity: t > 2.2 ? 1 : 0, shadow: 0, sx: 0.4 + 0.6 * pop, sy: 0.4 + 0.6 * pop });
+  const sw = k(t, 3.4, 4.2, 0, 1, "out");
+  tag.firstChild.style.transform = `rotate(${Math.sin(t * 3) * 10 * (1 - sw * 0.5) + (1 - sw) * -60}deg)`;
+  pos(tag, 830, 640 + (1 - sw) * -500, 0, 1, t > 3.4 ? 1 : 0);
+  conf.forEach((c, i) => { const q = clamp((t - 2.25) / 1.6, 0, 1), a = (i / 26) * Math.PI * 2; pos(c, BX + Math.cos(a) * 480 * E.out(q), BY - 300 + Math.sin(a) * 320 * E.out(q) + q * q * 500, q * 720 + i * 30, 1, q > 0 && q < 1 ? 1 - q * 0.4 : 0); });
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

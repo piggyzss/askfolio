@@ -1,0 +1,275 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { overflow: hidden; font-family: Figtree, sans-serif; color: #2e2c45; }
+#stage { position: relative; overflow: hidden; background: #f5f4f1; }
+.abs { position: absolute; } .bg { position: absolute; inset: 0; }
+.cap h1 { font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+.cap h1 em { font-style: normal; color: #6a5ad6; }
+.cap p { color: rgba(46,44,69,.62); }
+#phone { border-radius: 58px; overflow: hidden; background: #fff; box-shadow: 0 40px 100px rgba(46,44,69,.22), 0 0 0 6px rgba(255,255,255,.95); }
+#phone img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.tap { position: absolute; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 999px; background: rgba(106,90,214,.28); border: 4px solid rgba(106,90,214,.75); }
+.file { position: absolute; width: 190px; height: 228px; transform-origin: 50% 50%; }
+#agent { overflow: hidden; }
+#agent img { position: absolute; }
+.dev { overflow: hidden; background: #fff; box-shadow: 0 40px 100px rgba(46,44,69,.22), 0 0 0 6px rgba(255,255,255,.95); }
+.dev img { position: absolute; left: 0; width: 100%; }
+#dWeb .bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; background: #ecebf2; display: flex; align-items: center; gap: 10px; padding: 0 18px; z-index: 2; }
+#dWeb .bar i { width: 13px; height: 13px; border-radius: 99px; background: #d0cede; }
+#dWeb .bar span { margin-left: 14px; flex: 1; max-width: 420px; height: 28px; border-radius: 99px; background: #fff; font: 500 15px Figtree; color: #6b6880; display: flex; align-items: center; padding-left: 16px; }
+</style></head><body>
+<div id="stage">
+  <div id="bgA" class="bg" style="background: repeating-linear-gradient(to bottom, transparent 0 63px, rgba(106,90,214,.13) 63px 65px), #f7f0dd"></div>
+  <div id="bgB" class="bg" style="background:#ddd4fc"></div>
+  <div id="bgC" class="bg" style="background:#fbe6a2"></div>
+  <div id="bgD" class="bg" style="background:#d3e5fb"></div>
+  <div id="bgE" class="bg" style="background:#ddd4fc"></div>
+  <div id="bgF" class="bg" style="background:#c9eedb"></div>
+  <div id="bgM" class="bg" style="background:#ffdccf"></div>
+  <div id="bgV" class="bg" style="background:#fbe6a2"></div>
+  <div id="bgW" class="bg" style="background:#ddd4fc"></div>
+  <div id="bgG" class="bg" style="background: repeating-linear-gradient(to bottom, transparent 0 63px, rgba(106,90,214,.13) 63px 65px), #f7f0dd"></div>
+  <div id="pile"></div>
+  <svg id="folio" class="abs" viewBox="1 0 66 66"><g transform="rotate(-7 32 34)">
+    <path d="M15 8H37l16 16V54a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#ab9ff2"/><path d="M37 8v10a6 6 0 0 0 6 6h10z" fill="#8a7be3"/>
+    <circle cx="17.5" cy="44" r="3.3" fill="#ff9f88"/><circle cx="44.5" cy="44" r="3.3" fill="#ff9f88"/>
+    <g id="feyes"><ellipse cx="24.5" cy="36" rx="3.1" ry="4.1" fill="#1d1b26"/><ellipse cx="37.5" cy="36" rx="3.1" ry="4.1" fill="#1d1b26"/>
+    <circle cx="25.6" cy="34.3" r="1.1" fill="#fff"/><circle cx="38.6" cy="34.3" r="1.1" fill="#fff"/></g>
+    <path id="fmouth" d="M27 45.5q4 4 8 0" fill="none" stroke="#1d1b26" stroke-width="2.7" stroke-linecap="round"/></g></svg>
+  <div id="phone" class="abs"><img id="imA"><img id="imB"><div id="taps"></div></div>
+  <div id="agent" class="abs"><img id="agA"></div>
+  <img id="oldE" class="abs" style="left:0;top:0">
+  <div id="devices" class="abs">
+    <div id="dWeb" class="abs dev"><div class="bar"><i></i><i></i><i></i><span>askfolio.net</span></div><img src="shots/web-login.png"></div>
+    <div id="dPad" class="abs dev"><img id="padL" src="shots/pad-learn.png"><img id="padD" src="shots/pad-learn-dark.png"></div>
+    <div id="dPhone" class="abs dev"><img id="phL" src="shots/phone-learn.png"><img id="phD" src="shots/phone-learn-dark.png"></div>
+  </div>
+  <div id="caps"></div>
+  <div id="outro" class="abs" style="inset:0">
+    <svg id="robot" class="abs" viewBox="-20 -10 230 240">
+      <rect x="-8" y="96" width="18" height="56" rx="8" fill="#2e2c45"/><rect x="180" y="96" width="18" height="56" rx="8" fill="#2e2c45"/>
+      <line x1="94" y1="30" x2="94" y2="6" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><rect x="84" y="-6" width="20" height="16" rx="5" fill="#ffd966"/>
+      <path d="M28 30H136l44 44V196a18 18 0 0 1-18 18H28a18 18 0 0 1-18-18V48a18 18 0 0 1 18-18z" fill="#ab9ff2"/><path d="M136 30v28a16 16 0 0 0 16 16h28z" fill="#8a7be3"/>
+      <rect x="28" y="92" width="134" height="60" rx="30" fill="#2e2c45"/>
+      <g id="rN"><circle cx="74" cy="120" r="13" fill="#86dcae"/><circle cx="128" cy="120" r="13" fill="#86dcae"/><circle cx="78" cy="115" r="4" fill="#d6fbe7"/><circle cx="132" cy="115" r="4" fill="#d6fbe7"/></g>
+      <g id="rH"><path d="M58 128q16-18 32 0" fill="none" stroke="#86dcae" stroke-width="9" stroke-linecap="round"/><path d="M112 128q16-18 32 0" fill="none" stroke="#86dcae" stroke-width="9" stroke-linecap="round"/></g>
+      <circle cx="40" cy="182" r="9" fill="#ffab95"/><circle cx="150" cy="182" r="9" fill="#ffab95"/>
+    </svg>
+    <img id="icon" class="abs" src="icon.png">
+    <div id="oname" class="abs" style="left:0;right:0;text-align:center;font-weight:600;letter-spacing:-0.04em">Askfolio</div>
+    <div id="oslo" class="abs" style="left:0;right:0;text-align:center;color:rgba(46,44,69,.65)">Ask your docs, then practice</div>
+    <div id="ostore" class="abs" style="left:0;right:0;text-align:center"><span style="display:inline-block;padding:22px 48px;border-radius:999px;background:#1d1b26;color:#fff;font-size:36px;font-weight:500">On the App Store</span></div>
+  </div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const LAND = q.get("layout") === "landscape";
+const W = LAND ? 1920 : 1080, H = LAND ? 1080 : 1920;
+document.body.style.width = W + "px"; document.body.style.height = H + "px";
+Object.assign(document.getElementById("stage").style, { width: W + "px", height: H + "px" });
+const E = { out: (x) => 1 - Math.pow(1 - x, 3), inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+  back: (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }, in: (x) => x * x * x,
+  bounce: (x) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; } };
+const k = (t, a, b, f, to, e = "out") => (t <= a ? f : t >= b ? to : f + (to - f) * E[e]((t - a) / (b - a)));
+const $ = (id) => document.getElementById(id);
+
+// 每一段的开始时间 (秒), 配旁白时由外面按旁白长度给 (window.T)
+const T = window.T || { A: 0, B: 4, C: 10, D: 22, E: 32, F: 54, M: 61, V: 68, W: 72, G: 78, end: 83 };
+window.DURATION = T.end;
+const SC = ["A", "B", "C", "D", "E", "F", "M", "V", "W", "G"];
+
+// 标题 (E 段用 S3 画面自带的标题; 横屏时把它们搬到左边)
+const CAPS = {
+  A: ["Read it three times.<br><em>Still</em> forget it?", ""],
+  B: ["Meet <em>Askfolio</em>", "Your notes, turned into a tutor"],
+  C: ["Bring your <em>notes</em>", "PDF, Word, a photo, or a web page"],
+  D: ["Ask, and see the <em>source</em>", "Every answer points to your notes"],
+  E1: ["It writes a question<br><em>just for you</em>", "From the section you're studying"],
+  E2: ["It checks<br>what you <em>got</em>", "And spots exactly what's missing"],
+  E3: ["Then it <em>decides</em><br>what's next", "Move on, or help you close the gap"],
+  E4: ["And helps you<br>get it <em>right</em>", "A follow-up, checked against your notes"],
+  F: ["Watch it <em>stick</em>", "Every section levels up"],
+  M: ["It <em>remembers</em> you", "Your goals, your style, your weak spots"],
+  V: ["Just <em>say</em> it", "Ask out loud, it types for you"],
+  W: ["Study <em>anywhere</em>", "iPhone, iPad, and the web"],
+};
+for (const [id, [h, p]] of Object.entries(CAPS)) {
+  const d = document.createElement("div"); d.className = "abs cap"; d.id = "cap" + id;
+  d.innerHTML = `<h1>${h}</h1>` + (p ? `<p>${p}</p>` : "");
+  if (LAND) Object.assign(d.style, { left: "130px", width: "760px", top: "0", height: H + "px", display: "flex", flexDirection: "column", justifyContent: "center" });
+  else Object.assign(d.style, { left: "0", right: "0", top: "120px", textAlign: "center" });
+  d.querySelector("h1").style.fontSize = (LAND ? (id === "A" ? 104 : 92) : (id === "A" ? 96 : 78)) + "px";
+  if (p) Object.assign(d.querySelector("p").style, { marginTop: LAND ? "26px" : "18px", fontSize: (LAND ? 40 : 34) + "px" });
+  $("caps").appendChild(d);
+}
+
+// 版式: 手机 (录屏) 和 S3 画面 (agent) 的位置
+const PH = LAND ? { w: 440, h: 954, x: 1240, y: 63 } : { w: 640, h: 1387, x: 220, y: 450 };
+Object.assign($("phone").style, { left: PH.x + "px", top: PH.y + "px", width: PH.w + "px", height: PH.h + "px" });
+// S3 画面: 竖屏整张铺满; 横屏只取机器人 + 手机那块 (原图 x 0–1080, y 380–1880), 放在右边
+const AG = LAND ? { x: 980, y: 40, w: 1000 * 1080 / 1500, h: 1000, crop: [0, 380, 1080, 1500] } : { x: 0, y: 0, w: 1080, h: 1920, crop: [0, 0, 1080, 1920] };
+Object.assign($("agent").style, { left: AG.x + "px", top: AG.y + "px", width: AG.w + "px", height: AG.h + "px" });
+const sc = AG.w / AG.crop[2];
+Object.assign($("agA").style, { width: 1080 * sc + "px", height: 1920 * sc + "px", left: -AG.crop[0] * sc + "px", top: -AG.crop[1] * sc + "px" });
+
+// 痛点: 一堆文件 (PDF / DOC / MD / 拍的课本照片) 一张张落下, 堆成乱糟糟的一堆, Folio 被埋在下面只露出眼睛
+const KINDS = [["PDF", "#ff9f88"], ["DOC", "#94c3f5"], ["MD", "#ab9ff2"], ["PHOTO", "#e9dcc4"], ["PDF", "#ffb39a"], ["DOC", "#bbd8f8"]];
+const FILES = [];
+const PILE_CX = LAND ? 1180 : 540, PILE_W = LAND ? 1200 : 980, FLOOR = H + 40;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 30; i++) {
+  const row = Math.floor(Math.sqrt(i * 2.2)); // 越往后越靠上, 堆成小山
+  const spread = PILE_W * (1 - row / 9) * 0.5;
+  const x = PILE_CX + (rnd() * 2 - 1) * spread - 95, y = FLOOR - 200 - row * (LAND ? 70 : 105) - rnd() * 40;
+  const [label, col] = KINDS[i % KINDS.length];
+  const el = document.createElement("div"); el.className = "file";
+  el.innerHTML = label === "PHOTO"
+    ? `<svg viewBox="0 0 190 228" width="190" height="228"><rect x="4" y="4" width="182" height="220" rx="10" fill="#fff"/><rect x="18" y="18" width="154" height="150" rx="4" fill="#b89a78"/><rect x="40" y="30" width="110" height="128" fill="#faf7f0" transform="rotate(-4 95 94)"/><g fill="#c9c2b2" transform="rotate(-4 95 94)"><rect x="52" y="48" width="70" height="8"/><rect x="52" y="66" width="86" height="5"/><rect x="52" y="78" width="80" height="5"/><rect x="52" y="90" width="86" height="5"/><rect x="52" y="108" width="60" height="7"/><rect x="52" y="124" width="86" height="5"/><rect x="52" y="136" width="74" height="5"/></g></svg>`
+    : `<svg viewBox="0 0 120 144" width="190" height="228"><path d="M16 4H80l36 36V128a12 12 0 0 1-12 12H16a12 12 0 0 1-12-12V16A12 12 0 0 1 16 4z" fill="${col}"/><path d="M80 4v24a12 12 0 0 0 12 12h24z" fill="rgba(0,0,0,.13)"/><g fill="rgba(255,255,255,.55)"><rect x="18" y="56" width="62" height="7" rx="3"/><rect x="18" y="70" width="80" height="7" rx="3"/><rect x="18" y="84" width="70" height="7" rx="3"/></g><text x="60" y="122" text-anchor="middle" font-family="Source Code Pro" font-weight="500" font-size="22" fill="#2e2c45">${label}</text></svg>`;
+  $("pile").appendChild(el);
+  FILES.push({ el, x, y, rot: (rnd() * 2 - 1) * 38, at: 0.4 + i * 0.19 + rnd() * 0.08, dropFrom: -300 - rnd() * 200 });
+}
+const FOLIO = LAND ? { s: 300, x: 1180 - 150, y: H - 230 } : { s: 300, x: 390, y: H - 250 };
+Object.assign($("folio").style, { width: FOLIO.s + "px", height: FOLIO.s + "px", left: FOLIO.x + "px", top: FOLIO.y + "px" });
+
+// 结尾版式
+const O = LAND ? { icon: [810, 250, 300], name: [600, 110], slo: [735, 44], store: [830] } : { icon: [370, 560, 340], name: [960, 110], slo: [1110, 44], store: [1250] };
+Object.assign($("icon").style, { left: O.icon[0] + "px", top: O.icon[1] + "px", width: O.icon[2] + "px", height: O.icon[2] + "px", borderRadius: O.icon[2] * 0.224 + "px", boxShadow: "0 40px 90px rgba(46,44,69,.22)" });
+Object.assign($("oname").style, { top: O.name[0] + "px", fontSize: O.name[1] + "px" });
+Object.assign($("oslo").style, { top: O.slo[0] + "px", fontSize: O.slo[1] + "px" });
+Object.assign($("ostore").style, { top: O.store[0] + "px" });
+Object.assign($("robot").style, { width: O.icon[2] * 0.62 + "px", height: O.icon[2] * 0.62 + "px", left: O.icon[0] + O.icon[2] * 0.62 + "px", top: O.icon[1] - O.icon[2] * 0.05 + "px" });
+
+// 录屏: 每段 [占这一段的比例, 录屏, 录屏起, 录屏止]; 段长按旁白变, 比例不变
+const PLAY = {
+  C: [[1.6, "rec-C", 1.6, 6.3], [0.6, "rec-C", 6.3, 9.2], [0.7, "rec-C", 38.9, 41.3], [0.6, "rec-C", 70.4, 72.9], [0.7, "rec-C", 102.0, 105.0],
+      [1.4, "rec-C", 105.8, 111.6], [1.4, "rec-C", 113.5, 118.8], [1.6, "rec-C", 119.3, 125.6], [0.5, "rec-C", 125.6, 126.2], [0.9, "rec-C", 133.3, 133.6]],
+  D: [[1.6, "rec-D", 2.0, 4.6], [1.0, "rec-D", 4.6, 6.0], [0.4, "rec-D", 8.8, 9.0], [2.0, "rec-D", 9.0, 12.3], [1.6, "rec-D", 12.3, 12.8]],
+  F: [[0.8, "rec-F", 1.5, 2.4], [0.5, "rec-F", 2.4, 2.8], [1.6, "rec-F", 2.8, 5.0], [0.5, "rec-F", 10.3, 10.7], [2.4, "rec-F", 10.7, 14.4]],
+  M: [[0.8, "rec-M", 1.5, 2.7], [0.9, "rec-M", 2.7, 5.2], [0.4, "rec-M", 7.2, 7.6], [2.4, "rec-M", 7.6, 8.0]],
+  V: [[0.3, "rec-V", 1.7, 2.1], [2.0, "rec-V", 2.1, 5.5], [0.5, "rec-V", 8.5, 9.9], [1.2, "rec-V", 16.6, 18.9]],
+};
+let M = {};
+window.setup = (m) => { M = m; };
+function frameAt(rec, r) {
+  const fs = M[rec].frames; let i = 0;
+  while (i + 1 < fs.length && fs[i + 1].t <= r) i++;
+  const a = fs[i], b = fs[i + 1];
+  const blend = b && b.t - a.t < 0.4 ? Math.min(1, Math.max(0, (r - a.t) / (b.t - a.t))) : 0;
+  return { a: a.file, b: b ? b.file : a.file, blend };
+}
+const S3 = { s1: 4.6, s2: 12.0, s3: 18.2, s4: 23.4, end: 31.4 }; // S3 画面里各幕的时间
+const bgAt = (id, a) => { $(id).style.clipPath = `circle(${k(t0, a - 0.15, a + 0.55, 0, Math.hypot(W, H) * 0.6, "inOut")}px at ${W / 2}px ${H / 2}px)`; };
+let t0 = 0;
+window.render = async (t) => {
+  t0 = t;
+  $("bgA").style.clipPath = "none";
+  ["B", "C", "D", "E", "F", "M", "V", "W", "G"].forEach((s) => bgAt("bg" + s, T[s]));
+  const cur = SC.filter((s) => t >= T[s]).pop();
+  const nextOf = (s) => T[SC[SC.indexOf(s) + 1]] ?? T.end;
+
+  // 标题
+  const capShow = (id, a, b) => { const el = $("cap" + id); const o = Math.min(k(t, a + 0.1, a + 0.5, 0, 1), k(t, b - 0.3, b, 1, 0, "in"));
+    el.style.opacity = o; el.style.transform = LAND ? `translateX(${k(t, a + 0.1, a + 0.6, -30, 0)}px)` : `translateY(${k(t, a + 0.1, a + 0.6, 24, 0)}px)`; };
+  Object.keys(CAPS).forEach((id) => { $("cap" + id).style.opacity = 0; });
+  ["A", "B", "C", "D", "F", "M", "V", "W"].forEach((s) => capShow(s, T[s], nextOf(s)));
+  // E 段 (学习, 机器人四幕): 直接用原片这一段的画面 (原片 37.0–59.0 秒, 22 秒整), 标题和背景都在画面里
+
+  // 痛点 + 出场: 文件落下; B 段 Folio 钻出来, 文件收拢成一摞, 飞走
+  const gather = k(t, T.B + 0.9, T.B + 1.8, 0, 1, "inOut"), away = k(t, T.B + 2.6, T.B + 3.4, 0, 1, "in");
+  const stackX = LAND ? 1180 - 95 : 445, stackY = LAND ? 640 : 1180;
+  FILES.forEach((f, i) => {
+    const d = k(t, f.at, f.at + 0.7, 0, 1, "bounce");
+    let x = f.x, y = f.dropFrom + (f.y - f.dropFrom) * d, r = f.rot * (0.4 + 0.6 * d);
+    x += (stackX - x) * gather; y += (stackY - i * 5 - y) * gather; r *= 1 - gather;
+    y -= away * (LAND ? 900 : 1500);
+    f.el.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${1 - 0.3 * away})`;
+    f.el.style.opacity = t < f.at ? 0 : 1 - k(t, T.B + 3.0, T.B + 3.4, 0, 1);
+    f.el.style.zIndex = i;
+  });
+  $("pile").style.display = t < T.C ? "block" : "none";
+  // Folio: 痛点段埋在最下面 (只露出上半, 眼睛左看右看); B 段弹上来, 眨眼, 开心
+  const pop = k(t, T.B + 0.2, T.B + 1.1, 0, 1, "back");
+  const fy = FOLIO.y + (1 - Math.min(1, k(t, 1.0, 2.0, 0, 1))) * 200 - pop * (LAND ? 360 : 640);
+  $("folio").style.transform = `translateY(${fy - FOLIO.y}px) scale(${1 + 0.15 * pop}) rotate(${k(t, T.B + 0.2, T.B + 1.1, 0, 8)}deg)`;
+  $("folio").style.zIndex = t > T.B + 0.2 ? 60 : 0;
+  $("folio").style.display = t < T.C ? "block" : "none";
+  $("folio").style.opacity = 1 - k(t, T.B + 3.0, T.B + 3.6, 0, 1);
+  const look = t < T.B ? Math.sin(t * 2.2) * 2 : 0;
+  const bl = (t > T.B + 1.6 && t < T.B + 1.75) || (t > 4.5 && t < 4.65) ? 0.15 : 1;
+  $("feyes").setAttribute("transform", `translate(${look} ${36 * (1 - bl)}) scale(1 ${bl})`);
+  $("fmouth").setAttribute("d", t < T.B ? "M28 47q3-1.6 6 0" : "M27 45.5q4 4 8 0");
+  document.querySelectorAll("#pile .file").forEach((el) => {}); 
+
+  // 手机 (C, D, F 段): 每段开头从下面弹上来
+  const recSeg = ["C", "D", "F", "M", "V"].includes(cur) ? cur : null;
+  $("phone").style.display = recSeg ? "block" : "none";
+  if (recSeg) {
+    const a = T[recSeg], b = nextOf(recSeg), plays = PLAY[recSeg];
+    const tot = plays.reduce((s, p) => s + p[0], 0), u = (t - a) / (b - a) * tot;
+    let acc = 0, p = plays[plays.length - 1], uu = 1;
+    for (const pp of plays) { if (u < acc + pp[0]) { p = pp; uu = (u - acc) / pp[0]; break; } acc += pp[0]; }
+    const r = p[2] + Math.min(1, uu) * (p[3] - p[2]);
+    const f = frameAt(p[1], r);
+    const A = $("imA"), B = $("imB");
+    if (!A.src.endsWith(p[1] + "/" + f.a)) A.src = `${p[1]}/${f.a}`;
+    if (!B.src.endsWith(p[1] + "/" + f.b)) B.src = `${p[1]}/${f.b}`;
+    B.style.opacity = f.blend;
+    const px = PH.w / 430, taps = $("taps"); taps.innerHTML = "";
+    for (const tp of M[p[1]].taps ?? []) { const dd = r - tp.t; if (dd < -0.15 || dd > 0.45) continue;
+      const el = document.createElement("div"); el.className = "tap"; el.style.left = tp.x * px + "px"; el.style.top = tp.y * px + "px";
+      const pr = Math.max(0, dd + 0.15) / 0.6; el.style.transform = `scale(${0.6 + 0.7 * E.out(pr)})`; el.style.opacity = dd < 0 ? 0.9 : 1 - pr; taps.appendChild(el); }
+    const out = k(t, b - 0.35, b, 0, 1, "in");
+    $("phone").style.transform = `translateY(${k(t, a, a + 0.7, H * 0.6, 0, "back") + out * H}px)`;
+    await Promise.all([A.decode().catch(() => {}), B.decode().catch(() => {})]);
+  }
+  // E 段: 原片截出来的画面 (olde-p / olde-l, 每秒 30 张), 盖住整个画面
+  $("agent").style.display = "none";
+  $("oldE").style.display = cur === "E" ? "block" : "none";
+  if (cur === "E") {
+    const n = Math.min(659, Math.max(0, Math.floor((t - T.E) * 30 + 1e-6)));
+    const src = `olde-${LAND ? "l" : "p"}/f${String(n + 1).padStart(4, "0")}.jpg`;
+    Object.assign($("oldE").style, { width: W + "px", height: H + "px" });
+    if (!$("oldE").src.endsWith(src)) $("oldE").src = src;
+    await $("oldE").decode().catch(() => {});
+  }
+  // W 段 (多端): iPhone 弹上来 → iPad 从右边滑进 → 网站窗口浮上来 → iPhone 和 iPad 一起从白天变成夜里
+  $("devices").style.display = cur === "W" ? "block" : "none";
+  if (cur === "W") {
+    const w0 = T.W, w1 = nextOf("W");
+    const L = LAND
+      ? { web: [1070, 100, 820, 554], pad: [1500, 360, 380, 507], phone: [930, 340, 290, 629] }
+      : { web: [70, 500, 940, 635], pad: [590, 920, 420, 560], phone: [110, 960, 360, 781] };
+    const place = (id, [x, y, w, h], r) => Object.assign($(id).style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", borderRadius: r + "px" });
+    place("dWeb", L.web, 18); place("dPad", L.pad, 30); place("dPhone", L.phone, 44);
+    $("dWeb").querySelector("img").style.top = "44px";
+    for (const id of ["padL", "padD", "phL", "phD"]) $(id).style.top = "0";
+    const out = k(t, w1 - 0.35, w1, 0, 1, "in");
+    const ph = k(t, w0 + 0.1, w0 + 0.8, 0, 1, "back"), pad = k(t, w0 + 0.7, w0 + 1.4, 0, 1, "out"), web = k(t, w0 + 1.3, w0 + 2.0, 0, 1, "out");
+    $("dPhone").style.transform = `translateY(${(1 - ph) * H * 0.6 + out * H}px)`;
+    $("dPad").style.transform = `translate(${(1 - pad) * W * 0.6}px, ${out * H}px)`; $("dPad").style.opacity = Math.min(1, pad * 1.5);
+    $("dWeb").style.transform = `translateY(${(1 - web) * 120 + out * H}px)`; $("dWeb").style.opacity = web;
+    const night = k(t, w0 + 2.6, w0 + 3.3, 0, 1, "inOut");
+    $("phD").style.opacity = night; $("padD").style.opacity = night;
+    $("dPhone").style.zIndex = 3; $("dPad").style.zIndex = 2; $("dWeb").style.zIndex = 1;
+    await Promise.all(["phL", "phD", "padL", "padD"].map((id) => $(id).decode().catch(() => {})));
+  }
+  // 结尾: 图标弹出, 名字和一句话浮上来, 机器人从图标后面探出头, 眨一下变笑眼
+  $("outro").style.display = t >= T.G ? "block" : "none";
+  if (t >= T.G) {
+    const g = T.G;
+    $("icon").style.transform = `scale(${k(t, g + 0.1, g + 0.9, 0.4, 1, "back")}) rotate(${k(t, g + 0.1, g + 1.0, -12, 0, "back")}deg)`; $("icon").style.opacity = k(t, g + 0.1, g + 0.4, 0, 1);
+    $("oname").style.transform = `translateY(${k(t, g + 0.6, g + 1.2, 40, 0)}px)`; $("oname").style.opacity = k(t, g + 0.6, g + 1.1, 0, 1);
+    $("oslo").style.transform = `translateY(${k(t, g + 0.9, g + 1.5, 30, 0)}px)`; $("oslo").style.opacity = k(t, g + 0.9, g + 1.4, 0, 1);
+    $("ostore").style.transform = `scale(${k(t, g + 1.4, g + 2.0, 0.8, 1, "back")})`; $("ostore").style.opacity = k(t, g + 1.4, g + 1.7, 0, 1);
+    const peek = k(t, g + 1.6, g + 2.3, 0, 1, "back");
+    $("robot").style.transform = `translate(${-O.icon[2] * 0.45 * (1 - peek)}px, 0) rotate(${12 * peek}deg)`; $("robot").style.opacity = k(t, g + 1.6, g + 1.8, 0, 1);
+    $("robot").style.zIndex = 0; $("icon").style.zIndex = 2;
+    const happy = t > g + 2.8; $("rN").style.display = happy ? "none" : "inline"; $("rH").style.display = happy ? "inline" : "none";
+  }
+};
+window.render(0);
+</script></body></html>

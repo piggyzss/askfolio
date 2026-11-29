@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#1b1a2c");</script></head><body><div id="stage">
+<div id="stars"></div>
+<div class="abs" style="left:-200px;top:1520px;width:1480px;height:900px;border-radius:50%;background:#2b2944"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `New year.<br><span style="color:#ffd966">New notes.</span>`, { ox: 540, oy: 800, bg: "#1b1a2c", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+const title = makeTitle(0.2, 4.0, "Happy New Year!", "", 220, "#f5f4fb");
+for (let i = 0; i < 30; i++) $("stars").insertAdjacentHTML("beforeend", `<div class="abs st" style="left:${(i * 197) % 1080}px;top:${(i * 131) % 1400}px;width:12px;height:12px">${star("#fff3c4")}</div>`);
+// 烟花: 每朵 = 一圈点, 最后三朵炸成星星 / 书 / Folio 的形状
+const FW = [[300, 640, 1.0, "#ff9f88", "ring"], [780, 560, 1.7, "#86dcae", "ring"], [540, 760, 2.6, "#ffd966", "star"], [280, 900, 3.3, "#94c3f5", "ring"], [800, 900, 3.6, "#ab9ff2", "ring"]];
+const shape = (kind, i, n) => { const a = (i / n) * Math.PI * 2; if (kind === "star") { const r = i % 2 ? 0.45 : 1; return [Math.cos(a - Math.PI / 2) * r, Math.sin(a - Math.PI / 2) * r]; } return [Math.cos(a), Math.sin(a)]; };
+const dots = FW.map(([, , , c, kind]) => Array.from({ length: kind === "star" ? 20 : 18 }, () => addEl(`<div style="width:22px;height:22px;border-radius:50%;background:${c};box-shadow:0 0 18px ${c}"></div>`, 22, 22)));
+const trails = FW.map(([, , , c]) => addEl(`<div style="width:8px;height:60px;border-radius:4px;background:${c}"></div>`, 8, 60));
+// 新年愿望清单
+const LIST = ["Read more", "Ask more questions", "Actually remember it"];
+const list = addEl(`<div style="width:640px;padding:40px 48px;border-radius:36px;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.35);font:600 48px Figtree;color:#2e2c45;line-height:1.7"><div style="font:500 26px Source Code Pro;color:#8a7be3;letter-spacing:.08em">MY RESOLUTIONS</div>${LIST.map((l) => `<div><span class="cb" style="display:inline-block;width:42px;height:42px;border-radius:10px;border:5px solid #ab9ff2;vertical-align:-4px;margin-right:18px;text-align:center;line-height:30px;color:#1e8e5a;font-weight:800"></span>${l}</div>`).join("")}</div>`, 640, 420);
+const folio = makeFolio($("stage"), 260);
+const robot = makeRobot($("stage"), 240);
+window.render = (t) => {
+  document.querySelectorAll(".st").forEach((s, i) => (s.style.opacity = 0.3 + 0.4 * Math.sin(t * 2 + i)));
+  FW.forEach(([x, y, a, , kind], j) => {
+    const up = clamp((t - (a - 0.6)) / 0.6, 0, 1); pos(trails[j], x, 1500 - (1500 - y) * E.out(up), 0, 1, up > 0 && up < 1 ? 1 : 0);
+    const q = clamp((t - a) / 1.4, 0, 1);
+    dots[j].forEach((d, i) => { const [ux, uy] = shape(kind, i, dots[j].length); const R = kind === "star" ? 260 : 200; pos(d, x + ux * R * E.out(q), y + uy * R * E.out(q) + q * q * 80, 0, 1, q > 0 && q < 1 ? (1 - q * q) : 0); });
+  });
+  // 4.4 起: 清单滑上来, 一条条打勾
+  const sl = k(t, 4.4, 5.0, 0, 1, "out");
+  pos(list, 540, 1900 - sl * 1000, -2, 1, t > 4.4 ? 1 : 0);
+  list.querySelectorAll(".cb").forEach((c, i) => (c.textContent = t > 5.6 + i * 1.0 ? "✓" : ""));
+  folio.set({ x: 340, y: 1560 - hopY(t, 1.0, 80, 0.4) - hopY(t, 8.6, 140, 0.5), eyes: t > 8.4 ? "stars" : "happy", mouth: "grin", lookY: -4, lookX: 2, shadow: 0 });
+  robot.set({ x: 760, y: 1560 - hopY(t, 1.7, 80, 0.4) - hopY(t, 8.7, 140, 0.5), eyes: t > 8.4 ? "heart" : "happy", t, shadow: 0 });
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

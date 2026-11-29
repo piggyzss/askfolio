@@ -1,0 +1,131 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; font-family: Figtree, sans-serif; color: #2e2c45; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #bbd8f8; }
+.abs { position: absolute; }
+</style></head><body>
+<div id="stage">
+  <div class="abs" style="left:-200px;top:1180px;width:1480px;height:1480px;border-radius:50%;background:#d3e5fb"></div>
+  <div id="title" class="abs" style="left:0;right:0;top:300px;text-align:center;font-weight:600;font-size:88px;letter-spacing:-0.035em">Copy<span style="color:#6a5ad6">cat</span></div>
+  <div id="sub" class="abs" style="left:0;right:0;top:420px;text-align:center;font-size:38px;color:rgba(46,44,69,.6)">You move, I move.</div>
+  <div id="fol"></div>
+  <!-- 机器人 (定稿形象: Folio 的身体 + 耳朵条 + 黄色天线 + 面罩里发光的眼睛, 不画嘴) -->
+  <div id="rob" class="abs" style="left:0;top:0;width:340px;height:340px;transform-origin:50% 92%">
+    <svg viewBox="-20 -10 230 240" width="340" height="340" style="overflow:visible">
+      <ellipse id="rshadow" cx="95" cy="226" rx="70" ry="9" fill="rgba(46,44,69,.16)"/>
+      <rect x="-8" y="96" width="18" height="56" rx="8" fill="#2e2c45"/><rect x="180" y="96" width="18" height="56" rx="8" fill="#2e2c45"/>
+      <line x1="94" y1="30" x2="94" y2="6" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><rect id="ant" x="84" y="-6" width="20" height="16" rx="5" fill="#ffd966"/>
+      <path d="M28 30H136l44 44V196a18 18 0 0 1-18 18H28a18 18 0 0 1-18-18V48a18 18 0 0 1 18-18z" fill="#ab9ff2"/><path d="M136 30v28a16 16 0 0 0 16 16h28z" fill="#8a7be3"/>
+      <rect x="28" y="92" width="134" height="60" rx="30" fill="#2e2c45"/>
+      <g class="re" data-e="normal"><circle cx="74" cy="120" r="13" fill="#86dcae"/><circle cx="128" cy="120" r="13" fill="#86dcae"/><circle cx="78" cy="115" r="4" fill="#d6fbe7"/><circle cx="132" cy="115" r="4" fill="#d6fbe7"/></g>
+      <g class="re" data-e="scan"><rect id="scanBar" x="44" y="115" width="102" height="10" rx="5" fill="#86dcae"/></g>
+      <g class="re" data-e="think"><text x="70" y="135" font-family="Figtree" font-weight="700" font-size="40" fill="#86dcae" text-anchor="middle">?</text><circle cx="126" cy="120" r="13" fill="#86dcae"/></g>
+      <g class="re" data-e="happy"><path d="M58 128q16-18 32 0M112 128q16-18 32 0" fill="none" stroke="#86dcae" stroke-width="9" stroke-linecap="round"/></g>
+      <g class="re" data-e="x"><path d="M64 110l20 20M84 110l-20 20M118 110l20 20M138 110l-20 20" stroke="#ff8b7a" stroke-width="7" stroke-linecap="round"/></g>
+      <circle cx="40" cy="182" r="9" fill="#ffab95"/><circle cx="150" cy="182" r="9" fill="#ffab95"/>
+    </svg>
+  </div>
+  <div id="fx"></div>
+  <div id="endbg" class="abs" style="inset:0;background:#f5f4f1;z-index:10"></div>
+  <div id="end" class="abs" style="left:0;right:0;top:780px;text-align:center;z-index:11">
+    <div id="e1" style="font-weight:600;font-size:104px;letter-spacing:-0.035em;line-height:1.1">Better<br><span style="color:#6a5ad6">together.</span></div>
+    <div id="e2" style="margin-top:70px;font-weight:600;font-size:64px;letter-spacing:-0.04em"></div>
+  </div>
+</div>
+<script src="lib.js"></script>
+<script>
+window.DURATION = 12.5;
+// 两个角色和特效放进一层, 以地面中间为中心放大 1.25 倍 (标题和片尾不放大)
+const scene = document.createElement("div"); scene.style.cssText = "position:absolute;inset:0;transform-origin:540px 1480px;transform:scale(1.25)";
+["fol", "rob", "fx"].forEach((id) => scene.appendChild($(id)));
+$("stage").insertBefore(scene, $("endbg"));
+$("e2").innerHTML = WORDMARK;
+const folio = makeFolio($("fol"), 340);
+const R = { x: 0, y: 0, rot: 0, sx: 1, sy: 1, eyes: "normal" };
+function robot(p) {
+  Object.assign(R, p);
+  $("rob").style.transform = `translate(${R.x - 170}px, ${R.y - 340 * 0.92}px) rotate(${R.rot}deg) scale(${R.sx}, ${R.sy})`;
+  document.querySelectorAll(".re").forEach((g) => (g.style.display = g.dataset.e === R.eyes ? "inline" : "none"));
+}
+for (let i = 0; i < 12; i++) $("fx").insertAdjacentHTML("beforeend", `<div class="abs spk" style="width:70px;height:70px;opacity:0">${star(["#ffd966", "#ff9f88", "#86dcae", "#fff"][i % 4])}</div>`);
+for (let i = 0; i < 4; i++) $("fx").insertAdjacentHTML("beforeend", `<svg class="abs heart" width="70" height="64" viewBox="0 0 24 22" style="opacity:0"><path d="M12 21s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#ff9f88"/></svg>`);
+
+/** Folio 的一套动作 (以 t 为时间): 机器人用同一套, 晚 LAG 秒 */
+const LAG = 0.35;
+function moves(t) {
+  let y = 0, rot = 0, sx = 1, sy = 1;
+  // 蹦 (1.2–1.7)
+  if (t > 1.2 && t < 1.7) y = Math.sin(((t - 1.2) / 0.5) * Math.PI) * 110;
+  // 左右摆 (2.1–3.1)
+  if (t > 2.1 && t < 3.1) rot = Math.sin(((t - 2.1) / 1.0) * Math.PI * 2) * 16;
+  // 压扁再弹高 (3.4–4.3)
+  if (t > 3.4 && t < 3.7) { const q = Math.sin(((t - 3.4) / 0.3) * Math.PI); sy = 1 - 0.25 * q; sx = 1 + 0.18 * q; }
+  if (t > 3.7 && t < 4.3) { y = Math.sin(((t - 3.7) / 0.6) * Math.PI) * 200; sy = 1 + 0.12 * Math.sin(((t - 3.7) / 0.6) * Math.PI); sx = 1 / sy; }
+  // 空中转两圈 (4.7–5.5)
+  if (t > 4.7 && t < 5.5) { const q = (t - 4.7) / 0.8; y = Math.sin(q * Math.PI) * 240; sx = Math.cos(q * Math.PI * 4); }
+  return { y, rot, sx, sy };
+}
+window.render = (t) => {
+  // 标题
+  $("title").style.opacity = Math.min(k(t, 0.1, 0.5, 0, 1), k(t, 9.8, 10.2, 1, 0)); $("title").style.transform = `translateY(${k(t, 0.1, 0.6, 30, 0)}px)`;
+  $("sub").style.opacity = Math.min(k(t, 0.4, 0.8, 0, 1), k(t, 9.8, 10.2, 1, 0));
+  // 出场: 两个从下面弹上来
+  const inF = k(t, 0.2, 0.8, 1, 0, "back"), inR = k(t, 0.4, 1.0, 1, 0, "back");
+  const FX = 330, RX = 760, GY = 1480;
+  // Folio
+  const m = moves(t);
+  // 6.3–7.0 跑过去扶机器人; 7.6–8.1 击掌
+  const run = k(t, 6.3, 6.9, 0, 1, "inOut"), back = k(t, 7.0, 7.4, 0, 1, "inOut");
+  const hi = t > 7.6 && t < 8.3 ? Math.sin(((t - 7.6) / 0.7) * Math.PI) : 0;
+  let fx = FX + run * 230 - back * 120 + hi * 40;
+  let feyes = "normal", fmouth = "smile";
+  if (t > 1.0 && t < 4.6) { feyes = "happy"; fmouth = "grin"; }
+  if (t > 4.6 && t < 5.6) { feyes = "closed"; fmouth = "grin"; }
+  if (t > 5.9 && t < 6.4) { feyes = "wide"; fmouth = "o"; }
+  if (t > 6.4 && t < 7.4) { feyes = "normal"; fmouth = "smile"; }
+  if (t > 7.4) { feyes = "happy"; fmouth = "grin"; }
+  const bob = t > 8.3 ? Math.abs(Math.sin((t - 8.3) * 6)) * 30 : 0;
+  folio.set({ x: fx, y: GY - m.y + inF * 900 - hi * 90 - bob, rot: m.rot + hi * 18, sx: m.sx, sy: m.sy, eyes: feyes, mouth: fmouth, lookX: t < 1.0 || (t > 5.6 && t < 7.4) ? 4 : 2, lookY: 0, blink: t > 0.9 && t < 1.05 ? 1 : 0, shadow: 1 - m.y / 300 });
+  // 机器人: 晚一点做同样的动作; 转圈那下转过头 (三圈半), 晕了栽倒
+  const r = moves(t - LAG);
+  let reyes = "normal", rrot = -r.rot, rsx = r.sx, ry = r.y;
+  if (t > 1.0 + LAG && t < 4.6 + LAG) reyes = t % 0.8 < 0.4 ? "scan" : "normal";
+  if (t > 4.7 + LAG && t < 5.5 + LAG) { const q = (t - 4.7 - LAG) / 0.8; rsx = Math.cos(q * Math.PI * 7); rrot = q * 40; reyes = "scan"; }
+  const fall = k(t, 5.5 + LAG, 6.1 + LAG, 0, 1, "bounce");
+  if (t > 5.5 + LAG) { rrot = 40 + fall * 50; reyes = "x"; ry = 0; }
+  const up = k(t, 6.9, 7.3, 0, 1, "back");
+  if (t > 6.9) { rrot = 90 * (1 - up); reyes = up < 0.9 ? "think" : "normal"; }
+  if (t > 7.4) reyes = "happy";
+  const rx = RX - hi * 40;
+  robot({ x: rx, y: GY - ry + inR * 900 - hi * 90 - (t > 8.3 ? Math.abs(Math.sin((t - 8.3) * 6 + 0.8)) * 30 : 0), rot: rrot - hi * 18, sx: rsx, sy: 1, eyes: reyes });
+  $("rshadow").style.opacity = 1 - ry / 300;
+  const w = 40 + 62 * (0.5 + 0.5 * Math.sin(t * 9)); $("scanBar").setAttribute("width", w); $("scanBar").setAttribute("x", 95 - w / 2);
+  $("ant").setAttribute("fill", reyes === "x" ? (Math.floor(t * 10) % 2 ? "#ff8b7a" : "#ffd966") : "#ffd966");
+  // 晕的时候头上转星星; 击掌的时候炸开一圈星星
+  document.querySelectorAll(".spk").forEach((el, i) => {
+    if (i < 3) {
+      const on = t > 6.0 + LAG && t < 7.0, a = t * 5 + (i * Math.PI * 2) / 3;
+      el.style.opacity = on ? 1 : 0;
+      el.style.transform = `translate(${RX + 110 + Math.cos(a) * 90 - 35}px, ${GY - 120 + Math.sin(a) * 26 - 35}px) scale(${0.6 + 0.2 * Math.sin(a)})`;
+      return;
+    }
+    const q = clamp((t - 7.95) / 0.9, 0, 1), ang = ((i - 3) / 9) * Math.PI * 2;
+    const cx = (fx + rx) / 2, cy = GY - 300;
+    el.style.opacity = q > 0 && q < 1 ? 1 - q : 0;
+    el.style.transform = `translate(${cx - 35 + Math.cos(ang) * 260 * E.out(q)}px, ${cy - 35 + Math.sin(ang) * 260 * E.out(q)}px) rotate(${q * 200}deg)`;
+  });
+  document.querySelectorAll(".heart").forEach((h, i) => {
+    const q = clamp((t - 8.3 - i * 0.3) / 1.6, 0, 1);
+    h.style.opacity = q > 0 && q < 1 ? Math.min(1, q * 5, (1 - q) * 3) : 0;
+    h.style.transform = `translate(${540 - 35 + Math.sin(q * 6 + i) * 60 + (i - 1.5) * 70}px, ${GY - 420 - q * 500}px) scale(${0.6 + q * 0.6})`;
+  });
+  // 片尾
+  $("endbg").style.clipPath = `circle(${k(t, 9.9, 10.6, 0, 1600, "inOut")}px at 540px ${GY - 300}px)`;
+  $("e1").style.opacity = k(t, 10.4, 10.8, 0, 1); $("e1").style.transform = `translateY(${k(t, 10.4, 10.9, 40, 0)}px)`;
+  $("e2").style.opacity = k(t, 10.9, 11.3, 0, 1);
+};
+window.render(0);
+</script></body></html>

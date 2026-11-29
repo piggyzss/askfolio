@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1580px;bottom:0;background:#86dcae"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.4, `Back to school?<br><span style="color:#6a5ad6">Bring a study buddy.</span>`, { ox: 540, oy: 1300 });
+const title = makeTitle(0.2, 9.4, "Back to school", "Packing list:", 200);
+const bag = addEl(`<svg viewBox="0 0 420 480" width="420" height="480" style="overflow:visible"><path d="M120 80q0-60 90-60t90 60" fill="none" stroke="#c0402e" stroke-width="22"/>
+  <rect x="20" y="70" width="380" height="400" rx="80" fill="#ff8b7a"/><g id="flap"><path d="M20 160q0-90 80-90h220q80 0 80 90v40H20z" fill="#e85a45"/></g><rect x="110" y="300" width="200" height="120" rx="30" fill="#ff9f88"/><rect x="180" y="190" width="60" height="30" rx="10" fill="#ffd966"/></svg>`, 420, 480);
+const LIST = ["Pencils", "Notebook", "Snacks", "Study buddy"];
+const list = addEl(`<div style="width:420px;padding:30px 36px;border-radius:30px;background:#fff;box-shadow:0 20px 50px rgba(46,44,69,.12);font:600 44px Figtree;color:#2e2c45;line-height:1.6">${LIST.map((l, i) => `<div><span class="cb" style="display:inline-block;width:38px;height:38px;border-radius:10px;border:5px solid #ab9ff2;vertical-align:-4px;margin-right:16px;text-align:center;line-height:26px;color:#1e8e5a;font-weight:800"></span>${l}</div>`).join("")}</div>`, 420, 340);
+const items = [
+  addEl('<svg viewBox="0 0 40 220" width="40" height="220"><rect x="6" y="40" width="28" height="160" fill="#ffd966"/><path d="M6 40l14-40 14 40z" fill="#f5d6b0"/><rect x="6" y="190" width="28" height="26" rx="4" fill="#ff8b7a"/></svg>', 40, 220),
+  addEl(bookHTML("#94c3f5", 200, 60), 200, 60),
+  addEl('<svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="#ff8b7a"/><path d="M60 10q20-20 30 0" stroke="#4fb985" stroke-width="10" fill="none"/></svg>', 120, 120),
+];
+const robot = makeRobot($("stage"), 260);
+const folio = makeFolio($("stage"), 280);
+const sp = sparks(10);
+const BX = 700, BY = 1340;
+window.render = (t) => {
+  pos(list, 290, 820, -3, 1, 1);
+  list.querySelectorAll(".cb").forEach((c, i) => (c.textContent = t > 1.6 + i * 1.4 ? "✓" : ""));
+  pos(bag, BX, BY + 0, Math.sin(t * 2) * 2, 1);
+  bag.querySelector("#flap").setAttribute("transform", t > 6.0 && t < 6.8 ? `rotate(-20 20 160)` : "");
+  items.forEach((it, i) => { const a = 1.2 + i * 1.4, q = clamp((t - a) / 0.7, 0, 1); pos(it, 260 + (BX - 260) * q, 1300 - Math.sin(q * Math.PI) * 500 + (BY - 150 - 1300) * q, q * 360, 1 - q * 0.5, q > 0 && q < 1 ? 1 : 0); });
+  // 第 4 项: 书包里探出机器人挥手 (6.0)
+  const peek = k(t, 6.0, 6.6, 0, 1, "back");
+  robot.set({ x: BX, y: BY - 60 - peek * 250, eyes: peek > 0.6 ? "happy" : "normal", rot: t > 6.6 ? Math.sin(t * 8) * 10 : 0, t, opacity: t > 6.0 ? 1 : 0, shadow: 0 });
+  folio.set({ x: 280, y: 1590 - hopY(t, 6.8, 140, 0.5), eyes: t < 6.0 ? "happy" : t < 6.7 ? "wide" : "stars", mouth: t > 6 && t < 6.7 ? "o" : "grin", lookX: 4 });
+  burst(sp, t, 6.4, BX, BY - 300, 260);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

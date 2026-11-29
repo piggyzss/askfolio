@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1580px;bottom:0;background:#f3d98a"></div>
+<div id="flash" class="abs" style="inset:0;background:#fff;opacity:0;z-index:20"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Snap it.<br><span style="color:#6a5ad6">Learn it.</span>`, { ox: 760, oy: 900 });
+// 摊开的课本 (左下), 手机 (右上)
+const book = addEl(`<div style="width:460px;height:320px;border-radius:20px;background:#fff;box-shadow:0 20px 40px rgba(46,44,69,.15);padding:30px;transform:rotate(-6deg)">${'<div style="height:12px;border-radius:6px;background:#a3a0aa;margin-bottom:18px;opacity:.6"></div>'.repeat(7)}</div>`, 460, 320);
+pos(book, 340, 1440, -4);
+const phone = addEl(`<div style="width:300px;height:600px;border-radius:50px;background:#2e2c45;padding:16px"><div style="width:100%;height:100%;border-radius:36px;background:#f5f4f1;padding:40px 24px;position:relative">
+  <div style="font:600 28px Figtree;color:#2e2c45;margin-bottom:24px">Library</div>
+  <div id="doc" style="border-radius:18px;background:#fff;padding:18px;box-shadow:0 6px 14px rgba(46,44,69,.1);opacity:0">
+    <div style="font:600 22px Figtree;color:#6a5ad6;margin-bottom:12px">Chapter 3</div>
+    ${[90, 70, 85, 60, 80].map((w) => `<div style="height:10px;border-radius:5px;background:#d9d6e3;width:${w}%;margin-bottom:10px"></div>`).join("")}
+    <div id="ready" style="margin-top:8px;display:inline-block;padding:4px 14px;border-radius:999px;background:#c9eedb;font:600 18px Figtree;color:#1e8e5a;opacity:0">Ready</div>
+  </div></div></div>`, 300, 600);
+pos(phone, 800, 800, 6);
+const cam = addEl('<svg viewBox="0 0 220 160" width="220" height="160"><rect x="0" y="30" width="220" height="130" rx="26" fill="#2e2c45"/><rect x="60" y="10" width="70" height="34" rx="10" fill="#2e2c45"/><circle cx="110" cy="96" r="44" fill="#74718c"/><circle cx="110" cy="96" r="28" fill="#94c3f5"/><circle cx="100" cy="86" r="8" fill="#fff"/><rect x="170" y="48" width="26" height="14" rx="6" fill="#ffd966"/></svg>', 220, 160);
+// 被「拍下来」的那页: 一张缩小的照片, 飞进手机
+const photo = addEl(`<div style="width:230px;height:160px;border-radius:12px;background:#fff;border:8px solid #fff;box-shadow:0 10px 24px rgba(46,44,69,.2);padding:14px">${'<div style="height:8px;border-radius:4px;background:#a3a0aa;margin-bottom:12px;opacity:.6"></div>'.repeat(5)}</div>`, 230, 160);
+const folio = makeFolio($("stage"), 240);
+const sp = sparks(10);
+window.render = (t) => {
+  // Folio 举着相机对准课本 (0.4–2.2), 2.4 咔嚓 (白闪), 照片飞进手机 (2.8–3.8), 手机里出现整齐的文字 + Ready (4.4)
+  const aim = k(t, 0.4, 1.6, 0, 1, "out");
+  folio.set({ x: 300 + aim * 40, y: 1240 - aim * 60 - hopY(t, 5.0, 120, 0.5), eyes: t < 2.4 ? "closed" : t < 4.4 ? "wide" : "stars", mouth: t < 2.4 ? "flat" : t < 4.4 ? "o" : "grin", lookX: t > 2.6 ? 4 : 0, lookY: t < 2.4 ? 3 : -3, rot: t < 2.4 ? 6 : 0, shadow: 0 });
+  pos(cam, 360 + aim * 40, 1100 - aim * 60 - (t > 2.4 && t < 2.6 ? 10 : 0), 10 - aim * 4, 0.9, 1);
+  $("flash").style.opacity = t > 2.4 && t < 2.8 ? 1 - (t - 2.4) / 0.4 : 0;
+  const fly = k(t, 2.8, 3.8, 0, 1, "inOut");
+  pos(photo, 340 + (800 - 340) * fly, 1440 + (760 - 1440) * fly - Math.sin(fly * Math.PI) * 300, -4 + fly * 370, 1 - fly * 0.4, t > 2.6 && fly < 1 ? 1 : 0);
+  const doc = phone.querySelector("#doc"); doc.style.opacity = k(t, 3.8, 4.2, 0, 1);
+  phone.querySelector("#ready").style.opacity = k(t, 4.4, 4.7, 0, 1);
+  pos(phone, 800, 800 - (t > 3.8 && t < 4.1 ? 20 : 0), 6, 1);
+  burst(sp, t, 4.5, 800, 800, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage"></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Small wins<br><span style="color:#1e8e5a">add up.</span>`, { ox: 540, oy: 1100 });
+const sheet = addEl('<div style="width:860px;height:1140px;border-radius:40px;background:rgba(255,255,255,.55)"></div>', 860, 1140);
+pos(sheet, 540, 1160);
+const C = 6, R = 8, B = [];
+for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) B.push([200 + c * 136, 680 + r * 136]);
+const bubbles = B.map(() => addEl('<div style="width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,rgba(255,255,255,.5) 40%,rgba(148,195,245,.45));box-shadow:inset 0 0 0 3px rgba(255,255,255,.8)"></div>', 112, 112));
+const ORDER = []; for (let r = R - 1; r >= 0; r--) for (let c = 0; c < C; c++) ORDER.push(r * C + ((R - 1 - r) % 2 ? C - 1 - c : c));
+const T0 = 0.8, popAt = ORDER.map((_, j) => T0 + 7.0 * (1 - Math.pow(1 - j / ORDER.length, 0.6)));
+const folio = makeFolio($("stage"), 230);
+const stars = B.map(() => addEl(star("#ffd966"), 50, 50));
+window.render = (t) => {
+  ORDER.forEach((bi, j) => {
+    const popped = t > popAt[j];
+    const sq = popped ? k(t, popAt[j], popAt[j] + 0.12, 1, 0.55, "out") : 1;
+    bubbles[bi].style.opacity = popped ? 0.5 : 1;
+    pos(bubbles[bi], B[bi][0], B[bi][1], 0, 1);
+    bubbles[bi].style.transform += ` scale(${sq}, ${sq * (popped ? 0.6 : 1)})`;
+    const q = clamp((t - popAt[j]) / 0.6, 0, 1);
+    pos(stars[bi], B[bi][0], B[bi][1] - 60 - q * 120, q * 180, 1 - q * 0.5, q > 0 && q < 1 ? 1 - q : 0);
+  });
+  let j = 0; while (j < ORDER.length - 1 && t > popAt[j + 1]) j++;
+  const a = popAt[j], b = popAt[Math.min(j + 1, ORDER.length - 1)], p = t < T0 ? 0 : clamp((t - a) / Math.max(0.05, b - a), 0, 1);
+  const P = B[ORDER[j]], Q = B[ORDER[Math.min(j + 1, ORDER.length - 1)]];
+  const done = t > popAt[ORDER.length - 1] + 0.3;
+  const x = done ? 540 : P[0] + (Q[0] - P[0]) * p, y = done ? 1300 : P[1] + (Q[1] - P[1]) * p + 40 - Math.sin(p * Math.PI) * 90;
+  folio.set({ x, y, eyes: done ? "happy" : "closed", mouth: "grin", rot: done ? 0 : Math.sin(p * Math.PI) * 10, shadow: 0, sy: done ? 1 : 1 - 0.1 * (1 - Math.sin(p * Math.PI)) });
+  end(t);
+};
+window.render(0);
+</script></body></html>

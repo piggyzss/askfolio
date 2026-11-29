@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1400px;bottom:0;background:#fbe6a2"></div>
+<svg id="sea" class="abs" style="left:0;top:0" width="1080" height="1920"></svg>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Build it<br><span style="color:#e0a422">again. Better.</span>`, { ox: 600, oy: 1100 });
+// 城堡由「书」堆成: 第一座 3 层, 被浪冲掉; 第二座 5 层 + 旗
+const BC = ["#e8c27a", "#f0cf8a", "#e0b86e"];
+const castle1 = [[600, 0], [480, 0], [720, 0], [540, 1], [660, 1], [600, 2]];
+const castle2 = [[600, 0], [460, 0], [740, 0], [530, 1], [670, 1], [600, 1], [560, 2], [640, 2], [600, 3], [600, 4]];
+const b1 = castle1.map(() => addEl(bookHTML(BC[0], 130, 90), 130, 90));
+const b2 = castle2.map((_, i) => addEl(bookHTML(BC[i % 3], 130, 90), 130, 90));
+const flag = addEl('<svg viewBox="0 0 120 200" width="120" height="200"><rect x="8" y="0" width="10" height="200" rx="5" fill="#2e2c45"/><path d="M18 8h90l-24 30 24 30H18z" fill="#ff8b7a"/></svg>', 120, 200);
+const folio = makeFolio($("stage"), 260);
+const sp = sparks(10);
+zoomScene(1.3, 480, 1440);
+window.render = (t) => {
+  // 浪: 4.0–5.0 冲上来再退回去
+  const wave = Math.sin(clamp((t - 4.0) / 1.2, 0, 1) * Math.PI);
+  const wy = 1640 - wave * 330;
+  $("sea").innerHTML = `<path d="M0 ${wy}${Array.from({ length: 28 }, (_, i) => `Q${i * 40 + 20} ${wy - 20 - Math.sin(t * 4 + i) * 8} ${(i + 1) * 40} ${wy}`).join("")}V1920H0z" fill="#5f9fe0" opacity=".9"/><path d="M0 ${wy}${Array.from({ length: 28 }, (_, i) => `Q${i * 40 + 20} ${wy - 20 - Math.sin(t * 4 + i) * 8} ${(i + 1) * 40} ${wy}`).join("")}" fill="none" stroke="#fff" stroke-width="12"/>`;
+  // 第一座: 0.4–2.8 一本本搭; 4.4 被冲走 (往右下滑, 变透明)
+  castle1.forEach(([x, lv], i) => { const a = 0.4 + i * 0.35, q = k(t, a, a + 0.3, 0, 1, "bounce"); const gone = k(t, 4.3, 5.0, 0, 1, "in");
+    pos(b1[i], x + gone * (200 + i * 40), 1440 - lv * 92 - (1 - q) * 200 + gone * 120, gone * 60, 1, t > a ? 1 - gone : 0); });
+  // 第二座: 5.6–8.4 搭得更高 + 旗
+  castle2.forEach(([x, lv], i) => { const a = 5.6 + i * 0.25, q = k(t, a, a + 0.25, 0, 1, "bounce");
+    pos(b2[i], x, 1440 - lv * 92 - (1 - q) * 200, 0, 1, t > a ? 1 : 0); });
+  pos(flag, 640, 1440 - 4 * 92 - 140 - (1 - k(t, 8.3, 8.6, 0, 1, "back")) * 100, 0, 1, t > 8.3 ? 1 : 0);
+  const sad = t > 4.4 && t < 5.4;
+  folio.set({ x: 240, y: 1440 - hopY(t, 8.6, 140, 0.5), eyes: sad ? "wide" : t > 5.4 && t < 8.4 ? "closed" : t > 8.4 ? "stars" : "happy", mouth: sad ? "o" : t > 8.4 ? "grin" : "smile", lookX: 3, rot: t < 4 || (t > 5.6 && t < 8.4) ? Math.sin(t * 8) * 4 : 0 });
+  burst(sp, t, 8.5, 620, 900, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

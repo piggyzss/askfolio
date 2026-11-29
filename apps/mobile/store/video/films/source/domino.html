@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1500px;bottom:0;background:#cfc3fb"></div></div>
+<script>
+window.DURATION = 11;
+const end = makeEnd(8.4, `One idea leads<br><span style="color:#6a5ad6">to another.</span>`, { ox: 900, oy: 1300 });
+// 9 张立着的闪卡, 排成一条往右上弯的线
+const N = 9, cards = [], P = [];
+for (let i = 0; i < N; i++) { const x = 250 + i * 76, y = 1500 - Math.sin((i / (N - 1)) * Math.PI * 0.5) * 0; P.push([x, y]); }
+const COL = ["#fff", "#fbe6a2", "#bbd8f8", "#c9eedb", "#fff", "#ffd6c7", "#fbe6a2", "#bbd8f8", "#fff"];
+for (let i = 0; i < N; i++) { const c = addEl(`<div style="width:46px;height:300px;border-radius:12px;background:${COL[i]};box-shadow:0 10px 24px rgba(46,44,69,.18)"></div>`, 46, 300); c.style.transformOrigin = "100% 100%"; cards.push(c); }
+const last = addEl(`<div style="width:300px;height:220px;border-radius:28px;background:#fff;box-shadow:0 20px 50px rgba(46,44,69,.2);display:flex;align-items:center;justify-content:center"><svg width="130" height="130" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#1e8e5a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`, 300, 220);
+const folio = makeFolio($("stage"), 300);
+const sp = sparks(12);
+zoomScene(1.15, 540, 1500);
+window.render = (t) => {
+  // Folio 走过来 (0.2–1.2), 1.6 往前一歪推倒第一张; 每张晚 0.18 秒倒
+  const lean = t > 1.5 && t < 2.1 ? Math.sin(((t - 1.5) / 0.6) * Math.PI) * 24 : 0;
+  folio.set({ x: -150 + k(t, 0.2, 1.2, 0, 1, "out") * 300, y: 1500 - (t < 1.2 ? Math.abs(Math.sin(t * 9)) * 20 : 0) - hopY(t, 5.6, 140, 0.5) - hopY(t, 6.2, 140, 0.5), rot: lean,
+    eyes: t > 5.4 ? "happy" : t > 2.0 ? "wide" : "normal", mouth: t > 5.4 ? "grin" : t > 2.0 ? "o" : "smile", lookX: t > 2 ? 3 : 2 });
+  cards.forEach((c, i) => {
+    const a = 1.8 + i * 0.18, f = k(t, a, a + 0.28, 0, 1, "in");
+    c.style.opacity = 1;
+    c.style.transform = `translate(${P[i][0] - 23}px, ${P[i][1] - 300}px) rotate(${f * 72}deg)`;
+  });
+  // 最后一张大卡片: 被撞到后翻过来, 露出大大的 ✓, 弹一下
+  const a = 1.8 + N * 0.18;
+  const flip = k(t, a, a + 0.5, 0, 1, "inOut");
+  pos(last, 880, 1390 - hopY(t, a + 0.5, 120, 0.5), 0, 1, 1);
+  last.style.transform += ` scaleX(${Math.abs(Math.cos(flip * Math.PI))})`;
+  last.firstChild.style.background = flip > 0.5 ? "#c9eedb" : "#fff";
+  last.querySelector("svg").style.opacity = flip > 0.5 ? 1 : 0;
+  burst(sp, t, a + 0.6, 880, 1300, 320);
+  end(t);
+};
+window.render(0);
+</script></body></html>

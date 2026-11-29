@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1520px;bottom:0;background:#f3d98a"></div>
+<div id="wind"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Note to self:<br><span style="color:#e85a45">you've got this.</span>`, { ox: 540, oy: 800 });
+for (let i = 0; i < 6; i++) $("wind").insertAdjacentHTML("beforeend", '<div class="abs wl" style="height:10px;border-radius:5px;background:#fff;opacity:0"></div>');
+const folio = makeFolio($("stage"), 380);
+const COL = ["#ff9f88", "#94c3f5", "#86dcae", "#ab9ff2", "#ffd966", "#ffb39a"];
+const N = 22;
+const notes = Array.from({ length: N }, (_, i) => addEl(`<div style="width:120px;height:120px;border-radius:10px;background:${COL[i % 6]};box-shadow:0 8px 16px rgba(46,44,69,.15)"></div>`, 120, 120));
+// 爱心上的 16 个点
+const HEART = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; const x = 16 * Math.sin(a) ** 3, y = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)); return [540 + x * 26, 720 + y * 26]; });
+const FX = 540, FY = 1530;
+window.render = (t) => {
+  // 风 (0.4–3.6): 白色的风线从左往右; 便签一张张飞来贴在 Folio 身上
+  document.querySelectorAll(".wl").forEach((w, i) => { const q = ((t * 1.6 + i * 0.37) % 1); w.style.width = 160 + (i % 3) * 80 + "px"; w.style.opacity = t > 0.4 && t < 4.0 ? Math.sin(q * Math.PI) * 0.8 : 0; w.style.transform = `translate(${-200 + q * 1500}px, ${500 + i * 130}px)`; });
+  const shake = t > 4.6 && t < 5.4 ? Math.sin(t * 60) * 16 : 0;
+  notes.forEach((n, i) => {
+    const a = 0.6 + i * 0.13, fly = k(t, a, a + 0.5, 0, 1, "out");
+    const stick = [FX - 130 + (i % 4) * 85, FY - 330 + Math.floor(i / 4) * 55];
+    let x = -150 + (stick[0] + 150) * fly, y = 500 + i * 40 + (stick[1] - 500 - i * 40) * fly - Math.sin(fly * Math.PI) * 120, r = (1 - fly) * 400 + ((i * 37) % 30) - 15;
+    // 5.4 抖掉, 飞上去拼成爱心 (6.0–7.2)
+    const go = k(t, 5.4 + i * 0.03, 6.6 + i * 0.03, 0, 1, "inOut");
+    if (go > 0) { x = stick[0] + shake + (HEART[i][0] - stick[0]) * go; y = stick[1] + (HEART[i][1] - stick[1]) * go - Math.sin(go * Math.PI) * 200; r = r * (1 - go); }
+    else if (fly >= 1) x += shake;
+    pos(n, x, y, r, 1, t > a ? 1 : 0);
+  });
+  const covered = t > 3.0 && t < 5.4;
+  folio.set({ x: FX + shake, y: FY, eyes: t < 0.6 ? "normal" : covered ? "closed" : t > 6.2 ? "happy" : "wide", mouth: covered ? "flat" : t > 6.2 ? "grin" : "o", lookY: t > 6.0 ? -4 : 0, lookX: t < 3 ? -3 : 0 });
+  end(t);
+};
+window.render(0);
+</script></body></html>

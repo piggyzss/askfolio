@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1500px;bottom:0;background:#cfc3fb"></div>
+<div class="abs" style="left:880px;top:1260px;width:120px;height:160px;border-radius:24px;background:#fff;box-shadow:0 10px 26px rgba(46,44,69,.12)"><i style="position:absolute;left:34px;top:50px;width:14px;height:40px;border-radius:7px;background:#2e2c45"></i><i style="position:absolute;left:72px;top:50px;width:14px;height:40px;border-radius:7px;background:#2e2c45"></i></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Recharge.<br><span style="color:#1e8e5a">Then try again.</span>`, { ox: 420, oy: 1200 });
+const cable = addEl('<svg width="1080" height="1920"><path id="cb" fill="none" stroke="#2e2c45" stroke-width="12" stroke-linecap="round"/></svg>', 1080, 1920);
+pos(cable, 540, 960);
+const robot = makeRobot($("stage"), 360);
+const batt = addEl(`<div style="width:220px;height:100px;border-radius:20px;border:10px solid #2e2c45;position:relative;background:#fff"><i style="position:absolute;right:-26px;top:24px;width:16px;height:32px;border-radius:6px;background:#2e2c45"></i><div id="lvl" style="position:absolute;left:8px;top:8px;bottom:8px;border-radius:8px"></div></div>`, 220, 100);
+const bolt = addEl('<svg viewBox="0 0 60 100" width="60" height="100"><path d="M36 0L4 56h22l-6 44 36-60H34z" fill="#ffd966" stroke="#e0a422" stroke-width="3"/></svg>', 60, 100);
+const folio = makeFolio($("stage"), 260);
+const plug = addEl('<svg viewBox="0 0 80 100" width="80" height="100"><rect x="10" y="30" width="60" height="60" rx="14" fill="#fff" stroke="#2e2c45" stroke-width="6"/><rect x="22" y="4" width="10" height="30" rx="4" fill="#2e2c45"/><rect x="48" y="4" width="10" height="30" rx="4" fill="#2e2c45"/></svg>', 80, 100);
+const sp = sparks(10, ["#ffd966", "#86dcae", "#fff"]);
+window.render = (t) => {
+  // 电量: 0–3.2 从 40% 掉到 3% (眼睛越来越困, 慢慢歪倒); 4.6 插上电, 4.8–7.0 涨到 100%; 7.2 蹦起来
+  const charge = t < 3.2 ? 0.4 - k(t, 0, 3.2, 0, 0.37) : t < 4.8 ? 0.03 : 0.03 + k(t, 4.8, 7.0, 0, 0.97, "inOut");
+  const lvl = $("lvl"); lvl.style.width = 184 * charge + "px"; lvl.style.background = charge < 0.15 ? "#ff8b7a" : charge < 0.6 ? "#ffd966" : "#86dcae";
+  lvl.style.opacity = charge < 0.15 && t < 4.8 ? (Math.floor(t * 4) % 2 ? 1 : 0.3) : 1;
+  const tired = k(t, 1.2, 3.4, 0, 1, "inOut") * (1 - k(t, 6.4, 7.0, 0, 1));
+  const happy = t > 7.0;
+  robot.set({ x: 420, y: 1500 - hopY(t, 7.2, 160, 0.5) - hopY(t, 7.8, 100, 0.4), rot: -tired * 32, sy: 1 - tired * 0.05, eyes: happy ? "happy" : tired > 0.5 ? "sleep" : t > 5.0 ? "scan" : "normal", t, shadow: 1 });
+  pos(batt, 420, 920 - hopY(t, 7.2, 160, 0.5), 0, 1);
+  pos(bolt, 420, 920, 0, 0.9, t > 4.8 && t < 7.0 ? 0.6 + 0.4 * Math.sin(t * 10) : 0);
+  // Folio 跑来 (3.4–4.2), 拿着插头插到墙上 (4.6), 线连到机器人
+  const run = k(t, 3.4, 4.2, 0, 1, "out");
+  const fx = -200 + run * 900;
+  folio.set({ x: fx, y: 1500 - (run < 1 ? Math.abs(Math.sin(t * 12)) * 26 : 0) - hopY(t, 7.3, 100, 0.5), eyes: t < 4.6 ? "wide" : happy ? "happy" : "normal", mouth: happy ? "grin" : t < 4.6 ? "o" : "smile", lookX: 3 });
+  const plugged = t > 4.6;
+  const px = plugged ? 940 : fx + 100, py = plugged ? 1340 : 1380;
+  pos(plug, px, py, plugged ? -90 : 0, 1, t > 3.4 ? 1 : 0);
+  $("cb").setAttribute("d", t > 3.4 ? `M${px} ${py}Q${(px + 520) / 2} 1560 520 1420` : "");
+  burst(sp, t, 7.0, 420, 1100, 320);
+  end(t);
+};
+window.render(0);
+</script></body></html>

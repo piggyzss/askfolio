@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1600px;bottom:0;background:#94c3f5"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `From messy<br><span style="color:#4a90e2">to neat.</span>`, { ox: 620, oy: 1250 });
+const MX = 620, MY = 1250;
+const machine = addEl(`<svg viewBox="0 0 440 520" width="440" height="520" style="overflow:visible"><rect x="0" y="0" width="440" height="520" rx="40" fill="#fff"/><rect x="0" y="0" width="440" height="100" rx="40" fill="#e6eef9"/>
+  <circle cx="60" cy="50" r="18" fill="#ff8b7a"/><circle cx="110" cy="50" r="18" fill="#86dcae"/><rect x="250" y="34" width="150" height="32" rx="16" fill="#94c3f5"/>
+  <circle cx="220" cy="300" r="150" fill="#d3e5fb" stroke="#a3a0aa" stroke-width="18"/><g id="drum"><circle cx="220" cy="300" r="125" fill="#94c3f5"/><g id="suds" fill="#fff"></g></g>
+  <circle cx="160" cy="240" r="24" fill="#fff" opacity=".5"/></svg>`, 440, 520);
+pos(machine, MX, MY);
+const suds = machine.querySelector("#suds");
+for (let i = 0; i < 9; i++) suds.insertAdjacentHTML("beforeend", `<circle cx="${220 + Math.cos(i * 0.7) * 70}" cy="${300 + Math.sin(i * 0.7) * 70}" r="${14 + (i % 3) * 8}"/>`);
+// 一团乱纸 (皱巴巴的纸团), 出来变成一叠闪卡
+const mess = Array.from({ length: 6 }, (_, i) => addEl(`<svg viewBox="0 0 100 100" width="110" height="110"><path d="M20 30l30-20 35 15 5 40-25 25-40-8-12-30z" fill="#fff" stroke="#d9d6e3" stroke-width="4"/><path d="M30 40l20 10 20-12M35 65l25-5" stroke="#d9d6e3" stroke-width="4" fill="none"/></svg>`, 110, 110));
+const COL = ["#fff", "#fbe6a2", "#c9eedb", "#ffd6c7", "#ddd4fc", "#bbd8f8"];
+const cards = COL.map((c) => addEl(`<div style="width:260px;height:60px;border-radius:14px;background:${c};box-shadow:0 6px 14px rgba(46,44,69,.12)"></div>`, 260, 60));
+const folio = makeFolio($("stage"), 260);
+const sp = sparks(10);
+zoomScene(1.2, 450, 1600);
+window.render = (t) => {
+  // 纸团被一个个扔进洗衣机 (0.6–2.6); 3.0–6.0 转 (机器抖); 6.4 门里飞出一张张卡片叠成整齐的一摞
+  mess.forEach((m, i) => { const a = 0.6 + i * 0.33, q = clamp((t - a) / 0.5, 0, 1);
+    pos(m, 280 + (MX - 280) * q, 1300 - Math.sin(q * Math.PI) * 300 + (MY + 50 - 1300) * q, q * 400, 1 - q * 0.6, q > 0 && q < 1 ? 1 : 0); });
+  const spin = t > 3.0 && t < 6.2;
+  const sp2 = spin ? (t - 3.0) * 900 * k(t, 3.0, 3.8, 0.3, 1) : 0;
+  machine.querySelector("#drum").setAttribute("transform", `rotate(${sp2} 220 300)`);
+  machine.querySelector("#suds").style.opacity = spin ? 1 : 0;
+  const shake = spin ? Math.sin(t * 50) * 6 : 0;
+  pos(machine, MX + shake, MY - (spin ? Math.abs(Math.sin(t * 30)) * 8 : 0), shake / 3);
+  cards.forEach((c, i) => { const a = 6.4 + i * 0.2, q = k(t, a, a + 0.45, 0, 1, "out");
+    pos(c, MX + (MX + 250 - MX) * 0 + q * 0, MY + 50 + (1560 - i * 62 - MY - 50) * q - Math.sin(q * Math.PI) * 300, (1 - q) * 360, 1, t > a ? 1 : 0); c.style.transform = c.style.transform.replace(/translate\(([-\d.]+)px/, (m, x) => `translate(${+x + q * 0}px`); });
+  cards.forEach((c, i) => { const a = 6.4 + i * 0.2, q = k(t, a, a + 0.45, 0, 1, "out"); pos(c, MX + q * 0, MY + 50 + (1560 - i * 62 - MY - 50) * q - Math.sin(q * Math.PI) * 300, (1 - q) * 360, 1, t > a ? 1 : 0); });
+  // 卡片落在机器前面的地上 → 挪到 Folio 旁边那一摞: 简单起见卡片叠在机器前面, 机器在 6.2 后往右滑走让出位置
+  const slide = k(t, 6.0, 6.4, 0, 1, "inOut");
+  pos(machine, MX + shake + slide * 600, MY, shake / 3, 1, 1 - slide);
+  folio.set({ x: 250, y: 1610 - hopY(t, 7.8, 120, 0.5), eyes: t < 3.0 ? "normal" : t < 6.4 ? "spiral" : t < 7.6 ? "wide" : "stars", mouth: t < 3 ? "smile" : t < 6.4 ? "wobble" : "grin", lookX: 3 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 500 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  burst(sp, t, 7.6, MX, 1300, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#dfe9f7");</script></head><body><div id="stage">
+<div id="flakes"></div>
+<div class="abs" style="left:-200px;top:1380px;width:1500px;height:900px;border-radius:50%;background:#fff"></div>
+</div>
+<script>
+window.DURATION = 11;
+const end = makeEnd(8.6, `Learning<br><span style="color:#4a90e2">snowballs.</span>`, { ox: 700, oy: 1300 });
+for (let i = 0; i < 40; i++) $("flakes").insertAdjacentHTML("beforeend", '<div class="abs fl" style="width:16px;height:16px;border-radius:50%;background:#fff"></div>');
+const ball = addEl('<div id="bl" style="width:400px;height:400px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e6eef9 70%,#cddbf0);position:relative;overflow:hidden"></div>', 400, 400);
+const LET = "ABCDEFGHIJKLMNOP".split("");
+LET.forEach((c, i) => $("bl").insertAdjacentHTML("beforeend", `<span class="sl" style="position:absolute;left:${50 + ((i * 97) % 300)}px;top:${50 + ((i * 61) % 300)}px;font:800 ${44 + (i % 3) * 10}px Figtree;color:${["#6a5ad6", "#e0a422", "#4a90e2", "#e85a45", "#1e8e5a"][i % 5]};opacity:0">${c}</span>`));
+const folio = makeFolio($("stage"), 280);
+const hat = addEl('<svg viewBox="0 0 200 150" width="200" height="150"><path d="M30 130q70-140 140 0z" fill="#ff8b7a"/><rect x="10" y="118" width="180" height="30" rx="15" fill="#fff"/><circle cx="100" cy="20" r="22" fill="#fff"/></svg>', 200, 150);
+const sp = sparks(10, ["#fff", "#94c3f5", "#ffd966"]);
+window.render = (t) => {
+  document.querySelectorAll(".fl").forEach((f, i) => { f.style.transform = `translate(${(i * 131 + Math.sin(t + i) * 40) % 1080}px, ${((t * 120 + i * 97) % 2000) - 60}px) scale(${0.5 + (i % 3) * 0.3})`; });
+  // 雪球从小滚到大 (0.6–6.0), 一路粘上字母; Folio 在后面推
+  const g = k(t, 0.6, 6.0, 0, 1, "inOut");
+  const R = 50 + g * 290;
+  const bx = 200 + g * 520, by = 1480 - R;
+  pos(ball, bx, by, g * 1080, R / 200);
+  document.querySelectorAll(".sl").forEach((s, i) => (s.style.opacity = g > i / LET.length ? 1 : 0));
+  const push = t < 6.0;
+  const climb = k(t, 6.4, 7.4, 0, 1, "inOut");
+  const fx = push ? bx - R - 120 : bx - R - 120 + climb * (R + 120), fy = push ? 1490 : 1490 - Math.sin(climb * Math.PI) * 300 - climb * (2 * R - 10) ;
+  folio.set({ x: fx, y: fy - (push ? Math.abs(Math.sin(t * 7)) * 14 : 0), rot: push ? 14 : 0, eyes: t > 7.4 ? "happy" : push ? "closed" : "wide", mouth: t > 7.4 ? "grin" : push ? "flat" : "o", lookX: 3, shadow: push ? 1 : 0 });
+  pos(hat, fx, fy - 280 * 0.92 - 10, push ? 14 : 0, 0.75);
+  burst(sp, t, 7.5, bx, by - R, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

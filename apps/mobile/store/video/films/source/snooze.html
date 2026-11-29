@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<script src="lib.js"></script><script>frame("#fbe6a2");</script>
+</head><body>
+<div id="stage">
+  <!-- 窗外的太阳 -->
+  <div class="abs" style="left:110px;top:230px;width:420px;height:420px;border-radius:44px;background:#ffeec2;box-shadow:inset 0 0 0 14px #f3d98a"></div>
+  <div id="sun" class="abs" style="left:220px;top:330px;width:200px;height:200px;border-radius:50%;background:#ffc533;box-shadow:0 0 80px rgba(255,197,51,.7)"></div>
+  <!-- 床 -->
+  <div class="abs" style="left:40px;top:1280px;width:720px;height:300px;border-radius:40px;background:#ab9ff2"></div>
+  <div class="abs" style="left:40px;top:1220px;width:90px;height:420px;border-radius:30px;background:#8a7be3"></div>
+  <div class="abs" style="left:-10px;top:1640px;right:-10px;bottom:0;background:#f3d98a"></div>
+  <div id="fol"></div>
+  <div id="pillow" class="abs" style="left:40px;top:1080px;width:240px;height:130px;border-radius:65px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.08);z-index:4"></div>
+  <div id="blanket" class="abs" style="left:110px;top:1250px;width:640px;height:270px;border-radius:44px 44px 36px 36px;background:#94c3f5;box-shadow:inset 0 22px 0 #bbd8f8"></div>
+  <!-- 床头柜 + 闹钟 -->
+  <div class="abs" style="left:790px;top:1340px;width:250px;height:300px;border-radius:24px;background:#e0a422"></div>
+  <div id="alarm" class="abs" style="left:0;top:0;width:220px;height:240px;transform-origin:50% 100%">
+    <svg viewBox="0 0 220 240" width="220" height="240" style="overflow:visible">
+      <circle cx="52" cy="46" r="34" fill="#ff8b7a"/><circle cx="168" cy="46" r="34" fill="#ff8b7a"/>
+      <rect x="60" y="210" width="16" height="30" rx="8" fill="#2e2c45" transform="rotate(20 68 210)"/><rect x="144" y="210" width="16" height="30" rx="8" fill="#2e2c45" transform="rotate(-20 152 210)"/>
+      <circle cx="110" cy="130" r="96" fill="#ff9f88"/><circle cx="110" cy="130" r="76" fill="#fff"/>
+      <g id="aw"><circle cx="84" cy="122" r="9" fill="#1d1b26"/><circle cx="136" cy="122" r="9" fill="#1d1b26"/><ellipse cx="110" cy="164" rx="16" ry="20" fill="#1d1b26"/></g>
+      <g id="as" style="display:none"><path d="M72 124q12-14 24 0M124 124q12-14 24 0" fill="none" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><path d="M92 158q18 16 36 0" fill="none" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/></g>
+      <g id="az" style="display:none"><path d="M76 124h20M124 124h20" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><path d="M98 162h24" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/></g>
+      <path d="M110 130V80M110 130l30 22" stroke="#2e2c45" stroke-width="6" stroke-linecap="round" opacity=".25"/>
+    </svg>
+  </div>
+  <div id="ring"></div>
+  <div id="zs"></div>
+  <div id="dust"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Five more<br><span style="color:#6a5ad6">minutes?</span>`, { sub: "Nope.", ox: 900, oy: 1300 });
+const folio = makeFolio($("fol"), 300);
+// 「RING」字样和震动线
+for (let i = 0; i < 6; i++) $("ring").insertAdjacentHTML("beforeend", `<div class="abs rg" style="font:800 64px Figtree;color:#e85a45;opacity:0">RING</div>`);
+for (let i = 0; i < 3; i++) $("zs").insertAdjacentHTML("beforeend", `<div class="abs z" style="font:800 56px Figtree;color:#6a5ad6;opacity:0">z</div>`);
+for (let i = 0; i < 5; i++) $("dust").insertAdjacentHTML("beforeend", `<div class="abs du" style="width:80px;height:80px;border-radius:50%;background:#fff;opacity:0"></div>`);
+// 三次响: [开始, 被撞停, 大小]
+const RINGS = [[1.0, 2.1, 1], [3.3, 4.4, 1.5], [5.6, 7.0, 2.2]];
+window.render = (t) => {
+  $("sun").style.transform = `translateY(${k(t, 0, 8, 60, -20, "lin")}px)`;
+  // 闹钟: 第几次响, 多大, 有没有在响
+  let scale = 1, ringing = false, ri = -1;
+  RINGS.forEach(([a, b, s], i) => { if (t >= a) { scale = t < a + 0.35 ? (i ? RINGS[i - 1][2] : 1) + (s - (i ? RINGS[i - 1][2] : 1)) * E.back(clamp((t - a) / 0.35, 0, 1)) : s; ri = i; } if (t >= a && t < b) ringing = true; });
+  if (t > 7.6) scale = k(t, 7.6, 8.1, 2.2, 1, "back"); // Folio 跑了, 闹钟缩回去, 得意
+  const shake = ringing ? Math.sin(t * 70) * (6 + ri * 6) : 0;
+  const ax = 915 - (scale - 1) * 130, ay = 1340;
+  $("alarm").style.transform = `translate(${ax - 110}px, ${ay - 240 - (ringing ? Math.abs(Math.sin(t * 35)) * 14 : 0)}px) rotate(${shake}deg) scale(${scale})`;
+  $("aw").style.display = ringing ? "inline" : "none";
+  $("as").style.display = t > 7.6 ? "inline" : "none";
+  $("az").style.display = !ringing && t <= 7.6 ? "inline" : "none";
+  document.querySelectorAll(".rg").forEach((el, i) => {
+    const on = ringing && (i < 2 * (ri + 1));
+    const a = (i / 6) * Math.PI * 2 + t * 2, r = 170 * scale;
+    el.style.opacity = on ? 0.6 + 0.4 * Math.sin(t * 20 + i) : 0;
+    el.style.transform = `translate(${ax - 90 + Math.cos(a) * r * 0.9}px, ${ay - 150 * scale - 30 + Math.sin(a) * r * 0.6}px) rotate(${Math.sin(t * 30 + i) * 12}deg) scale(${0.7 + ri * 0.25})`;
+  });
+  // Folio 在被窝里睡; 闹钟响就皱一下眉, 往右一歪撞停闹钟; 第三次吓醒, 弹出被窝, 冲出画面
+  const FX = 300, FY = 1300;
+  let x = FX, y = FY, rot = -8, eyes = "closed", mouth = "sleep", sx = 1, sy = 1;
+  // 前两次: 皱眉, 扔枕头砸闹钟 (枕头从头上飞出去, 砸中闹钟那一刻闹钟停, 再弹回来)
+  let pil = null;
+  RINGS.slice(0, 2).forEach(([a, b]) => {
+    if (t > a && t < b) { eyes = "closed"; mouth = "flat"; }
+    if (t > b - 0.6 && t < b - 0.35) { sy = 0.9; sx = 1.08; }   // 蓄力
+    const q = (t - (b - 0.35)) / 0.35, q2 = (t - b) / 0.5;
+    if (q >= 0 && q <= 1) pil = [180 + (ax - 120 - 180) * q, 1150 - 260 * Math.sin(q * Math.PI) + (ay - 220 - 1150) * q, q * 400];
+    if (q2 > 0 && q2 <= 1) pil = [ax - 120 + (180 - (ax - 120)) * q2, ay - 220 - 200 * Math.sin(q2 * Math.PI) + (1150 - (ay - 220)) * q2, 400 + q2 * 320];
+  });
+  $("pillow").style.transform = pil ? `translate(${pil[0] - 140}px, ${pil[1] - 1150}px) rotate(${pil[2]}deg)` : "";
+  if (t > 5.6 && t < 6.2) { eyes = "closed"; mouth = "wobble"; rot = -8 + Math.sin(t * 40) * 4; }
+  if (t >= 6.2) { eyes = "wide"; mouth = "o"; }
+  // 吓醒: 弹出被窝 (6.4–6.85 升到最高), 落到地板上 (7.2), 往左冲出画面
+  const FLOOR = 1790;
+  if (t >= 6.4 && t < 7.2) { const up = k(t, 6.4, 6.85, 0, 1, "out"), down = k(t, 6.85, 7.2, 0, 1, "in"); y = FY - 480 * up + (FLOOR - FY + 480) * down; x = FX + 40 * up; rot = -8 + 8 * up; sy = 1.1; sx = 0.92; }
+  const run = k(t, 7.25, 7.9, 0, 1, "in");
+  if (t >= 7.2) { y = FLOOR; x = FX + 40 - run * 760; rot = -18; sx = 1.15; sy = 0.9; eyes = "wide"; mouth = "o"; }
+  folio.set({ x, y: y - (t > 7.25 ? Math.abs(Math.sin(t * 30)) * 30 : 0), rot, sx, sy, eyes, mouth, lookX: 0, lookY: 0, shadow: t > 7.2 ? 1 : 0 });
+  $("fol").style.position = "relative"; $("fol").style.zIndex = t > 6.5 ? 5 : 0;
+  // 被子跟着 Folio 弹起来一下, 然后掀到一边
+  $("blanket").style.transform = t > 6.4 ? `translate(${k(t, 6.4, 6.9, 0, 160)}px, ${k(t, 6.4, 6.7, 0, -120) + k(t, 6.7, 7.0, 0, 140, "in")}px) rotate(${k(t, 6.4, 7.0, 0, 14)}deg)` : "";
+  // 睡觉的 z
+  document.querySelectorAll(".z").forEach((z, i) => {
+    const q = ((t + i * 0.6) % 1.8) / 1.8, on = t < 6.2 && !ringing;
+    z.style.opacity = on ? Math.sin(q * Math.PI) : 0;
+    z.style.transform = `translate(${FX + 80 + q * 120}px, ${FY - 330 - q * 220}px) scale(${0.6 + q * 0.7})`;
+  });
+  // 跑走时扬起的灰
+  document.querySelectorAll(".du").forEach((d, i) => {
+    const q = clamp((t - 7.25 - i * 0.08) / 0.6, 0, 1);
+    d.style.opacity = q > 0 && q < 1 ? 0.8 * (1 - q) : 0;
+    d.style.transform = `translate(${FX - 40 - i * 120}px, ${1740 - q * 60}px) scale(${0.4 + q})`;
+  });
+  end(t);
+};
+window.render(0);
+</script></body></html>

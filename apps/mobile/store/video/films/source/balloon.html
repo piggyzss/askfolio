@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div id="world" class="abs" style="inset:0">
+  <div id="clouds"></div>
+  <div class="abs" style="left:0;right:0;top:1500px;height:2000px;background:#86dcae"></div>
+</div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Let your ideas<br><span style="color:#4a90e2">fly.</span>`, { ox: 540, oy: 1300 });
+[[100, 300], [600, 520], [250, 900], [700, 1150], [150, -200], [620, -500]].forEach(([x, y], i) => $("clouds").insertAdjacentHTML("beforeend", `<svg class="abs" style="left:${x}px;top:${y}px" width="320" height="130" viewBox="0 0 300 120"><path d="M60 110a50 50 0 0 1 10-98 70 70 0 0 1 130 10 45 45 0 0 1 70 50 40 40 0 0 1-30 38z" fill="#fff" opacity=".9"/></svg>`));
+const folio = makeFolio($("world"), 320);
+const bulbs = [0, 1, 2].map(() => addEl('<svg viewBox="0 0 100 130" width="100" height="130"><circle cx="50" cy="48" r="40" fill="#ffd966"/><rect x="32" y="84" width="36" height="30" rx="8" fill="#a3a0aa"/><path d="M38 52q12-20 24 0" fill="none" stroke="#e0a422" stroke-width="5" stroke-linecap="round"/></svg>', 100, 130));
+const string = addEl('<svg viewBox="0 0 20 300" width="20" height="300"><path d="M10 0q-10 75 0 150t0 150" fill="none" stroke="#2e2c45" stroke-width="4"/></svg>', 20, 300);
+const chute = addEl('<svg viewBox="0 0 400 300" width="400" height="300"><path d="M0 120a200 120 0 0 1 400 0z" fill="#fff"/><path d="M40 80h320M60 50h280" stroke="#d9d6e3" stroke-width="8" stroke-linecap="round"/><path d="M0 120L200 300M400 120L200 300M200 120v180" stroke="#2e2c45" stroke-width="3"/></svg>', 400, 300);
+const conf = Array.from({ length: 24 }, (_, i) => addEl(`<div style="width:22px;height:34px;border-radius:5px;background:${["#ff9f88", "#ffd966", "#86dcae", "#ab9ff2", "#94c3f5"][i % 5]}"></div>`, 22, 34));
+window.render = (t) => {
+  // 想法一个个冒出来 (1.0, 1.8, 2.6), 每冒一个就鼓一点; 3.4 起飘起来, 镜头跟着往上 (整个世界往下移)
+  const puff = [1.0, 1.8, 2.6].filter((a) => t > a + 0.3).length;
+  const fat = 1 + puff * 0.18;
+  const rise = k(t, 3.4, 6.6, 0, 1, "inOut");
+  const cam = rise * 1200;
+  $("world").style.transform = `translateY(${cam}px)`;
+  const fy = 1500 - rise * 1500 - Math.sin(t * 2) * (t > 3.4 ? 20 : 0);
+  const popped = t > 6.6;
+  const fall = k(t, 6.9, 8.8, 0, 1, "inOut");
+  folio.set({ x: 540 + Math.sin(t * 1.3) * (t > 3.4 ? 50 : 0), y: popped ? 0 + fall * 1500 : fy, sx: popped ? 1 : fat * (1 + 0.04 * Math.sin(t * 8)), sy: popped ? 1 : fat * 0.92,
+    eyes: popped ? (t < 7.2 ? "wide" : "happy") : puff ? "stars" : "normal", mouth: popped ? (t < 7.2 ? "o" : "grin") : "grin", lookY: puff < 3 ? -3 : 0, shadow: t < 3.4 || fall >= 1 ? 1 : 0, opacity: t > 6.6 && t < 6.9 ? 0 : 1 });
+  bulbs.forEach((b, i) => { const a = 1.0 + i * 0.8; const q = k(t, a, a + 0.35, 0, 1, "back"); const into = k(t, a + 0.35, a + 0.6, 0, 1, "in");
+    pos(b, 420 + i * 120, 1050 - q * 80 + into * 200 + cam, 0, q * (1 - into), t > a && into < 1 ? 1 : 0); });
+  pos(string, 540 + Math.sin(t * 1.3) * 50, fy + 150 + cam, 0, 1, t > 3.4 && !popped ? 1 : 0);
+  // 6.6 啪! 彩纸; 6.9 起撑着降落伞落下 (镜头跟着回到地面)
+  conf.forEach((c, i) => { const q = clamp((t - 6.6) / 1.4, 0, 1), a = (i / 24) * Math.PI * 2; pos(c, 540 + Math.cos(a) * 420 * E.out(q), 300 + Math.sin(a) * 300 * E.out(q) + q * q * 500, q * 720 + i * 30, 1, q > 0 && q < 1 ? 1 - q * 0.5 : 0); });
+  if (popped) $("world").style.transform = `translateY(${1200 - fall * 1200}px)`;
+  const fx = 540 + Math.sin(t * 1.3) * 50;
+  // 落下时按屏幕位置算: 屏幕上从 450 落到地面 1500; 世界 (地面) 同时从上面移回来, Folio 在世界里的 y = 屏幕 y - 世界的偏移
+  const ys = 450 + fall * (1500 - 450), wShift = 1200 - fall * 1200;
+  pos(chute, fx, ys - 330, Math.sin(t * 2) * 6, 1, t > 6.9 && fall < 1 ? 1 : 0);
+  if (popped) folio.set({ x: fx, y: ys - wShift, rot: fall < 1 ? Math.sin(t * 2) * 6 : 0 });
+  end(t);
+};
+window.render(0);
+</script></body></html>

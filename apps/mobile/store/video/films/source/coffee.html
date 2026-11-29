@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<script src="lib.js"></script><script>frame("#ffe3d8");</script>
+</head><body>
+<div id="stage">
+  <div class="abs" style="left:0;right:0;top:1500px;bottom:0;background:#ffcbb8"></div>
+  <div class="abs" style="left:0;right:0;top:1490px;height:20px;background:#ffb39a"></div>
+  <div id="lines"></div>
+  <div id="ghosts"></div>
+  <div id="fol"></div>
+  <!-- 大杯咖啡 (也有张脸) -->
+  <div id="mug" class="abs" style="left:0;top:0;width:300px;height:320px;transform-origin:50% 100%">
+    <svg viewBox="0 0 300 320" width="300" height="320" style="overflow:visible">
+      <g id="steam" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".8"><path d="M100 60q-20-30 0-60"/><path d="M150 50q-20-30 0-60"/><path d="M200 60q-20-30 0-60"/></g>
+      <path d="M230 140h20a50 50 0 0 1 0 100h-20" fill="none" stroke="#e85a45" stroke-width="26"/>
+      <path d="M40 90h200l-14 200a30 30 0 0 1-30 28H84a30 30 0 0 1-30-28z" fill="#ff8b7a"/>
+      <ellipse id="coffee" cx="140" cy="92" rx="100" ry="16" fill="#6b4232"/>
+      <path d="M60 140h160" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".4"/>
+      <g id="mface"><circle cx="110" cy="200" r="9" fill="#1d1b26"/><circle cx="170" cy="200" r="9" fill="#1d1b26"/><path d="M122 228q18 14 36 0" fill="none" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/></g>
+      <g id="mface2" style="display:none"><path d="M98 200h24M158 200h24" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><ellipse cx="140" cy="232" rx="10" ry="12" fill="#1d1b26"/></g>
+    </svg>
+  </div>
+  <div id="zs"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.4, `Pace<br><span style="color:#e85a45">yourself.</span>`, { sub: "Coffee is not a study plan.", ox: 540, oy: 1460 });
+const folio = makeFolio($("fol"), 380);
+const ghosts = [0, 1, 2].map(() => makeFolio($("ghosts"), 380));
+for (let i = 0; i < 8; i++) $("lines").insertAdjacentHTML("beforeend", `<div class="abs sl" style="height:12px;border-radius:6px;background:#ff8b7a;opacity:0"></div>`);
+for (let i = 0; i < 3; i++) $("zs").insertAdjacentHTML("beforeend", `<div class="abs z" style="font:800 64px Figtree;color:#e85a45;opacity:0">z</div>`);
+const GY = 1520, FX = 400;
+// 乱窜的路线 (3.6–6.6): 几个点之间来回冲
+const DASH = [[400, 1520], [880, 1000], [200, 760], [860, 560], [180, 1240], [900, 1380], [520, 900], [540, 1520]];
+function dashAt(t) {
+  const a = 3.6, b = 6.6;
+  if (t <= a) return { x: FX, y: GY, i: -1 };
+  if (t >= b) return { x: 540, y: GY, i: DASH.length };
+  const f = ((t - a) / (b - a)) * (DASH.length - 1), i = Math.floor(f), q = E.inOut(f - i);
+  const p = DASH[i], n = DASH[i + 1];
+  return { x: p[0] + (n[0] - p[0]) * q, y: p[1] + (n[1] - p[1]) * q, i, q, ang: Math.atan2(n[1] - p[1], n[0] - p[0]) };
+}
+window.render = (t) => {
+  // 杯子: 1.0–2.0 凑到 Folio 嘴边倾斜 (喝), 然后放回去; 杯子看着 Folio 乱窜, 眼睛变成一条线
+  const sip = Math.sin(clamp((t - 1.0) / 1.2, 0, 1) * Math.PI);
+  const mx = 760 - sip * 220, my = GY - sip * 160;
+  $("mug").style.transform = `translate(${mx - 150}px, ${my - 320}px) rotate(${-sip * 38}deg)`;
+  $("coffee").setAttribute("rx", 100 - k(t, 1.2, 2.0, 0, 70)); $("coffee").setAttribute("opacity", t > 2.0 ? 0 : 1);
+  $("steam").style.transform = `translateY(${Math.sin(t * 3) * 6}px)`; $("steam").style.opacity = t > 2.0 ? 0 : 0.8;
+  $("mface").style.display = t > 3.6 && t < 9 ? "none" : "inline"; $("mface2").style.display = t > 3.6 && t < 9 ? "inline" : "none";
+  // Folio
+  let x = FX, y = GY, rot = 0, sx = 1, sy = 1, eyes = "normal", mouth = "smile", lookX = 2;
+  if (t > 1.0 && t < 2.1) { eyes = "closed"; mouth = "o"; lookX = 3; }
+  if (t >= 2.1 && t < 3.6) { eyes = "wide"; mouth = "grin"; const j = k(t, 2.1, 3.6, 0, 1); x += Math.sin(t * 90) * 14 * j; y -= Math.abs(Math.sin(t * 70)) * 10 * j; }
+  const d = dashAt(t);
+  if (t >= 3.6 && t < 6.6) { x = d.x; y = d.y; eyes = "wide"; mouth = "grin"; sx = 1.18; sy = 0.86; rot = Math.cos(d.ang) * 14; }
+  if (t >= 6.6 && t < 7.6) { x = 540; eyes = "spiral"; mouth = "wobble"; x += Math.sin(t * 60) * 18 * (1 - (t - 6.6)); }
+  // 7.6: 一下没电, 啪地趴倒
+  const flop = k(t, 7.6, 7.9, 0, 1, "in");
+  if (t >= 7.6) { x = 540; eyes = "closed"; mouth = "sleep"; rot = 0; sy = 1 - 0.62 * flop; sx = 1 + 0.25 * flop; }
+  folio.set({ x, y, rot, sx, sy, eyes, mouth, lookX, lookY: 0, shadow: y > GY - 10 ? 1 : 0.3 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 600 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  // 残影: 跟在后面 0.06 / 0.12 / 0.18 秒的位置
+  ghosts.forEach((g, i) => {
+    const on = t > 3.65 && t < 6.6, p = dashAt(t - (i + 1) * 0.06);
+    g.set({ x: p.x, y: p.y, sx: 1.18, sy: 0.86, rot: Math.cos(p.ang || 0) * 14, eyes: "wide", mouth: "grin", opacity: on ? 0.32 - i * 0.09 : 0, shadow: 0 });
+  });
+  // 速度线
+  document.querySelectorAll(".sl").forEach((l, i) => {
+    const on = t > 3.65 && t < 6.6 && d.q > 0.15 && d.q < 0.85;
+    const back = 260 + (i % 4) * 60, off = (i - 3.5) * 40;
+    const ax = d.x - Math.cos(d.ang || 0) * back - Math.sin(d.ang || 0) * off, ay = d.y - 170 - Math.sin(d.ang || 0) * back + Math.cos(d.ang || 0) * off;
+    l.style.opacity = on ? 0.55 : 0; l.style.width = 120 + (i % 3) * 50 + "px";
+    l.style.transform = `translate(${ax}px, ${ay}px) rotate(${(d.ang || 0) * 180 / Math.PI}deg)`;
+  });
+  // 趴倒后的 z
+  document.querySelectorAll(".z").forEach((z, i) => {
+    const q = ((t - 8.0 + i * 0.5) % 1.5) / 1.5, on = t > 8.0;
+    z.style.opacity = on && q > 0 ? Math.sin(q * Math.PI) : 0;
+    z.style.transform = `translate(${600 + q * 120}px, ${GY - 220 - q * 200}px) scale(${0.6 + q * 0.7})`;
+  });
+  end(t);
+};
+window.render(0);
+</script></body></html>

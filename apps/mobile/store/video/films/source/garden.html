@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1520px;bottom:0;background:#a8e2c4"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Ideas<br><span style="color:#1e8e5a">grow.</span>`, { ox: 680, oy: 900 });
+const stem = addEl('<svg viewBox="0 0 40 700" width="40" height="700"><path d="M20 700V0" stroke="#4fb985" stroke-width="18" stroke-linecap="round"/></svg>', 40, 700);
+stem.style.transformOrigin = "50% 100%";
+const leaves = [0, 1, 2, 3].map((i) => addEl(`<div style="width:150px;height:110px;border-radius:12px 60px 12px 60px;background:#fff;box-shadow:0 8px 18px rgba(46,44,69,.12);padding:20px">${'<div style="height:9px;border-radius:5px;background:#c9eedb;margin-bottom:12px"></div>'.repeat(3)}</div>`, 150, 110));
+const bulb = addEl('<svg viewBox="-40 -60 280 300" width="280" height="300" style="overflow:visible"><g id="rays" stroke="#ffc533" stroke-width="12" stroke-linecap="round"><path d="M100-40v-14M10 0l-14-14M190 0l14-14M-20 90h-16M220 90h16"/></g><circle cx="100" cy="90" r="90" fill="#ffd966"/><rect x="62" y="172" width="76" height="50" rx="12" fill="#a3a0aa"/><circle cx="70" cy="80" r="8" fill="#1d1b26"/><circle cx="130" cy="80" r="8" fill="#1d1b26"/><path d="M80 116q20 16 40 0" fill="none" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/></svg>', 280, 300);
+const pot = addEl('<svg viewBox="0 0 300 240" width="300" height="240"><path d="M20 40h260l-30 200H50z" fill="#ff8b7a"/><rect x="0" y="20" width="300" height="50" rx="16" fill="#e85a45"/></svg>', 300, 240);
+const folio = makeFolio($("stage"), 300);
+const can = addEl('<svg viewBox="0 0 260 200" width="260" height="200"><path d="M60 60h120v120a20 20 0 0 1-20 20H80a20 20 0 0 1-20-20z" fill="#94c3f5"/><path d="M180 90l70-50" stroke="#94c3f5" stroke-width="22" stroke-linecap="round"/><path d="M70 60q50-70 100 0" fill="none" stroke="#5f9fe0" stroke-width="14"/></svg>', 260, 200);
+const drops = Array.from({ length: 10 }, () => addEl('<div style="width:14px;height:24px;border-radius:7px;background:#5f9fe0"></div>', 14, 24));
+const sp = sparks(12);
+const PX = 680, PY = 1560;
+window.render = (t) => {
+  pos(pot, PX, PY - 110);
+  // 浇水 (0.8–3.0), 长 (2.4–6.0): 茎升高, 四片「书页叶子」一片片张开, 顶上开出灯泡 (6.0)
+  const water = t > 0.8 && t < 3.0;
+  pos(can, 390, 1150, water ? 30 : 0, 1, t > 0.4 && t < 3.4 ? 1 : 0);
+  drops.forEach((d, i) => { const q = ((t * 2 + i * 0.1) % 1); pos(d, 560 + i * 6 + q * 30, 1110 + q * 260, 0, 1, water ? 1 - q : 0); });
+  const grow = k(t, 2.4, 6.0, 0, 1, "out");
+  const H = 40 + grow * 640;
+  stem.style.transform = `translate(${PX - 20}px, ${PY - 200 - 700}px) scaleY(${H / 700})`;
+  leaves.forEach((l, i) => { const at = 3.0 + i * 0.6, q = k(t, at, at + 0.5, 0, 1, "back"); const side = i % 2 ? 1 : -1;
+    pos(l, PX + side * (q * 90), PY - 200 - 140 - i * 140, side * -20 + Math.sin(t * 2 + i) * 4, q, t > at ? 1 : 0); });
+  const bloom = k(t, 6.0, 6.5, 0, 1, "back");
+  pos(bulb, PX, PY - 200 - H - 120 + Math.sin(t * 2) * 6, Math.sin(t * 1.5) * 4, bloom, t > 6.0 ? 1 : 0);
+  bulb.querySelector("#rays").style.opacity = t > 6.6 ? 0.5 + 0.5 * Math.sin(t * 8) : 0;
+  folio.set({ x: 330, y: 1560 - hopY(t, 6.6, 120, 0.5), eyes: t > 6.4 ? "stars" : water ? "closed" : "wide", mouth: t > 6.4 ? "grin" : water ? "smile" : "o", lookX: 3, lookY: t > 3 ? -4 : 0 });
+  burst(sp, t, 6.4, PX, PY - 200 - H - 120, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

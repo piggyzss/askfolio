@@ -1,0 +1,136 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; font-family: Figtree, sans-serif; color: #2e2c45; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #c9eedb; }
+.abs { position: absolute; }
+.marker { position: absolute; left: 0; top: 0; width: 100px; height: 300px; transform-origin: 50px 290px; }
+</style></head><body>
+<div id="stage">
+  <div id="page" class="abs" style="left:90px;top:300px;width:900px;height:920px;border-radius:44px;background:#fff;box-shadow:0 40px 100px rgba(46,44,69,.16)">
+    <div class="abs" style="left:70px;top:58px;font:500 22px 'Source Code Pro';letter-spacing:.08em;color:#a3a0aa">CHAPTER 3 · EVERYTHING IMPORTANT</div>
+  </div>
+  <div id="lines"></div>
+  <div id="fol"></div>
+  <div id="markers"></div>
+  <div id="sparks"></div>
+  <div id="endbg" class="abs" style="inset:0;background:#f5f4f1"></div>
+  <div id="end" class="abs" style="left:0;right:0;top:720px;text-align:center">
+    <div id="e1" style="font-weight:600;font-size:96px;letter-spacing:-0.035em;line-height:1.1">Highlight what<br><span style="background:linear-gradient(transparent 55%,#ffd966 55%);padding:0 10px">matters.</span></div>
+    <div id="e2" style="margin-top:30px;font-size:44px;color:rgba(46,44,69,.6)">(Not everything.)</div>
+    <div id="e3" style="margin-top:70px;font-weight:600;font-size:64px;letter-spacing:-0.04em"></div>
+  </div>
+</div>
+<script src="lib.js"></script>
+<script>
+window.DURATION = 13.5;
+$("e3").innerHTML = WORDMARK;
+// 书页上 8 行字 (灰色条), 每行一条荧光底
+const LINES = [620, 700, 560, 680, 640, 720, 600, 460].map((w, i) => ({ x: 160, y: 430 + i * 96, w }));
+LINES.forEach((l, i) => {
+  $("lines").insertAdjacentHTML("beforeend",
+    `<div class="abs hl" id="hl${i}" style="left:${l.x - 10}px;top:${l.y - 22}px;height:44px;width:0;border-radius:10px;background:#ffe066;opacity:.85"></div>
+     <div class="abs" style="left:${l.x}px;top:${l.y - 9}px;width:${l.w}px;height:18px;border-radius:9px;background:#d9d6e3"></div>`);
+});
+// 荧光笔: 笔身 + 笔帽 + 斜切的笔头, 笔身上一张小脸
+const MCOL = { yellow: ["#ffd966", "#e8b923", "#ffe066"], peach: ["#ffb39a", "#f08a6c", "#ffb39a"], sky: ["#94c3f5", "#5f9fe0", "#94c3f5"], mint: ["#86dcae", "#4fb985", "#86dcae"] };
+function marker(id, col) {
+  const [body, cap] = MCOL[col];
+  $("markers").insertAdjacentHTML("beforeend", `<svg id="${id}" class="marker" viewBox="0 0 100 300" style="overflow:visible">
+    <path d="M28 236h44l-6 44-26 12z" fill="${cap}"/><path d="M40 292l26-12-2 14z" fill="#2e2c45" opacity=".25"/>
+    <rect x="12" y="40" width="76" height="200" rx="22" fill="${body}"/><rect x="18" y="0" width="64" height="70" rx="18" fill="${cap}"/>
+    <rect x="22" y="70" width="10" height="150" rx="5" fill="#fff" opacity=".35"/>
+    <g class="mface"><circle cx="40" cy="130" r="7" fill="#1d1b26"/><circle cx="64" cy="130" r="7" fill="#1d1b26"/><circle cx="42" cy="127" r="2.2" fill="#fff"/><circle cx="66" cy="127" r="2.2" fill="#fff"/>
+    <path d="M44 150q8 8 16 0" fill="none" stroke="#1d1b26" stroke-width="4" stroke-linecap="round"/></g>
+  </svg>`);
+}
+marker("mY", "yellow"); marker("mP", "peach"); marker("mS", "sky"); marker("mM", "mint");
+/** 把笔头放在 (x, y), 倾斜 rot 度, 缩放 s */
+function place(id, x, y, rot = -28, s = 1, op = 1) { const m = $(id); m.style.opacity = op; m.style.transform = `translate(${x - 50}px, ${y - 290}px) rotate(${rot}deg) scale(${s})`; }
+
+const folio = makeFolio($("fol"), 400);
+// Folio 身上的四道彩色条纹 (在 SVG 的坐标里, 被身体的形状裁剪)
+const STRIPES = [["#ffd966", 31], ["#ffb39a", 19], ["#94c3f5", 43], ["#86dcae", 54]];
+folio.paint.innerHTML = STRIPES.map(([c, y], i) => `<rect id="st${i}" x="-10" y="${y - 4}" width="0" height="8" rx="4" fill="${c}" opacity=".9" transform="rotate(-16 31 34)"/>`).join("");
+const F = { x: 770, y: 1720, size: 400 };
+const fpx = (u) => F.x - F.size / 2 + ((u - 1) / 66) * F.size, fpy = (v) => F.y - F.size * 0.92 + (v / 66) * F.size;
+for (let i = 0; i < 10; i++) $("sparks").insertAdjacentHTML("beforeend", `<div class="abs spk" style="width:60px;height:60px;opacity:0">${star(["#ffd966", "#ffb39a", "#94c3f5", "#86dcae", "#fff"][i % 5])}</div>`);
+
+// 黄色荧光笔的路线: [开始, 结束, 从哪, 到哪, 画哪一行 (可选)]
+const Y = [];
+const draw = (a, b, i) => Y.push([a, b, [LINES[i].x, LINES[i].y], [LINES[i].x + LINES[i].w, LINES[i].y], i]);
+const move = (a, b, p, q) => Y.push([a, b, p, q, null]);
+move(0.7, 1.4, [-200, 1400], [LINES[1].x, LINES[1].y]);
+draw(1.5, 2.2, 1);
+move(2.2, 2.5, [LINES[1].x + LINES[1].w, LINES[1].y], [LINES[4].x, LINES[4].y]);
+draw(2.5, 3.0, 4);
+[0, 2, 3, 5, 6, 7].forEach((li, j) => { const a = 3.1 + j * 0.24; const prev = j === 0 ? [LINES[4].x + LINES[4].w, LINES[4].y] : [LINES[[0, 2, 3, 5, 6, 7][j - 1]].x + LINES[[0, 2, 3, 5, 6, 7][j - 1]].w, LINES[[0, 2, 3, 5, 6, 7][j - 1]].y];
+  move(a, a + 0.06, prev, [LINES[li].x, LINES[li].y]); draw(a + 0.06, a + 0.24, li); });
+move(4.6, 5.0, [LINES[7].x + LINES[7].w, LINES[7].y], [fpx(-2), fpy(40)]);
+move(5.05, 5.45, [fpx(-2), fpy(40)], [fpx(66), fpy(18)]); // 在 Folio 身上划一道
+move(5.5, 6.1, [fpx(66), fpy(18)], [230, 1700]);
+function yAt(t) {
+  let seg = Y[0], last = Y[0];
+  for (const s of Y) { if (t >= s[0]) last = s; if (t >= s[0] && t <= s[1]) { seg = s; break; } seg = null; }
+  if (!seg) seg = last;
+  const p = clamp((t - seg[0]) / (seg[1] - seg[0]), 0, 1), e = seg[4] === null ? E.inOut(p) : p;
+  return { x: seg[2][0] + (seg[3][0] - seg[2][0]) * e, y: seg[2][1] + (seg[3][1] - seg[2][1]) * e, drawing: seg[4] !== null && t >= seg[0] && t <= seg[1] };
+}
+
+window.render = (t) => {
+  // 荧光底: 每行在画它的那段时间里从左往右长出来
+  for (const s of Y) if (s[4] !== null) $("hl" + s[4]).style.width = k(t, s[0], s[1], 0, LINES[s[4]].w + 20, "lin") + "px";
+  // 黄色笔
+  const p = t < 0.7 ? { x: -200, y: 1400 } : yAt(t);
+  const hop = t > 6.1 && t < 11 ? Math.abs(Math.sin(t * 7)) * 26 : 0;
+  const wiggle = p.drawing ? Math.sin(t * 40) * 3 : 0;
+  place("mY", p.x, p.y - hop, (t > 6.1 ? -6 : -28) + wiggle, 1);
+  // 狂画的时候眼睛闭成一条线 (太投入了)
+  $("mY").querySelector(".mface").style.transform = t > 3.0 && t < 4.6 ? "translateY(4px) scale(1,.4)" : "";
+  // Folio 身上的黄条
+  $("st0").setAttribute("width", k(t, 5.05, 5.45, 0, 90, "lin"));
+  // 三支彩色笔从上面掉下来 (6.5–7.0), 依次在 Folio 身上划过 (7.2–8.9)
+  const drops = [["mP", 560, 1], ["mS", 650, 2], ["mM", 740, 3]];
+  drops.forEach(([id, x0, si], j) => {
+    const a = 6.4 + j * 0.15, fall = k(t, a, a + 0.6, 0, 1, "bounce");
+    const sa = 7.3 + j * 0.55, sw = k(t, sa, sa + 0.42, 0, 1, "inOut");
+    const vy = STRIPES[si][1];
+    let x = x0 + j * 40, y = -300 + (1500 + 120) * fall, rot = 10;
+    if (t > sa - 0.25) { const pre = k(t, sa - 0.25, sa, 0, 1, "inOut"); x += (fpx(-2) - x) * pre; y += (fpy(vy + 12) - y) * pre; rot = -28; }
+    if (t > sa) { x = fpx(-2) + (fpx(66) - fpx(-2)) * sw; y = fpy(vy + 12) + (fpy(vy - 10) - fpy(vy + 12)) * sw; }
+    if (t > sa + 0.45) { const back = k(t, sa + 0.45, sa + 1.0, 0, 1, "inOut"); x = fpx(66) + (330 + j * 110 - fpx(66)) * back; y = fpy(vy - 10) + (1700 - fpy(vy - 10)) * back; rot = -28 + 22 * back; }
+    const h2 = t > sa + 1.0 && t < 11 ? Math.abs(Math.sin(t * 7 + j + 1)) * 26 : 0;
+    place(id, x, y - h2, rot, 1, t < a ? 0 : 1);
+    $("st" + si).setAttribute("width", sw * 90);
+  });
+  // Folio: 看书 → 点头 → 吓到 → 被画了一道 (不高兴) → 想到了 → 变彩虹, 转一圈
+  const d = t;
+  let eyes = "normal", mouth = "smile", lookX = -3, lookY = -3, sx = 1, sy = 1, rot = 0;
+  if (d > 1.6 && d < 3.0) { eyes = "happy"; mouth = "smile"; rot = Math.sin(d * 8) * 3; }
+  if (d >= 3.0 && d < 4.7) { eyes = "wide"; mouth = "o"; lookX = -4 + Math.sin(d * 12) * 2; }
+  if (d >= 4.7 && d < 5.5) { eyes = "wide"; mouth = "o"; lookX = -4; sx = 1.08; sy = 0.92; }
+  if (d >= 5.5 && d < 6.2) { eyes = "normal"; mouth = "flat"; lookX = -4; lookY = 2; }
+  if (d >= 6.2 && d < 7.2) { eyes = "stars"; mouth = "grin"; lookY = -2; lookX = 0; }
+  if (d >= 7.2 && d < 9.0) { eyes = "closed"; mouth = "grin"; lookX = 0; lookY = 0; }
+  if (d >= 9.0) { eyes = "happy"; mouth = "grin"; lookX = 0; lookY = 0; }
+  const spin = k(t, 9.0, 9.7, 0, 1, "inOut");
+  if (spin > 0 && spin < 1) sx = Math.cos(spin * Math.PI * 2);
+  const jump = t > 9.0 && t < 9.7 ? Math.sin(((t - 9) / 0.7) * Math.PI) * 120 : 0;
+  folio.set({ x: F.x, y: F.y - jump, rot, sx, sy, eyes, mouth, lookX, lookY, blink: (t > 0.4 && t < 0.55) || (t > 5.8 && t < 5.95) ? 1 : 0, shadow: 1 - jump / 200 });
+  // 火花
+  document.querySelectorAll(".spk").forEach((el, i) => {
+    const a0 = 9.3 + i * 0.05, q = clamp((t - a0) / 1.1, 0, 1);
+    const ang = (i / 10) * Math.PI * 2;
+    el.style.opacity = q > 0 && q < 1 ? 1 - q : 0;
+    el.style.transform = `translate(${F.x - 30 + Math.cos(ang) * 300 * E.out(q)}px, ${F.y - 200 - 30 + Math.sin(ang) * 300 * E.out(q)}px) rotate(${q * 180}deg) scale(${1 - q * 0.5})`;
+  });
+  // 片尾
+  $("endbg").style.clipPath = `circle(${k(t, 11.2, 11.9, 0, 1600, "inOut")}px at ${F.x}px ${F.y - 200}px)`;
+  $("e1").style.opacity = k(t, 11.7, 12.1, 0, 1); $("e1").style.transform = `translateY(${k(t, 11.7, 12.2, 40, 0)}px)`;
+  $("e2").style.opacity = k(t, 12.3, 12.6, 0, 1);
+  $("e3").style.opacity = k(t, 12.6, 12.9, 0, 1);
+};
+window.render(0);
+</script></body></html>

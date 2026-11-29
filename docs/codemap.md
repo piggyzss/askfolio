@@ -136,6 +136,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `services/api/app/core/db.py` | 连接与 `ObjectId` 解析 |
 | `services/api/app/modules/*/router.py` | 很薄，只做转发；查某个接口的 URL 和状态码 |
 | `services/api/tests/` | **测试是最好的用法说明**。公共的身份、`make_kb`、`upload`、`FakeLLM` 都在 `conftest.py`；几个文件共用的小工具单独放：`ask_helpers.py`（建能提问的知识库、发一次提问、解析流式返回），`learn_fakes.py`（假的原文 / 出题 / 批改、假模型包成的 LLMTutor、存档器）；测试文件之间不互相导入；`test_jobs.py` 演示并发领取和 fencing，`test_visibility.py` 是权限矩阵 |
+| `apps/web/src/lib/marketing.ts` | 落地页和页脚的营销配置：App Store 链接（`NEXT_PUBLIC_APP_STORE_URL`，没设时下载按钮是「即将上架」）、价格（首发价到哪天由 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL` 决定，过了自动只显示原价）、社交媒体链接（填了的才在页脚显示）。落地页的视频和配图在 `public/assets/landing/` |
 | `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
 | `apps/web/src/features/documents/utils/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
@@ -231,8 +232,8 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外
     ├── agenda/                   ✅      每日后台 Agent（2026-11-25，learner-agent.md 第 3 项）：service.py 每天三步（整理记忆 → 算今天到期 → 写一句提醒），daily_plans 记进度（幂等、断点续跑）；后台循环出了意外记 L0902 日志、不退出；router.py /me/today、/me/today/refresh
     ├── knowledge_graph/          ✅      知识点图谱 / GraphRAG（2026-11-25，learner-agent.md 第 4 项；原名 graph/，和 LangGraph 的「图」撞名才改）：第二版（2026-11-26，docs/ideas/rag/concept-map-v2.md）：pipeline.py 用 LangGraph 串起 分批抽取 → 按名字合并（merge.py）→ 整理（一次模型：中心主题、同义合并、分团 + 主干、团间关系）→ 检查 ⇄ 修正（最多两轮）→ 落成知识架构（organize.py，纯函数；apply 分四步：同义合并 → 分团 → 加团间联系 → 兜底归团）→ 给每条联系找原文出处并逐字核对（evidence.py）；整理失败退回第一版（communities.py 标签传播分组 + service.py 每组写摘要）；shapes.py 流程里传的几种数据（概念、关系、团、证据）的 TypedDict 标注，运行时还是普通 dict；service.py 后台生成入口；prompts.py 抽取、整理、摘要的提示词；api.py 给智能体工具（modules/tools/knowledge_graph.py 的 list_topics、concept_relations）用的查询
-    ├── memory/                   ✅      学习者记忆（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 2 项）：service.py 整理（作答 + 提问 + 已有记忆 → 一次调用输出增改删，校验后写库；由每日后台 Agent 的 memory 那一步或设置页的「现在整理」触发，没有自己的后台循环；读作答和提问的函数由 main.py 用 use_activity 登记进来，memory 不 import ask / learn）和 for_prompt（问答、自适应辅导读取）；repository.py 两个集合 memories / memory_settings；router.py /me/memories、/me/memory-settings
     ├── learner_profile/          ✅      关于你（2026-11-28，设计见 docs/ideas/learn/learner-profile.md）：身份 + 细分 + 主要用途；router.py /me/learner-profile；repository.py 集合 learner_profiles；service.describe 写成给模型看的一段英文，api.for_prompt / prompt_block 给问答、出题、自适应辅导、报告点评放进系统提示词（知识库的 purpose 字段优先于这里的用途）
+    ├── memory/                   ✅      学习者记忆（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 2 项）：service.py 整理（作答 + 提问 + 已有记忆 → 一次调用输出增改删，校验后写库；由每日后台 Agent 的 memory 那一步或设置页的「现在整理」触发，没有自己的后台循环；读作答和提问的函数由 main.py 用 use_activity 登记进来，memory 不 import ask / learn）和 for_prompt（问答、自适应辅导读取）；repository.py 两个集合 memories / memory_settings；router.py /me/memories、/me/memory-settings
     ├── profile/                  ✅      /me/profile：昵称、头像（上传 / 移除照片）、取上传的图片；网页设置页和手机「我的」共用
     │   ├── service.py            ✅      昵称为空 = 恢复登录方式带来的名字；上传只收 300KB 以内的 PNG / JPEG / WebP（看文件头，不信扩展名）
     │   └── repository.py         ✅      user_avatars：上传的头像图片（_id = 用户 id，每人一张，换一次 version 加一）
@@ -374,7 +375,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   ├── kb-tabs.tsx       ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
 │   │   └── kb-workspace.tsx  ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
 │   └── utils/form-schema.ts  ✅      表单字段的校验规则
-├── home/components/          ✅      首页的演示卡片、「怎么用」
+├── home/components/          ✅      首页的演示卡片、「怎么用」；landing/ 没登录时的落地页（首屏手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题）
 └── learn/                    ✅ D13 学习链路的 Learn 标签，接着真接口（actions.ts → 后端 /knowledge-bases/{id}/learn…）；一轮由后端驱动，见 docs/learn-loop.md 第十二节
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层

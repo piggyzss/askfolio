@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#1b1a2c");</script></head><body><div id="stage">
+<div class="abs" style="left:-200px;top:1450px;width:1480px;height:900px;border-radius:50%;background:#262546"></div>
+<div id="grass"></div>
+<div id="glow" class="abs" style="inset:0;background:radial-gradient(circle at 600px 1250px,rgba(255,217,102,.55),transparent 45%);opacity:0"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Collect<br><span style="color:#ffd966">little lights.</span>`, { ox: 600, oy: 1250, bg: "#1b1a2c", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+for (let i = 0; i < 14; i++) $("grass").insertAdjacentHTML("beforeend", `<div class="abs" style="left:${i * 80}px;top:${1430 + (i % 3) * 10}px;width:24px;height:70px;border-radius:12px 12px 0 0;background:#3c3a60;transform:rotate(${(i % 2 ? 8 : -8)}deg)"></div>`);
+const LET = "ABCDEFGHIJ";
+let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const FF = Array.from({ length: 10 }, (_, i) => ({ x: 150 + rnd() * 800, y: 400 + rnd() * 800, ph: rnd() * 6, ch: LET[i], at: 2.0 + i * 0.45 }));
+const flies = FF.map((f) => addEl(`<div style="width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,#fff3c4 20%,rgba(255,217,102,.55) 45%,transparent 70%);display:flex;align-items:center;justify-content:center;font:800 30px Figtree;color:#e0a422">${f.ch}</div>`, 70, 70));
+const jar = addEl(`<svg viewBox="0 0 220 280" width="220" height="280" style="overflow:visible"><rect x="40" y="0" width="140" height="34" rx="10" fill="#a3a0aa"/><path d="M30 40h160q20 0 20 30v170q0 40-40 40H50q-40 0-40-40V70q0-30 20-30z" fill="rgba(255,255,255,.18)" stroke="#d9d6e3" stroke-width="6"/><g id="inside"></g></svg>`, 220, 280);
+const lampShade = addEl('<svg viewBox="0 0 300 140" width="300" height="140"><path d="M40 130L80 10h140l40 120z" fill="#ab9ff2"/></svg>', 300, 140);
+const book = addEl(bookHTML("#94c3f5", 300, 70), 300, 70);
+const folio = makeFolio($("stage"), 260);
+window.render = (t) => {
+  // 萤火虫字母飘; Folio 拿着罐子一个个接住 (2.0–6.5); 7.0 罐子盖上灯罩变成台灯, 照着书
+  const JX = 600, JY = 1250;
+  let n = 0;
+  FF.forEach((f, i) => {
+    const caught = t > f.at + 0.6;
+    if (caught) n++;
+    const q = clamp((t - f.at) / 0.6, 0, 1);
+    const fx = f.x + Math.sin(t * 1.5 + f.ph) * 60, fy = f.y + Math.cos(t * 1.2 + f.ph) * 40;
+    const x = fx + (JX - fx) * E.inOut(q), y = fy + (JY - fy) * E.inOut(q);
+    pos(flies[i], caught ? JX - 50 + (i % 4) * 34 + Math.sin(t * 3 + i) * 6 : x, caught ? JY - 20 + Math.floor(i / 4) * 40 + Math.cos(t * 3 + i) * 6 : y, 0, caught ? 0.6 : 1, 0.6 + 0.4 * Math.sin(t * 4 + f.ph));
+  });
+  const lamp = k(t, 7.0, 7.5, 0, 1, "back");
+  pos(jar, JX, JY, 0, 1);
+  pos(lampShade, JX, JY - 200 - (1 - lamp) * 300, 0, 1, t > 7.0 ? 1 : 0);
+  pos(book, JX + 260, 1440, 0, 1, t > 7.3 ? 1 : 0);
+  $("glow").style.opacity = 0.2 + n * 0.06 + lamp * 0.3;
+  folio.set({ x: 330, y: 1460 - hopY(t, 7.8, 120, 0.5), eyes: t < 2 ? "normal" : t < 7 ? "happy" : "stars", mouth: "grin", lookX: 4, lookY: -3, shadow: 0 });
+  end(t);
+};
+window.render(0);
+</script></body></html>

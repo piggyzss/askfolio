@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#262546");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1600px;bottom:0;background:#3c3a60"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `Deck the halls<br><span style="color:#ffd966">with flashcards.</span>`, { ox: 540, oy: 700, bg: "#262546", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+const fl = snow(30);
+const tree = addEl(`<svg viewBox="0 0 640 900" width="640" height="900"><rect x="280" y="780" width="80" height="120" fill="#a8724a"/><path d="M320 60L560 400H440L620 650H480L640 800H0L160 650H20L200 400H80z" fill="#2e8a5f"/><path d="M320 60L560 400H440L620 650H480L640 800H320z" fill="#287a54"/></svg>`, 640, 900);
+pos(tree, 540, 1150);
+const lights = Array.from({ length: 18 }, (_, i) => addEl(`<div style="width:26px;height:26px;border-radius:50%;background:${["#ffd966", "#ff9f88", "#94c3f5", "#ab9ff2"][i % 4]}"></div>`, 26, 26));
+const LP = Array.from({ length: 18 }, (_, i) => { const row = Math.floor(i / 6), u = (i % 6) / 5; const y = 520 + row * 260, w = 220 + row * 150; return [540 - w + u * 2 * w, y + Math.sin(u * Math.PI) * 60]; });
+// 挂上去的装饰: 闪卡、星星、书 (飞进来挂好)
+const ORN = [[400, 720, cardHTML("A", 90, 70, "#fff", 34), 90, 70], [680, 760, cardHTML("?", 90, 70, "#fbe6a2", 34), 90, 70], [470, 980, star("#ffd966"), 80, 80], [640, 1010, cardHTML("✓", 90, 70, "#c9eedb", 34), 90, 70], [360, 1250, bookHTML("#ab9ff2", 110, 40), 110, 40], [560, 1230, star("#ff9f88"), 80, 80], [720, 1290, cardHTML("B", 90, 70, "#ddd4fc", 34), 90, 70]];
+const orns = ORN.map(([, , h, w, hh]) => addEl(h, w, hh));
+const robot = makeRobot($("stage"), 240); const rhat = addEl(hatHTML(), 200, 170);
+const folio = makeFolio($("stage"), 200); const fhat = addEl(hatHTML(), 200, 170);
+const topStar = addEl('<svg viewBox="-12 -12 24 24" width="170" height="170"><path d="M0-11 3-3.8 10.8-3.4 4.6 1.6 6.8 9.4 0 5 -6.8 9.4 -4.6 1.6 -10.8-3.4 -3-3.8z" fill="#ffc533" stroke="#e0a422" stroke-width=".8"/><circle cx="-2.4" cy="0" r=".9" fill="#1d1b26"/><circle cx="2.4" cy="0" r=".9" fill="#1d1b26"/><path d="M-1.2 1.8q1.2 1 2.4 0" fill="none" stroke="#1d1b26" stroke-width=".5"/></svg>', 170, 170);
+const glow = addEl('<div style="width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(255,217,102,.35),transparent 60%)"></div>', 900, 900);
+const sp = sparks(14, ["#ffd966", "#fff", "#ff9f88"]);
+window.render = (t) => {
+  snowFall(fl, t);
+  const lit = t > 7.6;
+  lights.forEach((l, i) => pos(l, LP[i][0], LP[i][1], 0, 1, lit ? 0.6 + 0.4 * Math.sin(t * 6 + i) : 0.25));
+  pos(glow, 540, 900, 0, 1, lit ? k(t, 7.6, 8.0, 0, 1) : 0);
+  // 装饰一件件飞上树 (0.6–4.2)
+  ORN.forEach(([x, y], i) => { const a = 0.6 + i * 0.5, q = k(t, a, a + 0.45, 0, 1, "out"); pos(orns[i], (i % 2 ? 160 : 920) + (x - (i % 2 ? 160 : 920)) * q, 1550 + (y - 1550) * q - Math.sin(q * Math.PI) * 250, (1 - q) * 300 + Math.sin(t * 2 + i) * 6, 1, t > a ? 1 : 0); });
+  // 4.6 机器人走到树下, 5.4 Folio 跳到它头上, 6.4 把星星放上树顶
+  const rw = k(t, 4.4, 5.2, 0, 1, "inOut");
+  robot.set({ x: 900 - rw * 360, y: 1610, eyes: t > 7.6 ? "heart" : t > 5.4 ? "happy" : "normal", t, sy: t > 5.6 && t < 5.8 ? 0.9 : 1 });
+  hatOn(rhat, robot.state, 240, true);
+  const climb = k(t, 5.4, 5.9, 0, 1, "inOut"), reach = k(t, 6.2, 6.8, 0, 1, "out");
+  const fx = 200 + (540 - 200) * climb, fy = 1610 - climb * 220 - Math.sin(climb * Math.PI) * 200 - reach * 380 + k(t, 7.0, 7.6, 0, 380 + 220, "in") * (t > 7.0 ? 1 : 0);
+  folio.set({ x: t > 7.0 ? 540 - k(t, 7.0, 7.6, 0, 200) : fx, y: fy, eyes: t > 7.6 ? "stars" : t > 5.4 ? "closed" : "happy", mouth: "grin", lookY: -4, shadow: climb < 0.1 || t > 7.6 ? 1 : 0 });
+  hatOn(fhat, folio.state, 200);
+  const sx = t < 6.2 ? fx + 70 : 540, sy2 = t < 6.2 ? fy - 120 : 300 + (1 - reach) * 200;
+  pos(topStar, t < 5.4 ? 270 : sx, t < 5.4 ? 1460 : sy2, Math.sin(t * 2) * 6, 1, 1);
+  burst(sp, t, 7.6, 540, 320, 320);
+  end(t);
+};
+window.render(0);
+</script></body></html>

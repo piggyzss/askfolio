@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#cfc3fb"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Every gap<br><span style="color:#6a5ad6">filled.</span>`, { ox: 540, oy: 900 });
+// Folio 写的答案: 一张大纸, 上面的句子缺一块 (拼图形状的空洞)
+const paper = addEl(`<div style="width:700px;height:460px;border-radius:30px;background:#fff;box-shadow:0 30px 70px rgba(46,44,69,.15);padding:50px;position:relative">
+  <div style="font:500 24px Source Code Pro;color:#8a7be3;margin-bottom:26px">YOUR ANSWER</div>
+  ${[100, 82, 92].map((w) => `<div style="height:18px;border-radius:9px;background:#d9d6e3;width:${w}%;margin-bottom:30px"></div>`).join("")}
+  <div style="display:flex;gap:16px;align-items:center"><div style="height:18px;border-radius:9px;background:#d9d6e3;width:30%"></div>
+  <div id="hole" style="width:150px;height:90px;border-radius:16px;border:5px dashed #ab9ff2;background:#f5f4fb"></div><div style="height:18px;border-radius:9px;background:#d9d6e3;width:20%"></div></div></div>`, 700, 460);
+pos(paper, 540, 800);
+const piece = addEl('<div style="width:150px;height:90px;border-radius:16px;background:#86dcae;box-shadow:0 10px 24px rgba(46,44,69,.18);display:flex;align-items:center;justify-content:center;font:800 40px Figtree;color:#1e8e5a">✓</div>', 150, 90);
+const robot = makeRobot($("stage"), 280);
+const hat = addEl('<svg viewBox="0 0 260 120" width="260" height="120"><ellipse cx="130" cy="96" rx="130" ry="22" fill="#a8724a"/><path d="M50 96q10-90 80-90t80 90z" fill="#c68d5e"/><rect x="50" y="70" width="160" height="20" fill="#6b4232"/></svg>', 260, 120);
+const glass = addEl('<svg viewBox="0 0 200 260" width="200" height="260"><circle cx="90" cy="90" r="70" fill="rgba(187,216,248,.45)" stroke="#2e2c45" stroke-width="16"/><path d="M140 140l50 100" stroke="#6b4232" stroke-width="26" stroke-linecap="round"/><path d="M60 60q15-20 40-20" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/></svg>', 200, 260);
+const folio = makeFolio($("stage"), 260);
+const sp = sparks(12);
+window.render = (t) => {
+  // 机器人侦探拿放大镜在纸上一行行看 (0.8–4.4), 4.6 停在空洞上 (想), 5.4 从口袋里掏出绿色那块, 飞进空洞 (6.0–6.8)
+  const scan = clamp((t - 0.8) / 3.6, 0, 1);
+  let gx = 300 + Math.abs(Math.sin(scan * Math.PI * 2)) * 500, gy = 720 + scan * 140;
+  if (t > 4.4) { gx = 300 + (520 - 300) * k(t, 4.4, 4.8, 0, 1, "inOut") ; gy = 860 + 0; }
+  if (t > 4.4) gx = 520 + 0;
+  pos(glass, gx + 60, gy + 80, -20, 1, t < 5.6 ? 1 : 0);
+  robot.set({ x: 820, y: 1560, eyes: t < 0.8 ? "normal" : t < 4.6 ? "scan" : t < 5.4 ? "think" : "happy", t, rot: t < 4.6 && t > 0.8 ? Math.sin(t * 2) * 4 : 0 });
+  pos(hat, 820, 1560 - 280 * 0.92 - 30, -6, 0.9);
+  const fly = k(t, 6.0, 6.8, 0, 1, "inOut");
+  // 空洞在纸上的位置: 大约 (540 - 350 + 50 + 210 + 16 + 75, 800 + ...) ≈ (520, 925)
+  pos(piece, 820 + (520 - 820) * fly, 1300 + (930 - 1300) * fly - Math.sin(fly * Math.PI) * 300, (1 - fly) * 360, 1, t > 5.6 ? 1 : 0);
+  paper.querySelector("#hole").style.opacity = fly >= 1 ? 0 : 1;
+  folio.set({ x: 260, y: 1570 - hopY(t, 7.0, 140, 0.5), eyes: t < 4.6 ? "wide" : t < 6.8 ? "normal" : "stars", mouth: t < 6.8 ? "o" : "grin", lookX: 3, lookY: -4 });
+  burst(sp, t, 6.8, 520, 930, 280);
+  end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#1b1a2c");</script></head><body><div id="stage">
+<svg id="lines" class="abs" style="left:0;top:0" width="1080" height="1920"></svg>
+<div id="dust"></div>
+<div class="abs" style="left:-200px;top:1520px;width:1480px;height:800px;border-radius:50%;background:#2b2944"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Connect<br><span style="color:#ffd966">the dots.</span>`, { ox: 540, oy: 800, bg: "#1b1a2c", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+for (let i = 0; i < 40; i++) $("dust").insertAdjacentHTML("beforeend", `<div class="abs dd" style="left:${(i * 173) % 1080}px;top:${(i * 293) % 1450}px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.4"></div>`);
+// Folio 形状的星座: 身体轮廓 (带折角) + 两只眼睛 + 嘴; 按顺序连
+const F = (u, v) => [540 + (u - 31) * 15, 820 + (v - 34) * 15];
+const OUT = [[15, 8], [37, 8], [53, 24], [53, 54], [47, 60], [15, 60], [9, 54], [9, 14], [15, 8]].map(([u, v]) => F(u, v));
+const EXTRA = [[37, 8], [37, 18], [43, 24], [53, 24]].map(([u, v]) => F(u, v));
+const EYE_PTS = [F(24.5, 36), F(37.5, 36)];
+const MOUTH = [F(27, 45.5), F(31, 48.5), F(35, 45.5)];
+const STARS = [...OUT.slice(0, 8), EXTRA[1], EXTRA[2], ...EYE_PTS, ...MOUTH];
+const stars = STARS.map(() => addEl(star("#fff3c4"), 54, 54));
+const robot = makeRobot($("stage"), 300);
+const SEGS = [];
+for (let i = 0; i < OUT.length - 1; i++) SEGS.push([OUT[i], OUT[i + 1]]);
+SEGS.push([EXTRA[0], EXTRA[1]], [EXTRA[1], EXTRA[2]], [EXTRA[2], EXTRA[3]], [MOUTH[0], MOUTH[1]], [MOUTH[1], MOUTH[2]]);
+const sp = sparks(12, ["#ffd966", "#fff3c4", "#ab9ff2"]);
+window.render = (t) => {
+  document.querySelectorAll(".dd").forEach((d, i) => (d.style.opacity = 0.2 + 0.3 * Math.sin(t * 2 + i)));
+  // 星星先散在天上 (闪), 1.4–2.4 机器人看 (想); 2.6–7.0 一根根连线 (连到的星星变亮)
+  const nSeg = SEGS.length, per = 4.4 / nSeg;
+  let svg = "";
+  SEGS.forEach(([a, b], i) => { const st = 2.6 + i * per, q = k(t, st, st + per, 0, 1, "inOut");
+    if (q > 0) svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * q}" y2="${a[1] + (b[1] - a[1]) * q}" stroke="#ab9ff2" stroke-width="6" stroke-linecap="round" opacity=".85"/>`; });
+  // 连完 (7.0): 星座里亮起 Folio 的颜色
+  const glow = k(t, 7.0, 7.6, 0, 1);
+  if (glow > 0) svg = `<path d="M${OUT.map((p) => p.join(" ")).join("L")}Z" fill="#ab9ff2" opacity="${0.35 * glow}"/>` + svg;
+  $("lines").innerHTML = svg;
+  stars.forEach((s, i) => { const tw = 0.7 + 0.3 * Math.sin(t * 3 + i * 1.3); pos(s, STARS[i][0], STARS[i][1], t * 20 + i * 20, (i >= 10 && i < 12 ? 1.3 : 1) * tw * (1 + glow * 0.2), 1); });
+  robot.set({ x: 860, y: 1560, eyes: t < 1.4 ? "normal" : t < 2.6 ? "think" : t < 7.0 ? "scan" : "heart", t, rot: t > 1.4 && t < 2.6 ? -6 : 0, shadow: 0 });
+  burst(sp, t, 7.2, 540, 820, 480);
+  end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#a8e2c4"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.4, `Pay once.<br><span style="color:#1e8e5a">Yours to keep.</span>`, { sub: "No subscription · launch price $0.99", ox: 540, oy: 1300 });
+const title = makeTitle(0.2, 9.4, "Tired of subscriptions?", "", 220);
+const WORDS = ["Renew?", "Monthly fee?", "Upgrade now!", "Free trial ends!", "Renew?", "Billing…", "Monthly fee?", "Upgrade now!"];
+const pops = WORDS.map((w, i) => addEl(`<div style="padding:16px 24px;border-radius:24px;background:#fff;box-shadow:0 12px 26px rgba(46,44,69,.16);font:700 38px Figtree;color:#e85a45;white-space:nowrap;position:relative">${w}<i style="position:absolute;left:-14px;top:-14px;width:36px;height:36px;border-radius:50%;background:#ff8b7a;color:#fff;font:800 22px Figtree;font-style:normal;display:flex;align-items:center;justify-content:center">!</i></div>`, 320, 90));
+const POS = [[260, 780], [800, 850], [200, 1050], [860, 1120], [300, 1300], [820, 1380], [540, 700], [540, 960]];
+const folio = makeFolio($("stage"), 300);
+const stamp = addEl('<div style="padding:22px 40px;border-radius:18px;border:12px solid #1e8e5a;font:800 84px Figtree;color:#1e8e5a;letter-spacing:.02em;white-space:nowrap;background:rgba(255,255,255,.7)">PAY ONCE</div>', 560, 160);
+const stars = pops.map(() => addEl(star("#ffd966"), 80, 80));
+window.render = (t) => {
+  // 弹窗一个个冒出来围住 Folio (0.6–3.8, 抖); Folio 越来越慌; 4.6 Folio 跳起来盖章, 弹窗全变成星星
+  const hit = 4.9;
+  pops.forEach((p, i) => { const a = 0.6 + i * 0.4, q = k(t, a, a + 0.3, 0, 1, "back"); const shake = t < hit ? Math.sin(t * 30 + i) * 5 : 0;
+    pos(p, POS[i][0] + shake, POS[i][1], (i % 2 ? 6 : -6), q * (t > hit ? 1 - k(t, hit, hit + 0.2, 0, 1) : 1), t > a && t < hit + 0.2 ? 1 : 0);
+    const s = clamp((t - hit) / 1.0, 0, 1); pos(stars[i], POS[i][0], POS[i][1] - s * 200, s * 300, 0.6 + Math.sin(s * Math.PI) * 0.6, s > 0 && s < 1 ? 1 : 0); });
+  const n = WORDS.filter((_, i) => t > 0.6 + i * 0.4).length;
+  const jump = hopY(t, 4.3, 300, 0.6);
+  folio.set({ x: 540, y: 1570 - jump, eyes: t < 1 ? "normal" : t < 4.3 ? (n > 5 ? "spiral" : "wide") : "stars", mouth: t < 4.3 ? (n > 3 ? "wobble" : "o") : "grin", rot: t < 4.3 ? Math.sin(t * 20) * n : 0 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 500 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  const st = k(t, hit - 0.1, hit + 0.15, 2.4, 1, "out");
+  pos(stamp, 540, 1060, -10, st, t > hit - 0.1 ? 1 : 0);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

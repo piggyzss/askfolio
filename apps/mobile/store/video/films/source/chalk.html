@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#a8e2c4"></div>
+<div id="board" class="abs" style="left:90px;top:420px;width:900px;height:640px;border-radius:30px;background:#2e5a46;box-shadow:inset 0 0 0 22px #c68d5e"></div>
+<svg id="chalk" class="abs" style="left:0;top:0" width="1080" height="1920"></svg>
+</div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Every question<br><span style="color:#1e8e5a">has an answer.</span>`, { ox: 540, oy: 740 });
+const robot = makeRobot($("stage"), 280);
+const folio = makeFolio($("stage"), 260);
+const stick = addEl('<div style="width:80px;height:22px;border-radius:6px;background:#fff"></div>', 80, 22);
+const sp = sparks(10, ["#fff", "#ffd966", "#86dcae"]);
+// 「?」和「!」的笔画 (粉笔描出来, 用 stroke-dashoffset 慢慢画)
+const Q = "M330 600q0-110 100-110t100 100q0 60-60 90t-40 80M430 860v4";
+const X = "M680 500v240M680 830v4";
+window.render = (t) => {
+  // 机器人写 ? (0.8–3.0), 然后想 (3.0–4.0); Folio 跳上来写 ! (4.6–6.2); 机器人眼睛变爱心 (6.4)
+  const qd = k(t, 0.8, 3.0, 0, 1, "inOut"), xd = k(t, 4.8, 6.2, 0, 1, "inOut");
+  $("chalk").innerHTML = `<path d="${Q}" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-dasharray="900" stroke-dashoffset="${900 * (1 - qd)}" opacity=".92"/>
+    <path d="${X}" fill="none" stroke="#ffd966" stroke-width="34" stroke-linecap="round" stroke-dasharray="400" stroke-dashoffset="${400 * (1 - xd)}"/>`;
+  const writingR = t > 0.8 && t < 3.0;
+  robot.set({ x: 250, y: 1560 - (writingR ? 0 : 0), eyes: t < 0.8 ? "normal" : t < 3.0 ? "scan" : t < 6.3 ? "think" : "heart", t, rot: writingR ? Math.sin(t * 6) * 4 : 0 });
+  // 粉笔: 先在机器人那 (写 ?), 再到 Folio 手里 (写 !)
+  const qp = qd < 1 ? qd : 1, xp = xd;
+  const pq = t < 4.4 ? [330 + Math.sin(qp * 6) * 100 + qp * 100, 500 + qp * 360] : [680, 500 + xp * 330];
+  pos(stick, pq[0] + 40, pq[1] + 10, -30, 1, (t > 0.6 && t < 3.2) || (t > 4.6 && t < 6.4) ? 1 : 0);
+  const up = k(t, 4.2, 4.7, 0, 1, "out");
+  const fx = 820, fy = 1570 - up * 640 + k(t, 6.3, 6.7, 0, 640, "in");
+  folio.set({ x: fx - (t > 4.7 && t < 6.3 ? 40 : 0), y: fy, eyes: t < 4.2 ? "wide" : t < 6.3 ? "closed" : "stars", mouth: t < 4.2 ? "o" : "grin", lookX: -3, lookY: t < 4 ? -4 : 0, rot: t > 4.7 && t < 6.3 ? -10 + Math.sin(t * 10) * 4 : 0, shadow: up < 0.1 || t > 6.7 ? 1 : 0 });
+  burst(sp, t, 6.3, 540, 740, 380);
+  end(t);
+};
+window.render(0);
+</script></body></html>

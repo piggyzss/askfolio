@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#f5e6c8");</script></head><body><div id="stage">
+<svg class="abs" style="left:0;top:0" width="1080" height="1920"><path d="M60 300q200-60 400 0t500 40v1300q-200 40-400 0t-500-30z" fill="#f0d9a8"/><path id="trail" d="M180 1450C360 1400 260 1200 420 1120S760 1180 700 960 380 760 560 620 880 560 860 420" fill="none" stroke="#c68d5e" stroke-width="12" stroke-dasharray="4 28" stroke-linecap="round"/>
+<g transform="translate(860 420)"><path d="M-40-40L40 40M40-40L-40 40" stroke="#e85a45" stroke-width="22" stroke-linecap="round"/></g>
+<g fill="#86dcae"><circle cx="230" cy="700" r="60"/><circle cx="300" cy="660" r="50"/><circle cx="850" cy="1300" r="70"/><circle cx="780" cy="1340" r="50"/></g>
+<path d="M120 900q40-60 80 0t80 0" fill="none" stroke="#94c3f5" stroke-width="10"/><path d="M640 1500q40-60 80 0t80 0" fill="none" stroke="#94c3f5" stroke-width="10"/></svg>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Every note<br><span style="color:#e0a422">leads somewhere.</span>`, { ox: 860, oy: 420 });
+const path = document.getElementById("trail"), L = path.getTotalLength();
+const folio = makeFolio($("stage"), 220);
+const chest = addEl(`<svg viewBox="0 0 260 200" width="260" height="200" style="overflow:visible"><rect x="10" y="80" width="240" height="120" rx="16" fill="#c68d5e"/><g id="lid"><path d="M10 90V60a40 40 0 0 1 40-40h160a40 40 0 0 1 40 40v30z" fill="#a8724a"/></g><rect x="110" y="70" width="40" height="40" rx="8" fill="#ffd966"/></svg>`, 260, 200);
+const gold = addEl('<svg viewBox="-12 -12 24 24" width="180" height="180"><path d="M0-11 3-3.8 10.8-3.4 4.6 1.6 6.8 9.4 0 5 -6.8 9.4 -4.6 1.6 -10.8-3.4 -3-3.8z" fill="#ffc533" stroke="#e0a422" stroke-width=".8"/><circle cx="-2.4" cy="0" r=".9" fill="#1d1b26"/><circle cx="2.4" cy="0" r=".9" fill="#1d1b26"/><path d="M-1.2 1.8q1.2 1 2.4 0" fill="none" stroke="#1d1b26" stroke-width=".5"/></svg>', 180, 180);
+const dirt = Array.from({ length: 8 }, () => addEl('<div style="width:30px;height:30px;border-radius:50%;background:#a8724a"></div>', 30, 30));
+const sp = sparks(12);
+window.render = (t) => {
+  // 沿虚线走 (0.4–5.4), 走过的虚线变深; 到 X (5.6) 挖 (5.6–6.6), 宝箱冒出来, 打开 (7.0), 金星飞出 (7.2)
+  const q = k(t, 0.4, 5.4, 0, 1, "inOut");
+  const p = path.getPointAtLength(q * L), p2 = path.getPointAtLength(Math.min(L, q * L + 2));
+  folio.set({ x: p.x, y: p.y + 20 - (q < 1 ? Math.abs(Math.sin(t * 9)) * 18 : 0) - hopY(t, 7.3, 100, 0.5), rot: q < 1 ? Math.sin(t * 9) * 6 : 0,
+    eyes: t > 7.1 ? "stars" : t > 5.6 && t < 6.6 ? "closed" : "normal", mouth: t > 7.1 ? "grin" : "smile", lookX: (p2.x - p.x) > 0 ? 3 : -3, shadow: 1 });
+  const dig = t > 5.6 && t < 6.6;
+  dirt.forEach((d, i) => { const qq = ((t * 2.4 + i * 0.13) % 1); pos(d, 900 + (i % 2 ? 1 : -1) * qq * 160, 470 - Math.sin(qq * Math.PI) * 180, 0, 1, dig ? 1 - qq : 0); });
+  const up = k(t, 6.4, 6.9, 0, 1, "back");
+  pos(chest, 900 + 40, 560 - up * 80, 0, up, t > 6.4 ? 1 : 0);
+  chest.querySelector("#lid").setAttribute("transform", `rotate(${-k(t, 7.0, 7.3, 0, 60, "back")} 10 90)`);
+  const fly = k(t, 7.1, 7.7, 0, 1, "back");
+  pos(gold, 940, 520 - fly * 260, fly * 360, fly, t > 7.1 ? 1 : 0);
+  burst(sp, t, 7.4, 940, 260, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

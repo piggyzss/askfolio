@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<script src="lib.js"></script><script>frame("#bbd8f8");</script>
+</head><body>
+<div id="stage">
+  <div id="letters"></div>
+  <!-- 云 (有一张睡眼惺忪的脸) -->
+  <svg id="cloud" class="abs" style="left:140px;top:160px" width="800" height="360" viewBox="0 0 800 360">
+    <path d="M150 330a120 120 0 0 1 20-238 170 170 0 0 1 310-30 140 140 0 0 1 230 110 110 110 0 0 1-40 158z" fill="#fff"/>
+    <path d="M330 215q20 18 40 0M450 215q20 18 40 0" fill="none" stroke="#2e2c45" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="410" cy="262" rx="14" ry="10" fill="#2e2c45"/>
+    <circle cx="300" cy="250" r="16" fill="#ffb39a" opacity=".6"/><circle cx="520" cy="250" r="16" fill="#ffb39a" opacity=".6"/>
+  </svg>
+  <div class="abs" style="left:0;right:0;top:1700px;bottom:0;background:#94c3f5"></div>
+  <div id="puddles"></div>
+  <div id="fol"></div>
+  <svg id="umb" class="abs" style="left:0;top:0;overflow:visible" width="520" height="560" viewBox="-260 -280 520 560">
+    <g id="dome"><path d="M-250 0A250 250 0 0 1 250 0q-42-30-83 0q-42-30-84 0q-41-30-83 0q-42-30-83 0q-42-30-84 0q-41-30-83 0z" fill="#ab9ff2"/>
+    <path d="M-83 0A250 250 0 0 1 0-250 250 250 0 0 0-83 0zM83 0A250 250 0 0 0 0-250 250 250 0 0 1 83 0z" fill="#8a7be3"/></g>
+    <path id="handle" d="M0-250V250q0 40-40 40t-40-40" fill="none" stroke="#2e2c45" stroke-width="14" stroke-linecap="round"/>
+  </svg>
+  <div id="sparks"></div>
+</div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.8, `Let it<br><span style="color:#6a5ad6">sink in.</span>`, { ox: 540, oy: 1450 });
+const folio = makeFolio($("fol"), 360);
+const GY = 1720, FX = 540;
+// 字母雨: 每个字母有自己的横坐标、开始时间和速度 (固定的随机数, 每次渲染一样)
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const COLS = ["#6a5ad6", "#e0a422", "#4a90e2", "#1e8e5a", "#e85a45", "#2e2c45"];
+const L = [];
+const Y0 = 430;
+for (let i = 0; i < 70; i++) L.push({ ch: ABC[i % 26], x: 230 + rnd() * 620, s: 0.6 + rnd() * 8.4, v: 900 + rnd() * 500, c: COLS[i % 6], rot: rnd() * 60 - 30, dir: 0 });
+L.forEach((l, i) => { l.dir = l.x < FX ? -1 : 1; $("letters").insertAdjacentHTML("beforeend", `<div class="abs lt" style="font:800 84px Figtree;color:${l.c};opacity:0;left:0;top:0">${l.ch}</div>`); });
+// Folio 身上会慢慢印上的字母
+const STAMPS = [["A", 20, 22, "#6a5ad6"], ["b", 34, 18, "#e0a422"], ["C", 44, 30, "#4a90e2"], ["d", 16, 52, "#1e8e5a"], ["E", 44, 52, "#e85a45"], ["?", 30, 26, "#2e2c45"]];
+folio.paint.innerHTML = STAMPS.map(([c, x, y, col], i) => `<text id="stp${i}" x="${x}" y="${y}" font-family="Figtree" font-weight="800" font-size="9" fill="${col}" opacity="0" text-anchor="middle">${c}</text>`).join("");
+for (let i = 0; i < 10; i++) $("sparks").insertAdjacentHTML("beforeend", `<div class="abs spk" style="width:60px;height:60px;opacity:0">${star(["#ffd966", "#fff", "#ab9ff2"][i % 3])}</div>`);
+for (let i = 0; i < 4; i++) $("puddles").insertAdjacentHTML("beforeend", `<div class="abs pd" style="left:${120 + i * 240}px;top:${GY + 40 + (i % 2) * 50}px;width:180px;height:30px;border-radius:50%;background:#7fb2ea"></div>`);
+
+window.render = (t) => {
+  // Folio 撑伞走进来 (0.4–2.0), 停在中间; 4.4 抬头看; 5.4–6.0 收伞; 之后仰着脸接字母
+  const walk = k(t, 0.4, 2.0, 0, 1, "out");
+  const fx = -200 + (FX + 200) * walk;
+  const stepBob = t > 0.4 && t < 2.0 ? Math.abs(Math.sin(t * 9)) * 22 : 0;
+  const open = t < 5.4 ? 1 : 1 - k(t, 5.4, 6.0, 0, 1, "inOut");     // 伞开着 1, 收起 0
+  const umbAway = k(t, 6.0, 6.6, 0, 1, "in");                         // 收好的伞往旁边一放
+  let eyes = "normal", mouth = "smile", lookY = 0, lookX = 0, rot = 0;
+  if (t > 2.2 && t < 4.4) { lookY = -2; mouth = "flat"; }
+  if (t >= 4.4 && t < 5.4) { eyes = "wide"; mouth = "o"; lookY = -4; lookX = Math.sin(t * 3) * 2; }
+  if (t >= 5.4) { eyes = "closed"; mouth = "grin"; lookY = -3; rot = -6; }
+  // 被字母打中了几个 (伞收起之后落在 Folio 头上的)
+  let hits = 0;
+  const headY = GY - 360 * 0.92 + 30;
+  L.forEach((l, i) => {
+    const el = document.querySelectorAll(".lt")[i];
+    const dt = t - l.s; if (dt < 0) { el.style.opacity = 0; return; }
+    let x = l.x, y = Y0 + l.v * dt, op = 1, r = l.rot + dt * 90;
+    // 碰到伞 (伞开着, 在伞的范围里): 弹开
+    const ux = fx, uy = GY - 360 - stepBob - 40;
+    const tUmb = (uy - Math.sqrt(Math.max(0, 250 * 250 - (l.x - ux) ** 2)) - 30 - Y0) / l.v;
+    const onUmb = Math.abs(l.x - ux) < 250 && open > 0.9;
+    const tHit = (headY - Y0) / l.v;
+    if (onUmb && dt > tUmb && l.s + tUmb < 5.5) {
+      const d2 = dt - tUmb; const y0 = Y0 + l.v * tUmb;
+      x = l.x + l.dir * (260 + Math.abs(l.x - ux) * 1.6) * d2; y = y0 - 520 * d2 + 1900 * d2 * d2; r = l.rot + d2 * 720 * l.dir;
+    } else if (Math.abs(l.x - fx) < 150 && dt > tHit && l.s + tHit > 6.0) {
+      // 收伞之后: 落到 Folio 头上的, 一碰就「吸进去」(缩小消失)
+      const d2 = dt - tHit; op = Math.max(0, 1 - d2 * 6); y = headY + d2 * 80; hits++;
+      el.style.transform = `translate(${x - 20}px, ${y}px) rotate(${r}deg) scale(${Math.max(0.1, 1 - d2 * 5)})`; el.style.opacity = op; return;
+    } else if (y > GY + 60) { op = Math.max(0, 1 - (y - GY - 60) / 80); }   // 落地: 溅一下就没了
+    el.style.opacity = op; el.style.transform = `translate(${x - 20}px, ${y}px) rotate(${r}deg)`;
+  });
+  // 吸进去的字母越多, 身上印的字母越多, 最后发光
+  STAMPS.forEach((_, i) => $("stp" + i).setAttribute("opacity", hits > i * 1.2 ? 1 : 0));
+  const glow = k(t, 8.2, 8.8, 0, 1);
+  folio.el.style.filter = glow ? `drop-shadow(0 0 ${40 * glow}px rgba(255,217,102,${0.9 * glow}))` : "";
+  if (t > 8.2) { eyes = "stars"; mouth = "grin"; rot = 0; lookY = 0; }
+  const hop = t > 8.4 && t < 9.0 ? Math.sin(((t - 8.4) / 0.6) * Math.PI) * 100 : 0;
+  folio.set({ x: fx, y: GY - stepBob - hop, rot, eyes, mouth, lookX, lookY, blink: t > 3.0 && t < 3.15 ? 1 : 0 });
+  // 伞: 开着时举在头上; 收起时 dome 往中间收拢; 然后飘到左边
+  const ux = fx + 30 - umbAway * 420, uy = GY - 360 - stepBob - 40 + umbAway * 200;
+  $("umb").style.transform = `translate(${ux - 260}px, ${uy - 280}px) rotate(${-umbAway * 30}deg)`;
+  $("dome").style.transform = `scale(${0.25 + 0.75 * open}, ${0.6 + 0.4 * open})`;
+  $("umb").style.opacity = 1 - k(t, 6.4, 6.8, 0, 1);
+  // 云: 下雨时轻轻晃
+  $("cloud").style.transform = `translate(${Math.sin(t * 1.5) * 20}px, ${Math.sin(t * 2.3) * 8}px)`;
+  // 发光时一圈星星
+  document.querySelectorAll(".spk").forEach((el, i) => {
+    const q = clamp((t - 8.3 - i * 0.04) / 1.1, 0, 1), ang = (i / 10) * Math.PI * 2;
+    el.style.opacity = q > 0 && q < 1 ? 1 - q : 0;
+    el.style.transform = `translate(${fx - 30 + Math.cos(ang) * 300 * E.out(q)}px, ${GY - 200 - 30 + Math.sin(ang) * 300 * E.out(q)}px) rotate(${q * 180}deg)`;
+  });
+  document.querySelectorAll(".pd").forEach((p, i) => (p.style.transform = `scaleX(${1 + 0.1 * Math.sin(t * 4 + i)})`));
+  end(t);
+};
+window.render(0);
+</script></body></html>

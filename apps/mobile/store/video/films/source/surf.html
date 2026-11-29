@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div id="sun" class="abs" style="left:760px;top:240px;width:180px;height:180px;border-radius:50%;background:#ffc533;box-shadow:0 0 80px rgba(255,197,51,.6)"></div>
+<svg id="sea" class="abs" style="left:0;top:0" width="1080" height="1920"></svg>
+</div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Ride<br><span style="color:#4a90e2">the wave.</span>`, { ox: 540, oy: 1100 });
+const folio = makeFolio($("stage"), 240);
+const board = addEl('<svg viewBox="0 0 300 70" width="300" height="70"><path d="M10 35q0-25 60-25h180q40 0 40 25t-40 25H70q-60 0-60-25z" fill="#ff9f88"/><path d="M60 35h200" stroke="#fff" stroke-width="8"/></svg>', 300, 70);
+const sp = sparks(8, ["#fff", "#bbd8f8", "#ffd966"]);
+// 浪 = 一页卷起来的书页: 白色, 有横线
+function wave(t) {
+  const crest = k(t, 1.2, 4.0, 0, 1, "inOut") * (1 - k(t, 7.4, 8.4, 0, 1, "inOut"));
+  const cx = 560 + Math.sin(t * 0.8) * 40, H = 120 + crest * 560;
+  const base = 1420;
+  const pts = [];
+  for (let x = -40; x <= 1120; x += 40) { const d = (x - cx) / 330; pts.push([x, base - H * Math.exp(-d * d) - Math.sin(x / 60 + t * 3) * 14]); }
+  return { cx, H, base, pts, crest };
+}
+window.render = (t) => {
+  const w = wave(t);
+  let svg = `<rect x="0" y="${w.base}" width="1080" height="600" fill="#5f9fe0"/>`;
+  svg += `<path d="M${w.pts.map((p) => p.join(" ")).join("L")}L1120 ${w.base + 600}L-40 ${w.base + 600}z" fill="#fff"/>`;
+  for (let j = 1; j < 6; j++) svg += `<path d="M${w.pts.map((p) => [p[0], p[1] + j * 44].join(" ")).join("L")}" fill="none" stroke="#d9d6e3" stroke-width="7" opacity="${0.8 - j * 0.1}"/>`;
+  // 浪尖卷起来 (像翻起的书页)
+  if (w.crest > 0.3) svg += `<path d="M${w.cx - 40} ${w.base - w.H + 4}q120-${80 * w.crest} ${200 * w.crest} ${40 * w.crest}q-60-30-120 10z" fill="#fff" stroke="#d9d6e3" stroke-width="5"/>`;
+  svg += `<path d="M0 ${w.base + 180}H1080V1920H0z" fill="#4a90e2"/>`;
+  $("sea").innerHTML = svg;
+  // Folio 冲浪: 沿着浪的前坡上下滑, 6.0 冲上浪尖跳起来转一圈
+  const ride = t > 1.0;
+  const xs = 380 + Math.sin(t * 1.6) * 120;
+  const d = (xs - w.cx) / 330, y = w.base - w.H * Math.exp(-d * d);
+  const slope = (-2 * d * w.H * Math.exp(-d * d)) / 330;
+  let fy = y - 30, ang = clamp((Math.atan(-slope) * 180) / Math.PI, -30, 30);
+  const air = clamp((t - 6.0) / 0.9, 0, 1);
+  let fx = xs;
+  if (air > 0 && air < 1) { fx = xs + air * 80; fy = y - 30 - Math.sin(air * Math.PI) * 360; ang = air * 360; }
+  pos(board, fx, fy, ang * (air > 0 && air < 1 ? 1 : 1), 1);
+  folio.set({ x: fx, y: fy - 30, rot: ang * 0.6, eyes: air > 0 && air < 1 ? "wide" : ride ? (t > 7.0 ? "stars" : "happy") : "normal", mouth: ride ? "grin" : "smile", lookX: 3, shadow: 0 });
+  burst(sp, t, 6.9, fx, fy, 200, 0.7);
+  end(t);
+};
+window.render(0);
+</script></body></html>
