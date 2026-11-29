@@ -19,6 +19,10 @@ class Settings(BaseSettings):
 
     mongo_url: str = "mongodb://localhost:27017"
     db_name: str = "askfolio"
+    # 共享状态 (缓存 / 锁 / 信号量, app/core/kv/) 放在哪: 不设 = MongoDB 里带 TTL 的集合 (默认, 不多一个服务);
+    # 设了 = Redis (例 redis://localhost:6380/0). 量大、要很快时再设 (docs/engineering/scale-checklist.md 阶段 3).
+    # SecretStr: 托管 Redis 的地址里带密码
+    redis_url: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
 
     # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
@@ -30,6 +34,12 @@ class Settings(BaseSettings):
     # 软删除的保留期: 删除后数据先留着, 满这么多天由 MongoDB 的 TTL 索引自动清掉
     soft_delete_retention_days: int = 30
     worker_poll_seconds: float = 1.0
+    # 这个实例做什么 (同一个镜像, 用环境变量区分; docs/engineering/scale-checklist.md 阶段 2):
+    #   all     接请求 + 跑后台 (文档处理、每日 Agent). 本地开发和只开一个实例时用这个
+    #   api     只接请求. 可以开好几个, 前面的负载均衡轮流分请求
+    #   worker  只跑后台 (也照常回 /health, 平台的健康检查要用). 上传高峰时多开几个, 不影响提问
+    # 后台任务的队列在 MongoDB 里, 领任务带租约, 开几个 worker 都不会重复处理同一份文档
+    role: Literal["all", "api", "worker"] = "all"
 
     # 运行环境. 默认按线上处理 (fail closed): 少配一个变量时, 宁可启动失败, 也不要悄悄变得不安全.
     # 本地开发在 .env 里写 ASKFOLIO_ENVIRONMENT=development, 才会放开下面两处开发用的便利:
@@ -38,6 +48,9 @@ class Settings(BaseSettings):
     environment: str = "production"
     # 故障演练 (app/core/faults.py): 让指定的步骤故意失败 / 变慢, 只许在开发环境设. 例: "grade=error,sms=account"
     faults: str = ""
+    # 压测用的假模型 (app/llm/fake.py): 设了 (秒) 就把平台的模型换成它, 每次回答花这么多秒、不联网不花钱.
+    # 只许在开发环境设 (和 faults 一样). 用法见 services/api/loadtest/README.md
+    fake_llm_seconds: float | None = None
     # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
     # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
     # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
@@ -115,6 +128,10 @@ class Settings(BaseSettings):
     llm_provider: str = "anthropic"
     llm_api_key: SecretStr | None = None
     llm_model: str = "claude-sonnet-5-5"
+    # 便宜一档的模型 (同一个服务商、同一个 key), 给「简单、没人在等」的活用: 入库时切节、出建议问题 (只看文档骨架).
+    # 不设 = 和 llm_model 一样. 例: llm_model=gemini-3.6-flash 时设 gemini-3.5-flash-lite;
+    # 换之前先跑评测 (eval/), 看建议问题的质量有没有掉
+    llm_light_model: str | None = None
     # 单次回答的输出上限. 设太低会把回答截断在半句话上; 成本主要靠下面的 effort 控制.
     llm_max_tokens: int = 16000
     # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
@@ -190,6 +207,16 @@ class Settings(BaseSettings):
     # 一个名额最多占多久 (秒): 进程崩了来不及归还时, 到期自动作废. 要比最长的一次回答长
     # (首字最多等 30 秒, 之后两段之间最多 60 秒, 智能体最多 6 次工具调用), 5 分钟足够
     answer_slot_seconds: int = 300
+    # 全局模型闸门 (app/llm/gate.py): 所有实例加起来, 同一时刻最多几个平台模型请求. 按服务商的限速定:
+    # Gemini 付费第一档每分钟约 1000+ 次请求, 一个回答 5-20 秒, 20 个并发远够不到; 主要防的是突发 (一下子几百个)
+    # 把限速打满、所有人一起超时. 0 = 不设闸门
+    llm_gate_limit: int = 20
+    # 后台任务 (索引、每日 Agent、图谱) 最多占总名额的多少: 总给用户正在等的请求留着位置
+    llm_gate_background_share: float = Field(default=0.5, gt=0, le=1)
+    # 用户的请求在闸门口最多排几秒, 排不上就回「现在人多, 稍后再试」(快速失败, 不让所有人一起慢慢超时)
+    llm_gate_wait_seconds: float = 8.0
+    # 一个名额最多占多久 (进程崩了没还时到期作废). 和 answer_slot_seconds 一样要比最长的一次调用长
+    llm_gate_slot_seconds: int = 300
 
     # 免费回答最长多少 token: 用户在设置页调大 "回答长度" 时, 平台的 key 最多给到这么多,
     # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制
@@ -352,6 +379,8 @@ class Settings(BaseSettings):
         """故障演练开关 (app/core/faults.py) 会让真的请求失败: 只许在开发环境开."""
         if self.faults and self.environment != "development":
             raise ValueError("ASKFOLIO_FAULTS is only allowed with ASKFOLIO_ENVIRONMENT=development")
+        if self.fake_llm_seconds is not None and self.environment != "development":
+            raise ValueError("ASKFOLIO_FAKE_LLM_SECONDS is only allowed with ASKFOLIO_ENVIRONMENT=development")
         return self
 
     @model_validator(mode="after")

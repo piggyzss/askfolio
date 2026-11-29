@@ -322,6 +322,7 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     from app.core.config import get_settings
     from app.llm import build_gateway, get_llm
     from app.llm.chat.openai import OpenAIGateway
+    from app.llm.gate import GatedGateway
 
     monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "qwen")
     monkeypatch.setenv("ASKFOLIO_LLM_MODEL", "qwen-plus")
@@ -329,8 +330,11 @@ def test_platform_can_switch_to_an_openai_compatible_provider(monkeypatch):
     get_settings.cache_clear()
     build_gateway.cache_clear()
 
-    gateway = get_llm()
+    gated = get_llm()
 
+    # 平台的网关外面套着全局闸门 (app/llm/gate.py), 里面才是真正的网关
+    assert isinstance(gated, GatedGateway)
+    gateway = gated.inner
     assert isinstance(gateway, OpenAIGateway)
     assert str(gateway._client.base_url).startswith("https://dashscope.aliyuncs.com")
     get_settings.cache_clear()
@@ -366,3 +370,22 @@ async def test_usage_records_the_configured_platform_provider(client, db, use_ll
 
     row = await db["llm_usage"].find_one({})
     assert (row["source"], row["provider"]) == ("platform", "gemini")
+
+
+def test_light_model_uses_the_same_provider_and_key_with_a_cheaper_model(monkeypatch):
+    """入库时的简单活 (切节、建议问题) 用便宜一档的模型; 没设就和平台的模型一样."""
+    from app.core.config import get_settings
+    from app.llm import build_gateway, get_light_llm, get_llm
+
+    monkeypatch.setenv("ASKFOLIO_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("ASKFOLIO_LLM_MODEL", "gemini-3.6-flash")
+    monkeypatch.setenv("ASKFOLIO_LLM_API_KEY", "g-test")
+    get_settings.cache_clear()
+    build_gateway.cache_clear()
+    assert get_light_llm().inner._model == get_llm().inner._model == "gemini-3.6-flash"
+
+    monkeypatch.setenv("ASKFOLIO_LLM_LIGHT_MODEL", "gemini-3.5-flash-lite")
+    get_settings.cache_clear()
+    light = get_light_llm().inner
+    assert light._model == "gemini-3.5-flash-lite"
+    assert str(light._client.base_url).startswith("https://generativelanguage.googleapis.com")

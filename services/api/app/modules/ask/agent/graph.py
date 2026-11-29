@@ -15,6 +15,7 @@
 service 收到一步就发一个 step 事件给前端.
 """
 
+import json
 import operator
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -83,6 +84,8 @@ class AgentState(TypedDict):
     evidence: Annotated[list[tools.Evidence], operator.add]
     pending: list[ToolCall]  # 模型这一轮要调的工具 (tools 节点执行它们)
     calls: int  # 已经调了几次工具
+    # 调过的工具调用 (工具名 + 参数, 见 _signature): 原样再调一次时不再执行 (原地打转)
+    seen: Annotated[list[str], operator.add]
     planned: bool  # 计划那一句发过没有 (之后模型说的话算自查)
     limited: bool
 
@@ -173,12 +176,23 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
     taken_all: list[tools.Evidence] = []
     results: list[ToolResult] = []
     calls = state["calls"]
+    seen = set(state["seen"])
+    new_seen: list[str] = []
     for call in state["pending"]:
         if calls >= MAX_TOOL_CALLS:
             # 同一轮里要得太多: 超出的不执行, 也要回一个结果 (每个工具调用都要有对应的结果)
             results.append(ToolResult(call.id, "Tool call limit reached; not run.", is_error=True))
             continue
         calls += 1
+        signature = _signature(call)
+        if signature in seen:
+            # 原地打转: 和之前某一次一模一样的调用, 结果也会一模一样. 不执行 (省一次检索, 不重复显示一步),
+            # 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
+            with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
+                results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
+            continue
+        seen.add(signature)
+        new_seen.append(signature)
         spec = tools.REGISTRY.get(call.name)
         target = _target(call)
         if spec is None:
@@ -218,9 +232,25 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         "messages": [ToolResults(tuple(results))],
         "evidence": taken_all,
         "calls": calls,
+        "seen": new_seen,
         "pending": [],
         "limited": limited,
     }
+
+
+REPEATED_CALL_NOTE = (
+    "You already made this exact call; its results are above and would be the same. "
+    "Try a different query or tool, or stop and answer with what you have."
+)
+
+
+def _signature(call: ToolCall) -> str:
+    """一次工具调用的「指纹」: 工具名 + 参数. 文字参数去掉首尾空白、不分大小写 ("Pricing " 和 "pricing" 算同一个)."""
+    args = {
+        k: (" ".join(v.split()).lower() if isinstance(v, str) else v)
+        for k, v in sorted(call.arguments.items())
+    }
+    return call.name + json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
 
 
 def _target(call: ToolCall) -> str:
@@ -295,6 +325,7 @@ async def research(
         "evidence": pool,
         "pending": [],
         "calls": 0,
+        "seen": [],
         "planned": False,
         "limited": False,
     }

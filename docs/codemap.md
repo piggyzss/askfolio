@@ -59,10 +59,10 @@ features/documents/components/upload-form.tsx → documents/actions.ts uploadDoc
 documents/jobs/worker.py run_forever
   → jobs.claim()                     原子领取 + 租约（处理期间每 1/3 个租约续一次：心跳）
   → documents/index/services/indexing.py index_document
-      ├ rag/parser/ parse()            原始文件（md / txt / pdf / docx）→ 规范文本，存进 document_texts
+      ├ rag/parser/ parse_isolated()   原始文件（md / txt / pdf / docx）→ 规范文本，存进 document_texts（PDF / DOCX 在子进程里，超时杀掉）
       ├ llm/moderation.py              入库审核（2026-11-27）：只拦违法内容（涉及未成年人的性内容），拍照的原图也看；拦下就删原文件、文档失败，一个块都不进库
       ├ rag/splitter.py split()        纯文本 → 父块[]，每个父块里有子块[]，都带原文区间
-      ├ documents/index/repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）
+      ├ documents/index/repositories/chunks.py         按 (doc_id, seq) 覆盖写入两个集合（重复执行也只有一份）；写块 / 删块时知识库的内容版本号加一（versions.py，检索缓存跟着作废）
       ├ llm/embeddings.py              子块 → 向量，写回子块（被限流就等）
       └ 再确认一次文档还在             用户中途删了 → 删掉刚写的块，不留孤儿
   → jobs.mark_succeeded()            带围栏：确认这次领取仍然有效
@@ -173,7 +173,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │                                 大模块先按子领域分目录（documents/index、photos、jobs，learn/rounds、exams、review、coding），子目录里同样这么放；
 │                                 子目录有接口的，自己写 router.py，由上一级的 router.py 用 include_router 挂上（main.py 只挂模块的 router）。
 │                                 新加模块或子目录要登记进 pyproject.toml 的规则，漏了 tests/test_import_contracts.py 会失败
-├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker；登记删除时的连带清理（谁跟着删）
+├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker 和每日 Agent（ASKFOLIO_ROLE=api 时不启动，只接请求；2026-11-29）；登记删除时的连带清理（谁跟着删）
 ├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db；client_ip（X-Forwarded-For 从右往左数第 ASKFOLIO_CLIENT_IP_HOPS 个：最左边那个客户端能随便填，按 IP 限制时不能信）
 ├── indexes.py                    ✅      启动时建所有集合的索引（ensure_all_indexes，各 repository 的 ensure_indexes）
 ├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）
@@ -184,21 +184,25 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   ├── cleanup.py                ✅      删除时的连带清理：被删的一方只发通知（知识库要删了 / 文档删掉了），谁跟着删由 main.py 登记，模块之间不互相调用
 │   ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 │   ├── tracing.py                ✅      链路追踪（2026-11-25）：OpenTelemetry 打点，发到 console / Langfuse / 任意 OTLP；span()、start_root/use（流式回答的根）、traced 装饰器；内容开关（线上默认不记）
+│   ├── kv/                       ✅      共享状态（2026-11-29）：多个实例都要看到同一份的缓存 / 锁 / 信号量。base.py 接口；mongo.py 默认（带 TTL 索引的 kv_cache / kv_locks / kv_semaphores 三个集合）；redis.py 配了 ASKFOLIO_REDIS_URL 时用（SET EX / SET NX / 有序集合 + Lua 脚本）；__init__.py 的 get() 按配置选，cached_get / cached_set 出错当没命中（L0003）
 │   └── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
 ├── llm/                          ✅ D4  外部模型（对话、向量、rerank 并列；只有这一层 import 模型 SDK）
 │   ├── providers.py              ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
 │   ├── chat/                     ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter；两种方法：stream（流式回答）和 tool_turn（带工具调用一次，智能体用；模型的回复原样存下、下一轮原样发回）
 │   ├── embeddings.py             ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
+│   ├── gate.py                   ✅      全局模型闸门（2026-11-29）：平台的 key 所有实例加起来同一时刻最多 ASKFOLIO_LLM_GATE_LIMIT 个请求（共享状态的信号量）；with background() 标出后台任务，最多占一半名额；用户的请求排 8 秒排不上回 503（L0004）；get_llm() 返回的网关外面套着它
+│   ├── fake.py                   ✅      压测用的假模型（ASKFOLIO_FAKE_LLM_SECONDS，只许开发环境）：每次回答花 N 秒、分段吐字，在闸门里面；见 services/api/loadtest/
 │   ├── rerank.py                 ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 │   ├── timing.py                 ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
 │   ├── structured.py             ✅      ask_json()：调一次模型要一个 JSON 回来（出题、批改、切节、建议问题、校对、报告点评都走它）；用户在等的步骤有时限（DEADLINES）；回复不是合法 JSON 自动再问一次（JSON_ATTEMPTS）
-│   ├── pricing.py                ✅ D19 模型单价（美元 / 百万 token），只用来估算成本
+│   ├── pricing.py                ✅ D19 模型单价（美元 / 百万 token，含缓存读的单价），只用来估算成本
 │   └── moderation.py             ✅      入库内容审核（2026-11-27）：OpenAI 审核接口，只拦违法类别（sexual/minors），文字分段、图片逐张；接口不可用就报错让任务重试（不当成没问题放过）；没配 ASKFOLIO_MODERATION_API_KEY 不审核，线上报警 L0208
 ├── sandbox/                      ✅      沙箱（2026-11-25）：运行不可信的代码。base.py 接口 CodeRunner；local.py 本机子进程 + 资源上限（不安全，只在开发环境）；e2b.py E2B 的 Firecracker 微虚拟机（线上）
 ├── rag/                          ✅ D5  纯函数，不碰数据库、不调模型
 │   ├── web/                      ✅      网页 → Markdown（2026-11-27，网页导入）：rules.py 网站让不让存（robots.txt、noai / noarchive、TDM 保留、许可证）；fetch.py 安全请求（只许 http/https 默认端口，自己解析域名、只连公网地址并直接连检查过的 IP 防 DNS 重绑定，每一跳都查，大小和超时上限）；extract.py 抽正文（trafilatura，GitHub 文件页换原始文件；再清一遍：去掉只有按钮文字的行如「Copy page」、去掉代码以外的转义反斜杠）；page.py 串起来，不能导入就抛 WebImportError(原因)
 │   ├── parser/                   ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
 │   │                             ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
+│   │                             ✅      parse_isolated（2026-11-29）：PDF / DOCX 在子进程里解析（child.py：标准输入给字节、标准输出回一行 JSON），超时杀掉，Linux 上限 1GB 内存；md / txt 在进程里
 │   ├── splitter.py               ✅ D5  父块 / 子块两层切分；D8 大小由配置决定（chunk_*_max_tokens），用评测矩阵对比
 │   ├── headers.py                ✅ D8  上下文标签：子块算向量前拼上「文件名 > 各级标题」（只改向量，不改存的块）
 │   ├── keyword.py                ✅ D8  关键词检索 BM25；中文按二元组切词
@@ -231,7 +235,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       ├── sign_in_codes.py  ✅ D15 sign_in_codes：网页交给手机 App 的一次性登录码（哈希 + code_challenge，60 秒，取出即删）
     │       └── user_data.py      ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
     │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外
-    ├── agenda/                   ✅      每日后台 Agent（2026-11-25，learner-agent.md 第 3 项）：service.py 每天三步（整理记忆 → 算今天到期 → 写一句提醒），daily_plans 记进度（幂等、断点续跑）；后台循环出了意外记 L0902 日志、不退出；router.py /me/today、/me/today/refresh
+    ├── agenda/                   ✅      每日后台 Agent（2026-11-25，learner-agent.md 第 3 项）：service.py 每天三步（整理记忆 → 算今天到期 → 写一句提醒），daily_plans 记进度（幂等、断点续跑）；多个实例时有扫描锁和每人锁（共享状态 core/kv），一次 4 个人并行，模型调用走闸门的后台名额（2026-11-29）；后台循环出了意外记 L0902 日志、不退出；router.py /me/today、/me/today/refresh
     ├── knowledge_graph/          ✅      知识点图谱 / GraphRAG（2026-11-25，learner-agent.md 第 4 项；原名 graph/，和 LangGraph 的「图」撞名才改）：第二版（2026-11-26，docs/ideas/rag/concept-map-v2.md）：pipeline.py 用 LangGraph 串起 分批抽取 → 按名字合并（merge.py）→ 整理（一次模型：中心主题、同义合并、分团 + 主干、团间关系）→ 检查 ⇄ 修正（最多两轮）→ 落成知识架构（organize.py，纯函数；apply 分四步：同义合并 → 分团 → 加团间联系 → 兜底归团）→ 给每条联系找原文出处并逐字核对（evidence.py）；整理失败退回第一版（communities.py 标签传播分组 + service.py 每组写摘要）；shapes.py 流程里传的几种数据（概念、关系、团、证据）的 TypedDict 标注，运行时还是普通 dict；service.py 后台生成入口；prompts.py 抽取、整理、修改（fix_message）、核对证据、摘要的提示词；api.py 给智能体工具（modules/tools/knowledge_graph.py 的 list_topics、concept_relations）用的查询
     ├── memory/                   ✅      学习者记忆（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 2 项）：service.py 整理（作答 + 提问 + 已有记忆 → 一次调用输出增改删，校验后写库；由每日后台 Agent 的 memory 那一步或设置页的「现在整理」触发，没有自己的后台循环；读作答和提问的函数由 main.py 用 use_activity 登记进来，memory 不 import ask / learn）和 for_prompt（问答、自适应辅导读取）；repository.py 两个集合 memories / memory_settings；router.py /me/memories、/me/memory-settings
     ├── learner_profile/          ✅      关于你（2026-11-28，设计见 docs/ideas/learn/learner-profile.md）：身份 + 细分 + 主要用途；router.py /me/learner-profile；repository.py 集合 learner_profiles；service.describe 写成给模型看的一段英文，api.for_prompt / prompt_block 给问答、出题、自适应辅导、报告点评放进系统提示词（知识库的 purpose 字段优先于这里的用途）
@@ -279,6 +283,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       └── repositories/     ✅      数据层
     │           ├── chunks.py     ✅ D5  parent_chunks / child_chunks；D6 子块加 embedding，检索两种实现：本地在 Python 里算（vector_search=local），
     │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）
+    │           ├── versions.py   ✅      kb_content_versions（2026-11-29）：知识库的内容版本号，写块 / 删块时加一；检索缓存的键里带它，版本一变旧缓存自然用不上
     │           ├── texts.py      ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
     │           ├── sections.py   ✅ D12 document_sections：每份文档的 5-12 节（字符区间 + 标题），派生数据，随文档硬删
     │           └── suggestions.py ✅ D13 document_suggestions：每份文档的建议问题，随文档硬删
@@ -323,6 +328,7 @@ services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没
 services/api/eval/graph/      ✅      知识点图谱评测（2026-11-26）：metrics.py 算指标（领域大小、联系留下几条、两头都有证据、跨文档、各文档读了几节；纯函数）；run.py 用知识库的快照（inputs/）跑一遍生成流程，模型回答按指纹缓存在 .cache/（同样的调用不再花钱）；uv run python -m eval.graph.run <名字> [--snapshot <kb_id> | --offline | --save-baseline]
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
 services/api/scripts/embedding_models.py   文本块的向量是哪个模型算的：各多少块、有没有过期（换 embedding 模型前后跑）；--backfill 给以前没记模型的块补上
+services/api/loadtest/        ✅      压测（2026-11-29）：ask_load.py 一波一波加大同时提问的人数，量首字时间、成功 / 被闸门挡回 / 出错；后端用假模型（ASKFOLIO_FAKE_LLM_SECONDS）不花钱；怎么跑和结果见它的 README
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py；compare.py 和基线比（Recall@3、MRR、上下文、拒答，任何一项掉 3 个点以上算退步；`.github/workflows/eval.yml` 每周一在 CI 里只评检索、跑完比一次，要配 EVAL_GEMINI_API_KEY）
                                      运行：cd services/api && uv run python -m eval.run [--answers]；结果写到 report.md / baseline.json
                               ✅ D8  + 16 道难题（单独统计）；pipeline.py（评测和线上走同一套检索函数）；
@@ -644,7 +650,7 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
    - `doc_repo.set_status(..., "processing")`。
    - 按任务类型从 `DEFAULT_HANDLERS` 找到处理函数 `index_document`，运行期间定时续租（`_run_with_heartbeat`）。
 8. `documents/index/services/indexing.py` → `index_document`：链路 A 的主干，下面 9–14 步都由它依次调用。开头先确认文档还在、原文件还在，不在就是永久错误（不重试）。
-9. `rag/parser/__init__.py` → `parse_in_thread` → `parse`：原始文件 → 规范文本（md / txt 按 UTF-8 解码，pdf 逐页抽文字，docx 转 Markdown）。在线程里跑，带超时；读不出来转成永久错误。解析完先存进 `document_texts`（`documents/index/repositories/texts.py` 的 `save`），后面块的字符区间、查看页都基于这份文本。
+9. `rag/parser/__init__.py` → `parse_isolated` → `parse`：原始文件 → 规范文本（md / txt 按 UTF-8 解码，pdf 逐页抽文字，docx 转 Markdown）。PDF / DOCX 在子进程里跑（`rag/parser/child.py`），超时就杀掉；读不出来转成永久错误。解析完先存进 `document_texts`（`documents/index/repositories/texts.py` 的 `save`），后面块的字符区间、查看页都基于这份文本。
 10. `rag/splitter.py` → `split`：纯文本 → 父块（≤ 2000 token），每个父块内部再切子块（≤ 400 token）。上限来自 `config.py` 的 `chunk_parent_max_tokens` / `chunk_child_max_tokens`。内部：`_chunk_spans` = `_split`（第 1 步：按标题、空行、换行、句末、空格递归切开，保证不超上限）→ `_pack`（第 2 步：贪心合并，装回接近上限）→ `_trim`（去掉首尾空白）。一个块都没有（只有空白）= 永久错误。
 11. `documents/index/repositories/chunks.py` → `replace_for_document`：父块写进 `parent_chunks`，子块写进 `child_chunks`（还没有向量）。按「文档 + 序号」覆盖写，重跑结果一样（幂等）。
 12. 算向量（没配 embedding 的 key 就跳过：文档照常 ready，只是检索不到）：
@@ -681,7 +687,8 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
 7. `ask/services/ask.py` → `start_answer`：链路 B 的主干，下面 8–13 步都在这里。
    - `require_owned`、`_require_ready_documents`：知识库是你的、至少有一份 ready 的文档。不满足就抛错，返回 404 / 409 的 JSON，这时流还没开始。
 8. `documents/services/retrieval.py` → `retrieve`：**问题变成向量、找到原文**：
-   - `embeddings.get_embedder().embed([question])`：和流程 1 第 12 步同一个模型。这里没传 `patient`，被限流就直接报忙，不让用户干等。
+   - 先查缓存（2026-11-29，共享状态 `core/kv`）：键是「主人 + 知识库 + 内容版本号（`index/repositories/versions.py`）+ 检索配置的哈希 + 问题的哈希」，命中就直接返回下面整套的结果。没命中才往下走，走完存 6 小时
+   - `embed_query`：问题的向量也先查缓存（按向量模型 + 文字哈希，存 float32 二进制）；没有才 `embeddings.get_embedder().embed([question])`：和流程 1 第 12 步同一个模型。这里没传 `patient`，被限流就直接报忙，不让用户干等。
    - `chunk_repo.search_local` 或 `search_atlas`（由 `ASKFOLIO_VECTOR_SEARCH` 决定）：只在这个知识库、这个用户的子块里找最相近的 8 个（`retrieval_top_k`）。
    - 丢掉相似度 < 0.60（`retrieval_min_score`）的；问题里的标识符（错误码、配置名）在知识库里原样出现时不看阈值（`rag/keyword.identifiers` + `chunk_repo.mentions_any`，D8）。
    - （D8，默认关）混合检索 `chunk_repo.search_keyword` + `rag/fusion.rrf`；重排 `llm/rerank.py`。排序的纯函数在 `rag/ranking.py`。
@@ -690,9 +697,9 @@ cd apps/web && pnpm typecheck && pnpm lint && pnpm test   # test: vitest, 只测
    - 返回 `Context`：`sources`（编号 → 文档、字符区间）和 `texts`（原文）。
 9. `settings/services/llm_access.py` → `acquire`：**选用谁的 key**：用户自己的 key（`_user_lease`），或者平台的 key（先扣一次免费额度 `quota_repo.try_consume`）。返回 `Lease`，里面的 `gateway` 就是这次要用的 LLM。
 10. **LLM 网关层**（`llm/`，只有这一层 import 模型 SDK）：
-    - `llm/__init__.py` → `get_llm`（平台的 key）或 `build_gateway`（用户的 key）：按服务商选择具体实现。
+    - `llm/__init__.py` → `get_llm`（平台的 key）或 `build_gateway`（用户的 key）：按服务商选择具体实现。平台的网关外面套着全局闸门 `llm/gate.py` 的 `GatedGateway`：先排队拿名额，回答写完（或出错、用户断开）再还。
     - `llm/chat/base.py` → `LLMGateway`：统一接口 `stream(system, messages, options)`，产出 `TextDelta`（一段文字）和最后一个 `Completion`（停止原因、token 用量；调用方再用 `llm/timing.py` 的 `timed()` 补上哪一步和耗时）。类型定义在 `llm/types.py`。
-    - `llm/chat/anthropic.py` → `AnthropicGateway.stream`：`messages.stream(...)`，把 `text_stream` 的每一段翻译成 `TextDelta`。
+    - `llm/chat/anthropic.py` → `AnthropicGateway.stream`：`messages.stream(...)`，把 `text_stream` 的每一段翻译成 `TextDelta`。系统提示词带 `cache_control`（提示词缓存）；用量换算成「输入总数 + 其中命中缓存的」。
     - `llm/chat/openai.py` → `OpenAIGateway.stream`：`chat.completions.create(stream=True)`，把每个 chunk 的 `delta.content` 翻译成 `TextDelta`。兼容 OpenAI 协议的服务商（Gemini 等）都走它。
     - 服务商列表在 `llm/providers.py`。
 11. 回到 `ask/services/ask.py` → `start_answer`：

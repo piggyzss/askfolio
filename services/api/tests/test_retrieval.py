@@ -273,3 +273,67 @@ async def test_exact_code_in_the_knowledge_base_passes_the_gate(
     # 不存在的编号照样拦住
     r = await ask(client, kb_id, "what about 4290301 then")
     assert parse_sse(r.text)[0][1]["items"] == []
+
+
+# - 缓存 (问题的向量 + 检索结果, 按知识库的内容版本号作废) -
+
+
+async def test_same_question_is_served_from_cache_without_embedding_again(client, db, use_embedder):
+    fake = use_embedder(FakeEmbedder())
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY))
+    fake.calls.clear()
+
+    first = await retriever.retrieve(db, ALICE, kb_id, "how do I deploy the api to railway?")
+    second = await retriever.retrieve(db, ALICE, kb_id, "how do I deploy the api to railway?")
+
+    assert first == second and first.sources
+    assert len(fake.calls) == 1  # 第二次: 检索结果直接从缓存来, 连向量都不用算
+
+
+async def test_adding_a_document_invalidates_cached_results(client, db, use_embedder):
+    use_embedder(FakeEmbedder())
+    kb_id = await kb_with(client, db, ("pasta.md", COOKING))
+    question = "how do I deploy the api to railway?"
+    assert (await retriever.retrieve(db, ALICE, kb_id, question)).sources == []
+
+    await upload(client, kb_id, "deploy.md", DEPLOY)
+    assert await run_worker(db)  # 写块 → 内容版本号加一
+
+    found = await retriever.retrieve(db, ALICE, kb_id, question)
+    assert [s.filename for s in found.sources] == ["deploy.md"]
+
+
+async def test_deleting_a_document_invalidates_cached_results(client, db, use_embedder):
+    use_embedder(FakeEmbedder())
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY))
+    question = "how do I deploy the api to railway?"
+    found = await retriever.retrieve(db, ALICE, kb_id, question)
+    assert found.sources
+
+    r = await client.delete(f"/documents/{found.sources[0].doc_id}", headers=as_user(ALICE))
+    assert r.status_code == 204
+
+    assert (await retriever.retrieve(db, ALICE, kb_id, question)).sources == []
+
+
+async def test_question_vectors_are_shared_across_knowledge_bases(client, db, use_embedder):
+    fake = use_embedder(FakeEmbedder())
+    a = await kb_with(client, db, ("deploy.md", DEPLOY))
+    b = await kb_with(client, db, ("pasta.md", COOKING))
+    fake.calls.clear()
+
+    await retriever.retrieve(db, ALICE, a, "boil the pasta")
+    await retriever.retrieve(db, ALICE, b, "boil the pasta")
+
+    assert len(fake.calls) == 1  # 同一句话的向量只算一次 (检索结果按知识库各存一份)
+
+
+async def test_changing_retrieval_settings_bypasses_old_results(client, db, use_embedder, monkeypatch):
+    use_embedder(FakeEmbedder())
+    kb_id = await kb_with(client, db, ("deploy.md", DEPLOY))
+    question = "how do I deploy the api to railway?"
+    assert (await retriever.retrieve(db, ALICE, kb_id, question)).sources
+
+    monkeypatch.setattr(get_settings(), "retrieval_min_score", 0.999)  # 调高门槛: 旧结果不能再用
+
+    assert (await retriever.retrieve(db, ALICE, kb_id, question)).sources == []

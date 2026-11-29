@@ -10,6 +10,15 @@
     模型一直在吐字, 回答再长也不会超时; 卡住不动才会.
   - max_retries=2: SDK 只在**还没开始收到数据**时重试 (连接失败, 429, 5xx).
     流已经开始后断掉不能自动重试 - 前面那半段文字已经发给用户了, 重来会重复.
+
+提示词缓存 (prompt caching): 系统提示词那一块带 cache_control. 服务商把「从开头到这个标记」的内容
+存几分钟, 下一个请求开头一字不差时直接读缓存: 这部分输入按约 0.05-0.1 倍计费, 首字也更快.
+  - 缓存是「前缀匹配」: 请求按 工具 → 系统提示词 → 消息 的顺序拼, 标记前的内容差一个字就整段不算.
+    所以标记放在系统提示词末尾: 系统提示词 (出题、批改、教练的规则) 是常量, 所有用户一样, 能跨用户命中;
+    每次不同的原文段落和问题都在后面的消息里
+  - 第一次写缓存贵一点 (约 1.25 倍), 之后读到一次就赚回来. 太短的前缀 (几百个 token 以下) 服务商不缓存, 也不报错
+  - Anthropic 的 input_tokens 只算没命中缓存的部分; 这里换算成「输入总数」, 命中的部分另记在 cached_input_tokens,
+    和 OpenAI 兼容接口的口径一样 (openai.py 的 _cached)
 """
 
 from collections.abc import AsyncGenerator, Sequence
@@ -17,7 +26,7 @@ from typing import Any
 
 import anthropic
 from anthropic import AsyncAnthropic
-from anthropic.types.beta import BetaMessageParam
+from anthropic.types.beta import BetaMessageParam, BetaTextBlockParam
 
 from app.core.errors import LLMUnavailableError, llm_status_error
 from app.llm.types import (
@@ -33,6 +42,24 @@ from app.llm.types import (
     ToolSchema,
     ToolTurn,
 )
+
+
+def _cached_system(system: str) -> list[BetaTextBlockParam]:
+    """系统提示词写成一个带缓存标记的文本块 (理由见文件开头)."""
+    return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+
+
+def _completion(model: str, stop_reason: str | None, usage: Any) -> Completion:
+    read = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
+    written = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
+    return Completion(
+        model=model,
+        stop_reason=stop_reason,
+        input_tokens=usage.input_tokens + read + written,
+        output_tokens=usage.output_tokens,
+        cached_input_tokens=read,
+    )
+
 
 # 拒答兜底 (server-side fallback): 模型出于安全原因拒绝时, 由 API 在同一次请求里
 # 自动换一个模型接着答. "default" 表示由 Anthropic 按拒答类别选兜底模型, 我们不用维护模型列表.
@@ -121,7 +148,7 @@ class AnthropicGateway:
             async with self._client.beta.messages.stream(
                 model=self._model,
                 max_tokens=max_tokens,
-                system=system,
+                system=_cached_system(system),
                 messages=[_to_param(m) for m in messages],
                 **tuning,
             ) as stream:
@@ -139,12 +166,7 @@ class AnthropicGateway:
             raise llm_status_error(e.status_code) from e
 
         # 代码里没有手动去读这两个事件，是 SDK 替你拼好的。流结束后调一次 get_final_message()，拿到的就是拼好的完整消息
-        yield Completion(
-            model=final.model,
-            stop_reason=final.stop_reason,
-            input_tokens=final.usage.input_tokens,
-            output_tokens=final.usage.output_tokens,
-        )
+        yield _completion(final.model, final.stop_reason, final.usage)
 
     async def tool_turn(
         self,
@@ -165,7 +187,7 @@ class AnthropicGateway:
             response = await self._client.beta.messages.create(
                 model=self._model,
                 max_tokens=max_tokens,
-                system=system,
+                system=_cached_system(system),
                 messages=[_agent_param(m) for m in messages],
                 tools=[
                     {"name": t.name, "description": t.description, "input_schema": t.parameters}
@@ -190,10 +212,5 @@ class AnthropicGateway:
             text=text,
             calls=calls,
             turn=AssistantTurn(raw=response.content),
-            completion=Completion(
-                model=response.model,
-                stop_reason=response.stop_reason,
-                input_tokens=response.usage.input_tokens,
-                output_tokens=response.usage.output_tokens,
-            ),
+            completion=_completion(response.model, response.stop_reason, response.usage),
         )

@@ -233,7 +233,7 @@ hooks 是 Claude Code 在特定时刻**自动执行的命令**，由工具执行
 | job | 步骤 | 说明 |
 |---|---|---|
 | `web-static` | `pnpm install --frozen-lockfile` → `typecheck` → `lint` → `test`（vitest） | 最快，一两分钟 |
-| `api` | `uv sync` → `pytest` → `ruff check` → `mypy` → `lint-imports` | 需要 MongoDB：用 GitHub Actions 的 `services: mongo:7` |
+| `api` | `uv sync` → `pytest` → 共享状态换 Redis 再跑一遍相关测试 → `ruff check` → `mypy` → `lint-imports` | 需要 MongoDB 和 Redis：GitHub Actions 的 `services: mongo:7`、`redis:8`（2026-11-29 加 Redis：`tests/test_kv.py` 拿同一组测试分别跑两种实现） |
 | `contract` | 后端导出 OpenAPI → 重新生成前端类型 → `git diff --exit-code` | 有差异 = 改了接口没 `gen:api`，直接失败 |
 | `e2e` | 起 MongoDB → 起 FastAPI → `next build && next start`（CI 里没有 dev 服务器，可以 build）→ `playwright test` | 最慢；LLM 接口在测试里已经拦下，不需要密钥 |
 | `eval`（不进每次 PR） | `eval.run`（只评检索，embedding 有缓存）→ 和 `baseline.json` 比，R@3 或「该不该答」掉超过 3 个百分点就失败 | 每晚跑一次，或者 PR 改了 `app/rag/` 才跑；`--answers` 要调模型、花钱，只手动跑 |

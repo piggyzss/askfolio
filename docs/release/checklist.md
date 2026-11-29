@@ -363,6 +363,17 @@
 
 Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
 
+**并发和成本相关的配置（2026-11-29 起，都在 Railway 后端服务上设；不设都能正常跑）**：
+
+| 做什么 | 环境变量 | 不设时 | 什么时候改 |
+|---|---|---|---|
+| 全局模型闸门：所有实例加起来同一时刻最多几个平台模型请求 | `ASKFOLIO_LLM_GATE_LIMIT` | 20（0 = 不设闸门） | 按 Gemini 付费层的限速定：每分钟请求数 ÷ 60 × 平均回答秒数，再留余量 |
+| 这个实例做什么 | `ASKFOLIO_ROLE` | `all`（接请求 + 跑后台） | 日活上千、要拆成两个服务时：一个 `api`、一个 `worker`（步骤见 `docs/engineering/scale-checklist.md`「怎么拆」） |
+| 共享状态放 Redis | `ASKFOLIO_REDIS_URL` | 用 MongoDB | 阶段 3：在 Railway 加一个 Redis，把地址填进来 |
+| 入库的简单活用便宜一档的模型 | `ASKFOLIO_LLM_LIGHT_MODEL` | 和平台模型一样 | 先跑评测确认建议问题质量不掉 |
+
+`ASKFOLIO_FAKE_LLM_SECONDS`（压测用的假模型）线上不能设，设了服务拒绝启动。
+
 **部署 2026-11-28 的代码健康这批以后，跑一次**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（给以前的文本块补记向量模型；线上从 Day 6 起一直是这个模型），之后再跑不带参数的看一眼，应该全是 current。
 
 ---

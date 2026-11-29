@@ -9,7 +9,7 @@ import io
 
 import pytest
 from app.core.errors import UnreadableContentError
-from app.rag.parser import by_extension, parse
+from app.rag.parser import by_extension, parse, parse_isolated
 from app.rag.parser.pdf import join_pages
 from bson import ObjectId
 from docx import Document as WordDocument
@@ -193,14 +193,11 @@ async def test_scanned_pdf_fails_with_a_clear_reason(client, db):
 
 
 async def test_parse_that_hangs_fails_instead_of_staying_processing(client, db, monkeypatch):
-    """畸形文件让解析库卡住: 超时后按读不出来处理, 文档变成 failed, 不会永远停在 processing."""
-    import time
-
-    from app import rag
+    """畸形文件让解析库卡住: 超时后按读不出来处理, 文档变成 failed, 不会永远停在 processing.
+    (解析在子进程里: 0.05 秒连子进程都还没起来, 等同于「卡住了」; 超时的子进程被杀掉)"""
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "parse_timeout_seconds", 0.05)
-    monkeypatch.setattr(rag.parser, "parse", lambda data, content_type: time.sleep(0.5))
 
     kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id, "a.pdf", make_pdf("Hello pdf"))).json()["data"]["id"]
@@ -247,3 +244,44 @@ async def test_original_file_is_served_inline_with_safe_headers(client, db):
     # 别人的私有知识库: 和查看文本一样, 当作不存在
     r = await client.get(f"/documents/{doc_id}/file", headers=as_user(BOB))
     assert r.status_code == 404
+
+
+# - 在子进程里解析 (parse_isolated): 卡住或崩了只影响子进程 -
+
+
+async def test_pdf_is_parsed_in_a_child_process_with_the_same_result():
+    data = make_pdf("First page text", "Second page text")
+    assert await parse_isolated(data, "application/pdf", timeout=30) == parse(data, "application/pdf")
+
+
+async def test_a_corrupt_pdf_is_unreadable_not_a_crash():
+    with pytest.raises(UnreadableContentError):
+        await parse_isolated(b"%PDF-1.4 garbage", "application/pdf", timeout=30)
+
+
+async def test_a_slow_parse_is_killed_at_the_timeout(monkeypatch):
+    import asyncio
+
+    started = []
+    real = asyncio.create_subprocess_exec
+
+    async def spy(*args, **kwargs):
+        proc = await real(*args, **kwargs)
+        started.append(proc)
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spy)
+    with pytest.raises(UnreadableContentError, match="longer than"):
+        await parse_isolated(make_pdf("x"), "application/pdf", timeout=0.001)
+    assert started[0].returncode is not None  # 子进程被杀掉、收走了, 没有留在后台
+
+
+async def test_plain_text_skips_the_child_process(monkeypatch):
+    import asyncio
+
+    async def no_process(*a, **k):
+        raise AssertionError("md / txt should not start a process")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_process)
+    parsed = await parse_isolated(b"# Hi", "text/markdown", timeout=1)
+    assert parsed.text == "# Hi"

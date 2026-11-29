@@ -212,3 +212,22 @@ async def test_model_failure_midway_still_answers_with_what_was_found(
     kinds = [name for name, _ in parse_sse(r.text)]
     assert "done" in kinds and "error" not in kinds
     assert fake.calls  # 回答照样写了
+
+
+async def test_repeating_the_same_call_is_not_run_again(
+    client, db, use_llm, use_embedder, agent_on
+) -> None:
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    # 第二次是同一个搜索词 (只差大小写和空格): 原地打转
+    turns = [
+        ("Need: order states", [search("order states", "c1")]),
+        ("", [search(" Order  STATES ", "c2")]),
+    ]
+    fake = use_llm(ScriptedAgent(turns, ["Done."]))
+    r = await ask(client, kb_id, "List all the order states and refund steps")
+
+    steps = [data for name, data in parse_sse(r.text) if name == "step"]
+    assert [s["kind"] for s in steps].count("tool") == 1  # 只真的搜了一次, 也只显示一步
+    result = fake.seen[2][-1]
+    assert isinstance(result, ToolResults)
+    assert result.results[0].content == graph.REPEATED_CALL_NOTE  # 告诉模型: 换个说法, 或者直接回答

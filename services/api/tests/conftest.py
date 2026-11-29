@@ -23,6 +23,7 @@ os.environ["ASKFOLIO_ASK_AGENT"] = "off"
 os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
 
 from app.core import db as database
+from app.core import kv
 from app.core.config import Settings, get_settings
 
 # 测试不读 services/api/.env: 那是本地开发用的配置, 里面可能有真的 LLM key.
@@ -57,9 +58,15 @@ async def client():
         await db.drop_collection(name)
     # 索引也要建: 唯一索引是幂等逻辑的一部分, 没有它, 去重测试测的就是假的
     await ensure_all_indexes(db)
+    # 共享状态 (app/core/kv): 每个测试一个新的事件循环, Redis 的连接池不能跨循环用, 重新建一个;
+    # 用 Redis 跑整套测试时 (ASKFOLIO_REDIS_URL), 也和 MongoDB 一样每个测试清空
+    kv.reset()
+    if settings.redis_url is not None:
+        await kv.get()._r.flushdb()  # type: ignore[attr-defined]
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+    await kv.close()
     await database.disconnect()
 
 

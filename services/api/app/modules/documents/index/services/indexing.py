@@ -29,7 +29,7 @@ from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import PermanentJobError, UnreadableContentError
 from app.core.logs import LogEvent, log_event
-from app.llm import embeddings, get_llm, moderation
+from app.llm import embeddings, get_light_llm, moderation
 from app.modules.documents.index.repositories import chunks as chunk_repo
 from app.modules.documents.index.repositories import sections as section_repo
 from app.modules.documents.index.repositories import suggestions as suggestion_repo
@@ -45,7 +45,7 @@ from app.modules.documents.repositories import documents as doc_repo
 from app.modules.documents.schemas import Document, IndexStats
 from app.modules.settings import api as llm_access
 from app.rag.headers import headings, path_at, with_header
-from app.rag.parser import parse_in_thread
+from app.rag.parser import parse_isolated
 from app.rag.splitter import split
 
 
@@ -70,7 +70,7 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         # 转成永久错误, 不浪费重试次数.
         # 解析 PDF / DOCX 是吃 CPU 的同步代码: 放到线程里, 别卡住事件循环 (API 请求和 worker 共用它)
         try:
-            parsed = await parse_in_thread(
+            parsed = await parse_isolated(
                 data, document.content_type, timeout=get_settings().parse_timeout_seconds
             )
         except UnreadableContentError as e:
@@ -177,7 +177,7 @@ async def index_sections(db: Database, document: Document, text: str) -> None:
     record = llm_access.platform_usage(db, document.owner_id, document.kb_id)
 
     title = next((h.title for h in headings(text) if h.level == 1), document.filename)
-    gateway = get_llm()
+    gateway = get_light_llm()  # 只看骨架的简单活: 用便宜一档的模型 (没配就是平台的模型)
     spans, method = await split_document(text, title, gateway, record)
     await section_repo.replace_for_document(db, document, spans, method)
 

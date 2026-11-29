@@ -1,6 +1,7 @@
 """第 5 层: 存储. 每个模块管一个 (或一组) 集合, 是唯一直接操作 Mongo 的地方."""
 
 from app.core.db import Database
+from app.core.kv import mongo as kv_mongo
 from app.modules.agenda import repository as daily_plans
 from app.modules.ask import repository as ask_history
 from app.modules.auth.repositories import (
@@ -10,7 +11,7 @@ from app.modules.auth.repositories import (
     refresh_tokens,
     sign_in_codes,
 )
-from app.modules.documents.index.repositories import chunks, sections, suggestions
+from app.modules.documents.index.repositories import chunks, sections, suggestions, versions
 from app.modules.documents.jobs import repository as jobs
 from app.modules.documents.photos import repository as photo_pages
 from app.modules.documents.repositories import blobs
@@ -46,6 +47,8 @@ async def ensure_all_indexes(db: Database) -> None:
         photo_pages,
         jobs,
         chunks,
+        versions,
+        kv_mongo,
         quota,
         answer_slots,
         llm_usage,

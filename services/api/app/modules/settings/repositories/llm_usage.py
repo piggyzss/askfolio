@@ -39,6 +39,8 @@ async def record(
             "step": completion.step,
             "input_tokens": completion.input_tokens,
             "output_tokens": completion.output_tokens,
+            # 输入里有多少是从服务商的提示词缓存读的 (便宜很多): 看缓存有没有在起作用 (scripts/llm_costs.py 的 cached%)
+            "cached_input_tokens": completion.cached_input_tokens,
             "first_token_ms": completion.first_token_ms,
             "total_ms": completion.total_ms,
             "created_at": now,

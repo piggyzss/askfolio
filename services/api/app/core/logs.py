@@ -53,6 +53,18 @@ class LogEvent(Enum):
         "the model's reply was not valid JSON; asked once more before failing",
     )
 
+    KV_UNAVAILABLE = (
+        "L0003",
+        WARNING,
+        "shared state (cache / locks / semaphores in Redis or MongoDB) failed; "
+        "fell back (cache miss, gate open) and kept serving",
+    )
+    LLM_GATE_FULL = (
+        "L0004",
+        WARNING,
+        "too many platform model calls at once; a request waited and was refused (busy)",
+    )
+
     # 02 文档 (后台任务, 索引)
     JOB_LEASE_LOST_RUNNING = (
         "L0201",

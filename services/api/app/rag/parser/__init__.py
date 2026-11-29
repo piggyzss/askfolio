@@ -11,13 +11,17 @@
 不在查看时重新解析: PDF 解析慢, 而且解析库升级后抽出来的文字可能有细微差别,
 重新解析出来的文本和索引时的对不上, 引用的高亮就会悄悄错位.
 
-纯函数: 不碰数据库, 不调模型. 解析 PDF / DOCX 是吃 CPU 的同步代码,
-调用方用 parse_in_thread (放进线程, 带超时), 别卡住事件循环 (worker 和 API 跑在同一个事件循环上).
+纯函数: 不碰数据库, 不调模型. 解析 PDF / DOCX 是吃 CPU 的同步代码, 调用方用 parse_isolated:
+PDF / DOCX 放进一个独立的子进程 (带超时, 超时就杀掉), md / txt 只是解码, 直接在当前进程做.
 """
 
 import asyncio
+import contextlib
+import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.core.errors import UnreadableContentError
 from app.rag.parser.docx import parse_docx
@@ -32,7 +36,7 @@ __all__ = [
     "TextFormat",
     "by_extension",
     "parse",
-    "parse_in_thread",
+    "parse_isolated",
 ]
 
 def parse_utf8(data: bytes) -> Extracted:
@@ -91,19 +95,55 @@ def parse(data: bytes, content_type: str) -> Parsed:
     return Parsed(extracted.text, fmt.text_format, extracted.pages)
 
 
-async def parse_in_thread(data: bytes, content_type: str, *, timeout: float) -> Parsed:
-    """在线程里解析, 最多等 timeout 秒.
+# 只有二进制格式 (有文件头 magic 的: PDF, DOCX) 要进子进程: 解析库可能被畸形文件卡死或吃光内存.
+# md / txt 只是解码 UTF-8, 不会卡
+_RISKY = {f.content_type for f in FORMATS if f.magic is not None}
+# 子进程最多用多少内存 (MB): 一份 4MB 的 PDF 正常解析用不到 200MB
+CHILD_MEMORY_MB = 1024
+# 子进程从哪个目录启动: services/api (app 包所在的目录), python -m app.rag.parser.child 才找得到
+_API_ROOT = Path(__file__).resolve().parents[3]
 
-    为什么要超时: 一个畸形文件可能让解析库陷入死循环. 没有超时的话, 索引任务会一直卡着,
-    而 worker 的心跳照样续租 (心跳只证明进程活着, 证明不了工作在推进), 文档就永远停在 processing.
-    超时按 "读不出来" 处理 (UnreadableContentError): 同一个文件重试多少次都会卡住, 不值得重试.
 
-    注意: Python 的线程没法从外面强行停掉. 超时只是 "不再等它", 卡住的线程还会在后台占着 CPU,
-    直到进程重启. 要彻底解决, 得把解析放进可以被杀掉的独立进程.
+async def parse_isolated(data: bytes, content_type: str, *, timeout: float) -> Parsed:
+    """解析一个文件, 最多等 timeout 秒. PDF / DOCX 在独立的子进程里解析.
+
+    为什么要子进程 (以前是线程): 一个畸形文件可能让解析库陷入死循环, 或者吃光内存.
+      线程    超时只能「不再等它」, Python 没法从外面停掉一个线程: 卡住的线程会一直占着 CPU,
+              还占着线程池的一个位置, 直到服务重启. 吃光内存时整个服务一起被系统杀掉
+      子进程  超时就 kill, 操作系统把它的 CPU 和内存全部收回; 内存还设了上限 (Linux), 超了只死子进程
+    代价: 每次多启动一个 Python 进程 (约零点几秒), 对后台的文档处理可以接受.
+
+    超时、子进程崩溃都按「读不出来」处理 (UnreadableContentError): 同一个文件重试多少次都一样, 不值得重试.
     """
+    if content_type not in _RISKY:
+        return parse(data, content_type)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "app.rag.parser.child",
+        content_type,
+        str(CHILD_MEMORY_MB),
+        cwd=_API_ROOT,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
     try:
-        return await asyncio.wait_for(asyncio.to_thread(parse, data, content_type), timeout)
+        out, err = await asyncio.wait_for(proc.communicate(data), timeout)
     except TimeoutError:
         raise UnreadableContentError(
             f"File took longer than {timeout:.0f} seconds to read; it may be malformed"
         ) from None
+    finally:
+        if proc.returncode is None:  # 超时, 或者等的时候请求被取消: 杀掉, 不留僵尸进程
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+    if proc.returncode != 0:
+        # 崩了 (比如超过内存上限被拒绝分配): 原因写进错误里, 进日志
+        tail = err.decode(errors="replace").strip().splitlines()[-1:] or ["no output"]
+        raise UnreadableContentError(f"Could not read the file (parser crashed: {tail[0][:200]})")
+    result = json.loads(out)
+    if not result["ok"]:
+        raise UnreadableContentError(result["message"])
+    return Parsed(result["text"], result["text_format"], result["pages"])

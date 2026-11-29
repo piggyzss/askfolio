@@ -3,6 +3,7 @@
 卡片用 add_from_round 直接生成 (不跑一轮学习: 那条路在 test_learn_api.py 里测过).
 """
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -213,3 +214,45 @@ async def test_refresh_without_a_platform_model_still_counts(client, db) -> None
     r = await client.post("/me/today/refresh", headers=as_user(ALICE))
     data = r.json()["data"]
     assert data["due_total"] == 1 and data["message"] is None
+
+
+# - 多个实例: 扫描锁 + 每人锁 (app/core/kv), 一个人一天只跑一次 -
+
+
+async def test_two_instances_sweeping_at_once_run_each_person_once(client, db) -> None:
+    kb = await make_kb(client, name="Pricing")
+    now = datetime.now(UTC)
+    await cards(db, kb, ("q1", False, "choice"), at=now - timedelta(hours=1))
+    await activity(db, kb, now - timedelta(hours=2))
+    fake = AgendaLLM()
+
+    # 两个实例的每小时循环刚好同时醒来
+    counts = await asyncio.gather(agenda.run_due(db, fake, now), agenda.run_due(db, fake, now))
+
+    assert sorted(counts) == [0, 1]  # 一个扫到了这个人, 另一个看到扫描锁被占着, 什么都不做
+    messages = [s for s, _ in fake.calls if s == agenda.MESSAGE_SYSTEM]
+    assert len(messages) == 1  # 提醒只写了一次 (钱只花一次)
+
+
+async def test_a_sweep_left_locked_by_a_crashed_instance_expires(client, db, monkeypatch) -> None:
+    from app.core import kv
+
+    kb = await make_kb(client)
+    now = datetime.now(UTC)
+    await activity(db, kb, now - timedelta(hours=1))
+    assert await kv.get().try_lock("agenda:sweep", "crashed-instance", 0.2)
+    assert await agenda.run_due(db, AgendaLLM(), now) == 0  # 锁还在: 跳过
+    await asyncio.sleep(0.4)
+    assert await agenda.run_due(db, AgendaLLM(), now) == 1  # 到期了: 接着跑
+
+
+async def test_sweep_skips_a_person_someone_else_is_running(client, db) -> None:
+    from app.core import kv
+
+    kb = await make_kb(client)
+    now = datetime.now(UTC)
+    await activity(db, kb, now - timedelta(hours=1))
+    date = now.astimezone(UTC).date().isoformat()
+    assert await kv.get().try_lock(f"agenda:{ALICE}:{date}", "refresh-in-progress", 60)
+
+    assert await agenda.run_due(db, AgendaLLM(), now) == 0  # 首页的「刷新」正在给她跑
