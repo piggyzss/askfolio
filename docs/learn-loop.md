@@ -25,7 +25,7 @@ graph.py 文件开头的注释也写了这一点：文档里那张 agent 图的�
 
 你另一个窗口正在做「自适应辅导」（docs/ideas/agent/adaptive-tutor.md、app/modules/learn/graph/adaptive.py），排在 Day 20。它和现在一轮练习的区别正好在「谁决定下一步」：
 
-- 现在：开局一次出好 10 道题，之后按顺序做，答错了也不调整。
+- 现在：开局就定好整轮 10 道题出自哪段、什么题型（先写好前两道，其余的在后台写），之后按顺序做，答错了也不调整。
 - 自适应：每做完一道，模型看刚才的作答，决定下一步是出题、先讲一讲，还是结束；出题的话，再决定考哪一点、用什么题型。
 
 它是混合式的：
@@ -39,7 +39,7 @@ graph.py 文件开头的注释也写了这一点：文档里那张 agent 图的�
 
 
 1. 固定的一轮（原来的 Learn）：还是工作流，没有变。
-开局一次出好整轮的题（每轮几题由用户设置定：5 / 10 / 15 / 20，默认 10），按顺序做，往哪走由 after_grade、after_record 这两个代码函数决定。
+开局定好整轮的出题计划（每轮几题由用户设置定：5 / 10 / 15 / 20，默认 10），先写前两道、其余的在后台写，按顺序做，往哪走由 after_grade、after_record 这两个代码函数决定。
 
 2. 自适应的一轮（从报告进入）：工作流里嵌了一个智能体，是混合式。
 - 智能体的部分：只有 decide 这一个节点。每做完一道题，由模型在运行时决定下一步：出一道题（考哪个目标、哪一点、用什么题型），还是先讲一讲。这一轮具体走哪条路，事先不知道，所以这一步符合智能体的定义。
@@ -142,15 +142,23 @@ graph TD;
 
 | 节点 | 做什么 | 调模型？ | 读 → 写 |
 |---|---|---|---|
-| `prepare_round` | 取原文 → 定每道题的题型 → **一次出 10 道题** | 是（一次） | scope、preference → passages、questions、index=0 |
-| `make_question` | 取第 `index` 道；把上一道的批改、追问字段全部清空 | 否 | questions、index → current，清空 answer / verdict / covered / missing / follow_up… |
+| `prepare_round` | 取原文 → 定整轮每道题的题型 → **先写前 2 道**（`FIRST_BATCH`） | 是（一次） | scope、preference → passages、questions（2 道）、index=0 |
+| `make_question` | 取第 `index` 道；把上一道的批改、追问字段全部清空。状态里的题用完了（第 3 题）：先取后台写好的其余题目，取不到当场写 | 一般不调（取不到时调一次） | questions、index → current（第 3 题时还有 questions 补全），清空 answer / verdict / covered / missing / follow_up… |
 | `wait_answer` | `interrupt()` 停下来等作答 | 否 | → answer |
 | `grade` | 按题型批改（见 3.3） | 只有「用自己的话讲」调 | current、answer、passages → verdict、covered、missing、prepared_follow_up（漏了要点时顺带写好的追问） |
 | `follow_up` | 针对漏掉的那一点问一句 | 一般不调（批改时已顺带写好 `prepared_follow_up`，直接用；模型没给才单独调一次） | current、missing、prepared_follow_up → follow_up、followed_up=True、first_answer |
 | `record` | 记一条作答记录，题号 +1 | 否 | → results（**追加**一条）、index+1 |
 | `summarize` | 收获：答对的「收获一句话」、答错的整道题（带讲解和出处） | 否（模板） | results、questions → summary |
 
-**为什么出题放在开头一次出完**：后面每道题都是秒出，不用每题等模型；代价是第一题要等出题（真模型实测 5–6 秒）。批改仍然是单独的调用；漏了要点时，追问在批改那次调用里顺带写好（2026-11-25 起，省一次来回，见 `docs/ideas/learn/learning-report.md`「提交后批改慢」）。
+**出题：开局先写两道，其余的在后台写**（2026-11-29 起，以前是开局一次写完整轮）。一次写完 10 道要等这一整次调用，第一题出来前用户一直在等；整轮的出题计划（每道出自哪段、什么题型）仍然开局一次定好，只是写题分两次：
+
+1. `prepare_round` 写前 2 道就停在第 1 题，开一轮的请求马上返回。
+2. 服务层接着起一个后台任务（`rounds/services/rest.py`）写第 3 题以后的，带上前两道的题干让模型别出一样的（原文不够时同一段会考两次），写好存在索引卡上（`learn_rounds.rest`）。
+3. 轮到第 3 题时，`make_question` 通过 `RestOfRound.take` 取：这个进程里还在写就等它写完；写完了就从索引卡读（下一次交答案落在别的实例上也读得到）；都没有（写失败了、进程重启了）就当场写一次。最后一种多花一次出题的钱，但这一轮总能做下去。
+
+为什么后台那一步不放进图里：LangGraph 按「超步」执行，同一步里的节点全部跑完才进下一步。从 `prepare_round` 分出一个「写其余的题」节点和 `make_question` 并行，它们在同一步，开一轮的请求照样要等它写完才走到 `wait_answer`。图停在 `interrupt` 以后这一轮的图也不会自己往下跑。所以写题放在图外面，写好以后由节点取进状态；后台任务不碰存档，存档只由处理请求的那条路往前推，不会两边同时写一轮的存档。
+
+批改仍然是单独的调用；漏了要点时，追问在批改那次调用里顺带写好（2026-11-25 起，省一次来回，见 `docs/ideas/learn/learning-report.md`「提交后批改慢」）。
 
 **题型在出题前就定好**（`plan_modes`）：用户在设置里固定了一种就全用它；选「自动」就按每段原文所在那一节的掌握程度（new → 快速检查，learning / review → 用自己的话讲，familiar / star → 闪卡；只在后端，前端从题目的 kind 知道题型）。一轮里不能换题型。
 
@@ -304,12 +312,13 @@ claim:   update_one({_id, owner_id, $or: [{waiting: "3"}, {waiting: "busy", busy
 
 ## 七、取原文和出题批改：两个真实现
 
-图通过三个接口拿外部能力（`app/modules/learn/graph/ports.py`）：
+图通过几个接口拿外部能力（`app/modules/learn/graph/ports.py`）：
 
 | 接口 | 方法 | 真实现 |
 |---|---|---|
 | `PassageSource` | `passages_for(scope)` | `DocumentPassages`（`passages.py`） |
-| `QuestionWriter` | `write_batch(plan)` | `LLMTutor`（`tutor.py`） |
+| `QuestionWriter` | `write_batch(plan, learner, avoid)` | `LLMTutor`（`tutor.py`） |
+| `RestOfRound` | `take(round_id)`：后台写好的其余题目 | `RoundRest`（`rounds/services/rest.py`） |
 | `Grader` | `grade_explanation(...)`、`write_follow_up(...)` | 同上 |
 
 搭图时用 `functools.partial` 把实现「装」进节点（`graph.py`），节点函数本身仍然只收 `state`。
@@ -553,7 +562,7 @@ e2e 跑在本地开发服务器上，用真模型既花钱、结果又每次不�
 
 ## 十二点六、自适应的一轮（Day 20）
 
-前面讲的一轮是**工作流**：开局一次出好 10 道题，之后按顺序做，先后和分支都由代码定。Day 20 加了第二种一轮：从学习报告进入，**每做完一道，由模型看刚才的作答决定下一步**（出什么题，还是先讲一讲）。这是项目里第一个真正的智能体。产品形态和取舍见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)。
+前面讲的一轮是**工作流**：开局定好 10 道题（先写两道、其余后台写），之后按顺序做，先后和分支都由代码定。Day 20 加了第二种一轮：从学习报告进入，**每做完一道，由模型看刚才的作答决定下一步**（出什么题，还是先讲一讲）。这是项目里第一个真正的智能体。产品形态和取舍见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)。
 
 ### 图：同一套节点，换掉「下一步做什么」
 
@@ -582,8 +591,8 @@ START → plan（代码：按目标取每一节的原文）
 
 1. 交答案时 `ainvoke(Command(resume=答案), interrupt_before=["decide"])`：跑完批改、记录，在 `decide` 之前停下，马上返回批改。这时 `snapshot.next == ("decide",)`，返回里 `preparing=true`。
 2. 请求返回后，在同一个事件循环里起一个后台任务 `ainvoke(None)`：从 `decide` 接着跑，停在下一题 / 讲解卡 / 结束。索引卡的认领（`waiting=busy`）一直在它手上，跑完再写 `waiting`。
-3. 前端读讲解时它在跑；点「下一题」时还没好就每秒读一次这一轮。
-4. 后台失败了（模型超时）：`waiting` 退回 `prep`，5 秒内不重试（前端在轮询，不能一失败马上又调模型）；之后读状态时认领 `prep`（`claim_prepare`，原子操作，只有一个请求能认领）再启动一次。进程重启丢了任务也一样：认领过期后由读状态重新启动。
+3. 前端读讲解时它在跑。页面订阅推送接口 `GET /learn/rounds/{id}/events`（SSE，2026-11-29 起，以前是每秒读一次状态）：后台用 `astream(stream_mode="custom")` 跑图，`decide` 节点用 `get_stream_writer()` 报每一步（`deciding` 在想下一题 / `retrying` 再想一次 / `fallback` 出一道快速检查兜底 / `finishing` 在收尾），转给推送接口（`rounds/services/events.py`），页面上那句话跟着换；好了推一次最终状态。推送和后台准备不在同一个实例上时（以后开多个实例），推送接口每半秒读一次状态，好了再推，只是没有中间的几步。一次连接最多等 45 秒，还没好就推当前状态，页面重连（`watchRound`，`packages/core/src/sse.ts`，网页和手机共用）。
+4. 后台失败了（模型超时）：先由 `decide` 节点的 `RetryPolicy` 隔 1.5 秒整个节点重试一次（只对暂时的故障 `LLMUnavailableError`）；还不行，`waiting` 退回 `prep`，5 秒内不重试（不能一失败马上又调模型）；之后推送接口或读状态时认领 `prep`（`claim_prepare`，原子操作，只有一个请求能认领）再启动一次。进程重启丢了任务也一样：认领过期后重新启动。
 5. 调用次数离上限只剩 3 次时，后台先 `aupdate_state` 写 `wrap_up=True`，`decide` 不再问模型，直接收尾。
 
 ### 练完：先标成做完，再生成新报告
@@ -595,7 +604,7 @@ START → plan（代码：按目标取每一节的原文）
 ### 接口和界面
 
 - 开一轮：`level=report` + `report_id`（还有 `locale`：新报告的点评用哪种语言）。目标从那份报告的「下一步」里取（最多 3 个），在扣额度之前取好：报告不存在是 404（`REPORT_NOT_FOUND`），没有可练的是 409。额度和固定的一轮一样算 1 轮，模型调用上限 50 次。
-- 一轮的返回多了 `mode`、`goals`（每个目标的状态和这一轮的对错）、`note`（模型的一句说明）、`lesson`（讲解卡）、`preparing`。讲解卡的「懂了」也走交答案的接口（`lesson=true`），等待的那一步记成 `3t`。
+- 一轮的返回多了 `mode`、`goals`（每个目标的状态和这一轮的对错）、`note`（模型的一句说明）、`lesson`（讲解卡）、`preparing`。`preparing=true` 时订阅 `GET /learn/rounds/{id}/events`（几个 `progress`，最后一个 `round`）。讲解卡的「懂了」也走交答案的接口（`lesson=true`），等待的那一步记成 `3t`。
 - 网页：报告页「下一步」标题旁边的「按这份报告练一轮」→ Learn 标签 `?report=`；一轮里目标条代替题号进度，Folio 说一句代替题型那一行，淡紫讲解卡；收获页的主按钮换成「看更新后的报告」。手机端（2026-11-22 补上）：报告页「下一步」上面一个整宽的「按这份报告练一轮」，做题页同样是目标小卡条代替进度条、每题上面 Folio 说一句、淡紫讲解卡、「正在想下一题」，收获页主按钮「看更新后的报告」；学习首页的「继续」也能接着做这种一轮（`apps/mobile/src/features/practice/adaptive.tsx`）。
 
 ---

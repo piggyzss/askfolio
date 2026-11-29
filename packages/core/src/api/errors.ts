@@ -74,6 +74,21 @@ export function toErrorBody(json: unknown, status: number): ErrorBody {
 }
 
 /**
+ * 这个错误值不值得自动重试一次, 等多少毫秒. null = 不自动重试 (直接给用户看错误).
+ *
+ * 只认一种: 模型那边人多 (LLM_UNAVAILABLE), 而且后端说了几秒后再试 (details.retry_after, 后端全局闸门满了时带).
+ * 这种多半几秒后就有空位, 用户不用看到「稍后再试」再自己点. 只重试一次: 还是满的就说明真忙, 告诉用户.
+ * 最多等 MAX_AUTO_RETRY_MS: 后端给的数字再大也不让用户干等.
+ */
+export const MAX_AUTO_RETRY_MS = 10_000;
+
+export function autoRetryDelay(error: Pick<ErrorBody, "code" | "details">): number | null {
+  const after = error.details?.retry_after;
+  if (error.code !== ErrorCode.LLM_UNAVAILABLE || typeof after !== "number" || after <= 0) return null;
+  return Math.min(after * 1000, MAX_AUTO_RETRY_MS);
+}
+
+/**
  * 给用户看的一句话, 按界面语言.
  *
  * 第二个参数是这次请求的文案 (整份 Dictionary 就行, 只用到其中的 errors):

@@ -278,7 +278,13 @@ def _error_response(
     details: dict[str, Any] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(code=code, message=message, retryable=retryable, details=details or {})
-    return JSONResponse(status_code=code.http_status, content=body.model_dump(mode="json"))
+    # details 里有 retry_after (秒) 的 (短信发太快、模型闸门满了): 同时放进标准的 Retry-After 响应头,
+    # 浏览器以外的客户端、代理和监控也看得懂
+    retry_after = (details or {}).get("retry_after")
+    headers = {"Retry-After": str(retry_after)} if isinstance(retry_after, int) else None
+    return JSONResponse(
+        status_code=code.http_status, content=body.model_dump(mode="json"), headers=headers
+    )
 
 
 @app.exception_handler(DomainError)

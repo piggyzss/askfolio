@@ -1,7 +1,8 @@
 # 每周跑一次 RAG 检索评测, 和仓库里的基线 (services/api/eval/baseline.json) 比, 掉得多就失败 (GitHub 会发邮件).
 #
-# 为什么不放进每次提交的 CI: 要调 embedding 接口 (花一点钱, 几十道题 + 一百多个文本块, 每次不到 1 美分),
-# 而且检索的退步大多来自换配置 / 换模型, 不是每次提交. 改了检索、切分、提示词时, 本地照常手动跑 (CLAUDE.md).
+# 什么时候跑: 每周一次 + 改到检索 / 切分 / 向量相关代码的 PR (下面 pull_request 的 paths).
+# 不放进每次提交的 CI: 要调 embedding 接口 (花一点钱, 几十道题 + 一百多个文本块, 每次不到 1 美分),
+# 改界面、改学习链路的提交跑它没有意义. 改了提示词时, 本地照常手动跑 (CLAUDE.md).
 # 只评检索 (eval.run 不带 --answers): 不调回答模型. 回答质量的评测更贵, 还是手动跑.
 #
 # 要在 GitHub 仓库的 Settings → Secrets and variables → Actions 里加 EVAL_GEMINI_API_KEY
@@ -13,6 +14,16 @@ on:
   schedule:
     - cron: "0 2 * * 1" # 每周一 UTC 02:00 (北京时间 10:00)
   workflow_dispatch: # 也可以在 Actions 页面手动点一次
+  pull_request:
+    # 这些文件决定了「能不能找到对的段落」: 改了就在 PR 上和基线比一次, 掉多了 PR 上直接看到红叉
+    paths:
+      - services/api/app/rag/**
+      - services/api/app/modules/documents/services/retrieval.py
+      - services/api/app/modules/documents/index/**
+      - services/api/app/llm/embeddings.py
+      - services/api/app/llm/rerank*
+      - services/api/eval/**
+      - .github/workflows/eval.yml
 
 jobs:
   retrieval:

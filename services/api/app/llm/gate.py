@@ -14,6 +14,11 @@
           再占总名额. 这样后台任务再多, 也总给前台留着位置. 后台等得久 (几分钟), 反正没人在等
 用 with background(): 标出后台 (documents/jobs/worker.py 和 agenda 里).
 
+按模型分池: 主模型 (llm_model) 和便宜一档的模型 (llm_light_model) 各一个闸门 (llm:all / llm:light:all).
+服务商按模型分别限速; 共用一个池的话, 入库高峰 (便宜模型、后台) 会把用户提问 (主模型) 挤在门外.
+
+排不上时的 503 带 retry_after (秒, 响应头 Retry-After 也有): 网页和手机收到后自动重试一次 (core 的 autoRetryDelay).
+
 只管平台的 key (get_llm): 用户自己的 key 花的是他自己的限速和钱, 不占我们的名额.
 
 名额存在共享状态里 (app/core/kv 的信号量, 默认 MongoDB, 配了就 Redis), 带到期时间:
@@ -47,6 +52,8 @@ from app.llm.types import (
 
 ALL = "llm:all"
 BACKGROUND = "llm:background"
+MAIN = "main"
+LIGHT = "light"
 BACKGROUND_WAIT_SECONDS = 600.0  # 后台任务没人在等, 排久一点也没关系; 再久就交给任务队列的重试
 
 # ContextVar: 跟着「当前这个异步任务」走的变量. 在 with background() 里发起的模型调用, 不管隔了几层函数,
@@ -98,17 +105,32 @@ async def _try(names_limits: list[tuple[str, int]], holder: str, ttl: float) -> 
     return got
 
 
-async def enter() -> _Ticket:
+def _names(pool: str) -> tuple[str, str]:
+    """一个池的两个信号量名 (总名额, 后台名额). 主模型沿用最早的名字."""
+    if pool == MAIN:
+        return ALL, BACKGROUND
+    return f"llm:{pool}:all", f"llm:{pool}:background"
+
+
+def _limit(pool: str) -> int:
+    s = get_settings()
+    if pool == LIGHT and s.llm_gate_light_limit is not None:
+        return s.llm_gate_light_limit if s.llm_gate_limit else 0
+    return s.llm_gate_limit
+
+
+async def enter(pool: str = MAIN) -> _Ticket:
     """在门口排队拿一个名额. 闸门关着 (llm_gate_limit 没设) 时直接放行."""
     s = get_settings()
-    limit = s.llm_gate_limit
+    limit = _limit(pool)
     holder = secrets.token_hex(8)
     if not limit:
         return _Ticket([], holder)
     bg = _background.get()
-    wanted = [(ALL, limit)]
+    all_name, bg_name = _names(pool)
+    wanted = [(all_name, limit)]
     if bg:
-        wanted.insert(0, (BACKGROUND, max(1, int(limit * s.llm_gate_background_share))))
+        wanted.insert(0, (bg_name, max(1, int(limit * s.llm_gate_background_share))))
     wait = BACKGROUND_WAIT_SECONDS if bg else s.llm_gate_wait_seconds
     deadline = time.monotonic() + wait
     delay = 0.1
@@ -121,8 +143,13 @@ async def enter() -> _Ticket:
         if got is not None:
             return _Ticket(got, holder)
         if time.monotonic() >= deadline:
-            log_event(LogEvent.LLM_GATE_FULL, limit=limit, background=bg, waited_seconds=wait)
-            raise LLMUnavailableError("too many requests to the model right now; try again shortly")
+            log_event(
+                LogEvent.LLM_GATE_FULL, pool=pool, limit=limit, background=bg, waited_seconds=wait
+            )
+            raise LLMUnavailableError(
+                "too many requests to the model right now; try again shortly",
+                details={"retry_after": s.llm_gate_retry_after_seconds},
+            )
         # 退避 + 随机抖动: 一批同时被挡住的请求不会每次都同时再来抢
         await asyncio.sleep(delay * (0.5 + random.random()))
         delay = min(delay * 2, 1.0)
@@ -134,8 +161,9 @@ class GatedGateway:
     流式回答要等到整个流结束才还 (名额跟着流走), 所以 stream 也是一个生成器, 在 finally 里还.
     """
 
-    def __init__(self, inner: LLMGateway) -> None:
+    def __init__(self, inner: LLMGateway, pool: str = MAIN) -> None:
         self.inner = inner
+        self.pool = pool
 
     async def stream(
         self,
@@ -144,7 +172,7 @@ class GatedGateway:
         messages: Sequence[ChatMessage],
         options: GenerationOptions = DEFAULT_OPTIONS,
     ) -> AsyncGenerator[StreamEvent]:
-        ticket = await enter()
+        ticket = await enter(self.pool)
         try:
             source = self.inner.stream(system=system, messages=messages, options=options)
             try:
@@ -163,7 +191,7 @@ class GatedGateway:
         tools: Sequence[ToolSchema],
         max_tokens: int,
     ) -> ToolTurn:
-        ticket = await enter()
+        ticket = await enter(self.pool)
         try:
             return await self.inner.tool_turn(
                 system=system, messages=messages, tools=tools, max_tokens=max_tokens

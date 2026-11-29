@@ -7,7 +7,7 @@
  * 网络传过来的块和事件不是一一对应的: 一块里可能有半个事件, 也可能有好几个.
  */
 
-import type { AnswerSource } from "./api";
+import type { AnswerSource, ErrorBody, LearnRound } from "./api";
 
 export type SseEvent = { event: string; data: string };
 
@@ -90,4 +90,87 @@ export function readAskEvent({ event, data }: SseEvent): AskEvent | null {
 /** done 事件的 stop_reason: 除了正常结束, 另外两种要给用户一句话 */
 export function stopNote(stopReason: string | null, t: { cutOff: string; refused: string }): string | null {
   return stopReason === "max_tokens" ? t.cutOff : stopReason === "refusal" ? t.refused : null;
+}
+
+/**
+ * 学习一轮的推送 (GET /learn/rounds/{id}/events, 后端 app/modules/learn/rounds/router.py) 里的一个事件.
+ * 自适应的一轮交完答案后, 下一步在后台准备 (模型现想下一题): 推几步进度, 最后推一次这一轮的状态.
+ *   progress  准备到哪一步了: deciding 在想下一题 / retrying 上一次的决定用不了, 再想一次 /
+ *             fallback 换成一道快速检查 / finishing 目标都练完了, 在收尾
+ *   round     这一轮现在的状态 (和读状态的接口同一个形状); 等太久还没好时 preparing 仍是 true
+ *   error     流开始以后出的错
+ */
+export type RoundStage = "deciding" | "retrying" | "fallback" | "finishing";
+
+export type RoundEvent =
+  | { kind: "progress"; stage: RoundStage }
+  | { kind: "round"; round: LearnRound }
+  | { kind: "error"; body: unknown }
+  | { kind: "unreadable" };
+
+export function readRoundEvent({ event, data }: SseEvent): RoundEvent | null {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(data);
+  } catch {
+    return { kind: "unreadable" };
+  }
+  if (event === "progress") return { kind: "progress", stage: (payload as { stage: RoundStage }).stage };
+  if (event === "round") return { kind: "round", round: payload as LearnRound };
+  if (event === "error") return { kind: "error", body: payload };
+  return null;
+}
+
+/** 响应体 (字节流) → 一个个 SSE 事件. 手机 App 的 Hermes 里不一定有 TextDecoderStream, 所以用 TextDecoder 自己解 */
+export async function* sseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const push = createSseParser();
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      for (const event of push(decoder.decode(value, { stream: true }))) yield event;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/** 一次连不上 / 断了 / 等太久还没好, 隔多久再连 */
+export const ROUND_RECONNECT_MS = 1000;
+
+/**
+ * 等自适应的一轮准备好下一步 (网页和手机 App 共用):
+ * 连推送接口, 推来进度就 onStage; 推来的状态已经准备好了就返回它.
+ *
+ * connect 连一次: 返回响应体; 返回了错误 (流开始之前的 4xx / 5xx) 就返回 ErrorBody.
+ * 这一次连接没等到 (断了、等太久 preparing 仍是 true、流里出了能重试的错): 隔 1 秒再连.
+ * 不能重试的错 (这一轮不存在了): 返回 ErrorBody, 由调用方显示. signal 中止了 (离开页面): 返回 null.
+ */
+export async function watchRound(
+  connect: (signal: AbortSignal) => Promise<ReadableStream<Uint8Array> | ErrorBody>,
+  onStage: (stage: RoundStage) => void,
+  signal: AbortSignal,
+): Promise<LearnRound | ErrorBody | null> {
+  while (!signal.aborted) {
+    try {
+      const body = await connect(signal);
+      // 不用 instanceof ReadableStream: 手机 App 里 expo/fetch 的响应体不一定是全局的那个类
+      if (!("getReader" in body)) {
+        if (!body.retryable) return body;
+      } else {
+        for await (const raw of sseEvents(body)) {
+          const e = readRoundEvent(raw);
+          if (e?.kind === "progress") onStage(e.stage);
+          else if (e?.kind === "round" && !e.round.preparing) return e.round;
+          else if (e?.kind === "error" || e?.kind === "unreadable") break;
+        }
+      }
+    } catch {
+      // 网络断了 / 被中止: 中止的话下面的 while 条件会退出
+    }
+    await new Promise((resolve) => setTimeout(resolve, ROUND_RECONNECT_MS));
+  }
+  return null;
 }

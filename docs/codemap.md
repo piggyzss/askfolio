@@ -123,7 +123,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `services/api/app/modules/documents/repositories/documents.py` | 索引设计（ESR、部分唯一索引）、reference vs embed |
 | `services/api/app/rag/composer.py` | 命中 → 带引用编号的上下文：先按分数挑、再按原文排；Day 6 接上检索 |
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
-| `packages/core/src/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败） |
+| `packages/core/src/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败）；`autoRetryDelay`：模型那边人多、后端说了几秒后再试时，问答自动重试一次（网页和手机共用） |
 | `apps/web/src/components/about-you/` | 关于你（2026-11-28）：`parts.tsx` 身份贴纸卡 / 细分 / 用途胶囊（和手机端同一套样子），`about-you-dialog.tsx`「先认识一下你」对话框（首次 / 修改），`first-visit.tsx` 登录后还没回答时由 `app/(site)/layout.tsx` 放上去；保存动作从调用方传进来（`features/settings/actions.ts` 的 `saveLearnerProfileAction`），设置页「偏好」最上面的卡在 `features/settings/components/about-you.tsx`，知识库表单的「用来做什么」也用 `PurposeChips` |
 | `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码 / 扫码登录的 Server Action，`qr.ts` 是扫码登录的纯函数（PKCE、cookie、设备描述），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮；`QrSignIn` = 扫码登录，登录页宽屏左栏和 Learn 的解锁说明里用） |
 | `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
@@ -144,6 +144,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
 | `apps/web/src/lib/kb-tab.ts` | 知识库页的三个标签（documents / ask / learn）和「上次停在哪个标签」：打开哪个（`?tab=` → cookie → 空知识库 Documents，否则 Ask）；cookie 的 path 是知识库自己的地址，每个知识库各一份 |
 | `packages/core/src/api/endpoints.ts` | 网页和手机共用的接口封装 `createEndpoints(client, { fresh })`：一个接口只写一遍（36 个）；上传、流式回答这种和平台有关的留在各自的 client.ts |
+| `packages/core/src/sse.ts` | SSE 解析（`createSseParser`，网页和手机共用）；提问流的事件（`readAskEvent`）；学习一轮的准备推送（`readRoundEvent`、`watchRound`：连推送接口、推来进度就回调、准备好了返回这一轮，断了或等太久自己重连；有测试） |
 | `packages/core/src/app-version.ts` | App 版本按数字比大小（1.0.10 比 1.0.9 新），认不出来的版本号一律当成「不旧」（有测试）：手机 App 和后端的最低版本门槛比 |
 | `packages/core/src/playback.ts` | 流式回答匀速打字的速度规则（纯函数，有测试）：网页和手机的 `use-typewriter` 共用 |
 | `packages/core/src/code.ts` | 代码块高亮的共用规则：语言名统一（py → python）、Prism 词类对应哪种代码色、``` 后面的语言；网页 `components/markdown/code-highlight.tsx` 和手机 `features/source/code-block.tsx` 都用 |
@@ -183,6 +184,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   ├── soft_delete.py            ✅      软删除的公共部分
 │   ├── cleanup.py                ✅      删除时的连带清理：被删的一方只发通知（知识库要删了 / 文档删掉了），谁跟着删由 main.py 登记，模块之间不互相调用
 │   ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
+│   ├── sse.py                    ✅      SSE 的两个小工具（2026-11-29 从问答的接口里提出来）：sse(event, data) 拼一个事件、EventStreamResponse；问答和学习一轮的准备推送共用
 │   ├── tracing.py                ✅      链路追踪（2026-11-25）：OpenTelemetry 打点，发到 console / Langfuse / 任意 OTLP；span()、start_root/use（流式回答的根）、traced 装饰器；内容开关（线上默认不记）
 │   ├── kv/                       ✅      共享状态（2026-11-29）：多个实例都要看到同一份的缓存 / 锁 / 信号量。base.py 接口；mongo.py 默认（带 TTL 索引的 kv_cache / kv_locks / kv_semaphores 三个集合）；redis.py 配了 ASKFOLIO_REDIS_URL 时用（SET EX / SET NX / 有序集合 + Lua 脚本）；__init__.py 的 get() 按配置选，cached_get / cached_set 出错当没命中（L0003）
 │   └── faults.py                 ✅ D19 故障演练开关（ASKFOLIO_FAULTS，只许开发环境）：让某一步失败 / 变慢、短信返回欠费；记录见 docs/engineering/fault-drills.md
@@ -190,7 +192,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   ├── providers.py              ✅      服务商目录：加一家 = 加一行（Claude 原生 + OpenAI 兼容协议）
 │   ├── chat/                     ✅      对话网关：base.py 是接口；anthropic.py 给 Claude，openai.py 给 OpenAI / Gemini / DeepSeek / 通义千问 / OpenRouter；两种方法：stream（流式回答）和 tool_turn（带工具调用一次，智能体用；模型的回复原样存下、下一轮原样发回）
 │   ├── embeddings.py             ✅ D6  embedding（平台固定 gemini-embedding-001，768 维，归一化；后台被限流时等一等接着算）
-│   ├── gate.py                   ✅      全局模型闸门（2026-11-29）：平台的 key 所有实例加起来同一时刻最多 ASKFOLIO_LLM_GATE_LIMIT 个请求（共享状态的信号量）；with background() 标出后台任务，最多占一半名额；用户的请求排 8 秒排不上回 503（L0004）；get_llm() 返回的网关外面套着它
+│   ├── gate.py                   ✅      全局模型闸门（2026-11-29）：平台的 key 所有实例加起来同一时刻最多 ASKFOLIO_LLM_GATE_LIMIT 个请求（共享状态的信号量）；with background() 标出后台任务，最多占一半名额；用户的请求排 8 秒排不上回 503（L0004，带 retry_after，前端自动重试一次）；主模型和便宜一档的模型各一个池；get_llm() / get_light_llm() 返回的网关外面套着它
 │   ├── fake.py                   ✅      压测用的假模型（ASKFOLIO_FAKE_LLM_SECONDS，只许开发环境）：每次回答花 N 秒、分段吐字，在闸门里面；见 services/api/loadtest/
 │   ├── rerank.py                 ✅ D8  重排：Reranker 接口 + 两种实现（专用 rerank 接口 Jina / Cohere / Voyage；让 LLM 打 0–10 分）
 │   ├── timing.py                 ✅ D19 timed()：包住一次调用的流，在最后的 Completion 上补上「哪一步」和首字 / 总耗时
@@ -236,7 +238,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       └── user_data.py      ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
     │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外
     ├── agenda/                   ✅      每日后台 Agent（2026-11-25，learner-agent.md 第 3 项）：service.py 每天三步（整理记忆 → 算今天到期 → 写一句提醒），daily_plans 记进度（幂等、断点续跑）；多个实例时有扫描锁和每人锁（共享状态 core/kv），一次 4 个人并行，模型调用走闸门的后台名额（2026-11-29）；后台循环出了意外记 L0902 日志、不退出；router.py /me/today、/me/today/refresh
-    ├── knowledge_graph/          ✅      知识点图谱 / GraphRAG（2026-11-25，learner-agent.md 第 4 项；原名 graph/，和 LangGraph 的「图」撞名才改）：第二版（2026-11-26，docs/ideas/rag/concept-map-v2.md）：pipeline.py 用 LangGraph 串起 分批抽取 → 按名字合并（merge.py）→ 整理（一次模型：中心主题、同义合并、分团 + 主干、团间关系）→ 检查 ⇄ 修正（最多两轮）→ 落成知识架构（organize.py，纯函数；apply 分四步：同义合并 → 分团 → 加团间联系 → 兜底归团）→ 给每条联系找原文出处并逐字核对（evidence.py）；整理失败退回第一版（communities.py 标签传播分组 + service.py 每组写摘要）；shapes.py 流程里传的几种数据（概念、关系、团、证据）的 TypedDict 标注，运行时还是普通 dict；service.py 后台生成入口；prompts.py 抽取、整理、修改（fix_message）、核对证据、摘要的提示词；api.py 给智能体工具（modules/tools/knowledge_graph.py 的 list_topics、concept_relations）用的查询
+    ├── knowledge_graph/          ✅      知识点图谱 / GraphRAG（2026-11-25，learner-agent.md 第 4 项；原名 graph/，和 LangGraph 的「图」撞名才改）：第二版（2026-11-26，docs/ideas/rag/concept-map-v2.md）：pipeline.py 用 LangGraph 串起 分批抽取 → 按名字合并（merge.py）→ 整理（一次模型：中心主题、同义合并、分团 + 主干、团间关系）→ 检查 ⇄ 修正（最多两轮）→ 落成知识架构（organize.py，纯函数；apply 分四步：同义合并 → 分团 → 加团间联系 → 兜底归团）→ 给每条联系找原文出处并逐字核对（evidence.py）；整理失败退回第一版（communities.py 标签传播分组 + service.py 每组写摘要）；shapes.py 流程里传的几种数据（概念、关系、团、证据）的 TypedDict 标注，运行时还是普通 dict；service.py 后台生成入口（抽取那一步每批原文的结果按指纹存进共享缓存 core/kv，重建时没变的批不再调模型，remembering）；prompts.py 抽取、整理、修改（fix_message）、核对证据、摘要的提示词；api.py 给智能体工具（modules/tools/knowledge_graph.py 的 list_topics、concept_relations）用的查询
     ├── memory/                   ✅      学习者记忆（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 2 项）：service.py 整理（作答 + 提问 + 已有记忆 → 一次调用输出增改删，校验后写库；由每日后台 Agent 的 memory 那一步或设置页的「现在整理」触发，没有自己的后台循环；读作答和提问的函数由 main.py 用 use_activity 登记进来，memory 不 import ask / learn）和 for_prompt（问答、自适应辅导读取）；repository.py 两个集合 memories / memory_settings；router.py /me/memories、/me/memory-settings
     ├── learner_profile/          ✅      关于你（2026-11-28，设计见 docs/ideas/learn/learner-profile.md）：身份 + 细分 + 主要用途；router.py /me/learner-profile；repository.py 集合 learner_profiles；service.describe 写成给模型看的一段英文，api.for_prompt / prompt_block 给问答、出题、自适应辅导、报告点评放进系统提示词（知识库的 purpose 字段优先于这里的用途）
     ├── profile/                  ✅      /me/profile：昵称、头像（上传 / 移除照片）、取上传的图片；网页设置页和手机「我的」共用
@@ -292,8 +294,9 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── services/ask.py       ✅ D6  校验 → 检索 → 选 key → 判断难度 →（复杂的交给 agent/ 查）→ LLM；先发 sources 再发回答，结束时记用量和历史
     │   ├── services/prompt.py    ✅ D6  系统提示词（只依据文档、[n] 引用、找不到就说、隔离文档里的指令）+ 回答偏好、user 消息（段落 + 问题）、模型参数；评测也用它
     │   ├── services/history.py   ✅      问答历史列表（引用的文档删了标 deleted）
+    │   ├── services/answer_cache.py ✅   回答缓存（2026-11-29）：发给模型的输入（模型、提示词、每条消息、参数）一字不差时一天之内直接回放上一次的回答；键就是输入的哈希，不用作废；只对平台的 key、只存正常说完的（ASKFOLIO_ANSWER_CACHE_SECONDS）
     │   ├── services/conversation.py ✅   多轮对话（2026-11-25，设计见 docs/ideas/agent/learner-agent.md 第 1 项）：追问先改写成独立问题再检索、最近 3 轮原样 + 更早的攒够 3 轮压缩成摘要、历史预算 2000 token；会话 id 和摘要记在 ask_history 每一条上
-    │   ├── agent/                ✅      智能体式检索（2026-11-25，设计见 docs/ideas/agent/agentic-rag.md）：route.py 判断难度（规则，不调模型）；graph.py 是 LangGraph 的 agent ⇄ tools 循环，最多 6 次工具调用，每步发一个 step 事件（「查找过程」）；prompts.py
+    │   ├── agent/                ✅      智能体式检索（2026-11-25，设计见 docs/ideas/agent/agentic-rag.md）：route.py 判断难度（规则，不调模型）；graph.py 是 LangGraph 的 agent ⇄ tools 循环，最多 6 次工具调用（同一轮要了几个就同时跑，一模一样的不再执行），每步发一个 step 事件（「查找过程」）；prompts.py
     │   ├── repository.py         ✅      问答历史：问题 + 回答全文，completed / stopped；按 _id 游标翻页
     │   └── api.py                ✅      对外：最近的问题（学习报告用）、按知识库删除
     ├── tools/                    ✅      工具层（2026-11-25）：一次定义，问答的智能体和 MCP 服务端共用。base.py（ToolSpec、Evidence…）、documents.py（search / list_documents / get_outline / read_section，只用 documents、knowledge_bases 的公开函数）、knowledge_graph.py（list_topics / concept_relations：查知识点图谱，没生成过图谱时让模型改用 search）、api.py（REGISTRY + open_context 先过权限）
@@ -308,7 +311,9 @@ services/api/app/                 按「业务模块」组织：每个模块自�
         ├── rounds/               ✅ D11 一轮练习（2026-11-25 从 services/ 收进来）：router.py 开一轮 / 交答案 / 读一轮 / 语音纠错，get_learning 组装外部依赖；schemas.py 一轮的接口模型
         │   ├── services/round.py ✅ D11 一轮的开始 / 作答 / 读取：权限、防重复提交、出错后接着来
         │   ├── services/setup.py ✅      一轮的装配：Learning（外部依赖，继承 LearnModels）、建图、记用量（round_usage：每次调模型还给这一轮的调用次数加一）、调用次数上限
-        │   ├── services/prepare.py ✅    自适应的一轮：后台准备下一步（模型决定下一题 / 讲解卡 / 结束，练完生成新报告）
+        │   ├── services/prepare.py ✅    自适应的一轮：后台准备下一步（模型决定下一题 / 讲解卡 / 结束，练完生成新报告）；用 astream(stream_mode="custom") 跑图，decide 报的每一步交给 events.py
+        │   ├── services/events.py ✅     自适应的一轮（2026-11-29）：后台准备的进度在进程里的「广播站」（begin / push / finish），推送接口 GET /learn/rounds/{id}/events 跟着读；不在同一个实例上时推送接口退回每半秒读一次状态
+        │   ├── services/rest.py  ✅      固定的一轮（2026-11-29）：开局只写前两道，这里在后台写其余的，写好存在索引卡上（learn_rounds.rest）；RoundRest.take 给图的 make_question 取（还在写就等，写失败了返回 None 由节点当场写）
         │   ├── services/view.py  ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
         │   └── services/dictation.py ✅  语音作答的纠错：让模型对照题目和原文把听错的字改回来
         ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张；repository.py review_cards；router.py / schemas.py 复习的接口
@@ -326,6 +331,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 services/api/eval/agent/      ✅      智能体轨迹评测（2026-11-25）：questions.jsonl 8 道跨文档题；trajectory.py 打分和失败归因（纯函数）；run.py 真的跑一遍（花钱）→ report.md / baseline.json；uv run python -m eval.agent.run
 services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没有依据、批改金标集（grading.jsonl）、追问泄露；uv run python -m eval.learn.run
 services/api/eval/graph/      ✅      知识点图谱评测（2026-11-26）：metrics.py 算指标（领域大小、联系留下几条、两头都有证据、跨文档、各文档读了几节；纯函数）；run.py 用知识库的快照（inputs/）跑一遍生成流程，模型回答按指纹缓存在 .cache/（同样的调用不再花钱）；uv run python -m eval.graph.run <名字> [--snapshot <kb_id> | --offline | --save-baseline]
+services/api/scripts/learn_replay.py      ✅      （2026-11-29）把学习的一轮按存档一步步打印出来（aget_state_history，只读，只许开发环境）：排查「这题批错了」
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
 services/api/scripts/embedding_models.py   文本块的向量是哪个模型算的：各多少块、有没有过期（换 embedding 模型前后跑）；--backfill 给以前没记模型的块补上
 services/api/loadtest/        ✅      压测（2026-11-29）：ask_load.py 一波一波加大同时提问的人数，量首字时间、成功 / 被闸门挡回 / 出错；后端用假模型（ASKFOLIO_FAKE_LLM_SECONDS）不花钱；怎么跑和结果见它的 README
@@ -399,7 +405,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     │   │   ├── preparing.tsx ✅      开一轮时的等待画面（后端出题要几秒）：插画 + 按经验时间亮起的三步
     │   │   ├── round.tsx     🚧      一次一道题；题型在一轮开始前定好（系统按掌握程度选、标 auto，或首页设置里固定一种），一轮里不能换；快速检查 / 用自己的话讲（追问一次）/ 闪卡
     │   │   ├── type-row.tsx  🚧      一轮里题目上方的一行：这一轮的题型 · auto · 为什么（只是说明，不能点）
-    │   │   ├── adaptive-parts.tsx ✅ D20 从学习报告开的自适应的一轮：目标条（代替题号进度）、Folio 说一句（模型为什么出这道题）、讲解卡、「正在想下一题」（后台准备时 round.tsx 每秒读一次）
+    │   │   ├── adaptive-parts.tsx ✅ D20 从学习报告开的自适应的一轮：目标条（代替题号进度）、Folio 说一句（模型为什么出这道题）、讲解卡、「正在想下一题」（后台准备时 round.tsx 订阅推送，文案跟着推来的进度换）
     │   │   ├── choice-step.tsx / explain-step.tsx / card-step.tsx  🚧  三种题型各一个文件；共用的题目块、讲解、底部按钮在 step-parts.tsx
     │   │   ├── mic-button.tsx ✅     语音作答的麦克风：浏览器自带的识别（Chrome / Safari），桌面 App 和不支持的浏览器里不出现
     │   │   └── summary.tsx   🚧      「What you picked up」：收获、值得再看的点、软状态变化、下一步、Done；自适应的一轮多一行目标结果，主按钮是「看更新后的报告」
@@ -427,6 +433,7 @@ apps/web/src/app/(site)/privacy|terms|support/ ✅     隐私政策、用户协�
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action
+apps/web/src/app/api/learn/rounds/[id]/events/ ✅      （2026-11-29）自适应一轮的准备推送：和提问一样原样转发 SSE
 apps/web/src/app/desktop/                     ✅ D14 桌面端登录的交接（Route Handler）：sign-in（系统浏览器里发起 GitHub / Google 登录）→ handoff（问后端要一次性登录码，和桌面 App 的 PKCE 绑定，跳回它在本机开的端口）→ exchange（桌面窗口里拿码 + verifier 去后端兑换出用户，写会话）
 apps/web/src/app/(site)/kb/[id]/graph/        ✅      知识点图谱页。组件在 features/knowledge-base/components/concept-map/：concept-map.tsx（状态、生成按钮、各领域标题和摘要；第二版 MapView = 画布 + 说明卡，第一版退回时 legacy-diagram.tsx）、knowledge-map.tsx 的 KnowledgeMap（画布：状态、镜头、拖动缩放、Esc、右上角「图 / 卡片」切换）、map-layers.tsx（一层层 SVG：星团的树和联系、卡片和标签、点、名字、横竖折线）、map-details.tsx（说明卡：领域介绍 / 知识点 / 联系的证据，浮在图的右侧）、colors.ts。排版全是纯函数：三端共用的（星团、几何、哪些联系要画、名字放哪、镜头）在 packages/core/src/concept-map/；只有网页用的在 features/knowledge-base/utils/concept-map/（有测试 layout.test.ts）：zoom.ts（图模式领域视图：这一团放大、邻居排右边一列）、cards.ts（卡片模式：全图一圈领域卡片、领域视图的卡片和标签、横竖折线的走法）、names.ts（标哪些名字、每个名字试哪几个位置）、camera.ts（镜头放进说明卡左边的地方）；坐标只在浏览器里算。生成中每 3 秒刷新一次页面（lib/use-polling.ts）。点说明卡里的文档或出处不离开图谱，地址带 ?doc=（和高亮区间）在右侧抽屉里打开（routes.graphDocument，和知识库页同一个 DocumentDrawer）
 apps/web/src/app/(site)/kb/[id]/report/       ✅      学习报告页（桌面 App 里同一页）：最近一份 + 生成 / 重新生成；「下一步」旁边的「按这份报告练一轮」（D20，去 Learn 标签 ?report=）；组件在 features/learn/components/report/；不是 App 用户时整页换成解锁说明（learn-locked.tsx，Learn 标签也用它），生成报告的 Server Action 和 Learn 的其他动作一起在 features/learn/actions.ts
@@ -465,6 +472,7 @@ packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层
 ├── eslint.config.mjs                               lint 守「不依赖 React / Next / Expo / React Native / Electron」（依赖都装在仓库根，import 了也能编译过，只能靠 lint 拦）；tsconfig 不带浏览器类型（window、localStorage 在手机上没有）
 └── src/learn/model.ts                              Learn 的规则（软状态、Next up、状态的依据）+ model.test.ts
 packages/tokens/（@askfolio/tokens）          ✅ D15 颜色（浅色 / 深色，每个颜色的用途写在旁边），三端只有这一份：手机直接用，网页的 CSS 由 src/css.ts 生成。圆角、阴影两端档位不同，各写各的
+apps/web/src/lib/sentry.ts                    ✅      网页错误上报的配置（2026-11-29）：只在线上、配了 NEXT_PUBLIC_SENTRY_DSN 才开，不带个人信息、不做性能追踪；src/instrumentation.ts（服务端：Node 和 Edge 启动时开，onRequestError 报服务端异常）和 src/instrumentation-client.ts（浏览器）都用它；app/(site)/error.tsx 把页面级的错误也报上去
 apps/web/src/lib/desktop.ts                   ✅ D14 桌面 App 注入的 window.askfolioDesktop 的类型；登录按钮在桌面窗口里改走系统浏览器
 apps/web/src/lib/desktop-server.ts            ✅ D14 服务端从 User-Agent 认出桌面窗口（和平台），选桌面外壳
 apps/web/src/components/layout/desktop-chrome.tsx  ✅ D14 桌面外壳：紫色顶栏（能拖动窗口；语言、主题、设置、头像、退出）+ 侧栏框 + 自己滚动的白色工作区；app/(site)/layout.tsx 按平台选它或 SiteChrome

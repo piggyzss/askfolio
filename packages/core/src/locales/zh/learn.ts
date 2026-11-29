@@ -217,6 +217,13 @@ export const learn: Dictionary["learn"] = {
     lesson: (goal: string) => `先讲一讲 · ${goal}`,
     gotIt: "懂了，继续",
     preparing: "正在想下一题…",
+    /** 后台准备下一步时推过来的进度 (替换 preparing 那句) */
+    stages: {
+      deciding: "正在想下一题…",
+      retrying: "换个角度再想想…",
+      fallback: "出一道快速检查…",
+      finishing: "正在整理这一轮的收获…",
+    },
     next: "下一步",
   },
   report: {

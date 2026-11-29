@@ -17,6 +17,7 @@ from app.core.errors import ErrorCode, LearnGenerationError
 from app.main import app
 from app.modules.learn.graph import checkpoint
 from app.modules.learn.rounds.router import get_learning
+from app.modules.learn.rounds.services import rest
 from app.modules.learn.rounds.services.setup import Learning
 from tests.conftest import ALICE, BOB, FakeLLM, as_user, make_kb, upload
 from tests.learn_fakes import (
@@ -55,11 +56,13 @@ def learn(client) -> Iterator[dict[str, Any]]:
 
 
 async def start(client, kb_id: str, user: str = ALICE, preference: str = "quick"):
-    return await client.post(
+    r = await client.post(
         f"/knowledge-bases/{kb_id}/learn/rounds",
         json={"preference": preference},
         headers=as_user(user),
     )
+    await rest.drain()  # 开局只写两道, 其余的在后台写: 等它写完, 后面的断言才确定
+    return r
 
 
 async def answer(
@@ -166,6 +169,39 @@ async def test_a_failed_grading_can_be_retried(client, learn, caplog) -> None:
     assert view["feedback"]["answer"] == "second try"
 
 
+async def test_the_rest_of_the_round_is_written_in_the_background(client, db, learn) -> None:
+    kb_id = await make_kb(client)
+    r = await start(client, kb_id)
+    round_id = r.json()["data"]["id"]
+    # 开局只写了两道, 其余的写在索引卡上 (别的实例也取得到)
+    assert [len(p) for p in learn["writer"].plans] == [2, 8]
+    card = await db.learn_rounds.find_one({"_id": round_id})
+    assert [q["id"] for q in card["rest"]] == [f"q{i}" for i in range(2, 10)]
+    for i in range(3):
+        view = (await answer(client, round_id, i, "1")).json()["data"]
+    assert view["question"]["id"] == "q3"
+    assert len(learn["writer"].plans) == 2  # 轮到第 3 题时取的是后台写好的, 没有再调模型
+
+
+async def test_if_the_background_writing_fails_the_rest_is_written_when_needed(
+    client, learn
+) -> None:
+    class FailingOnce(FakeWriter):
+        async def write_batch(self, plan, learner="", avoid=()):
+            if len(self.plans) == 1:  # 第二次 (后台那次) 失败
+                self.plans.append(list(plan))
+                raise LearnGenerationError("model said nonsense")
+            return await super().write_batch(plan, learner, avoid)
+
+    learn["writer"] = FailingOnce()
+    kb_id = await make_kb(client)
+    round_id = (await start(client, kb_id)).json()["data"]["id"]
+    for i in range(2):
+        view = (await answer(client, round_id, i, "1")).json()["data"]
+    assert view["question"]["id"] == "q2"  # 当场写了其余的题, 这一轮照常往下
+    assert len(learn["writer"].plans) == 3
+
+
 async def test_the_round_survives_a_restart(client, learn) -> None:
     kb_id = await make_kb(client)
     round_id = (await start(client, kb_id)).json()["data"]["id"]
@@ -180,8 +216,8 @@ async def test_the_round_survives_a_restart(client, learn) -> None:
     assert view["question"]["id"] == "q1"
     r = await answer(client, round_id, 1, "1")
     assert r.json()["data"]["index"] == 2
-    # 出题只在开一轮时调过一次
-    assert len(learn["writer"].plans) == 1
+    # 出题只有开局的两次 (前两道 + 后台写的其余几道), 重启以后没有再写
+    assert len(learn["writer"].plans) == 2
 
 
 async def test_answering_the_same_question_twice_is_rejected(client, learn) -> None:
@@ -304,9 +340,10 @@ async def test_a_failed_start_after_calling_the_model_is_charged(client, learn) 
 async def test_each_round_has_a_model_call_limit(client, db, learn) -> None:
     kb_id = await make_kb(client)
     round_id = (await start(client, kb_id, preference="explain")).json()["data"]["id"]
-    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 1  # 出题
+    # 出题两次: 开局的两道 + 后台写的其余几道
+    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 2
     await answer(client, round_id, 0, "A and B")
-    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 2  # + 批改
+    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 3  # + 批改
     await db.learn_rounds.update_one({"_id": round_id}, {"$set": {"llm_calls": 40}})
     r = await answer(client, round_id, 1, "A and B")
     assert r.status_code == 429
@@ -372,7 +409,7 @@ async def test_skipping_an_explanation_costs_no_model_call(client, db, learn) ->
     view = (await answer(client, round_id, 0, "")).json()["data"]
     assert view["feedback"]["right"] is False
     assert learn["grader"].graded == []  # 没调批改
-    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 1  # 只有出题
+    assert (await db.learn_rounds.find_one({"_id": round_id}))["llm_calls"] == 2  # 只有出题 (两批)
 
 
 async def test_answers_are_recorded_per_section(client, db, learn) -> None:

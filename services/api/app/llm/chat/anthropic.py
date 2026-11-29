@@ -17,6 +17,9 @@
     所以标记放在系统提示词末尾: 系统提示词 (出题、批改、教练的规则) 是常量, 所有用户一样, 能跨用户命中;
     每次不同的原文段落和问题都在后面的消息里
   - 第一次写缓存贵一点 (约 1.25 倍), 之后读到一次就赚回来. 太短的前缀 (几百个 token 以下) 服务商不缓存, 也不报错
+  - 智能体 (tool_turn) 每一步都把之前所有的工具结果重发一遍, 越往后越长: 最后一条消息也打一个标记
+    (_cached_messages). 下一步的请求开头和这一步一字不差, 之前的历史整段读缓存, 只有新加的工具结果算全价.
+    一个请求最多 4 个标记, 这里只用 2 个 (系统提示词 + 最后一条)
   - Anthropic 的 input_tokens 只算没命中缓存的部分; 这里换算成「输入总数」, 命中的部分另记在 cached_input_tokens,
     和 OpenAI 兼容接口的口径一样 (openai.py 的 _cached)
 """
@@ -47,6 +50,21 @@ from app.llm.types import (
 def _cached_system(system: str) -> list[BetaTextBlockParam]:
     """系统提示词写成一个带缓存标记的文本块 (理由见文件开头)."""
     return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+
+
+def _cached_messages(params: list[Any]) -> list[Any]:
+    """给最后一条消息的最后一块打缓存标记 (理由见文件开头). 不改传进来的对象: 模型的回复要原样发回."""
+    if not params:
+        return params
+    last = dict(params[-1])
+    content = last["content"]
+    if isinstance(content, str):
+        blocks: list[Any] = [{"type": "text", "text": content}]
+    else:
+        blocks = [b if isinstance(b, dict) else b.model_dump() for b in content]
+    blocks[-1] = {**blocks[-1], "cache_control": {"type": "ephemeral"}}
+    last["content"] = blocks
+    return [*params[:-1], last]
 
 
 def _completion(model: str, stop_reason: str | None, usage: Any) -> Completion:
@@ -188,7 +206,7 @@ class AnthropicGateway:
                 model=self._model,
                 max_tokens=max_tokens,
                 system=_cached_system(system),
-                messages=[_agent_param(m) for m in messages],
+                messages=_cached_messages([_agent_param(m) for m in messages]),
                 tools=[
                     {"name": t.name, "description": t.description, "input_schema": t.parameters}
                     for t in tools

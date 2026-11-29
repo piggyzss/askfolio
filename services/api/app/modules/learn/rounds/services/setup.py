@@ -19,6 +19,7 @@ from app.modules.learn.graph.graph import build_round_graph
 from app.modules.learn.graph.ports import PassageSource, Tutor
 from app.modules.learn.graph.state import RoundState
 from app.modules.learn.repositories import rounds as learn_rounds
+from app.modules.learn.rounds.services.rest import RoundRest
 from app.modules.learn.services.models import LearnModels
 from app.modules.settings import api as llm_access
 
@@ -62,6 +63,7 @@ def build_graph(
         source=learning.passages(db, owner_id),
         writer=tutor,
         grader=tutor,
+        rest=RoundRest(db),
         checkpointer=learning.checkpointer,
     )
 
@@ -100,7 +102,7 @@ class Idle:
     async def passages_for(self, scope: Any) -> Any:
         raise RuntimeError("read-only graph")
 
-    async def write_batch(self, plan: Any, learner: str = "") -> Any:
+    async def write_batch(self, plan: Any, learner: str = "", avoid: Any = ()) -> Any:
         raise RuntimeError("read-only graph")
 
     async def grade_explanation(self, *args: Any) -> Any:

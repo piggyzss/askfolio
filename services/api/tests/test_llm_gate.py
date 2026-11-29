@@ -130,3 +130,38 @@ class _Instant:
     async def stream(self, *, system, messages, options=None):
         yield TextDelta("ok")
         yield Completion(model="x", stop_reason="end_turn", input_tokens=1, output_tokens=1)
+
+
+async def test_full_gate_tells_the_client_when_to_retry(small_gate, client):
+    held = [await gate.enter(), await gate.enter()]
+    with pytest.raises(LLMUnavailableError) as e:
+        await gate.enter()
+    # 前端据此自动重试一次; HTTP 响应里同时放进 Retry-After 头 (main.py 的 _error_response)
+    assert e.value.details["retry_after"] == small_gate.llm_gate_retry_after_seconds
+    for t in held:
+        await t.release()
+
+
+async def test_light_model_has_its_own_pool(small_gate, monkeypatch):
+    # 主模型的名额满了, 便宜模型 (入库) 照样能进: 两个模型分别限速, 互不挤占
+    monkeypatch.setattr(small_gate, "llm_gate_light_limit", 1)
+    main = [await gate.enter(), await gate.enter()]
+    light = await gate.enter(gate.LIGHT)
+    assert await kv.get().holders("llm:light:all") == 1
+    with pytest.raises(LLMUnavailableError):
+        await gate.enter(gate.LIGHT)  # 便宜模型自己的上限是 1
+    for t in [*main, light]:
+        await t.release()
+
+
+async def test_busy_answer_carries_a_retry_after_header(client, db, use_llm):
+    from tests.ask_helpers import ask, make_ready_kb
+    from tests.conftest import FakeLLM
+
+    kb_id = await make_ready_kb(client, db)
+    busy = LLMUnavailableError("gate full", details={"retry_after": 4})
+    use_llm(FakeLLM([], fail_at=0, error=busy))
+    r = await ask(client, kb_id)
+    assert r.status_code == 503
+    assert r.headers["retry-after"] == "4"
+    assert r.json()["details"]["retry_after"] == 4

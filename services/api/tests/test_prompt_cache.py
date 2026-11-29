@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from app.llm.chat.anthropic import AnthropicGateway
 from app.llm.chat.openai import _cached
 from app.llm.pricing import cost_usd
+from app.llm.types import ChatMessage, ToolResult, ToolResults
 
 
 async def test_claude_marks_the_system_prompt_for_caching_and_counts_cache_reads():
@@ -57,3 +58,27 @@ def test_cost_counts_cached_input_at_the_cache_price():
     assert cost_usd("gemini-3.5-flash-lite", 1_000_000, 0, 900_000) == cost_usd(
         "gemini-3.5-flash-lite", 1_000_000, 0
     )
+
+
+async def test_agent_history_is_marked_so_the_next_step_reads_it_from_cache():
+    gateway = AnthropicGateway(
+        api_key="test", model="claude-sonnet-5-5", max_tokens=100, timeout_seconds=5, tuned=False
+    )
+    sent: dict = {}
+
+    async def create(**kwargs):
+        sent.update(kwargs)
+        usage = SimpleNamespace(input_tokens=1, output_tokens=1)
+        return SimpleNamespace(content=[], model="m", stop_reason="end_turn", usage=usage)
+
+    gateway._client.beta.messages.create = create  # type: ignore[method-assign]
+    results = ToolResults((ToolResult("t1", "found A"), ToolResult("t2", "found B")))
+    await gateway.tool_turn(
+        system="RULES", messages=[ChatMessage("user", "Q"), results], tools=[], max_tokens=50
+    )
+
+    first, last = sent["messages"]
+    assert first == {"role": "user", "content": "Q"}  # 前面的不动
+    # 最后一条 (这一步新加的工具结果) 的最后一块带标记: 下一步时, 到这里为止的整段历史读缓存
+    assert "cache_control" not in last["content"][0]
+    assert last["content"][1]["cache_control"] == {"type": "ephemeral"}

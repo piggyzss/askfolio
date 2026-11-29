@@ -136,13 +136,21 @@
 | 解析放进子进程 | PDF / DOCX 在子进程里解析，超时就杀掉，Linux 上限制 1GB 内存；md / txt 照旧在进程里 | `app/rag/parser/__init__.py` 的 `parse_isolated`、`child.py` |
 | 压测 | 假模型（`ASKFOLIO_FAKE_LLM_SECONDS`，只许开发环境）+ 一波一波加压的脚本；结果：一个进程同时 100 个回答很从容、200 个首字涨到 1.5 秒；闸门把过载变成快速的 503，没有一个请求慢慢超时 | `services/api/loadtest/`（结果在它的 README） |
 | Agent | 问答智能体：一模一样的工具调用（同一个工具、同样的参数）不再执行，告诉模型换个说法或直接回答；入库的切节、建议问题可以用便宜一档的模型（`ASKFOLIO_LLM_LIGHT_MODEL`，默认不设） | `ask/agent/graph.py`、`app/llm/__init__.py` 的 `get_light_llm` |
+| 智能体的工具同时执行（第二批） | 模型一轮要了几个调用就一起跑（`asyncio.gather`），结果按模型要的顺序收，证据编号不变 | `ask/agent/graph.py` 的 `run_tools` |
+| 智能体历史的缓存标记（第二批） | Claude 的请求在最后一条消息上也打 `cache_control`：下一步时前面的工具结果整段读缓存 | `app/llm/chat/anthropic.py` 的 `_cached_messages` |
+| 闸门按模型分池（第二批） | 便宜一档的模型单独一个池（`ASKFOLIO_LLM_GATE_LIGHT_LIMIT`）：入库高峰不挤用户提问 | `app/llm/gate.py` |
+| 闸门满了自动重试一次（第二批） | 503 带 `details.retry_after` 和 `Retry-After` 头；网页和手机在流开始前收到这种错误，等几秒重试一次 | `main.py` 的 `_error_response`、`packages/core` 的 `autoRetryDelay`、网页 `use-ask-stream.ts`、手机 `use-ask.ts` |
+| 回答缓存（第二批） | 发给模型的输入一字不差（模型、提示词、检索到的原文、问题、参数）时，一天之内直接回放上一次的回答；只对平台的 key、只存正常说完的 | `ask/services/answer_cache.py` |
+| 检索评测进 PR（第二批） | 改到检索 / 切分 / 向量相关文件的 PR 自动跑一次检索评测，和基线比（要 GitHub 密钥 `EVAL_GEMINI_API_KEY`，没配就跳过） | `.github/workflows/eval.yml` |
+| 网页错误上报（第二批） | `@sentry/nextjs`：浏览器、服务端、页面出错三处；只在线上、配了 `NEXT_PUBLIC_SENTRY_DSN` 才开，不带个人信息 | `apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts` |
 
 **取舍**
 
 - 版本号让缓存作废，而不是内容变了去删缓存：删要知道「哪些键和这个知识库有关」，漏一个就一直返回旧结果；版本号一变，旧键自然没人用，到期消失
 - 版本号存在 MongoDB 里，不放缓存：缓存被清掉时版本号会从 0 重新数，正好对上版本 0 的旧缓存
 - 闸门满了快速失败，而不是无限排队：排队的请求占着连接，等到超时谁都没拿到；早点告诉用户「稍后再试」体验更好，服务也不会被拖垮
-- 回答本身不缓存：每个人的记忆、偏好、对话不一样
+- 回答缓存的键是「发给模型的全部输入」的哈希，不是问题本身：每个人的记忆、偏好、对话、检索到的原文都在输入里，任何一样变了键就变了，所以不会把别人的、过期的回答给出去，也不需要作废。代价是命中率不高（只有主人能提问，多是同一个人重复问同一句）
+- 自动重试只做一次、只在流开始之前：还是满的说明真忙，再试只会更挤；流开始以后前面的字已经显示了，重来会重复
 
 **上线时要做的**（作者在 Railway / 后台操作）
 

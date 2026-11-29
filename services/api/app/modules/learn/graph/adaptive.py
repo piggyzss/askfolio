@@ -23,11 +23,12 @@ from collections.abc import Sequence
 from functools import partial
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import interrupt
+from langgraph.types import RetryPolicy, interrupt
 
-from app.core.errors import LearnGenerationError, NothingToLearnError
+from app.core.errors import LearnGenerationError, LLMUnavailableError, NothingToLearnError
 from app.core.logs import LogEvent, log_event
 from app.modules.learn.graph import nodes
 from app.modules.learn.graph.ports import (
@@ -48,6 +49,15 @@ KNOWN_STREAK = 2  # 连续答对几道算练熟 (同时这一轮在这一节的�
 
 # 一个目标在这一轮里的状态
 PRACTICING, KNOWN, LATER = "practicing", "known", "later"
+
+# decide 报给页面的进度 (前端按它选文案): 在想下一题 / 上一次的决定用不了, 再想一次 /
+# 还是不行, 出一道快速检查兜底 / 目标都练完了, 在收尾
+DECIDING, RETRYING, FALLBACK, FINISHING = "deciding", "retrying", "fallback", "finishing"
+
+# decide 遇到暂时的故障 (超时, 限流, 服务商 5xx; 网关都翻译成 LLMUnavailableError) 时整个节点重试一次.
+# SDK 自己的重试是紧挨着的几次 (开始收数据前), 这里隔一两秒再来一次, 隔开一个短暂的抖动;
+# 只重试这一种: 输出用不了 (LearnGenerationError) decide 里面已经会再问一次, 配置错误重试也没用
+DECIDE_RETRY = RetryPolicy(max_attempts=2, initial_interval=1.5, retry_on=LLMUnavailableError)
 
 
 # ----------------------------------------------------------------------------- 规则 (纯函数)
@@ -163,7 +173,11 @@ async def decide(state: RoundState, *, coach: Coach, writer: QuestionWriter) -> 
     模型的决定不合规则 / 输出用不了: 再问一次; 还不行就由代码兜底,
     对第一个还在练的目标出一道快速检查 (用固定一轮的出题, 一道).
     """
+    # 每一步报给正在等的页面 (后台准备时用 astream(stream_mode="custom") 收, 见 rounds/services/prepare.py);
+    # 用 ainvoke 跑 (开一轮时) 没人收, 写了也没关系
+    report = get_stream_writer()
     if should_finish(state):
+        report({"stage": FINISHING})
         return {"action": "finish", "note": None}
     goals = views(state)
     questions = state.get("questions", [])
@@ -171,6 +185,7 @@ async def decide(state: RoundState, *, coach: Coach, writer: QuestionWriter) -> 
     qid = f"a{len(questions)}"
 
     for attempt in range(2):
+        report({"stage": DECIDING if attempt == 0 else RETRYING})
         try:
             decision = await coach.decide(goals, remaining, qid, state.get("learner_notes", []))
         except LearnGenerationError as e:
@@ -181,6 +196,7 @@ async def decide(state: RoundState, *, coach: Coach, writer: QuestionWriter) -> 
             return _apply(decision, questions)
         log_event(LogEvent.LEARN_DECIDE_REJECTED, attempt=attempt, reason=problem)
 
+    report({"stage": FALLBACK})
     target = next(v for v in goals if v.status == PRACTICING)
     [question] = await writer.write_batch([(target.passage, "quick")])
     question = {**question, "id": qid}
@@ -203,7 +219,7 @@ def _apply(decision: Decision, questions: list[Question]) -> dict[str, object]:
     assert question is not None
     # 换一道新题: 和固定一轮的 make_question 一样, 清掉上一道的批改和追问
     return {
-        **nodes.make_question({"questions": [question], "index": 0}),  # type: ignore[typeddict-item]
+        **nodes.fresh(question),
         "action": "ask",
         "note": note,
         "lesson": None,
@@ -235,7 +251,7 @@ def build_adaptive_graph(
 ) -> CompiledStateGraph[RoundState]:
     graph = StateGraph(RoundState)
     graph.add_node("plan", partial(plan, source=source))
-    graph.add_node("decide", partial(decide, coach=coach, writer=writer))
+    graph.add_node("decide", partial(decide, coach=coach, writer=writer), retry_policy=DECIDE_RETRY)
     graph.add_node("wait_answer", nodes.wait_answer)
     graph.add_node("wait_ack", wait_ack)
     graph.add_node("grade", partial(nodes.grade, grader=grader))

@@ -291,6 +291,7 @@ App 的令牌逻辑在 `apps/mobile/src/api/client.ts`：普通请求、上传�
 - 上限：每次提问最多 6 次工具调用（`MAX_TOOL_CALLS`）；证据池最多约 24000 字（约 8000 token），满了提示模型收尾
 - 查到的段落和已有的重叠就不重复放进证据池
 - **原地打转检测**（2026-11-29）：工具名 + 参数（文字参数去空白、不分大小写）和之前某次一模一样，就不再执行，告诉模型「这个调用已经做过，结果在上面；换个说法或者直接回答」。仍然算一次，所以一直重复也会很快到上限
+- **同一轮的工具同时执行**（2026-11-29）：模型一次要了几个调用（比如搜三个词），`asyncio.gather` 一起跑，等最慢的那个就行。结果再按模型要的顺序收：证据编号 E1、E2… 和「查找过程」的顺序都和一个个跑时一样；其中一个出错（参数不对）不影响其他的
 - 每查一步发一个 `step` 事件给前端（「查找过程」）；到了上限时，回答里要说清楚哪部分没找到
 
 完整的讲解见 [`agents.md`](agents.md) 第二部分。
@@ -323,12 +324,14 @@ App 的令牌逻辑在 `apps/mobile/src/api/client.ts`：普通请求、上传�
 - `wait_answer` 里的 `interrupt` 让图停下；交答案的请求用 `Command(resume=答案)` 让图从停下的地方接着走
 - 存档器用官方的同步版 `MongoDBSaver`，异步方法在**自己的线程池**里跑（`learn/graph/checkpoint.py`）；存档 30 天后由 TTL 索引自动删掉
 - 每轮的模型调用有上限（固定一轮 40 次，自适应 50 次，`learn/rounds/services/setup.py`）
+- 开一轮只写前两道题就返回，其余的在后台写（`learn/rounds/services/rest.py`），轮到第 3 题时 `make_question` 取进状态；后台写失败就当场写
+- 存档按 LangGraph 默认的 `durability="async"` 写：存档在后台写，下一个节点不用等它（调用结束前一定写完）
 
 设计和每个节点见 [`learn-loop.md`](learn-loop.md) 和 [`agents.md`](agents.md) 第三部分。
 
 ### 6.2 自适应辅导
 
-从学习报告进入，模型决定下一步（出一道题 / 讲一张卡 / 结束），代码检查模型的决定是否合规（引用的那句原文必须真的在原文里、题型合法…）。交完答案时，下一步在后台准备（`learn/rounds/services/prepare.py`），交答案的请求不用等它。见 [`agents.md`](agents.md) 第四部分。
+从学习报告进入，模型决定下一步（出一道题 / 讲一张卡 / 结束），代码检查模型的决定是否合规（引用的那句原文必须真的在原文里、题型合法…）。交完答案时，下一步在后台准备（`learn/rounds/services/prepare.py`），交答案的请求不用等它；页面订阅 `GET /learn/rounds/{id}/events`（SSE），准备的每一步和最后的状态推过去（`decide` 用 `get_stream_writer()` 报，`events.py` 转）。`decide` 遇到暂时的故障整个节点重试一次（`RetryPolicy`）。见 [`agents.md`](agents.md) 第四部分。
 
 ### 6.3 复习：FSRS
 
@@ -376,7 +379,7 @@ App 的令牌逻辑在 `apps/mobile/src/api/client.ts`：普通请求、上传�
 
 ### 6.6 其他用模型做事的流程
 
-- **知识点图谱**（`knowledge_graph/pipeline.py`）：LangGraph 一次跑完（不跨请求，不需要存档）：抽取 → 合并 → 整理 → 检查 ⇄ 修正（最多几轮）→ 落成图 → 给每条联系找原文证据（代码逐字核对引用）。在后台任务里跑，后台优先级
+- **知识点图谱**（`knowledge_graph/pipeline.py`）：LangGraph 一次跑完（不跨请求，不需要存档）：抽取 → 合并 → 整理 → 检查 ⇄ 修正（最多几轮）→ 落成图 → 给每条联系找原文证据（代码逐字核对引用）。在后台任务里跑，后台优先级。抽取那一步每批原文的结果存进共享缓存（按原文的指纹），加一份文档重建时没变的批不再调模型
 - **编程题**：沙箱（`app/sandbox/`：本地或 E2B）跑测试判分
 - **按样卷出题**：`learn/exams/`
 - **MCP 服务端**（`app/mcp/`）：用个人访问令牌把知识库开放给 Claude Code / Cursor，七个只读工具
@@ -422,13 +425,16 @@ App 的令牌逻辑在 `apps/mobile/src/api/client.ts`：普通请求、上传�
 - **两种优先级**：后台任务（索引、每日 Agent、图谱）先占「后台名额」（总数的一半），再占总名额，所以后台再忙也总给用户留着位置；后台最多排 10 分钟。用 `with gate.background():` 标出后台，标记存在 ContextVar 里，跟着当前异步任务走
 - 名额存在共享状态的信号量里，带到期时间（进程崩了没还的名额到期作废）。共享状态出错时**放行**（闸门坏了不能让所有人都问不了）
 - 用户自己的 key 不过闸门：花的是他自己的限速和钱
-- 配置：`ASKFOLIO_LLM_GATE_LIMIT`（默认 20，0 = 关）、`_BACKGROUND_SHARE`、`_WAIT_SECONDS`、`_SLOT_SECONDS`
+- **按模型分池**：主模型用 `llm:all`，便宜一档的模型（`get_light_llm()`）用 `llm:light:all`，各算各的名额（`ASKFOLIO_LLM_GATE_LIGHT_LIMIT`，不设和主模型一样多）。服务商按模型分别限速；共用一个池的话，入库高峰会把用户提问挤在门外
+- **告诉前端几秒后再试**：排不上时的 503 带 `details.retry_after`（`llm_gate_retry_after_seconds`，默认 4 秒），同时放进标准的 `Retry-After` 响应头（`main.py` 的 `_error_response`，短信发太快的 429 也一样）。网页和手机收到后自动重试一次（`@askfolio/core` 的 `autoRetryDelay`，最多等 10 秒），用户看到的只是多转了几秒；还是满的才显示「稍后再试」。只重试流开始之前的错误：流开始以后再出错，前面的字已经显示了
+- 配置：`ASKFOLIO_LLM_GATE_LIMIT`（默认 20，0 = 关）、`_LIGHT_LIMIT`、`_BACKGROUND_SHARE`、`_WAIT_SECONDS`、`_RETRY_AFTER_SECONDS`、`_SLOT_SECONDS`
 
 ### 7.4 提示词缓存
 
 服务商把「从开头到某个标记」的提示词存几分钟，下一个请求开头一字不差时直接读缓存：这部分输入按约 0.05–0.1 倍计费，首字也更快。
 
 - Claude 要显式标：`chat/anthropic.py` 把系统提示词写成带 `cache_control: {type: "ephemeral"}` 的文本块。请求按 工具 → 系统提示词 → 消息 的顺序拼，缓存是前缀匹配，所以标记放在系统提示词末尾。出题、批改、教练的系统提示词是常量，所有用户一样，能跨用户命中；每次不同的原文和问题都在后面的消息里
+- 智能体（`tool_turn`）每一步都把之前所有的工具结果重发一遍，越往后越长：**最后一条消息也打一个标记**（`_cached_messages`）。下一步的请求开头和这一步一字不差，之前的历史整段读缓存，只有新加的工具结果算全价。一个请求最多 4 个标记，这里用 2 个
 - OpenAI 和 Gemini 是自动缓存，不用改请求，用量里报 `prompt_tokens_details.cached_tokens`
 - 两家的口径统一成「`input_tokens` = 输入总数，`cached_input_tokens` = 其中读自缓存的」，记进 `llm_usage`；`scripts/llm_costs.py` 按缓存价估钱，并显示每一步的命中比例。一直是 0% 说明前缀每次都在变
 
@@ -573,7 +579,8 @@ App 的令牌逻辑在 `apps/mobile/src/api/client.ts`：普通请求、上传�
 8. **选 key**：`llm_access` 看他有没有自己的 key；没有就查全平台预算、扣一次免费问答，拿到平台网关（外面套着全局闸门）
 9. **路由**：`route` 看问题和检索结果。这个问题只涉及一份文档、没有「流程 / 对比」这类词 → 快路
 10. **提示词**：`prompt.py` 的 `build_system_prompt`（规则 + 回答偏好 + 「关于你」）+ `build_user_message`（段落 + 问题）+ 最多 12 条记忆
-11. **闸门**：`GatedGateway.stream` 调 `gate.enter()`，在共享状态的信号量 `llm:all` 里占一个名额（满了最多等 8 秒，再满回 503）
+   - **回答缓存**：`answer_cache.py` 把「模型 + 系统提示词 + 每条消息 + 生成参数」算一个哈希。一天之内一字不差地问过（平台的 key、上一次正常说完）就直接回放那次的回答，不调模型，用量记 0 个 token；免费次数照常扣。键就是输入本身，所以不用作废：文档、记忆、偏好一变，输入就变了。能命中的多是「同一个人新开对话问同一句话」（只有主人能提问）
+11. **闸门**：`GatedGateway.stream` 调 `gate.enter()`，在共享状态的信号量 `llm:all` 里占一个名额（满了最多等 8 秒，再满回 503 + `Retry-After`，前端等几秒自动重试一次）
 12. **调模型**：`chat/anthropic.py`（或 `openai.py`）发流式请求，系统提示词带缓存标记；`timing.timed` 记首字时间、打 span
 13. **流回去**：`ask/router.py` 先发 `sources` 事件（出处列表），再把每段 `TextDelta` 变成 `delta` 事件；Next.js 原样转给浏览器，界面一段段出字，`[1]` 变成可以点的角标
 14. **收尾**：最后的 `Completion` 到了 → `_forward` 记一条 `llm_usage`（token、耗时、命中缓存的 token）和问答历史；闸门名额和回答名额都归还（`finally` 里，用 `anyio.CancelScope(shield=True)` 挡住取消，用户中途关页面也能还上）

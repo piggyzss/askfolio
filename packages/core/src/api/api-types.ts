@@ -655,6 +655,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/learn/rounds/{round_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Round Events
+         * @description 自适应的一轮交完答案后, 下一步在后台准备 (模型现想下一题). 页面订阅这个接口等它, 不用每秒读一次状态.
+         *
+         *     为什么是 SSE 不是 WebSocket: 这里只有服务器往页面推 (进度 + 最后的状态), 页面不用往回说话;
+         *     SSE 是普通的 HTTP 响应, 和提问的流走同一条路 (网页经 Next.js 转发, 手机直接连).
+         */
+        get: operations["round_events_learn_rounds__round_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/learn/rounds/{round_id}/dictation": {
         parameters: {
             query?: never;
@@ -6875,6 +6898,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resp_LearnRound_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这一轮不存在, 不是你的, 或者已经过期 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模型批改的输出用不了, 可以重试 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    round_events_learn_rounds__round_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSE 流: 若干个 progress ({stage}: deciding / retrying / fallback / finishing), 最后一个 round (和 GET /learn/rounds/{round_id} 同样的形状; 等太久还没准备好时 preparing 仍是 true, 重新连一次); 出错时最后是 error (ErrorBody) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */

@@ -1,7 +1,8 @@
 """一轮学习的节点. 每个节点就是一个函数: 收到当前状态, 返回 "要更新的字段" (不是整个状态).
 
-    prepare_round  取原文, 定每道题的题型, 一次出好一批题        (调模型: 出题)
-    make_question  从出好的题里取下一道                         (不调模型)
+    prepare_round  取原文, 定整轮每道题的题型, 先写前 FIRST_BATCH 道 (调模型: 出题)
+    make_question  从出好的题里取下一道; 后面的题还没写进状态时,   (一般不调模型)
+                   取后台写好的 (RestOfRound), 取不到才当场写
     wait_answer    停下来等用户作答 (interrupt)                 (不调模型)
     grade          批改这一道                                  (只有 "用自己的话讲" 调模型)
     follow_up      漏了要点: 针对漏的那一点追问一次             (一般不调模型: 批改时已经顺带写好)
@@ -12,15 +13,22 @@
     after_grade   漏了要点, 还没追问过, 设置里没关追问 → follow_up (再回 wait_answer 等第二次回答);
                   否则 → record
     after_record  还有下一题 → make_question; 做完了 → summarize
-需要外部依赖的节点 (prepare_round, grade, follow_up) 由 graph.py 把依赖传进来; 其余是纯函数.
+需要外部依赖的节点 (prepare_round, make_question, grade, follow_up) 由 graph.py 把依赖传进来; 其余是纯函数.
+
+为什么开局只写前两道 (docs/ideas/agent/langgraph-optimizations.md 第 1 条):
+一次写完 10 道题要十几秒, 用户开一轮就得等这么久. 先写 2 道, 等待缩到几秒;
+其余的由服务层在后台写 (rounds/services/rest.py), 写好存起来, 轮到第 3 题时 make_question 取来用.
+后台写的那一步不能放在图里: 图停在 wait_answer (interrupt) 时这一轮的图就不往下跑了,
+同一张图里也没法让 "等作答" 和 "写后面的题" 并行 (见 make_question 的说明).
 """
 
 from collections.abc import Sequence
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
 
 from app.core.errors import LearnGenerationError, NothingToLearnError
-from app.modules.learn.graph.ports import Grader, PassageSource, QuestionWriter
+from app.modules.learn.graph.ports import Grader, PassageSource, QuestionWriter, RestOfRound
 from app.modules.learn.graph.state import (
     Mode,
     Passage,
@@ -34,6 +42,9 @@ from app.modules.learn.graph.state import (
 
 # 闪卡的自评: 翻过来以后用户自己说 "记得" 还是 "再看看" (前端 card-step.tsx)
 CARD_KNEW = "knew"
+# 固定的一轮开局先写几道题 (其余的后台写). 2 而不是 1: 用户答第 1 题时第 2 题已经在手上,
+# 答得很快 (两道选择题几秒钟) 也多半等不到后台那一批
+FIRST_BATCH = 2
 
 # ----------------------------------------------------------------------------- 题型
 
@@ -74,19 +85,69 @@ def plan_modes(
 async def prepare_round(
     state: RoundState, *, source: PassageSource, writer: QuestionWriter
 ) -> dict[str, object]:
+    """整轮的出题计划 (每道题出自哪段、什么题型) 在这里一次定好, 但只写前 FIRST_BATCH 道.
+    计划不存进状态: 由原文 + 题型设置 + 题数算出来, 每次算都一样 (plan_modes 是纯函数)."""
     passages = await source.passages_for(state["scope"])
-    plan = plan_modes(passages, state["preference"], state["round_length"])
+    plan = plan_modes(passages, state["preference"], state["round_length"])[:FIRST_BATCH]
     questions = await writer.write_batch(plan, state.get("learner", ""))
-    if len(questions) != len(plan):
-        # 模型少出 / 多出了题: 宁可报错, 也不让一轮的题数和进度条对不上
-        raise LearnGenerationError(f"expected {len(plan)} questions, got {len(questions)}")
+    _check_count(questions, plan)
     return {"passages": passages, "questions": questions, "index": 0}
 
 
-def make_question(state: RoundState) -> dict[str, object]:
-    # 换一道新题: 上一道的批改, 追问全部清掉
+def _check_count(questions: Sequence[Question], plan: Sequence[object]) -> None:
+    if len(questions) != len(plan):
+        # 模型少出 / 多出了题: 宁可报错, 也不让一轮的题数和进度条对不上
+        raise LearnGenerationError(f"expected {len(plan)} questions, got {len(questions)}")
+
+
+async def write_rest(state: RoundState, writer: QuestionWriter) -> list[Question]:
+    """这一轮还没写的题 (第 FIRST_BATCH 道以后). 服务层在后台调它, make_question 兜底时也调它.
+
+    题号接着前面的编 (q2, q3 …): 写题的一次调用里题号从 q0 开始, 两批会撞号.
+    """
+    written = state.get("questions", [])
+    plan = plan_modes(state["passages"], state["preference"], state["round_length"])[len(written) :]
+    questions = await writer.write_batch(
+        plan, state.get("learner", ""), avoid=[q["prompt"] for q in written]
+    )
+    _check_count(questions, plan)
+    return [{**q, "id": f"q{len(written) + i}"} for i, q in enumerate(questions)]
+
+
+async def make_question(
+    state: RoundState,
+    config: RunnableConfig,
+    *,
+    writer: QuestionWriter,
+    rest: RestOfRound | None = None,
+) -> dict[str, object]:
+    """取下一道题. 状态里的题用完了 (开局只写了 FIRST_BATCH 道): 先取后台写好的, 取不到当场写.
+
+    为什么不在图里从 prepare_round 分出一个 "写其余的题" 节点, 和 make_question 并行:
+    LangGraph 按 "超步" (superstep) 跑, 同一步里的几个节点全部跑完才进下一步.
+    那个节点和 make_question 在同一步, 要等它写完 (十几秒) 才轮到 wait_answer 停下,
+    开一轮的请求照样要等十几秒. 图停下以后这一轮的图也不会自己往下跑.
+    所以 "在用户作答时写题" 只能放在图外面 (后台任务), 写好以后由这个节点取进状态.
+
+    config 由 LangGraph 传进来 (节点函数有名叫 config 的参数就会给): thread_id 就是这一轮的 id.
+    """
+    questions = state["questions"]
+    index = state["index"]
+    update: dict[str, object] = {}
+    if index >= len(questions):
+        want = state["round_length"] - len(questions)
+        more = await rest.take(config["configurable"]["thread_id"]) if rest else None
+        if more is None or len(more) != want:
+            more = await write_rest(state, writer)
+        questions = [*questions, *more]
+        update["questions"] = questions
+    return {**update, **fresh(questions[index])}
+
+
+def fresh(question: Question) -> dict[str, object]:
+    """换一道新题: 上一道的批改, 追问全部清掉 (自适应的一轮出新题时也用它)."""
     return {
-        "current": state["questions"][state["index"]],
+        "current": question,
         "answer": None,
         "verdict": None,
         "covered": None,

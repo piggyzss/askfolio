@@ -228,6 +228,22 @@ export async function askStream(kbId: string, question: string, signal: AbortSig
 }
 
 /**
+ * 自适应的一轮: 后台准备下一步时的推送 (SSE: 几步进度 + 最后的状态). 和提问一样, 由 Route Handler 原样转给浏览器.
+ * 流开始之前的错误 (这一轮不存在) 是普通 JSON, checked 把它变成 ApiError.
+ */
+export async function roundEventsStream(roundId: string, signal: AbortSignal) {
+  return checked(
+    await client.GET("/learn/rounds/{round_id}/events", {
+      params: { path: { round_id: roundId } },
+      parseAs: "stream",
+      cache: "no-store",
+      signal,
+    }),
+    "Round events",
+  );
+}
+
+/**
  * 原始文件 (PDF 查看器用): 返回后端的响应, 由 Route Handler 原样转给浏览器 (不读进内存).
  * 失败时抛 ApiError (没权限 / 不存在都是 404).
  */

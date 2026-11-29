@@ -17,6 +17,7 @@ import { CheckIcon, RetryIcon } from "@/components/ui/icons";
 import { TypingDots } from "@/components/ui/typing-dots";
 import type { LearnGoal, LearnLesson } from "@/lib/api/client";
 import { CitedText, SourceQuote } from "../parts";
+import type { RoundStage } from "@askfolio/core/sse";
 
 export function GoalsStrip({ goals, current }: { goals: LearnGoal[]; current?: string }) {
   const t = useT().learn.adaptive;
@@ -110,12 +111,13 @@ export function LessonStep({ lesson, goal, onAck }: { lesson: LearnLesson; goal:
   );
 }
 
-export function PreparingNext() {
+/** 后台在准备下一步: stage 是推送过来的进度 (还没收到时是 null, 显示默认的那句) */
+export function PreparingNext({ stage = null }: { stage?: RoundStage | null }) {
   const t = useT().learn.adaptive;
   return (
     <div data-testid="preparing-next" role="status" className="flex items-center gap-3 rounded-2xl bg-brand-wash px-5 py-4 text-sm text-graphite">
       <FolioFaceArt mood="happy" className="w-7 shrink-0" />
-      <span>{t.preparing}</span>
+      <span>{stage ? t.stages[stage] : t.preparing}</span>
       <span className="inline-flex items-end gap-0.5 pb-0.5">
         <TypingDots className="size-1 bg-brand" />
       </span>

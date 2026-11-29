@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from app.core.db import Database
 from app.core.logs import LogEvent, log_event
 from app.modules.learn.repositories import rounds as learn_rounds
+from app.modules.learn.rounds.services import events
 from app.modules.learn.rounds.services import view as learn_view
 from app.modules.learn.rounds.services.setup import (
     MAX_CALLS_ADAPTIVE,
@@ -41,9 +42,13 @@ async def drain_preparing() -> None:
 async def _prepare(db: Database, learning: Learning, owner_id: str, round_id: str) -> None:
     """在后台让图从 decide 接着跑: 模型决定下一步, 停在下一题 / 讲解卡; 练完了就生成新报告.
 
-    失败了 (模型超时, 输出用不了): 记日志, waiting 退回 prep, 隔几秒后下一次读状态会再试.
-    调用次数快到上限时, 先在状态里写 wrap_up: decide 不再问模型, 直接收尾.
+    用 astream(stream_mode="custom") 而不是 ainvoke: decide 节点用 get_stream_writer() 报的每一步
+    ("在想下一题", "换一种问法" …) 从这里转给推送接口 (events.py), 正在等的页面一步一步看到.
+
+    失败了 (模型超时, 输出用不了): 记日志, waiting 退回 prep, 隔几秒后再试
+    (推送接口或下一次读状态会重新认领). 调用次数快到上限时, 先在状态里写 wrap_up: decide 不再问模型, 直接收尾.
     """
+    run = events.begin(round_id)
     try:
         card = await learn_rounds.get_owned(db, owner_id, round_id)
         if card is None:
@@ -55,9 +60,13 @@ async def _prepare(db: Database, learning: Learning, owner_id: str, round_id: st
         cfg = config(round_id)
         if card.get("llm_calls", 0) >= MAX_CALLS_ADAPTIVE - WRAP_UP_MARGIN:
             await graph.aupdate_state(cfg, {"wrap_up": True})
-        await graph.ainvoke(None, cfg)
+        async for chunk in graph.astream(None, cfg, stream_mode="custom"):
+            if isinstance(chunk, dict) and isinstance(chunk.get("stage"), str):
+                run.push(chunk["stage"])
         view = learn_view.round_view(await graph.aget_state(cfg), round_id, kb_id)
         await learn_rounds.advance(db, round_id, learn_view.waiting_step(view), datetime.now(UTC))
+        # 准备好了: 推送接口读到 "结束", 去读一次状态推给页面. 报告在后面接着生成, 页面不用等它
+        events.finish(round_id, run)
         # 先把这一轮标成做完, 再生成报告: 章节的软状态看 "最近一轮做完没有",
         # 顺序反了, 刚练的几节在新报告里全是 "还在学"
         if view.status == "finished":
@@ -65,6 +74,8 @@ async def _prepare(db: Database, learning: Learning, owner_id: str, round_id: st
     except Exception as e:
         log_event(LogEvent.LEARN_PREPARE_FAILED, round=round_id, error=str(e))
         await learn_rounds.retry_prepare_later(db, round_id, datetime.now(UTC))
+    finally:
+        events.finish(round_id, run)
 
 
 async def _new_report(

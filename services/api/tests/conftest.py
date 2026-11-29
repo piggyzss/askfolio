@@ -19,6 +19,10 @@ os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
 # 问答默认全走快路 (检索一次就回答): 测试里没有 embedder, 检索结果是空的, 按规则会交给智能体.
 # 测智能体的测试自己打开 (test_ask_agent.py)
 os.environ["ASKFOLIO_ASK_AGENT"] = "off"
+# 回答缓存默认关: 很多测试同一个问题问好几次, 要的是每次都真的调 (假) 模型. 测缓存的测试自己打开 (test_answer_cache.py)
+os.environ["ASKFOLIO_ANSWER_CACHE_SECONDS"] = "0"
+# 图谱抽取的缓存同理: 几个测试用同样的原文建图, 要的是每次都真的调 (假) 模型. 测缓存的测试自己打开
+os.environ["ASKFOLIO_GRAPH_EXTRACT_CACHE_SECONDS"] = "0"
 # 配置默认按线上处理 (缺服务间密钥会拒绝启动), 测试是开发环境
 os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
 

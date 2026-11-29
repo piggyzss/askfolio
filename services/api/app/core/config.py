@@ -207,14 +207,25 @@ class Settings(BaseSettings):
     # 一个名额最多占多久 (秒): 进程崩了来不及归还时, 到期自动作废. 要比最长的一次回答长
     # (首字最多等 30 秒, 之后两段之间最多 60 秒, 智能体最多 6 次工具调用), 5 分钟足够
     answer_slot_seconds: int = 300
+    # 同样的输入 (模型、提示词、检索到的原文、问题一字不差) 多久之内直接复用上一次的回答, 不再调模型
+    # (ask/services/answer_cache.py). 只对平台的 key. 0 = 不缓存
+    answer_cache_seconds: int = Field(default=86_400, ge=0)
+    # 知识点图谱的抽取 (每批原文调一次模型抽概念, knowledge_graph/service.py 的 remembering):
+    # 同一批原文 (同一个模型、同样的提示词) 的结果留多久. 文档加了一份, 重建时没变的批直接用. 0 = 不缓存
+    graph_extract_cache_seconds: int = Field(default=30 * 86_400, ge=0)
     # 全局模型闸门 (app/llm/gate.py): 所有实例加起来, 同一时刻最多几个平台模型请求. 按服务商的限速定:
     # Gemini 付费第一档每分钟约 1000+ 次请求, 一个回答 5-20 秒, 20 个并发远够不到; 主要防的是突发 (一下子几百个)
     # 把限速打满、所有人一起超时. 0 = 不设闸门
     llm_gate_limit: int = 20
+    # 便宜一档的模型 (llm_light_model) 单独一个闸门: 服务商按模型分别限速, 两个模型共用名额的话,
+    # 入库高峰 (便宜模型) 会把用户提问 (主模型) 挤在门外. 不设 = 和 llm_gate_limit 一样多
+    llm_gate_light_limit: int | None = Field(default=None, ge=1)
     # 后台任务 (索引、每日 Agent、图谱) 最多占总名额的多少: 总给用户正在等的请求留着位置
     llm_gate_background_share: float = Field(default=0.5, gt=0, le=1)
     # 用户的请求在闸门口最多排几秒, 排不上就回「现在人多, 稍后再试」(快速失败, 不让所有人一起慢慢超时)
     llm_gate_wait_seconds: float = 8.0
+    # 排不上时告诉前端几秒后再试 (响应头 Retry-After + details.retry_after): 网页和手机会自动重试一次
+    llm_gate_retry_after_seconds: int = Field(default=4, ge=1, le=60)
     # 一个名额最多占多久 (进程崩了没还时到期作废). 和 answer_slot_seconds 一样要比最长的一次调用长
     llm_gate_slot_seconds: int = 300
 

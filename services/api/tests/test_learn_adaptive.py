@@ -7,12 +7,14 @@
   接口      真的 MongoDB: 从报告开一轮, 交答案秒回 + 后台准备下一题, 练完生成新报告
 """
 
+import asyncio
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from app.core.errors import LearnGenerationError, NothingToLearnError
+from app.core.errors import LearnGenerationError, LLMUnavailableError, NothingToLearnError
 from app.main import app
 from app.modules.learn.graph import adaptive
 from app.modules.learn.graph.adaptive import (
@@ -29,7 +31,7 @@ from app.modules.learn.rounds.services import prepare as round_prepare
 from app.modules.learn.rounds.services.setup import Learning
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
-from tests.conftest import ALICE, as_user, make_kb
+from tests.conftest import ALICE, BOB, as_user, make_kb
 from tests.learn_fakes import PLATFORM, FakeGrader, FakeTutor, FakeWriter, open_saver, passage
 
 SCOPE: Scope = {"level": "report", "kb_id": "kb1"}
@@ -462,3 +464,93 @@ async def test_a_report_that_is_not_yours_or_has_nothing_next(client, db, learn)
     assert (await start_from_report(client, kb_id, empty)).status_code == 409
     # 都没扣额度: 目标在扣额度之前就取好了
     assert await db.llm_quota.count_documents({}) == 0
+
+
+# ----------------------------------------------------------------------------- 进度推送, 节点重试
+
+
+async def test_decide_reports_each_stage_to_a_custom_stream() -> None:
+    # 第一次决定用不了 → 再问一次 (retrying) → 还不行 → 出一道快速检查兜底 (fallback)
+    coach = FakeCoach([LearnGenerationError("bad"), LearnGenerationError("bad again")])
+    graph = build(coach)
+    state = adaptive.initial_state(SCOPE, [goal("s1")])
+    stages = [c["stage"] async for c in graph.astream(state, CONFIG, stream_mode="custom")]
+    assert stages == [adaptive.DECIDING, adaptive.RETRYING, adaptive.FALLBACK]
+
+
+async def test_a_passing_outage_in_decide_is_retried_by_the_node_retry_policy(monkeypatch) -> None:
+    fast = adaptive.DECIDE_RETRY._replace(initial_interval=0.01, jitter=False)
+    monkeypatch.setattr(adaptive, "DECIDE_RETRY", fast)
+    coach = FakeCoach([LLMUnavailableError("503 overloaded")])  # 第一次服务商过载, 第二次正常
+    graph = build(coach)
+    snap = await start(graph, [goal("s1")])
+    assert snap.next == ("wait_answer",)  # 整个节点重试了一次, 没有让开局失败
+    assert len(coach.calls) == 2
+
+
+class SlowCoach(FakeCoach):
+    """想得慢一点: 推送接口连上来的时候, 后台准备还在跑"""
+
+    async def decide(self, goals, remaining, question_id, notes=()) -> Decision:
+        await asyncio.sleep(0.2)
+        return await super().decide(goals, remaining, question_id, notes)
+
+
+def sse_events(body: str) -> list[tuple[str, Any]]:
+    out = []
+    for block in body.strip().split("\n\n"):
+        lines = [ln for ln in block.split("\n") if not ln.startswith(":")]
+        if not lines:
+            continue
+        event = lines[0].removeprefix("event: ")
+        out.append((event, json.loads(lines[1].removeprefix("data: "))))
+    return out
+
+
+async def test_the_events_stream_pushes_progress_then_the_prepared_round(client, db, learn) -> None:
+    learn["coach"] = SlowCoach()
+    kb_id = await make_kb(client)
+    first = (
+        await start_from_report(client, kb_id, await save_report(db, kb_id, ["doc1:0", "doc1:1"]))
+    ).json()["data"]
+    assert (await answer(client, first["id"], 0, "1")).json()["data"]["preparing"] is True
+
+    r = await client.get(f"/learn/rounds/{first['id']}/events", headers=as_user(ALICE))
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    events = sse_events(r.text)
+    assert ("progress", {"stage": "deciding"}) in events
+    kind, view = events[-1]
+    assert kind == "round"
+    assert (view["preparing"], view["index"], view["question"]["id"]) == (False, 1, "a1")
+
+
+async def test_the_events_stream_answers_at_once_when_nothing_is_being_prepared(
+    client, db, learn
+) -> None:
+    kb_id = await make_kb(client)
+    first = (
+        await start_from_report(client, kb_id, await save_report(db, kb_id, ["doc1:0"]))
+    ).json()["data"]
+    r = await client.get(f"/learn/rounds/{first['id']}/events", headers=as_user(ALICE))
+    assert [kind for kind, _ in sse_events(r.text)] == ["round"]
+    # 别人的一轮: 流开始之前就 404
+    assert (await client.get(f"/learn/rounds/{first['id']}/events", headers=as_user(BOB))).status_code == 404
+
+
+async def test_the_events_stream_restarts_a_failed_preparation_when_it_is_due(
+    client, db, learn
+) -> None:
+    learn["coach"] = FakeCoach([asking("doc1:0"), RuntimeError("model down")])
+    kb_id = await make_kb(client)
+    round_id = (
+        await start_from_report(client, kb_id, await save_report(db, kb_id, ["doc1:0"]))
+    ).json()["data"]["id"]
+    await answer(client, round_id, 0, "0")
+    await round_prepare.drain_preparing()
+    await db.learn_rounds.update_one({"_id": round_id}, {"$set": {"retry_at": datetime(2000, 1, 1)}})
+    # 推送接口自己认领、在这个进程里重新准备, 跟着推
+    events = sse_events(
+        (await client.get(f"/learn/rounds/{round_id}/events", headers=as_user(ALICE))).text
+    )
+    assert events[-1][1]["question"]["id"] == "a1"

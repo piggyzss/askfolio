@@ -56,10 +56,14 @@ async def test_a_whole_round_runs_through_and_records_every_answer() -> None:
     final = snapshot.values
 
     assert snapshot.next == ()  # 走到了 END
-    # 一次出完一整轮: 出题只调了一次. 恢复时只重跑 wait_answer, 不会把 prepare_round 再跑一遍
-    assert len(writer.plans) == 1
+    # 出题分两次: 开局写前两道, 轮到第 3 题时写其余的 (没给 rest, 当场写).
+    # 恢复时只重跑 wait_answer, 不会把 prepare_round 再跑一遍
+    assert [len(p) for p in writer.plans] == [nodes.FIRST_BATCH, ROUND_LENGTH - nodes.FIRST_BATCH]
     assert len(source.scopes) == 1
     assert len(final["questions"]) == ROUND_LENGTH
+    # 两批接着编号, 不撞号; 第二批带着第一批的题干, 让模型别出一样的
+    assert [q["id"] for q in final["questions"]] == [f"q{i}" for i in range(ROUND_LENGTH)]
+    assert writer.avoided[1] == [q["prompt"] for q in final["questions"][: nodes.FIRST_BATCH]]
     # 循环跑了 10 圈: 每题一条作答记录 (results 的 reducer 是追加)
     assert len(final["results"]) == ROUND_LENGTH
     assert [r["right"] for r in final["results"]] == [True] * 7 + [False] * 3
@@ -71,6 +75,53 @@ async def test_a_whole_round_runs_through_and_records_every_answer() -> None:
     assert summary["understood"][0] == "Takeaway 0"
     assert [q["id"] for q in summary["review"]] == ["q7", "q8", "q9"]
     assert summary["review"][0]["sources"][0]["name"] == "handbook.md"
+
+
+class FakeRest:
+    """后台写好的其余题目: 给什么就取到什么, 记下被取过几次"""
+
+    def __init__(self, questions) -> None:
+        self.questions = questions
+        self.taken: list[str] = []
+
+    async def take(self, round_id: str):
+        self.taken.append(round_id)
+        return self.questions
+
+
+async def test_the_rest_written_in_the_background_is_used_without_another_model_call() -> None:
+    writer = FakeWriter()
+    first = await nodes.write_rest(  # 用同一个假出题器先写好 "后台的那一批"
+        {**initial_state(SCOPE, "quick"), "passages": [passage("s1")], "questions": []},
+        FakeWriter(),
+    )
+    rest = FakeRest(first[nodes.FIRST_BATCH :])
+    graph = build_round_graph(
+        source=FakeSource([passage("s1")]),
+        writer=writer,
+        grader=FakeGrader(),
+        rest=rest,
+        checkpointer=InMemorySaver(),
+    )
+    snapshot = await play(graph, ["1"] * 3)
+    assert rest.taken == ["round-1"]  # 轮到第 3 题时按这一轮的 id 取了一次
+    assert len(writer.plans) == 1  # 图里只写了开局那两道
+    assert snapshot.values["current"]["id"] == "q3"
+    assert len(snapshot.values["questions"]) == ROUND_LENGTH
+
+
+async def test_a_rest_of_the_wrong_size_is_rewritten_on_the_spot() -> None:
+    writer = FakeWriter()
+    graph = build_round_graph(
+        source=FakeSource([passage("s1")]),
+        writer=writer,
+        grader=FakeGrader(),
+        rest=FakeRest([]),  # 取到的不对 (比如题数设置改过): 不用它, 当场写
+        checkpointer=InMemorySaver(),
+    )
+    snapshot = await play(graph, ["1"] * 2)
+    assert len(writer.plans) == 2
+    assert len(snapshot.values["questions"]) == ROUND_LENGTH
 
 
 async def test_each_answer_moves_to_the_next_question() -> None:
@@ -95,7 +146,7 @@ async def test_skipped_answers_count_as_worth_another_look() -> None:
 
 async def test_passages_are_reused_in_turn_when_there_are_fewer_than_ten() -> None:
     graph = make_graph(FakeSource([passage("s1"), passage("s2")]), FakeWriter())
-    snapshot = await play(graph, [])
+    snapshot = await play(graph, ["1"] * 2)  # 到第 3 题: 其余的题写进来了
     assert [q["section_id"] for q in snapshot.values["questions"][:4]] == ["s1", "s2", "s1", "s2"]
 
 
@@ -187,7 +238,7 @@ def test_question_types_are_decided_before_the_round() -> None:
 
 async def test_a_writer_that_returns_the_wrong_number_of_questions_fails_loudly() -> None:
     graph = make_graph(FakeSource([passage("s1")]), FakeWriter(drop=1))
-    with pytest.raises(LearnGenerationError, match="expected 10 questions, got 9"):
+    with pytest.raises(LearnGenerationError, match="expected 2 questions, got 1"):
         await play(graph, [])
 
 
