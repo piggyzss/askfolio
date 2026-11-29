@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1520px;bottom:0;background:#ffcbb8"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Distractions?<br><span style="color:#e85a45">Roll with it.</span>`, { ox: 540, oy: 1300 });
+const notes = addEl(`<div style="width:460px;height:150px;border-radius:20px;background:#fff;box-shadow:0 14px 30px rgba(46,44,69,.12);padding:28px">${'<div style="height:12px;border-radius:6px;background:#d9d6e3;margin-bottom:20px"></div>'.repeat(3)}</div>`, 460, 150);
+pos(notes, 560, 1450);
+// 猫: 橘色圆身子 + 两只耳朵 + 尾巴; 睡着是一条线眼睛
+const cat = addEl(`<svg viewBox="0 0 360 240" width="360" height="240" style="overflow:visible"><path id="tail" d="M330 180q60-20 30-90" fill="none" stroke="#ffb39a" stroke-width="30" stroke-linecap="round"/>
+  <ellipse cx="190" cy="170" rx="160" ry="70" fill="#ffb39a"/><circle cx="90" cy="120" r="80" fill="#ffb39a"/><path d="M30 70l10-70 50 50zM150 70l-10-70-50 50z" fill="#ffb39a"/><path d="M42 50l6-30 20 22zM138 50l-6-30-20 22z" fill="#ff9f88"/>
+  <g id="sleep"><path d="M50 120q14 10 28 0M102 120q14 10 28 0" fill="none" stroke="#1d1b26" stroke-width="6" stroke-linecap="round"/></g>
+  <g id="awake" style="display:none"><ellipse cx="64" cy="118" rx="10" ry="14" fill="#1d1b26"/><ellipse cx="116" cy="118" rx="10" ry="14" fill="#1d1b26"/><circle cx="67" cy="113" r="4" fill="#fff"/><circle cx="119" cy="113" r="4" fill="#fff"/></g>
+  <path d="M82 140l8 8 8-8" fill="none" stroke="#1d1b26" stroke-width="5" stroke-linecap="round"/><g stroke="#1d1b26" stroke-width="3"><path d="M30 140h-30M30 150h-28M150 140h30M150 150h28"/></g></svg>`, 360, 240);
+const yarn = addEl('<svg viewBox="0 0 140 140" width="140" height="140" style="overflow:visible"><circle cx="70" cy="70" r="60" fill="#ab9ff2"/><path d="M20 50q50 30 100 0M15 80q55 30 110 0M40 20q30 50 0 100M90 15q-30 55 0 110" fill="none" stroke="#8a7be3" stroke-width="6"/><path id="thread" d="M120 90q60 40 120 10" fill="none" stroke="#ab9ff2" stroke-width="6"/></svg>', 140, 140);
+const folio = makeFolio($("stage"), 260);
+const zs = [0, 1, 2].map(() => addEl('<div style="font:800 56px Figtree;color:#e85a45">z</div>', 50, 60));
+zoomScene(1.3, 560, 1520);
+window.render = (t) => {
+  // 猫睡在笔记上 (0–4.4); Folio 推推 (1.0–2.6) 推不动; 3.2 想到了, 拿出毛线球; 4.4 扔出去, 猫醒了追过去 (4.6–6.4); Folio 拿回笔记 (7.0)
+  const chase = k(t, 4.8, 6.4, 0, 1, "in");
+  const awake = t > 4.5;
+  cat.querySelector("#sleep").style.display = awake ? "none" : "inline"; cat.querySelector("#awake").style.display = awake ? "inline" : "none";
+  const breathe = awake ? 1 : 1 + Math.sin(t * 2.5) * 0.03;
+  pos(cat, 560 + chase * 900, 1400 - hopY(t, 4.5, 60, 0.3) - (chase > 0 ? Math.abs(Math.sin(t * 14)) * 30 : 0), 0, 1);
+  cat.querySelector("svg").style.transform = `scaleY(${breathe})`; cat.querySelector("svg").style.transformOrigin = "50% 100%";
+  cat.querySelector("#tail").setAttribute("transform", `rotate(${Math.sin(t * 3) * 10} 330 180)`);
+  zs.forEach((z, i) => { const q = ((t * 0.7 + i / 3) % 1); pos(z, 560 + 40 + q * 80, 1250 - q * 200, 0, 0.6 + q * 0.6, !awake ? Math.sin(q * Math.PI) : 0); });
+  // 毛线球: 3.2 出现在 Folio 手边, 4.4 扔出去往右滚出画面
+  const thr = k(t, 4.4, 5.4, 0, 1, "out");
+  pos(yarn, 300 + thr * 900, 1440 - Math.sin(thr * Math.PI) * 300 + (thr > 0.5 ? 0 : 0), thr * 720, 1, t > 3.2 ? 1 : 0);
+  const push = t > 1.0 && t < 2.6;
+  const back = k(t, 6.8, 7.4, 0, 1, "inOut");
+  folio.set({ x: (push ? 330 + Math.abs(Math.sin(t * 6)) * 30 : 220) + back * 140, y: 1530 - hopY(t, 7.6, 120, 0.5), rot: push ? 14 : 0,
+    eyes: push ? "closed" : t > 3.0 && t < 4.4 ? "stars" : t > 7.4 ? "happy" : "normal", mouth: push ? "flat" : t > 3.0 && t < 4.4 ? "grin" : t > 7.4 ? "grin" : "smile", lookX: 3 });
+  pos(notes, 560 + 0, 1450 - back * 40, 0, 1);
+  end(t);
+};
+window.render(0);
+</script></body></html>

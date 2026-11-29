@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1500px;bottom:0;background:#a8e2c4"></div></div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Find your<br><span style="color:#1e8e5a">balance.</span>`, { ox: 540, oy: 1200 });
+const fulcrum = addEl('<svg viewBox="0 0 200 180" width="200" height="180"><path d="M100 0L190 180H10z" fill="#4fb985"/></svg>', 200, 180);
+pos(fulcrum, 640, 1410);
+// 跷跷板: 一块长板, 绕支点 (540, 1320) 转
+const plank = addEl('<div style="width:780px;height:40px;border-radius:20px;background:#c68d5e"></div>', 780, 40);
+const tome = addEl(`<div style="width:300px;height:220px;border-radius:24px;background:#e85a45;box-shadow:inset 0 -26px 0 rgba(0,0,0,.12);position:relative;color:#fff;font:800 40px Figtree;display:flex;align-items:center;justify-content:center">1,000 pages</div>`, 300, 220);
+const folio = makeFolio($("stage"), 220);
+const robot = makeRobot($("stage"), 220);
+const cards = [0, 1, 2, 3, 4].map((i) => addEl(cardHTML("?", 120, 80, ["#fff", "#fbe6a2", "#bbd8f8", "#ffd6c7", "#ddd4fc"][i], 34), 120, 80));
+const PX = 640, PY = 1300;
+// 板上离支点 d 的点, 板倾斜 ang 度时的位置
+const onPlank = (d, ang, up = 0) => { const a = (ang * Math.PI) / 180; return [PX + d * Math.cos(a) + up * Math.sin(a), PY + d * Math.sin(a) - up * Math.cos(a)]; };
+window.render = (t) => {
+  // 板的角度: 一开始右边 (书) 重, 左边 (Folio) 翘在天上; 每放一张卡片往回一点; 最后平衡
+  const placed = [3.0, 3.8, 4.6, 5.4, 6.2].filter((a) => t > a + 0.4).length;
+  const target = 20 - placed * 4;
+  const ang = t < 0.8 ? k(t, 0.3, 0.8, 0, 20, "bounce") : target + (placed ? Math.sin(t * 10) * 1.5 * Math.exp(-(t % 0.8) * 4) : 0);
+  const balanced = placed === 5;
+  const final = balanced ? k(t, 6.6, 7.2, target, 0, "back") : ang;
+  const A = balanced ? final : ang;
+  plank.style.transformOrigin = "50% 50%"; pos(plank, PX, PY, A);
+  const [bx, by] = onPlank(250, A, 130); pos(tome, bx, by, A);
+  const [fx, fy] = onPlank(-320, A, 20);
+  folio.set({ x: fx, y: fy, rot: A, eyes: balanced && t > 7.0 ? "happy" : "wide", mouth: balanced && t > 7.0 ? "grin" : "o", lookX: 3, shadow: 0 });
+  // 机器人在下面: 看一看 (想) → 一张张把闪卡放到 Folio 那一边
+  robot.set({ x: 110, y: 1500, eyes: t < 2.6 ? "think" : t > 7.0 ? "happy" : "scan", t });
+  cards.forEach((c, i) => {
+    const a = 3.0 + i * 0.8, q = k(t, a, a + 0.4, 0, 1, "out");
+    const [cx, cy] = onPlank(-200 + i * 20, A, 60 + i * 20);
+    pos(c, 110 + (cx - 110) * q, 1260 + (cy - 1260) * q - Math.sin(q * Math.PI) * 200, A, 1, t > a - 0.1 ? 1 : 0);
+  });
+  end(t);
+};
+window.render(0);
+</script></body></html>

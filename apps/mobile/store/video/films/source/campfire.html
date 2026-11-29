@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#1b1a2c");</script></head><body><div id="stage">
+<div id="stars"></div>
+<div class="abs" style="left:-200px;top:1480px;width:1480px;height:900px;border-radius:50%;background:#2b2944"></div>
+<svg class="abs" style="left:0;top:1000px" width="1080" height="500"><path d="M-20 500L200 120 380 500zM300 500L560 60 820 500zM700 500L900 180 1100 500z" fill="#262546"/></svg>
+<div id="glow" class="abs" style="inset:0;background:radial-gradient(circle at 540px 1460px,rgba(255,170,90,.45),transparent 40%);opacity:0"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Best study<br><span style="color:#ffb39a">buddies.</span>`, { ox: 540, oy: 1400, bg: "#1b1a2c", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+for (let i = 0; i < 30; i++) $("stars").insertAdjacentHTML("beforeend", `<div class="abs st" style="left:${(i * 197) % 1080}px;top:${(i * 131) % 1000}px;width:14px;height:14px">${star("#fff3c4")}</div>`);
+const logs = addEl('<svg viewBox="0 0 300 80" width="300" height="80"><rect x="0" y="20" width="300" height="44" rx="22" fill="#a8724a" transform="rotate(10 150 42)"/><rect x="0" y="20" width="300" height="44" rx="22" fill="#c68d5e" transform="rotate(-10 150 42)"/></svg>', 300, 80);
+pos(logs, 540, 1500);
+const fire = addEl('<svg viewBox="-100 -220 200 240" width="200" height="240" style="overflow:visible"><path id="f1" fill="#ff8b7a"/><path id="f2" fill="#ffd966"/></svg>', 200, 240);
+const beam = addEl('<div style="width:300px;height:14px;border-radius:7px;background:linear-gradient(90deg,#86dcae,rgba(134,220,174,0))"></div>', 300, 14);
+const robot = makeRobot($("stage"), 260);
+const folio = makeFolio($("stage"), 240);
+const sticks = [0, 1].map(() => addEl('<svg viewBox="0 0 300 80" width="300" height="80" style="overflow:visible"><path d="M0 70L250 20" stroke="#6b4232" stroke-width="8" stroke-linecap="round"/><g class="mm" transform="translate(262 18)"><path d="M0-22 6-7 22-6 10 4 14 20 0 11-14 20-10 4-22-6-6-7z" fill="#fff8e6" stroke="#f0d9a8" stroke-width="3"/></g></svg>', 300, 80));
+const embers = Array.from({ length: 10 }, () => addEl('<div style="width:12px;height:12px;border-radius:50%;background:#ffd966"></div>', 12, 12));
+const flame = (t, h) => { const w = Math.sin(t * 9) * 10; return `M-70 0Q-80 -${h * 0.5} ${-10 + w} -${h}Q20 -${h * 0.6} 70 0Z`; };
+zoomScene(1.4, 540, 1480);
+window.render = (t) => {
+  // 1.2 机器人用眼睛射出光线点火 (1.2–2.0), 2.0 起火; 两个拿着星星棉花糖在火上烤 (3.4–7.0), 烤好变成金黄 (6.0)
+  const lit = t > 2.0;
+  const fh = lit ? 120 + k(t, 2.0, 2.6, 0, 80, "back") + Math.sin(t * 7) * 12 : 0;
+  fire.querySelector("#f1").setAttribute("d", flame(t, fh)); fire.querySelector("#f2").setAttribute("d", flame(t + 1, fh * 0.6).replace("-70 0", "-40 0").replace("70 0", "40 0"));
+  pos(fire, 540, 1480, 0, 1, lit ? 1 : 0);
+  $("glow").style.opacity = lit ? 0.8 + 0.2 * Math.sin(t * 8) : 0;
+  pos(beam, 690, 1410, 160, 1, t > 1.2 && t < 2.0 ? 0.6 + 0.4 * Math.sin(t * 30) : 0);
+  robot.set({ x: 800, y: 1520, eyes: t < 1.2 ? "normal" : t < 2.0 ? "scan" : t > 6.4 ? "heart" : "happy", t, shadow: 0 });
+  folio.set({ x: 270, y: 1520 - hopY(t, 6.4, 100, 0.5), eyes: t < 2 ? "wide" : t > 6.2 ? "stars" : "happy", mouth: t < 2 ? "o" : "grin", lookX: 3, shadow: 0 });
+  const roast = k(t, 3.0, 3.6, 0, 1, "out");
+  pos(sticks[0], 270 + 120 + roast * 30, 1340, -8, 1, t > 3.0 ? 1 : 0);
+  pos(sticks[1], 800 - 120 - roast * 30, 1330, 0, 1, t > 3.0 ? 1 : 0); sticks[1].style.transform += " scaleX(-1)";
+  const toast = k(t, 4.2, 6.0, 0, 1);
+  sticks.forEach((s) => s.querySelector(".mm path").setAttribute("fill", `rgb(${255 - toast * 20},${248 - toast * 70},${230 - toast * 150})`));
+  embers.forEach((e, i) => { const q = ((t * 0.8 + i / 10) % 1); pos(e, 540 + Math.sin(q * 8 + i) * 50, 1420 - q * 500, 0, 1 - q * 0.7, lit ? 1 - q : 0); });
+  document.querySelectorAll(".st").forEach((s, i) => (s.style.opacity = 0.4 + 0.4 * Math.sin(t * 2 + i)));
+  end(t);
+};
+window.render(0);
+</script></body></html>

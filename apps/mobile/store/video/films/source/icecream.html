@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1620px;bottom:0;background:#ffcbb8"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Knowledge<br><span style="color:#e85a45">stacks up.</span>`, { ox: 540, oy: 900 });
+const cone = addEl('<svg viewBox="0 0 220 300" width="220" height="300"><path d="M10 10h200L110 300z" fill="#e8b97a"/><path d="M40 40l120 120M80 20l100 100M20 80l100 100M180 40L60 160M140 20L40 120M200 80L100 180" stroke="#c68d5e" stroke-width="5"/></svg>', 220, 300);
+pos(cone, 540, 1470);
+const COL = ["#ffb39a", "#86dcae", "#fbe6a2", "#94c3f5", "#ab9ff2"];
+const scoops = COL.map((c, i) => addEl(`<div style="width:230px;height:190px;border-radius:50% 50% 44% 44%;background:${c};position:relative;display:flex;align-items:center;justify-content:center;font:800 70px Figtree;color:rgba(46,44,69,.55)">${"ABCDE"[i]}<i style="position:absolute;left:30px;top:30px;width:40px;height:26px;border-radius:50%;background:rgba(255,255,255,.5)"></i></div>`, 230, 190));
+const folio = makeFolio($("stage"), 280);
+const sp = sparks(10);
+zoomScene(1.15, 400, 1620);
+window.render = (t) => {
+  const wob = k(t, 4.4, 5.0, 0, 1) * (t < 6.2 ? 1 : 0.2) * Math.sin(t * 6) * 8;
+  scoops.forEach((s, i) => {
+    const a = 0.5 + i * 0.9, q = k(t, a, a + 0.5, 0, 1, "bounce");
+    const h = 1340 - i * 140;
+    let x = 540 + Math.sin((wob * Math.PI) / 180) * (1470 - h), y = -200 + (h + 200) * q, r = wob;
+    if (i === 4 && t > 6.0) { const f = k(t, 6.0, 6.8, 0, 1, "inOut"); x = x + (240 - x) * f; y = y + (1620 - 280 * 0.92 - 40 - y) * f - Math.sin(f * Math.PI) * 280; r = r + f * 360; }
+    pos(s, x, y, r, 1, t > a ? 1 : 0);
+  });
+  folio.set({ x: 240, y: 1620 - hopY(t, 7.0, 80, 0.5), eyes: t < 4.4 ? "stars" : t < 6.8 ? "wide" : "happy", mouth: t < 4.4 ? "grin" : t < 6.8 ? "o" : "grin", lookX: 3, lookY: -4 });
+  burst(sp, t, 6.8, 240, 1300, 220, 0.8);
+  end(t);
+};
+window.render(0);
+</script></body></html>

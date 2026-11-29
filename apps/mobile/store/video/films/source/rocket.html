@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#1b1a2c");</script></head><body><div id="stage">
+<div id="world" class="abs" style="inset:0">
+  <div id="stars"></div>
+  <div class="abs" style="left:0;right:0;top:1550px;height:600px;background:#4fb985"></div>
+  <div class="abs" style="left:0;right:0;top:1100px;height:460px;background:linear-gradient(transparent,#2b2944)"></div>
+</div>
+<div id="moon" class="abs" style="left:240px;top:-700px;width:600px;height:600px;border-radius:50%;background:#fff3c4;box-shadow:inset -40px -30px 0 #f3e2a0"></div>
+</div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Aim<br><span style="color:#ffd966">high.</span>`, { ox: 540, oy: 700, bg: "#1b1a2c", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+for (let i = 0; i < 50; i++) $("stars").insertAdjacentHTML("beforeend", `<div class="abs st" style="left:${(i * 197) % 1080}px;top:${-1800 + ((i * 331) % 3000)}px;width:${10 + (i % 3) * 6}px;height:${10 + (i % 3) * 6}px">${star("#fff3c4")}</div>`);
+// 铅笔火箭 (竖着, 笔尖朝上) + 火焰
+const rocket = addEl(`<svg viewBox="0 0 160 520" width="160" height="520" style="overflow:visible">
+  <g id="flame"><path d="M50 440q30 120 30 140q0-20 30-140z" fill="#ff9f88"/><path d="M62 440q18 70 18 90q0-20 18-90z" fill="#ffd966"/></g>
+  <rect x="40" y="120" width="80" height="320" fill="#ffd966"/><rect x="40" y="120" width="26" height="320" fill="#e8b923"/>
+  <path d="M40 120l40-110 40 110z" fill="#f5d6b0"/><path d="M66 48l14-38 14 38z" fill="#2e2c45"/>
+  <rect x="36" y="400" width="88" height="44" rx="8" fill="#ff8b7a"/><path d="M40 440l-30 60h30zM120 440l30 60h-30z" fill="#ab9ff2"/></svg>`, 160, 520);
+const folio = makeFolio($("stage"), 230);
+const flag = addEl('<svg viewBox="0 0 160 260" width="160" height="260"><rect x="10" y="0" width="10" height="260" rx="5" fill="#2e2c45"/><path d="M20 10h120l-30 40 30 40H20z" fill="#ff8b7a"/></svg>', 160, 260);
+const sp = sparks(12, ["#ffd966", "#fff3c4", "#ff9f88"]);
+window.render = (t) => {
+  // 0–1.6 准备 (火箭抖, 倒数), 1.6–5.4 升空 (世界往下掉, 月亮从上面下来), 5.4 降落在月亮上, 6.2 插旗
+  const lift = k(t, 1.6, 5.4, 0, 1, "inOut");
+  $("world").style.transform = `translateY(${lift * 2400}px)`;
+  document.querySelectorAll(".st").forEach((s, i) => (s.style.opacity = 0.5 + 0.5 * Math.sin(t * 3 + i)));
+  $("moon").style.transform = `translateY(${lift * 1400}px)`;   // 月亮顶在 y = 700 + 0 (落下后上沿在 700)
+  const shake = t > 0.6 && t < 1.8 ? Math.sin(t * 60) * 6 : 0;
+  const ry = 1290 - k(t, 1.6, 2.4, 0, 400, "in") + k(t, 4.4, 5.4, 0, 120, "out") - (t > 2.4 && t < 4.4 ? 0 : 0);
+  const land = t > 5.4;
+  pos(rocket, 540 + shake, land ? 720 - 260 + 40 : ry, land ? 8 : Math.sin(t * 4) * 3, 1);
+  rocket.querySelector("#flame").style.opacity = t > 1.4 && t < 5.4 ? 1 : 0;
+  rocket.querySelector("#flame").style.transform = `scaleY(${0.8 + 0.3 * Math.sin(t * 40)})`;
+  rocket.querySelector("#flame").style.transformOrigin = "80px 440px";
+  // Folio 骑在火箭侧面; 降落后跳下来站在月亮上
+  const hop = k(t, 5.8, 6.3, 0, 1, "inOut");
+  const fx = land ? 540 + 110 + hop * 120 : 540 + 100 + shake, fy = land ? 700 - 60 + hop * 60 - Math.sin(hop * Math.PI) * 80 : ry + 40;
+  folio.set({ x: fx, y: fy, rot: land ? 0 : -6, eyes: t < 1.6 ? "wide" : t < 5.4 ? "closed" : "stars", mouth: t < 5.4 ? "grin" : "grin", lookY: -3, shadow: 0 });
+  pos(flag, 400, 590 - k(t, 6.4, 6.8, -300, 0, "bounce") * -1 - 0, 0, 1, t > 6.4 ? 1 : 0);
+  burst(sp, t, 6.8, 400, 520, 260);
+  end(t);
+};
+window.render(0);
+</script></body></html>

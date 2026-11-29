@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#2e2c45");</script></head><body><div id="stage">
+<div class="abs" style="left:0;top:0;width:200px;bottom:0;background:linear-gradient(90deg,#e85a45,#c0402e);border-radius:0 0 60px 0"></div>
+<div class="abs" style="right:0;top:0;width:200px;bottom:0;background:linear-gradient(270deg,#e85a45,#c0402e);border-radius:0 0 0 60px"></div>
+<div class="abs" style="left:140px;top:600px;width:800px;height:1200px;background:radial-gradient(ellipse at 50% 80%,rgba(255,243,196,.35),transparent 65%)"></div>
+<div class="abs" style="left:0;right:0;top:1580px;bottom:0;background:#3c3a60"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `A little<br><span style="color:#ffd966">magic.</span>`, { ox: 620, oy: 1300, bg: "#2e2c45", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+const robot = makeRobot($("stage"), 300);
+const hat = addEl('<svg viewBox="0 0 320 300" width="320" height="300"><ellipse cx="160" cy="270" rx="160" ry="30" fill="#1d1b26"/><path d="M50 270V40a110 30 0 0 1 220 0v230z" fill="#1d1b26"/><ellipse cx="160" cy="40" rx="110" ry="30" fill="#2e2c45"/><rect x="50" y="200" width="220" height="34" fill="#e85a45"/></svg>', 320, 300);
+const folio = makeFolio($("stage"), 260);
+const wand = addEl('<svg viewBox="0 0 40 240" width="40" height="240"><rect x="14" y="30" width="12" height="210" rx="6" fill="#1d1b26"/><rect x="14" y="30" width="12" height="40" fill="#fff"/><path d="M20 0l6 16 16 2-12 10 4 16-14-8-14 8 4-16-12-10 16-2z" fill="#ffd966"/></svg>', 40, 240);
+const items = [
+  addEl('<svg viewBox="0 0 40 220" width="40" height="220"><rect x="6" y="40" width="28" height="160" fill="#ffd966"/><path d="M6 40l14-40 14 40z" fill="#f5d6b0"/><rect x="6" y="190" width="28" height="26" rx="4" fill="#ff8b7a"/></svg>', 40, 220),
+  addEl(bookHTML("#94c3f5", 200, 60), 200, 60),
+  addEl(cardHTML("?", 180, 120, "#fff", 60), 180, 120),
+];
+const sp = sparks(14, ["#ffd966", "#fff", "#ab9ff2"]);
+const HX = 620, HY = 1450;
+window.render = (t) => {
+  const taps = [0.8, 2.2, 3.6, 5.2];
+  const tap = taps.find((a) => t > a && t < a + 0.4);
+  pos(wand, 400, 1280 + (tap !== undefined ? -40 : 0), tap !== undefined ? 30 : -10, 1);
+  const shake = t > 5.4 && t < 6.0 ? Math.sin(t * 60) * 10 : 0;
+  pos(hat, HX + shake, HY - (tap !== undefined ? 10 : 0), shake / 2, 1);
+  items.forEach((it, i) => { const a = taps[i] + 0.2, q = clamp((t - a) / 1.0, 0, 1); const ang = [-0.6, 0.2, 0.8][i];
+    pos(it, HX + Math.sin(ang) * 520 * q, HY - 150 - Math.sin(q * Math.PI) * 700 + q * 300, q * 540, 1, q > 0 && q < 1 ? 1 : 0); });
+  const pop = k(t, 6.0, 6.5, 0, 1, "back");
+  robot.set({ x: HX, y: HY - 120 - pop * 300 - (t > 7.2 ? hopY(t, 7.2, 100, 0.5) : 0), eyes: t > 6.4 ? "happy" : "normal", sx: 0.3 + 0.7 * pop, sy: 0.3 + 0.7 * pop, opacity: t > 6.0 ? 1 : 0, shadow: 0, t });
+  folio.set({ x: 330, y: 1590 - hopY(t, 6.7, 120, 0.5), eyes: t < 6.0 ? "happy" : t < 6.6 ? "wide" : "stars", mouth: t > 6.0 && t < 6.6 ? "o" : "grin", lookX: 3, lookY: t > 6.0 ? -4 : 0, shadow: 0 });
+  burst(sp, t, 6.1, HX, HY - 350, 380);
+  end(t);
+};
+window.render(0);
+</script></body></html>

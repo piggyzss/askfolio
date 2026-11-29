@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<svg id="track" class="abs" style="left:0;top:0" width="1080" height="1920"><path id="tp" d="M-60 1500C160 1500 160 1100 300 1150S420 1550 560 1420S640 900 760 980S860 1300 920 1150S1000 560 1140 500" fill="none" stroke="#6a5ad6" stroke-width="16"/>
+<path d="M-60 1500C160 1500 160 1100 300 1150S420 1550 560 1420S640 900 760 980S860 1300 920 1150S1000 560 1140 500" fill="none" stroke="#ab9ff2" stroke-width="6" stroke-dasharray="10 26" transform="translate(0 22)"/></svg>
+<div class="abs" style="left:0;right:0;top:1640px;bottom:0;background:#cfc3fb"></div>
+<div id="flag" class="abs" style="left:600px;top:330px;font:800 40px Figtree;color:#6a5ad6;padding:10px 22px;border-radius:999px;background:#fff;opacity:0">You got it!</div>
+</div>
+<script>
+window.DURATION = 11;
+const end = makeEnd(8.6, `Ups and downs<br><span style="color:#6a5ad6">are part of it.</span>`, { ox: 900, oy: 600 });
+const path = document.getElementById("tp"), L = path.getTotalLength();
+const cart = addEl('<svg viewBox="0 0 200 110" width="200" height="110"><rect x="10" y="20" width="180" height="70" rx="22" fill="#ff8b7a"/><rect x="10" y="20" width="180" height="22" rx="11" fill="#ffb39a"/><circle cx="50" cy="96" r="14" fill="#2e2c45"/><circle cx="150" cy="96" r="14" fill="#2e2c45"/></svg>', 200, 110);
+const folio = makeFolio($("stage"), 170);
+const sp = sparks(12);
+const label = addEl('<div style="font:500 26px Source Code Pro;color:#6a5ad6;letter-spacing:.08em">LEARNING CURVE</div>', 300, 40);
+pos(label, 220, 1580, 0, 1);
+window.render = (t) => {
+  // 沿着「学习曲线」开: 慢上坡、猛下坡; 最后冲到最高点 (8.0) 停下
+  const q = k(t, 0.4, 7.6, 0, 1, "inOut");
+  const s = Math.min(L - 1, q * L), p = path.getPointAtLength(s), p2 = path.getPointAtLength(Math.min(L, s + 4));
+  const ang = (Math.atan2(p2.y - p.y, p2.x - p.x) * 180) / Math.PI;
+  const tx = Math.min(p.x, 960), ty = p.x > 960 ? 540 : p.y;
+  pos(cart, tx, ty - 50, p.x > 960 ? -20 : ang, 1);
+  const down = p2.y > p.y + 1;
+  folio.set({ x: tx + Math.sin((ang * Math.PI) / 180) * 50, y: ty - 80 - Math.cos((ang * Math.PI) / 180) * 30, rot: ang * 0.8, eyes: t > 7.6 ? "stars" : down ? "wide" : "closed", mouth: t > 7.6 ? "grin" : down ? "o" : "grin", shadow: 0 });
+  document.getElementById("flag").style.opacity = k(t, 7.6, 7.9, 0, 1);
+  burst(sp, t, 7.7, 960, 460, 260);
+  end(t);
+};
+window.render(0);
+</script></body></html>

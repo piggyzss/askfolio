@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1580px;bottom:0;background:#ffcbb8"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `Finals?<br><span style="color:#e85a45">Handled.</span>`, { ox: 600, oy: 1300 });
+const title = makeTitle(0.2, 9.9, "Finals week", "", 220);
+const N = 14;
+const papers = Array.from({ length: N }, (_, i) => addEl(`<div style="width:300px;height:56px;border-radius:10px;background:#fff;box-shadow:0 4px 10px rgba(46,44,69,.12);position:relative">${i % 4 === 0 ? '<i style="position:absolute;right:16px;top:10px;font:800 28px Figtree;font-style:normal;color:#e85a45">A+?</i>' : ""}</div>`, 300, 56));
+const folio = makeFolio($("stage"), 260);
+const robot = makeRobot($("stage"), 240);
+const cardEl = addEl(cardHTML("?", 160, 110, "#fbe6a2", 54), 160, 110);
+const zs = [0, 1, 2].map(() => addEl('<div style="font:800 56px Figtree;color:#6a5ad6">z</div>', 50, 60));
+const PX = 720;
+window.render = (t) => {
+  // 卷子越堆越高 (0.4–3.2, 摇摇晃晃); Folio 慌 (转晕); 3.8 机器人递来闪卡; 4.4–7.6 一轮一轮练, 卷子一张张飞走变矮; 8.0 Folio 安心睡着
+  const grow = Math.floor(k(t, 0.4, 3.2, 0, N + 0.99, "lin"));
+  const gone = Math.floor(k(t, 4.4, 7.6, 0, N - 2 + 0.99, "lin"));
+  papers.forEach((p, i) => { const wob = t < 4.4 ? Math.sin(t * 5 + i * 0.3) * i * 1.2 : 0; const flyQ = i >= N - gone ? clamp((t - (4.4 + (N - 1 - i) * (3.2 / (N - 2)))) / 0.5, 0, 1) : 0;
+    pos(p, PX + wob + flyQ * 500, 1550 - i * 54 - flyQ * 400, wob * 0.5 + flyQ * 90, 1, i < grow && flyQ < 1 ? 1 : 0); });
+  const panic = t > 1.6 && t < 3.8, calm = t > 8.0;
+  folio.set({ x: 390, y: 1590 - (t > 4.4 && t < 7.6 ? Math.abs(Math.sin(t * 6)) * 30 : 0), rot: panic ? Math.sin(t * 20) * 8 : calm ? -10 : 0, eyes: panic ? "spiral" : calm ? "closed" : t > 4.4 ? "happy" : "wide", mouth: panic ? "wobble" : calm ? "sleep" : t > 4.4 ? "grin" : "o", lookX: 3 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 500 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  const rin = k(t, 3.4, 3.9, 0, 1, "out");
+  robot.set({ x: -150 + rin * 270, y: 1590, eyes: t < 4.4 ? "normal" : calm ? "heart" : "scan", t, shadow: 1 });
+  pos(cardEl, 200 + k(t, 3.9, 4.3, 0, 110), 1350 - hopY(t, 3.9, 80, 0.4), -8, 1, t > 3.8 && t < 7.8 ? 1 : 0);
+  zs.forEach((z, i) => { const q = ((t * 0.7 + i / 3) % 1); pos(z, 430 + q * 80, 1300 - q * 200, 0, 0.6 + q * 0.6, calm ? Math.sin(q * Math.PI) : 0); });
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

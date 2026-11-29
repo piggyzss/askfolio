@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1600px;bottom:0;background:#a8e2c4"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `One little thing<br><span style="color:#e85a45">a day.</span>`, { sub: "Study advent, with Askfolio", ox: 540, oy: 900 });
+const title = makeTitle(0.2, 9.9, "Study advent calendar", "", 190);
+const fl = snow(26);
+// 4 × 6 的日历, 每格一扇门 (1–24)
+const board = addEl('<div style="width:900px;height:1060px;border-radius:40px;background:#e85a45;box-shadow:0 30px 70px rgba(46,44,69,.2),inset 0 0 0 16px #c0402e"></div>', 900, 1060);
+pos(board, 540, 970);
+const GX = (c) => 540 - 3 * 135 + c * 135 + 67, GY = (r) => 490 + r * 170 + 85;
+const ICON = { 1: "📇", 5: "⭐", 9: "💡", 14: "📚", 19: "🎯" };
+const inner = [], doors = [];
+for (let n = 1; n <= 24; n++) { const c = (n - 1) % 6, r = Math.floor((n - 1) / 6);
+  inner.push(addEl(`<div style="width:120px;height:150px;border-radius:16px;background:#fff8e6;display:flex;align-items:center;justify-content:center;font-size:64px">${ICON[n] || ""}</div>`, 120, 150));
+  doors.push(addEl(`<div style="width:120px;height:150px;border-radius:16px;background:${n % 2 ? "#4fb985" : "#ffd966"};display:flex;align-items:center;justify-content:center;font:800 54px Figtree;color:#fff;transform-origin:0 50%">${n}</div>`, 120, 150));
+  pos(inner[n - 1], GX(c), GY(r)); }
+const OPEN = { 1: 0.8, 5: 1.9, 9: 3.0, 14: 4.1, 19: 5.2, 24: 6.4 };
+const robot = makeRobot($("stage"), 260); const rhat = addEl(hatHTML(), 200, 170);
+const folio = makeFolio($("stage"), 260); const fhat = addEl(hatHTML(), 200, 170);
+const sp = sparks(12, ["#ffd966", "#fff", "#e85a45", "#86dcae"]);
+window.render = (t) => {
+  snowFall(fl, t);
+  for (let n = 1; n <= 24; n++) { const c = (n - 1) % 6, r = Math.floor((n - 1) / 6), a = OPEN[n]; const q = a ? k(t, a, a + 0.4, 0, 1, "out") : 0;
+    pos(doors[n - 1], GX(c), GY(r)); doors[n - 1].firstChild.style.transform = `perspective(600px) rotateY(${-q * 110}deg)`; doors[n - 1].firstChild.style.opacity = q > 0.95 ? 0.25 : 1;
+    if (a) { const pop = hopY(t, a + 0.2, 40, 0.4); inner[n - 1].firstChild.style.transform = `translateY(${-pop}px) scale(${1 + pop / 200})`; } }
+  // 第 24 扇: 机器人从门里蹦出来 (6.6)
+  const out = k(t, 6.6, 7.2, 0, 1, "back");
+  robot.set({ x: GX(5) + out * -120, y: GY(3) + 60 + out * 520 - Math.sin(out * Math.PI) * 400, sx: 0.3 + 0.7 * out, sy: 0.3 + 0.7 * out, eyes: out > 0.8 ? "happy" : "normal", opacity: t > 6.6 ? 1 : 0, t, shadow: out > 0.9 ? 1 : 0 });
+  hatOn(rhat, robot.state, 260 * (0.3 + 0.7 * out), true, t > 6.7);
+  folio.set({ x: 230, y: 1610 - hopY(t, 7.4, 140, 0.5), eyes: t < 6.6 ? "happy" : t < 7.3 ? "wide" : "stars", mouth: t > 6.6 && t < 7.3 ? "o" : "grin", lookX: 3, lookY: -4 });
+  hatOn(fhat, folio.state, 260);
+  burst(sp, t, 6.8, GX(5) - 60, 1350, 280);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

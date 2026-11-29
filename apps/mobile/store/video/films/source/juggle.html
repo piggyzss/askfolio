@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#ffcbb8"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Focus<br><span style="color:#e85a45">wins.</span>`, { ox: 540, oy: 1300 });
+const folio = makeFolio($("stage"), 340);
+const COL = ["#ab9ff2", "#94c3f5", "#ffd966", "#86dcae", "#ff9f88"];
+const books = COL.map((c) => addEl(bookHTML(c, 170, 54), 170, 54));
+const FX = 540, FY = 1570;
+zoomScene(1.3, 540, 1570);
+window.render = (t) => {
+  // 抛接: 第 i 本书在 t 时刻的位置 (一个绕着 Folio 头顶的椭圆), 速度越来越快
+  const n = t < 2.4 ? 3 : t < 3.8 ? 4 : 5;
+  const speed = 2.4 + k(t, 2.0, 5.5, 0, 1) * 3.4;
+  const phase = (t * speed);
+  const crash = t > 5.8;
+  books.forEach((b, i) => {
+    const enterAt = [0, 0, 0, 2.4, 3.8][i];
+    if (!crash) {
+      if (t < enterAt) { pos(b, i === 3 ? -200 : 1300, 700, 0, 1, i < 3 ? 1 : 0); return; }
+      const a = phase + (i / n) * Math.PI * 2;
+      const wob = t > 5.0 ? Math.sin(t * 30 + i) * 30 : 0;
+      const enter = k(t, enterAt, enterAt + 0.4, 0, 1, "out");
+      const x = FX + Math.cos(a) * 240 + wob, y = 950 - Math.abs(Math.sin(a)) * 380;
+      pos(b, i >= 3 ? (i === 3 ? -200 : 1300) + (x - (i === 3 ? -200 : 1300)) * enter : x, i >= 3 ? 700 + (y - 700) * enter : y, a * 90, 1, 1);
+    } else {
+      // 5.8: 全掉下来, 砸成一堆 (Folio 被埋在下面); 7.4 一本弹起来落在 Folio 头上
+      const q = k(t, 5.8 + i * 0.08, 6.3 + i * 0.08, 0, 1, "bounce");
+      const keep = i === 2 && t > 7.4;
+      if (keep) { const h = k(t, 7.4, 8.0, 0, 1, "out"); pos(b, FX, FY - 330 - 30 - (1 - h) * 200 + Math.sin(h * Math.PI) * -100, (1 - h) * 360, 1); return; }
+      pos(b, FX - 120 + i * 60, 700 + (FY - 40 - i * 46 - 700) * q - (t > 7.4 ? k(t, 7.4, 7.8, 0, 1) * 0 : 0), (i % 2 ? 12 : -10) * q, 1, t > 7.4 ? 1 - k(t, 7.4, 7.7, 0, 1) : 1);
+    }
+  });
+  const buried = t > 6.2 && t < 7.4;
+  folio.set({ x: FX + (t > 5.0 && !crash ? Math.sin(t * 25) * 10 : 0), y: FY, sy: buried ? 0.82 : 1, sx: buried ? 1.1 : 1,
+    eyes: crash ? (t < 7.4 ? "spiral" : "happy") : t > 5.0 ? "wide" : "happy", mouth: crash ? (t < 7.4 ? "wobble" : "grin") : t > 5.0 ? "o" : "grin", lookY: crash ? 0 : -4, lookX: 0 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 500 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  end(t);
+};
+window.render(0);
+</script></body></html>

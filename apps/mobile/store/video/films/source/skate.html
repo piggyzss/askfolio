@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#a3a0aa"></div>
+<div class="abs" style="left:0;right:0;top:1550px;height:14px;background:#74718c"></div>
+<svg class="abs" style="left:560px;top:1380px" width="240" height="180"><path d="M0 180L220 20V180z" fill="#ffd966"/><path d="M0 180L220 20" stroke="#e0a422" stroke-width="10"/><rect x="200" y="20" width="40" height="160" fill="#ab9ff2"/></svg>
+</div>
+<script>
+window.DURATION = 11;
+const end = makeEnd(8.6, `Practice<br><span style="color:#4a90e2">the tricks.</span>`, { ox: 900, oy: 1400 });
+const board = addEl('<svg viewBox="0 0 260 60" width="260" height="60"><rect x="0" y="6" width="260" height="26" rx="13" fill="#ffd966"/><g stroke="#e0a422" stroke-width="3"><path d="M30 6v12M60 6v8M90 6v12M120 6v8M150 6v12M180 6v8M210 6v12"/></g><circle cx="50" cy="46" r="14" fill="#2e2c45"/><circle cx="210" cy="46" r="14" fill="#2e2c45"/></svg>', 260, 60);
+const folio = makeFolio($("stage"), 240);
+const sp = sparks(10);
+const G = 1550;
+const rampY = (x) => (x < 560 ? G : x < 780 ? G - ((x - 560) / 220) * 160 : G);
+zoomScene(1.35, 760, 1550);
+window.render = (t) => {
+  let bx, by, br = 0, fx, fy, fr = 0, eyes = "happy", mouth = "grin";
+  if (t < 3.2) {
+    const q = k(t, 0.2, 1.6, 0, 1, "in"), x = -200 + q * 980;
+    bx = x; by = rampY(x) - 30; br = x > 560 && x < 780 ? -36 : 0;
+    fx = x; fy = by - 20; fr = br;
+    if (t > 1.6) { const a = (t - 1.6) / 0.6; bx = 780 + a * 380; by = 1400 - 30 + a * a * 150; br = -36 + a * 40;
+      fx = 780 + Math.min(a, 1) * 120; fy = 1380 - Math.sin(Math.min(a, 1) * Math.PI) * 150 + Math.min(a, 1) * 170; fr = Math.min(a, 1) * 270; eyes = "wide"; mouth = "o"; }
+    if (t > 2.2) { fr = 0; fx = 900; fy = G; eyes = "spiral"; mouth = "wobble"; }
+  } else {
+    const q = k(t, 3.4, 4.6, 0, 1, "in"), x = -200 + q * 980;
+    bx = x; by = rampY(x) - 30; br = x > 560 && x < 780 ? -36 : 0;
+    fx = x; fy = by - 20; fr = br; eyes = "closed"; mouth = "flat";
+    const air = clamp((t - 4.6) / 0.8, 0, 1);
+    if (t > 4.6) { const ax = 780 + air * 60, ay = 1370 - Math.sin(air * Math.PI) * 260 + air * 150;
+      bx = ax; by = ay + 20; br = -36 + air * 36 + air * 360; fx = ax; fy = ay - 10; fr = -20 + air * 20; eyes = "wide"; mouth = "o"; }
+    if (t > 5.4) { const s = k(t, 5.4, 6.0, 0, 1, "out"); bx = 840 + s * 20; by = G - 30; br = 0; fx = bx; fy = by - 20; fr = 0; eyes = "happy"; mouth = "grin"; }
+    if (t > 6.2) { fy -= hopY(t, 6.2, 120, 0.5); eyes = "stars"; }
+  }
+  pos(board, bx, by, br, 1);
+  folio.set({ x: fx, y: fy, rot: fr, eyes, mouth, lookX: 3, shadow: 0, sy: t > 5.4 && t < 5.6 ? 0.85 : 1, sx: t > 5.4 && t < 5.6 ? 1.12 : 1 });
+  folio.svg.querySelectorAll(".sp").forEach((s, i) => s.setAttribute("transform", `rotate(${t * 500 * (i ? -1 : 1)} ${i ? 37.5 : 24.5} 36)`));
+  burst(sp, t, 5.45, 850, 1300, 220, 0.8);
+  end(t);
+};
+window.render(0);
+</script></body></html>

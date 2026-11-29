@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage"></div>
+<script>
+window.DURATION = 11;
+const st = $("stage");
+const end = makeEnd(8.6, `Read between<br><span style="color:#6a5ad6">the lines.</span>`, { ox: 540, oy: 1000 });
+// 一本立着的大书
+const book = addEl(`<div style="width:620px;height:820px;border-radius:36px;background:#ab9ff2;box-shadow:inset 40px 0 0 #8a7be3,0 40px 90px rgba(46,44,69,.2);position:relative">
+  <div style="position:absolute;left:120px;right:80px;top:120px;height:26px;border-radius:13px;background:rgba(255,255,255,.55)"></div>
+  <div style="position:absolute;left:120px;right:200px;top:170px;height:18px;border-radius:9px;background:rgba(255,255,255,.4)"></div></div>`, 620, 820);
+pos(book, 540, 1100);
+// 被钻出来的小洞, 一路的点
+const PATH = []; for (let i = 0; i <= 40; i++) { const q = i / 40; PATH.push([330 + q * 420, 820 + Math.sin(q * Math.PI * 3) * 150 + q * 380]); }
+const holes = PATH.filter((_, i) => i % 3 === 0).map(() => addEl('<div style="width:44px;height:44px;border-radius:50%;background:#2e2c45"></div>', 44, 44));
+// 大洞 + 洞里的 Folio
+const big = addEl('<div style="width:360px;height:360px;border-radius:50%;background:#2e2c45"></div>', 360, 360);
+const peek = document.createElement("div"); peek.style.cssText = "position:absolute;left:0;top:0;width:1080px;height:1920px"; st.appendChild(peek);
+const folio = makeFolio(peek, 380);
+// 书虫: 7 节绿色小圆, 头上有眼睛
+const seg = Array.from({ length: 7 }, (_, i) => addEl(`<div style="width:${i ? 70 : 84}px;height:${i ? 70 : 84}px;border-radius:50%;background:${i % 2 ? "#86dcae" : "#4fb985"};position:relative">${i ? "" : '<i style="position:absolute;left:18px;top:24px;width:14px;height:14px;border-radius:50%;background:#1d1b26"></i><i style="position:absolute;left:48px;top:24px;width:14px;height:14px;border-radius:50%;background:#1d1b26"></i><i style="position:absolute;left:30px;top:52px;width:24px;height:10px;border-radius:0 0 12px 12px;background:#1d1b26"></i>'}</div>`, i ? 70 : 84, i ? 70 : 84)).reverse();
+seg.reverse();
+const sp = sparks(10);
+function head(t) {
+  if (t < 1.8) { const q = clamp((t + 0.2) / 2.0, 0, 1); return [80 + q * 250, 660 + Math.abs(Math.sin(t * 6)) * -20, true]; }   // 在书顶上爬
+  if (t < 2.2) { const q = (t - 1.8) / 0.4; return [330, 660 + q * 160, q < 0.3]; }                                         // 钻进去
+  if (t < 5.0) { const q = (t - 2.2) / 2.8; const p = PATH[Math.floor(q * 40)]; return [p[0], p[1], false]; }               // 在书里钻
+  if (t < 6.4) { const q = (t - 5.0) / 1.4; return [750 + q * 60, 1200 - Math.sin(Math.min(1, q * 2) * Math.PI / 2) * 190 + (q > 0.8 ? (q - 0.8) * 900 : 0), true]; }  // 从洞里探出来, 东张西望, 再钻回去
+  const q = clamp((t - 7.4) / 0.6, 0, 1); return [780 + q * 40, 1270 - q * 300, t > 7.4];                                    // 最后在大洞旁边冒出来
+}
+window.render = (t) => {
+  // 书在被钻的时候抖
+  const shake = t > 2.2 && t < 5 ? Math.sin(t * 50) * 3 : 0;
+  pos(book, 540 + shake, 1100);
+  holes.forEach((h, i) => { const at = 2.2 + (i * 3 / 40) * 2.8; pos(h, PATH[i * 3][0] + shake, PATH[i * 3][1], 0, k(t, at, at + 0.2, 0, 1, "back"), t > at ? 1 : 0); });
+  // 大洞 (6.4 打开), Folio 的脸在洞里 (用圆形裁出来)
+  const r = k(t, 6.4, 7.0, 0, 1, "back");
+  pos(big, 540, 1050, 0, r, r > 0 ? 1 : 0);
+  peek.style.clipPath = `circle(${170 * r}px at 540px 1050px)`;
+  folio.set({ x: 540, y: 1210 + (1 - r) * 200, eyes: t > 7.6 ? "happy" : "wide", mouth: t > 7.6 ? "grin" : "o", lookX: Math.sin(t * 3) * 3, blink: t > 7.2 && t < 7.35 ? 1 : 0, shadow: 0 });
+  // 书虫各节跟着头走 (每节晚 0.07 秒)
+  seg.forEach((s, i) => { const [x, y, vis] = head(t - i * 0.07); pos(s, x, y, 0, 1, vis ? 1 : 0); });
+  burst(sp, t, 7.6, 540, 1050, 330);
+  end(t);
+};
+window.render(0);
+</script></body></html>

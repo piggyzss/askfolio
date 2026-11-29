@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ddd4fc");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1500px;bottom:0;background:#cfc3fb"></div>
+<div id="beam" class="abs" style="left:0;top:0;width:1080px;height:1920px"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Found it.<br><span style="color:#6a5ad6">Every time.</span>`, { ox: 700, oy: 1350 });
+// 一堆文件 (12 张, 叠得乱七八糟), Folio 躲在其中一张下面
+let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const PAPERS = Array.from({ length: 12 }, (_, i) => ({ x: 480 + (rnd() - 0.5) * 520, y: 1250 + (rnd() - 0.5) * 380, r: (rnd() - 0.5) * 50 }));
+PAPERS[7] = { x: 700, y: 1360, r: -8 };   // Folio 躲在这张下面
+const folio = makeFolio($("stage"), 260);
+const papers = PAPERS.map((p, i) => addEl(`<div style="width:240px;height:300px;border-radius:18px;background:#fff;box-shadow:0 10px 26px rgba(46,44,69,.15);padding:28px">${'<div style="height:12px;border-radius:6px;background:#d9d6e3;margin-bottom:16px"></div>'.repeat(5)}</div>`, 240, 300));
+const robot = makeRobot($("stage"), 300);
+const bubble = addEl('<div id="cnt" style="padding:18px 30px;border-radius:30px;background:#fff;font:800 56px Figtree;box-shadow:0 12px 30px rgba(46,44,69,.15)">1</div>', 160, 100);
+const tag = addEl('<div style="padding:12px 24px;border-radius:999px;background:#fff;font:600 32px Figtree;color:#6a5ad6;box-shadow:0 12px 30px rgba(46,44,69,.18);white-space:nowrap">✓ Found it</div>', 220, 70);
+const sp = sparks(10);
+window.render = (t) => {
+  // 机器人捂眼数数 (0.3–2.6), Folio 偷偷钻到那张纸下面
+  const counting = t < 2.6;
+  $("cnt").textContent = t < 1.1 ? "1" : t < 1.8 ? "2" : t < 2.6 ? "3!" : "Ready?";
+  pos(bubble, 240, 860, 0, k(t, 0.3, 0.6, 0.5, 1, "back"), t > 0.3 && t < 3.0 ? 1 : 0);
+  const sneak = k(t, 0.6, 2.2, 0, 1, "inOut");
+  folio.set({ x: 1150 - sneak * 450, y: 1460 - hopY(t, 1.0, 40, 0.4) - hopY(t, 1.5, 40, 0.4) + k(t, 2.0, 2.4, 0, 60), eyes: t < 2.2 ? "wide" : "closed", mouth: t < 2.2 ? "o" : "flat", lookX: -3,
+    opacity: t > 2.3 && t < 8.0 ? 0 : 1 });
+  // 机器人: 2.6 起用扫描光扫这堆文件, 一张张看过去 (被看过的变灰), 7.4 最后那张
+  const scanning = t > 3.0 && t < 7.4;
+  const order = [0, 3, 9, 1, 5, 11, 2, 8, 4, 10, 6, 7];
+  const idx = scanning ? Math.min(11, Math.floor(((t - 3.0) / 4.4) * 12)) : t >= 7.4 ? 11 : -1;
+  papers.forEach((p, i) => {
+    const seen = idx >= 0 && order.indexOf(i) < idx;
+    const lift = i === 7 ? k(t, 7.6, 8.1, 0, 1, "back") : 0;
+    pos(p, PAPERS[i].x + lift * 240, PAPERS[i].y - lift * 300, PAPERS[i].r + lift * 40, 1, seen && i !== 7 ? 0.45 : 1);
+  });
+  const target = idx >= 0 ? PAPERS[order[idx]] : PAPERS[0];
+  robot.set({ x: 230, y: 1500, eyes: counting ? "sleep" : scanning ? "scan" : t > 7.4 && t < 8.0 ? "think" : t >= 8.0 ? "happy" : "normal", t, rot: scanning ? Math.sin(t * 2) * 4 : 0 });
+  $("beam").innerHTML = scanning || (t > 7.4 && t < 7.8) ? `<svg width="1080" height="1920"><polygon points="300,1260 300,1300 ${target.x + 100},${target.y + 120} ${target.x - 100},${target.y - 120}" fill="#86dcae" opacity=".3"/></svg>` : "";
+  pos(tag, 700, 1080, 0, k(t, 8.1, 8.4, 0.5, 1, "back"), t > 8.1 ? 1 : 0);
+  burst(sp, t, 8.0, 700, 1300, 280);
+  folio.el.style.zIndex = t > 7.6 ? 5 : 0; folio.el.style.position = "absolute";
+  if (t > 8.0) folio.set({ eyes: "happy", mouth: "grin", y: 1460 - hopY(t, 8.2, 80, 0.5) });
+  end(t);
+};
+window.render(0);
+</script></body></html>

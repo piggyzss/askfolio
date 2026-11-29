@@ -1,0 +1,50 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div id="beach" class="abs" style="inset:0;background:linear-gradient(#ffe7a3,#fbe6a2 60%,#f3d98a);opacity:0"></div>
+<div class="abs" style="left:0;right:0;top:1420px;bottom:0;background:#4fb985"></div>
+<div id="desk" class="abs" style="left:60px;right:60px;top:1400px;height:40px;border-radius:20px;background:#2e8a5f"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `25 on.<br><span style="color:#e85a45">5 off.</span>`, { ox: 760, oy: 1100 });
+const folio = makeFolio($("stage"), 340);
+// 番茄钟
+const tom = addEl(`<svg viewBox="0 0 260 260" width="260" height="260" style="overflow:visible"><path d="M130 40q-30-40-60-20q30 0 40 24M130 40q30-40 60-20q-30 0-40 24M130 30v-26" fill="#4fb985" stroke="#2e8a5f" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="130" cy="150" r="110" fill="#ff6b57"/><circle cx="130" cy="150" r="78" fill="#fff" opacity=".95"/><path id="hand" d="M130 150V86" stroke="#2e2c45" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="130" cy="150" r="10" fill="#2e2c45"/><circle cx="62" cy="96" r="12" fill="#fff" opacity=".4"/></svg>`, 260, 260);
+const clock = addEl('<div id="cl" style="font:500 72px Source Code Pro;color:#2e2c45;text-align:center">25:00</div>', 300, 90);
+const book = addEl(bookHTML("#ab9ff2", 260, 60), 260, 60);
+// 休息: 躺椅 + 遮阳伞 + 墨镜 + 果汁
+const chair = addEl(`<svg viewBox="0 0 460 300" width="460" height="300"><path d="M40 260l100-160h280" fill="none" stroke="#e85a45" stroke-width="22" stroke-linecap="round"/><path d="M140 100l60 160M380 100l40 160" stroke="#c0402e" stroke-width="16" stroke-linecap="round"/><path d="M150 96h260l-30 30H130z" fill="#fff"/><path d="M190 96h40l-30 30h-40zM270 96h40l-30 30h-40zM350 96h40l-30 30h-40z" fill="#ff9f88"/></svg>`, 460, 300);
+const umb = addEl(`<svg viewBox="0 0 400 500" width="400" height="500"><path d="M200 60v440" stroke="#2e2c45" stroke-width="12"/><path d="M0 200a200 160 0 0 1 400 0z" fill="#ff8b7a"/><path d="M100 200a100 160 0 0 1 100-160 100 160 0 0 1 100 160z" fill="#fff"/></svg>`, 400, 500);
+const shades = addEl('<svg viewBox="0 0 160 50" width="160" height="50"><rect x="4" y="6" width="64" height="38" rx="16" fill="#1d1b26"/><rect x="92" y="6" width="64" height="38" rx="16" fill="#1d1b26"/><path d="M66 20h28" stroke="#1d1b26" stroke-width="8"/><path d="M14 14l20 0" stroke="#fff" stroke-width="5" opacity=".5"/></svg>', 160, 50);
+const juice = addEl('<svg viewBox="0 0 90 150" width="90" height="150"><path d="M10 30h70l-10 116H20z" fill="#ffb39a"/><path d="M50 30l20-30" stroke="#ff6b57" stroke-width="8"/><circle cx="20" cy="30" r="20" fill="#ffd966"/></svg>', 90, 150);
+const sp = sparks(8, ["#ffd966", "#ff6b57", "#fff"]);
+// 墨镜放进 Folio 里面 (跟着它一起转), 盖在眼睛上
+folio.el.appendChild(shades); shades.style.transform = "translate(100px, 160px) scale(0.85)";
+window.render = (t) => {
+  const brk = t > 5.0 && t < 8.6;          // 休息时间
+  const ding = (a) => (t > a && t < a + 0.5 ? Math.sin(((t - a) / 0.5) * Math.PI * 4) * 12 : 0);
+  // 倒计时: 0.4–5.0 从 25:00 走到 0:00; 休息 5.2–8.4 从 5:00 走到 0:00
+  const sec = brk ? Math.round(300 * (1 - k(t, 5.2, 8.4, 0, 1, "lin"))) : Math.round(1500 * (1 - k(t, 0.4, 5.0, 0, 1, "lin")));
+  $("cl").textContent = (t > 8.6 ? "25:00" : `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`);
+  $("hand").setAttribute("transform", `rotate(${-sec / (brk ? 300 : 1500) * 360} 130 150)`);
+  pos(tom, 820, 1270 - hopY(t, 5.0, 80, 0.4) - hopY(t, 8.6, 80, 0.4), ding(5.0) + ding(8.6), brk ? 0.8 : 1);
+  pos(clock, 820, 1000, 0, 1, 1);
+  $("beach").style.opacity = brk ? k(t, 5.0, 5.4, 0, 1) * k(t, 8.4, 8.8, 1, 0) : 0;
+  $("beach").style.opacity = t > 5.0 && t < 8.9 ? Math.min(k(t, 5.0, 5.4, 0, 1), k(t, 8.6, 8.9, 1, 0)) : 0;
+  // Folio: 专心看书 (书在它前面, 时间快进时轻轻点头) → 叮! 书抛起来 → 躺椅上晒太阳 → 叮! 回来接住书
+  const study = !(t > 5.0 && t < 8.7);
+  const bookFly = t > 5.0 && t < 5.8 ? [380 + (t - 5) * 300, 1290 - Math.sin(((t - 5) / 0.8) * Math.PI) * 600 + (t - 5) * 400] : t > 8.6 && t < 9.1 ? [380, 1290 - (1 - (t - 8.6) / 0.5) * 600] : [380, 1290];
+  pos(book, bookFly[0], bookFly[1], t > 5 && t < 5.8 ? (t - 5) * 600 : 0, 1, t > 5.8 && t < 8.6 ? 0 : 1);
+  const lounge = t > 5.3 && t < 8.6;
+  pos(chair, 420, 1290, 0, k(t, 5.2, 5.5, 0.3, 1, "back"), lounge ? 1 : 0);
+  pos(umb, 200, 1140, 0, k(t, 5.3, 5.6, 0.3, 1, "back"), lounge ? 1 : 0);
+  folio.set({ x: lounge ? 470 : 380, y: lounge ? 1220 : 1400, rot: lounge ? -50 : Math.sin(t * 4) * (t < 5 ? 3 : 0), eyes: lounge ? "happy" : t > 5.0 && t < 5.4 ? "wide" : "normal", mouth: lounge ? "grin" : t > 4.8 && t < 5.4 ? "o" : "flat",
+    lookY: study ? 3 : 0, lookX: 0, shadow: lounge ? 0 : 1, sx: 1, sy: 1 });
+  shades.style.opacity = lounge && t > 5.7 ? 1 : 0;
+  pos(juice, 640, 1150, 10, 1, lounge && t > 5.9 ? 1 : 0);
+  burst(sp, t, 5.0, 820, 1150, 220, 0.7);
+  end(t);
+};
+window.render(0);
+</script></body></html>

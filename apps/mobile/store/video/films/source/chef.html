@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1320px;bottom:0;background:#ffcbb8"></div>
+<div class="abs" style="left:40px;right:40px;top:1300px;height:44px;border-radius:22px;background:#e8a38c"></div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.6, `Bite-sized<br><span style="color:#e85a45">learning.</span>`, { ox: 600, oy: 1150 });
+const robot = makeRobot($("stage"), 340);
+const hat = addEl('<svg viewBox="0 0 220 180" width="220" height="180"><rect x="40" y="110" width="140" height="60" rx="14" fill="#fff"/><circle cx="60" cy="90" r="50" fill="#fff"/><circle cx="110" cy="64" r="58" fill="#fff"/><circle cx="160" cy="90" r="50" fill="#fff"/></svg>', 220, 180);
+const board = addEl('<div style="width:600px;height:60px;border-radius:30px;background:#c68d5e"></div>', 600, 60);
+// 一长卷笔记 → 切成四段 (每段一个小节号)
+const pieces = [0, 1, 2, 3].map((i) => addEl(`<div style="width:130px;height:96px;border-radius:14px;background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.1);position:relative;font:500 26px Source Code Pro;color:#8a7be3;padding:12px">§${i + 1}<div style="position:absolute;left:12px;right:12px;top:52px;height:8px;border-radius:4px;background:#d9d6e3"></div><div style="position:absolute;left:12px;right:30px;top:68px;height:8px;border-radius:4px;background:#d9d6e3"></div></div>`, 130, 96));
+const knife = addEl('<svg viewBox="0 0 80 260" width="80" height="260"><path d="M30 120h20v130a10 10 0 0 1-20 0z" fill="#6b4232"/><path d="M10 0q60 20 60 120H10z" fill="#d9d6e3"/></svg>', 80, 260);
+const bowl = addEl('<svg viewBox="0 0 300 160" width="300" height="160"><path d="M0 20h300q-10 140-150 140T0 20z" fill="#94c3f5"/><rect x="0" y="10" width="300" height="20" rx="10" fill="#5f9fe0"/></svg>', 300, 160);
+const folio = makeFolio($("stage"), 300);
+const spoon = addEl('<svg viewBox="0 0 60 200" width="60" height="200"><ellipse cx="30" cy="30" rx="26" ry="30" fill="#d9d6e3"/><rect x="24" y="50" width="12" height="150" rx="6" fill="#d9d6e3"/></svg>', 60, 200);
+const sp = sparks(8);
+zoomScene(1.15, 540, 1250);
+window.render = (t) => {
+  const BX = 520, BY = 1260;
+  pos(board, BX, BY + 10);
+  // 卷轴滑进来 (0.4–1.4), 机器人扫描 (1.4–2.6), 切四刀 (2.8–4.8)
+  const slide = k(t, 0.4, 1.4, 0, 1, "out");
+  const cuts = [2.9, 3.4, 3.9, 4.4];
+  pieces.forEach((p, i) => {
+    const cut = t > cuts[i];
+    const gap = cut ? k(t, cuts[i], cuts[i] + 0.25, 0, 1, "back") * 30 : 0;
+    let x = BX - 210 + i * 140 + (1 - slide) * 900 + gap * i, y = BY - 60, r = 0, op = 1;
+    // 切好的一块跳进碗里 (5.0 起, 一块接一块)
+    const a = 5.0 + i * 0.25, q = clamp((t - a) / 0.5, 0, 1);
+    if (q > 0) { x += (880 - x) * q; y += (1180 - y) * q - Math.sin(q * Math.PI) * 300; r = q * 360; op = q < 1 ? 1 : 0; }
+    pos(p, x, y, r, 1, op);
+  });
+  const chop = cuts.find((c) => t > c - 0.2 && t < c + 0.15);
+  const kx = chop ? BX - 210 + cuts.indexOf(chop) * 140 + 70 : 760;
+  pos(knife, kx, chop ? BY - 160 + (t > chop ? 60 : 0) : BY - 260, chop ? 0 : 30, 1, t > 2.6 && t < 4.8 ? 1 : 0);
+  const eyes = t > 1.4 && t < 2.6 ? "scan" : t > 5.0 ? "happy" : "normal";
+  robot.set({ x: 240, y: 1300 - (chop && t > chop ? 10 : 0), eyes, t, rot: chop ? -4 : 0, shadow: 0 });
+  pos(hat, 240, 1300 - 340 * 0.92 - 40, 0, 1);
+  pos(bowl, 880, 1240);
+  // Folio 拿着勺子来尝 (6.4–), 星星眼
+  const come = k(t, 6.2, 7.0, 0, 1, "out");
+  folio.set({ x: 1300 - come * 420, y: 1320 - hopY(t, 7.6, 60, 0.4), eyes: t > 7.4 ? "stars" : "normal", mouth: t > 7.2 && t < 7.4 ? "o" : t > 7.4 ? "grin" : "smile", lookX: -3, shadow: 0 });
+  pos(spoon, 1300 - come * 420 - 170, 1140 - (t > 7.0 && t < 7.4 ? 80 : 0), -30, 1, come > 0 ? 1 : 0);
+  burst(sp, t, 7.5, 960, 1050, 220, 0.8);
+  end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#f3d98a"></div>
+<div class="abs" style="left:560px;top:820px;width:460px;height:740px;background:#fff;border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 16px #ab9ff2"></div>
+<div class="abs" style="left:600px;top:740px;width:380px;height:110px;border-radius:24px;background:#6a5ad6;color:#fff;font:800 60px Figtree;text-align:center;line-height:110px">$0.99</div>
+<div class="abs" style="left:600px;top:900px;width:380px;height:640px;background:#f5f4fb;border-radius:12px"></div>
+<div id="shutter" class="abs" style="left:576px;top:850px;width:428px;height:0;background:repeating-linear-gradient(#a3a0aa 0 30px,#8f8ca3 30px 36px);border-radius:0 0 8px 8px"></div>
+<div id="lastsign" class="abs" style="left:620px;top:1000px;width:340px;padding:20px;border-radius:20px;background:#e85a45;color:#fff;font:800 48px Figtree;text-align:center;transform:rotate(-6deg)">LAST DAY!</div>
+</div>
+<script>
+window.DURATION = 12;
+const end = makeEnd(9.4, `Last day<br>at <span style="color:#e85a45">$0.99</span>`, { sub: "Tomorrow it's $2.99.", ox: 780, oy: 1400 });
+const title = makeTitle(0.2, 9.4, "Hurry, Folio!", "", 220);
+const folio = makeFolio($("stage"), 240);
+const dust = Array.from({ length: 6 }, () => addEl('<div style="width:70px;height:70px;border-radius:50%;background:#fff"></div>', 70, 70));
+const sp = sparks(10);
+window.render = (t) => {
+  // 卷帘门慢慢落 (0.8–6.2); Folio 从左边狂奔 (1.4–5.6), 5.6 滑铲, 6.0 钻进门里 (门差一点关上)
+  const sh = k(t, 0.8, 6.2, 0, 1, "lin");
+  document.getElementById("shutter").style.height = (sh * 690) + "px";
+  document.getElementById("lastsign").style.opacity = t < 0.8 ? 1 : Math.max(0, 1 - sh * 3);
+  const run = k(t, 1.4, 5.6, 0, 1, "in");
+  let x = -200 + run * 760, y = 1570, rot = -14, sy = 1, sx = 1;
+  if (t > 5.6) { const s = k(t, 5.6, 6.1, 0, 1, "out"); x = 560 + s * 220; rot = -70 * (1 - k(t, 6.4, 6.8, 0, 1)); y = 1570 - 10; sy = 0.9; }
+  const inside = t > 6.1;
+  folio.set({ x, y: y - (t > 1.4 && t < 5.6 ? Math.abs(Math.sin(t * 16)) * 30 : 0), rot, sx, sy, eyes: t < 1.4 ? "wide" : t < 6.4 ? "closed" : "stars", mouth: t < 6.4 ? "o" : "grin", lookX: 4, shadow: 1, opacity: 1 });
+  dust.forEach((d, i) => { const q = ((t * 3 + i / 6) % 1); pos(d, x - 120 - q * 200, 1540 - q * 40, 0, 0.3 + q, t > 1.6 && t < 6.2 ? 0.7 * (1 - q) : 0); });
+  burst(sp, t, 6.2, 780, 1200, 320);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#262546");</script></head><body><div id="stage">
+<div id="beams" class="abs" style="inset:0"></div>
+<div id="floor"></div>
+</div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Study hard.<br><span style="color:#ff9f88">Dance harder.</span>`, { ox: 540, oy: 1300, bg: "#262546", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+const FC = ["#ab9ff2", "#ff9f88", "#86dcae", "#ffd966", "#94c3f5"];
+for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) $("floor").insertAdjacentHTML("beforeend", `<div class="abs tile" style="left:${i * 180}px;top:${1500 + j * 140}px;width:180px;height:140px"></div>`);
+const ball = addEl(`<svg viewBox="-100 -140 200 240" width="200" height="240"><path d="M0-140V-100" stroke="#a3a0aa" stroke-width="6"/><circle r="90" fill="#d9d6e3"/>${Array.from({ length: 30 }, (_, i) => `<rect x="${-80 + (i % 6) * 28}" y="${-75 + Math.floor(i / 6) * 30}" width="24" height="24" rx="4" fill="${["#fff", "#bbd8f8", "#ddd4fc"][i % 3]}"/>`).join("")}</svg>`, 200, 240);
+const folio = makeFolio($("stage"), 300);
+const robot = makeRobot($("stage"), 300);
+// 机器人面罩上的音乐跳动条 (盖在面罩位置)
+const eq = document.createElementNS("http://www.w3.org/2000/svg", "g");
+robot.svg.appendChild(eq);
+for (let i = 0; i < 7; i++) eq.insertAdjacentHTML("beforeend", `<rect class="eqb" x="${44 + i * 15}" y="100" width="10" height="40" rx="4" fill="#86dcae"/>`);
+const notes = Array.from({ length: 6 }, (_, i) => addEl(`<div style="font:800 70px Figtree;color:${FC[i % 5]}">${i % 2 ? "♪" : "♫"}</div>`, 70, 90));
+window.render = (t) => {
+  const on = t > 1.0;
+  // 1.0 灯亮: 地板格子一闪一闪, 彩色光柱扫来扫去
+  document.querySelectorAll(".tile").forEach((d, i) => { const c = Math.floor(t * 4 + i * 1.7) % 5; d.style.background = on ? FC[c] : "#3c3a60"; d.style.opacity = on ? 0.35 + 0.35 * ((Math.floor(t * 4) + i) % 2) : 1; });
+  $("beams").innerHTML = on ? [0, 1, 2].map((i) => `<svg class="abs" style="left:0;top:0" width="1080" height="1920"><polygon points="540,330 ${540 + Math.sin(t * 1.5 + i * 2) * 600 - 120},1600 ${540 + Math.sin(t * 1.5 + i * 2) * 600 + 120},1600" fill="${FC[i]}" opacity=".18"/></svg>`).join("") : "";
+  pos(ball, 540, 320 - k(t, 0.2, 1.0, 400, 0, "bounce"), t * 40, 1);
+  // 跳舞: 左右摆 + 蹦; 4.0 起两个一起转圈; 6.0 一起摆 pose
+  const beat = Math.sin(t * Math.PI * 2 * 1.1);
+  const spin = k(t, 4.0, 4.8, 0, 1, "inOut");
+  const pose = t > 6.0;
+  folio.set({ x: 340 + (on ? beat * 40 : 0), y: 1560 - (on ? Math.abs(beat) * 50 : 0) - hopY(t, 6.0, 160, 0.5), rot: on ? beat * 14 : 0, sx: spin > 0 && spin < 1 ? Math.cos(spin * Math.PI * 4) : 1,
+    eyes: !on ? "normal" : pose ? "stars" : "happy", mouth: on ? "grin" : "smile", lookX: on ? 3 : 0, shadow: 0 });
+  robot.set({ x: 740 - (on ? beat * 40 : 0), y: 1560 - (on ? Math.abs(beat) * 50 : 0) - hopY(t, 6.0, 160, 0.5), rot: on ? -beat * 14 : 0, sx: spin > 0 && spin < 1 ? Math.cos(spin * Math.PI * 4) : 1, eyes: on ? "sleep" : "normal", t, shadow: 0 });
+  // 面罩变成跳动条 (on 时), 盖住眼睛
+  eq.style.display = on ? "inline" : "none";
+  eq.querySelectorAll(".eqb").forEach((b, i) => { const h = 12 + Math.abs(Math.sin(t * 9 + i * 1.3)) * 40; b.setAttribute("height", h); b.setAttribute("y", 122 - h / 2); });
+  notes.forEach((n, i) => { const q = ((t * 0.6 + i / 6) % 1); pos(n, 200 + i * 140 + Math.sin(q * 6 + i) * 30, 1300 - q * 700, Math.sin(q * 4) * 20, 0.8 + q * 0.4, on ? Math.sin(q * Math.PI) : 0); });
+  end(t);
+};
+window.render(0);
+</script></body></html>

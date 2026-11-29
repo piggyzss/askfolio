@@ -13,7 +13,7 @@ const STACK = ["Next.js", "FastAPI", "MongoDB", "Claude"];
 
 /**
  * 页脚: 品牌 · 联系 · 关注 (社交媒体, 填了链接的才显示) · 技术栈;
- * 最下面一行是版权、「下载 iPhone App」(上架后才有) 和三个公开页面 (隐私政策, 用户协议, 帮助与支持).
+ * 最下面一行是版权、「下载 iPhone App」(上架后才有)、博客和三个公开页面 (隐私政策, 用户协议, 帮助与支持).
  * 只放真实存在的东西: 没有对应页面的链接不放, 不做 "看起来很满" 的假导航.
  * App Store 链接和社交媒体链接都在 lib/marketing.ts.
  */
@@ -21,6 +21,7 @@ export async function SiteFooter() {
   const d = await getT();
   const t = d.ui.footer;
   const links = [
+    { href: routes.blog, label: d.blog.title },
     { href: routes.privacy, label: d.legal.links.privacy },
     { href: routes.terms, label: d.legal.links.terms },
     { href: routes.support, label: d.legal.links.support },

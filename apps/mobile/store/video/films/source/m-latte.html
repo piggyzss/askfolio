@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#ffe3d8");</script></head><body><div id="stage">
+<div class="abs" style="left:538px;top:560px;width:4px;height:1100px;background:rgba(46,44,69,.12)"></div>
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#ffcbb8"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `Less than a latte.<br><span style="color:#6a5ad6">Lasts way longer.</span>`, { sub: "Launch price $0.99 · pay once", ox: 540, oy: 1200 });
+const title = makeTitle(0.2, 9.9, "One latte vs. one app", "", 220);
+const L1 = addEl('<div style="font:700 62px Figtree;color:#2e2c45;text-align:center">One latte</div>', 400, 80); pos(L1, 270, 600);
+const L2 = addEl('<div style="font:700 62px Figtree;color:#2e2c45;text-align:center">Askfolio · <span style="color:#e85a45">$0.99</span></div>', 520, 80); pos(L2, 810, 600);
+const cup = addEl(`<svg viewBox="0 0 300 340" width="300" height="340" style="overflow:visible"><g id="steam" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"><path d="M110 60q-20-30 0-60"/><path d="M160 50q-20-30 0-60"/></g>
+  <path d="M230 160h20a50 50 0 0 1 0 100h-20" fill="none" stroke="#c68d5e" stroke-width="24"/><path d="M40 100h200l-14 200a30 30 0 0 1-30 28H84a30 30 0 0 1-30-28z" fill="#fff" stroke="#e8c27a" stroke-width="6"/>
+  <clipPath id="cc"><path d="M46 106h188l-14 192a26 26 0 0 1-26 24H86a26 26 0 0 1-26-24z"/></clipPath><rect id="lv" clip-path="url(#cc)" x="0" y="110" width="300" height="230" fill="#c68d5e"/><rect id="foam" clip-path="url(#cc)" x="0" y="110" width="300" height="30" fill="#f5e6c8"/></svg>`, 300, 340);
+const clock = addEl('<div id="ck" style="font:500 46px Source Code Pro;color:#a8724a;text-align:center">8:00 am</div>', 300, 60);
+const folio = makeFolio($("stage"), 260);
+const day = addEl('<div id="dy" style="font:500 46px Source Code Pro;color:#6a5ad6;text-align:center">Day 1</div>', 300, 60);
+const cards = Array.from({ length: 12 }, (_, i) => addEl(`<div style="width:270px;height:56px;border-radius:14px;background:${["#fff", "#fbe6a2", "#c9eedb", "#ddd4fc"][i % 4]};box-shadow:0 4px 10px rgba(46,44,69,.12)"></div>`, 270, 56));
+window.render = (t) => {
+  // 左: 拿铁两口就没了 (1.0–3.2), 时钟 8:00 → 9:00, 杯子空了趴下; 右: 闪卡一天天攒 (1.0–8.6), Day 1 → Day 30
+  const drink = k(t, 1.0, 3.2, 0, 1, "inOut");
+  cup.querySelector("#lv").setAttribute("y", 110 + drink * 220); cup.querySelector("#foam").setAttribute("y", 110 + drink * 220);
+  cup.querySelector("#steam").style.opacity = 1 - drink;
+  pos(cup, 270, 1360, t > 3.6 ? k(t, 3.6, 4.0, 0, -80, "bounce") : Math.sin(t * 20) * (t > 1 && t < 3.2 ? 3 : 0), 1.4, 1);
+  document.getElementById("ck").textContent = t < 3.2 ? "8:00 am" : "9:00 am";
+  pos(clock, 270, 1640, 0, 1, 1); clock.firstChild.textContent = drink >= 1 ? "9:00 am · gone" : "8:00 am";
+  const n = Math.min(12, Math.floor(k(t, 1.0, 8.4, 0, 12.99, "lin")));
+  cards.forEach((c, i) => pos(c, 830 + (i % 2 ? 8 : -8), 1520 - i * 54 - (i === n - 1 ? hopY(t % 0.62, 0, 30, 0.3) : 0), (i % 3 - 1) * 3, 1, i < n ? 1 : 0));
+  day.firstChild.textContent = "Day " + Math.max(1, Math.round(k(t, 1.0, 8.4, 1, 30, "lin")));
+  pos(day, 810, 1640, 0, 1, 1);
+  folio.set({ x: 620, y: 1560 - hopY(t, 8.6, 120, 0.5), eyes: t > 8.4 ? "stars" : "happy", mouth: "grin", lookX: 3, shadow: 0, sx: 0.85, sy: 0.85 });
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

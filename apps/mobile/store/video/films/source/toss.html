@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#c9eedb");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#a8e2c4"></div></div>
+<script>
+window.DURATION = 11;
+const end = makeEnd(8.6, `Third time's<br><span style="color:#1e8e5a">the charm.</span>`, { ox: 820, oy: 1300 });
+const bin = addEl('<svg viewBox="0 0 220 260" width="220" height="260"><path d="M10 20h200l-24 240H34z" fill="#94c3f5"/><rect x="0" y="0" width="220" height="34" rx="12" fill="#5f9fe0"/><path d="M60 60l10 170M110 60v170M160 60l-10 170" stroke="#5f9fe0" stroke-width="8"/></svg>', 220, 260);
+pos(bin, 820, 1440);
+const folio = makeFolio($("stage"), 280);
+const balls = [0, 1, 2].map(() => addEl('<svg viewBox="0 0 100 100" width="90" height="90"><path d="M20 30l30-20 35 15 5 40-25 25-40-8-12-30z" fill="#fff" stroke="#d9d6e3" stroke-width="5"/><path d="M30 40l20 10 20-12M35 65l25-5" stroke="#d9d6e3" stroke-width="5" fill="none"/></svg>', 90, 90));
+const swish = addEl('<div style="padding:16px 34px;border-radius:999px;background:#fff;font:800 60px Figtree;color:#1e8e5a;box-shadow:0 14px 30px rgba(46,44,69,.15)">SWISH!</div>', 320, 100);
+const sp = sparks(12);
+// 三次扔: [开始, 落点 x, 落点 y, 进没进]
+const THROWS = [[0.8, 1020, 1560, false], [2.6, 700, 1560, false], [4.6, 820, 1380, true]];
+zoomScene(1.3, 560, 1560);
+window.render = (t) => {
+  THROWS.forEach(([a, tx, ty, inn], i) => {
+    const q = clamp((t - a) / 1.0, 0, 1);
+    let x = 300 + (tx - 300) * q, y = 1300 - Math.sin(q * Math.PI) * (i === 2 ? 700 : 520) + (ty - 1300) * q;
+    if (i === 2 && q >= 1) { y = 1380 + k(t, a + 1.0, a + 1.3, 0, 60); }   // 落进桶里
+    if (!inn && q >= 1) { x = tx + (t - a - 1) * (i ? -60 : 60); y = 1520; }   // 掉在地上滚
+    pos(balls[i], x, y, q * 600, 1, t > a ? (inn && t > a + 1.3 ? 0 : 1) : 0);
+  });
+  // Folio: 每次扔前蓄力 (压扁), 前两次没进 → 叹气, 第三次 → 蹦起来
+  const wind = THROWS.find(([a]) => t > a - 0.35 && t < a + 0.1);
+  const miss = (t > 1.9 && t < 2.5) || (t > 3.7 && t < 4.4);
+  folio.set({ x: 280, y: 1570 - hopY(t, 5.8, 180, 0.6) - hopY(t, 6.5, 100, 0.5), sy: wind ? 0.88 : 1, sx: wind ? 1.08 : 1, rot: wind ? -8 : 0,
+    eyes: t > 5.6 ? "stars" : miss ? "closed" : "normal", mouth: t > 5.6 ? "grin" : miss ? "flat" : "smile", lookX: 4, lookY: -2 });
+  pos(swish, 640, 1060, -6, k(t, 5.7, 6.0, 0.4, 1, "back"), t > 5.7 ? 1 : 0);
+  pos(bin, 820, 1440 - (t > 5.6 && t < 5.9 ? 14 : 0));
+  burst(sp, t, 5.7, 820, 1300, 300);
+  end(t);
+};
+window.render(0);
+</script></body></html>

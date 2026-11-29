@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1580px;bottom:0;background:#94c3f5"></div></div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `7 days left<br>at <span style="color:#e85a45">$0.99</span>`, { sub: "Then it goes up to $2.99.", ox: 540, oy: 900 });
+const title = makeTitle(4.0, 9.9, "Launch price ends soon", "", 200);
+const cal = addEl(`<div style="width:420px;height:440px;border-radius:36px;background:#fff;box-shadow:0 30px 70px rgba(46,44,69,.18);overflow:hidden;text-align:center">
+  <div style="height:110px;background:#e85a45;color:#fff;font:700 44px Figtree;line-height:110px">Days left</div><div id="num" style="font:800 230px Figtree;color:#2e2c45;line-height:300px">28</div></div>`, 420, 440);
+pos(cal, 540, 700);
+const tear = addEl('<div style="width:420px;height:330px;border-radius:0 0 36px 36px;background:#fff;font:800 230px Figtree;color:#2e2c45;line-height:300px;text-align:center;box-shadow:0 10px 30px rgba(46,44,69,.15)" id="tn">28</div>', 420, 330);
+const folio = makeFolio($("stage"), 260);
+const strA = addEl('<svg width="1080" height="1920"><path id="s1" fill="none" stroke="#2e2c45" stroke-width="4"/><path id="s2" fill="none" stroke="#2e2c45" stroke-width="4"/></svg>', 1080, 1920);
+pos(strA, 540, 960);
+const b1 = addEl('<div style="width:200px;height:240px;border-radius:50% 50% 46% 46%;background:#86dcae;display:flex;align-items:center;justify-content:center;font:800 54px Figtree;color:#1e8e5a">$0.99</div>', 200, 240);
+const b2 = addEl('<div style="width:200px;height:240px;border-radius:50% 50% 46% 46%;background:#ff9f88;display:flex;align-items:center;justify-content:center;font:800 54px Figtree;color:#fff">$2.99</div>', 200, 240);
+window.render = (t) => {
+  // 日历从 28 翻到 7 (0.4–3.8, 越翻越慢), 每一页撕下来飞走; 停在 7 抖一下
+  const d = Math.round(28 - 21 * E.out(k(t, 0.4, 3.8, 0, 1, "lin")));
+  document.getElementById("num").textContent = d;
+  const frac = (k(t, 0.4, 3.8, 0, 1, "lin")); const flying = t > 0.4 && t < 3.9;
+  document.getElementById("tn").textContent = d + 1;
+  const ph = (t * 8) % 1;
+  pos(tear, 540 + ph * 400, 755 + ph * 300, ph * 50, 1, flying ? 1 - ph : 0);
+  const hold = t > 3.8 && t < 4.4 ? Math.sin(t * 40) * 6 : 0;
+  pos(cal, 540, 700, hold, t > 3.8 && t < 4.1 ? 1.06 : 1);
+  // 气球: Folio 牵着 $0.99; 旁边的 $2.99 越吹越大 (4.4–8.8)
+  const grow = k(t, 4.4, 8.8, 0.6, 1.5, "inOut");
+  const fx = 360, fy = 1590;
+  folio.set({ x: fx, y: fy - hopY(t, 8.9, 100, 0.5), eyes: t < 6 ? "normal" : t < 8.8 ? "wide" : "stars", mouth: t < 6 ? "smile" : t < 8.8 ? "o" : "grin", lookX: 3, lookY: -3 });
+  const bx = 330 + Math.sin(t * 1.4) * 20, by = 1100 + Math.sin(t * 2) * 15;
+  pos(b1, bx, by, Math.sin(t * 1.4) * 6, 1);
+  const cx = 760 + Math.sin(t * 1.2 + 1) * 20, cy = 1260 - grow * 160;
+  pos(b2, cx, cy, Math.sin(t * 1.2) * 4, grow);
+  strA.querySelector("#s1").setAttribute("d", `M${fx + 50} ${fy - 200}Q${bx} ${by + 300} ${bx} ${by + 120}`);
+  strA.querySelector("#s2").setAttribute("d", `M${cx} ${cy + 120 * grow}Q${cx + 20} ${1450} ${cx} 1580`);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

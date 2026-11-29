@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#2e8a5f");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#fff"></div>
+<div class="abs" style="left:-100px;top:1520px;width:1280px;height:120px;border-radius:50%;background:#fff"></div>
+</div>
+<script>
+window.DURATION = 12.5;
+const end = makeEnd(9.9, `Merry Christmas<br><span style="color:#e85a45">from Folio.</span>`, { ox: 540, oy: 1200 });
+const title = makeTitle(0.2, 9.9, "Secret Santa", "", 200, "#fff");
+const fl = snow(30);
+const folio = makeFolio($("stage"), 280); const fhat = addEl(hatHTML(), 200, 170);
+const robot = makeRobot($("stage"), 280); const rhat = addEl(hatHTML(), 200, 170);
+const box = (c, r) => addEl(`<svg viewBox="0 0 200 200" width="170" height="170" style="overflow:visible"><rect x="10" y="70" width="180" height="130" rx="14" fill="${c}"/><rect x="88" y="70" width="24" height="130" fill="${r}"/><g class="lid"><rect x="0" y="44" width="200" height="40" rx="12" fill="${c}"/><rect x="88" y="44" width="24" height="40" fill="${r}"/><path d="M100 44q-40-50-56-10t56 10q40-50 56-10t-56 10z" fill="${r}"/></g></svg>`, 170, 170);
+const g1 = box("#86dcae", "#ffd966"), g2 = box("#ab9ff2", "#ffd966");
+const batt = addEl('<div style="width:150px;height:70px;border-radius:14px;border:8px solid #2e2c45;background:#86dcae;position:relative"><i style="position:absolute;right:-20px;top:16px;width:12px;height:22px;border-radius:4px;background:#2e2c45"></i><b style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 34px Figtree;color:#1e8e5a">⚡</b></div>', 150, 70);
+const card = addEl(cardHTML("You've got this ✨", 300, 180, "#fff8e6", 38), 300, 180);
+const glow = addEl('<div style="width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,217,102,.6),transparent 60%)"></div>', 600, 600);
+const sp = sparks(14, ["#ffd966", "#fff", "#86dcae"]);
+window.render = (t) => {
+  snowFall(fl, t);
+  // 两个各拿一个礼物 (0.4), 1.6 交换 (礼物在空中交叉), 3.0 机器人先拆: 电池, 眼睛变爱心; 5.0 Folio 拆: 一张发光的闪卡
+  const sw = k(t, 1.6, 2.6, 0, 1, "inOut");
+  pos(g1, 380 + (700 - 380) * sw, 1380 - Math.sin(sw * Math.PI) * 300, sw * 360, 1, t < 3.2 ? 1 : 0);
+  pos(g2, 700 + (380 - 700) * sw, 1380 - Math.sin(sw * Math.PI) * 360, -sw * 360, 1, t < 5.2 ? 1 : 0);
+  g1.querySelector(".lid").setAttribute("transform", `translate(0 ${-k(t, 3.0, 3.3, 0, 120)}) rotate(${k(t, 3.0, 3.3, 0, -30)} 100 60)`);
+  g2.querySelector(".lid").setAttribute("transform", `translate(0 ${-k(t, 5.0, 5.3, 0, 120)}) rotate(${k(t, 5.0, 5.3, 0, 30)} 100 60)`);
+  const b = k(t, 3.2, 3.7, 0, 1, "back"); pos(batt, 700, 1380 - b * 260, Math.sin(t * 3) * 6, b, t > 3.2 ? 1 : 0);
+  const c = k(t, 5.2, 5.8, 0, 1, "back"); pos(card, 380, 1380 - c * 380 + Math.sin(t * 2) * 8, -4, c, t > 5.2 ? 1 : 0);
+  pos(glow, 380, 1000, 0, 1, t > 5.4 ? 0.6 + 0.4 * Math.sin(t * 5) : 0);
+  robot.set({ x: 760, y: 1580 - hopY(t, 3.8, 120, 0.5) - hopY(t, 7.2, 100, 0.5), eyes: t < 3.3 ? "normal" : "heart", t });
+  hatOn(rhat, robot.state, 280, true);
+  folio.set({ x: 320, y: 1580 - hopY(t, 6.0, 140, 0.5) - hopY(t, 7.2, 100, 0.5), eyes: t < 5.2 ? "happy" : t < 5.9 ? "wide" : "stars", mouth: t > 5.2 && t < 5.9 ? "o" : "grin", lookX: 3, lookY: t > 5.2 ? -4 : 0 });
+  hatOn(fhat, folio.state, 280);
+  burst(sp, t, 5.5, 380, 1000, 320);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

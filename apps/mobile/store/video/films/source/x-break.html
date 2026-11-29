@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#3c3a60");</script></head><body><div id="stage">
+<div class="abs" style="left:560px;top:320px;width:420px;height:520px;border-radius:30px;background:#262546;box-shadow:inset 0 0 0 16px #c68d5e"></div>
+<div id="win" class="abs" style="left:576px;top:336px;width:388px;height:488px;border-radius:16px;overflow:hidden"></div>
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#a8724a"></div>
+<div class="abs" style="left:0;right:0;top:1560px;height:20px;background:#8a5a38"></div>
+</div>
+<script>
+window.DURATION = 13;
+const end = makeEnd(10.4, `A little review<br><span style="color:#ffd966">keeps it fresh.</span>`, { sub: "Five minutes a day, even on break", ox: 300, oy: 1300, bg: "#3c3a60", color: "#f5f4fb", mark: WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2") });
+const title = makeTitle(0.2, 10.4, "Winter break", "", 180, "#f5f4fb");
+const fl = Array.from({ length: 16 }, (_, i) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;width:${8 + (i % 3) * 4}px;height:${8 + (i % 3) * 4}px;border-radius:50%;background:#fff`; $("win").appendChild(d); return d; });
+// 壁炉 (左下)
+const place = addEl(`<svg viewBox="0 0 460 520" width="460" height="520" style="overflow:visible"><rect x="0" y="0" width="460" height="60" rx="14" fill="#e8c27a"/><rect x="20" y="60" width="420" height="460" fill="#c0402e"/><path d="M20 60h420v460H20z" fill="none" stroke="#a8341f" stroke-width="10" stroke-dasharray="70 10"/><rect x="100" y="200" width="260" height="320" rx="130" fill="#1d1b26"/><g id="fire"><path id="f1" fill="#ff8b7a"/><path id="f2" fill="#ffd966"/></g>
+  <g fill="#e85a45"><path d="M60 60v60l20 10 20-10V60z"/><path d="M360 60v60l20 10 20-10V60z"/></g></svg>`, 460, 520);
+pos(place, 260, 1300);
+const glow = addEl('<div style="width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,90,.28),transparent 60%)"></div>', 900, 900);
+pos(glow, 260, 1400);
+const folio = makeFolio($("stage"), 260); const fhat = addEl(hatHTML(), 200, 170);
+const mug = addEl('<svg viewBox="0 0 160 160" width="140" height="140"><path d="M20 40h100v90a20 20 0 0 1-20 20H40a20 20 0 0 1-20-20z" fill="#fff"/><path d="M120 60h14a24 24 0 0 1 0 48h-14" fill="none" stroke="#fff" stroke-width="12"/><ellipse cx="70" cy="42" rx="48" ry="8" fill="#a8724a"/><circle cx="50" cy="36" r="10" fill="#fff8e6"/><circle cx="72" cy="34" r="9" fill="#fff8e6"/></svg>', 140, 140);
+const cal = addEl('<div style="width:220px;height:240px;border-radius:24px;background:#fff;overflow:hidden;text-align:center;box-shadow:0 14px 30px rgba(0,0,0,.25)"><div style="height:60px;background:#e85a45;color:#fff;font:700 30px Figtree;line-height:60px">Break</div><div id="dn" style="font:800 110px Figtree;color:#2e2c45;line-height:170px">Day 1</div></div>', 220, 240);
+const cards = [0, 1, 2, 3, 4].map((i) => addEl(cardHTML(["A", "B", "?", "C", "✓"][i], 150, 100, ["#fff", "#fbe6a2", "#c9eedb", "#ddd4fc", "#fff"][i], 44), 150, 100));
+const star2 = addEl('<svg viewBox="-12 -12 24 24" width="140" height="140"><path d="M0-11 3-3.8 10.8-3.4 4.6 1.6 6.8 9.4 0 5 -6.8 9.4 -4.6 1.6 -10.8-3.4 -3-3.8z" fill="#ffc533" stroke="#e0a422" stroke-width=".8"/></svg>', 140, 140);
+const sp = sparks(12, ["#ffd966", "#fff", "#ff9f88"]);
+const flame = (t, h) => { const w = Math.sin(t * 9) * 10; return `M150 520Q140 ${520 - h * 0.5} ${220 + w} ${520 - h}Q260 ${520 - h * 0.6} 310 520Z`; };
+window.render = (t) => {
+  fl.forEach((f, i) => (f.style.transform = `translate(${(i * 61 + Math.sin(t + i) * 20) % 388}px, ${((t * 60 + i * 53) % 520) - 20}px)`));
+  place.querySelector("#f1").setAttribute("d", flame(t, 170 + Math.sin(t * 7) * 14)); place.querySelector("#f2").setAttribute("d", flame(t + 1, 100).replace("M150", "M180").replace("310 520", "280 520"));
+  glow.style.opacity = 0.8 + 0.2 * Math.sin(t * 8);
+  // 日历: Day 1 → Day 14 (1.0–8.0); 每「一天」Folio 翻一张闪卡 (卡片在它面前飘一下)
+  const day = Math.max(1, Math.round(k(t, 1.0, 8.0, 1, 14, "lin")));
+  document.getElementById("dn").textContent = day; document.getElementById("dn").style.fontSize = "120px";
+  pos(cal, 840, 1100, 4, 1);
+  const ci = Math.floor(((t - 1.0) / 7.0) * 10) % 5, phase = (((t - 1.0) / 7.0) * 10) % 1;
+  cards.forEach((c, i) => pos(c, 740, 1380 - Math.sin(phase * Math.PI) * 60, (phase - 0.5) * 40, 1, t > 1.0 && t < 8.0 && i === ci ? Math.sin(phase * Math.PI) : 0));
+  // 8.4 回到学校: 金星还在 (落在 Folio 头上方)
+  const st = k(t, 8.4, 8.9, 0, 1, "back");
+  pos(star2, 600, 1180 - st * 60 + Math.sin(t * 3) * 8, Math.sin(t * 2) * 8, st, t > 8.4 ? 1 : 0);
+  folio.set({ x: 600, y: 1570 - hopY(t, 8.9, 120, 0.5), eyes: t > 8.4 ? "stars" : t > 1 && phase > 0.2 && phase < 0.8 ? "normal" : "happy", mouth: "grin", lookX: 3, lookY: 0, shadow: 1, rot: t < 8.4 ? Math.sin(t * 1.5) * 3 : 0 });
+  hatOn(fhat, folio.state, 260);
+  pos(mug, 460, 1500, 0, 1);
+  burst(sp, t, 8.6, 600, 1180, 260);
+  title(t); end(t);
+};
+window.render(0);
+</script></body></html>

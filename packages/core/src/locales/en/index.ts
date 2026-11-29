@@ -15,5 +15,6 @@ import { learn } from "./learn";
 import { mobile } from "./mobile";
 import { legal } from "./legal";
 import { learnerProfile } from "./learnerProfile";
+import { blog } from "./blog";
 
-export const en = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile };
+export const en = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile, blog };

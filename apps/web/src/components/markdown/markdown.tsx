@@ -4,6 +4,7 @@
  * Markdown 渲染成我们自己的样式. 两处在用:
  *   answer   回答 (模型输出的 Markdown) - 气泡里, 标题不需要很大
  *   document 文档抽屉里 Markdown 文档的 Preview - 像一篇文章, 标题有层次
+ *   article  博客文章 (/blog, 我们自己写的): 站内链接在本页打开, 能显示 /assets/blog/ 下的配图
  *
  * 回答和文档是什么格式无关: 不管原文是 md, txt 还是以后的 PDF, 模型的回答都是 Markdown 风格的文本.
  *
@@ -31,7 +32,7 @@ import { textLinkClasses } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { CITE_PREFIX, remarkCitations, splitMarkdownBlocks } from "./syntax";
 
-type Variant = "answer" | "document";
+type Variant = "answer" | "document" | "article";
 
 // 标题: 回答气泡里比正文大一点就够了; 文档预览像文章, 一级标题最大, 二级标题上面多留一点空
 const HEADINGS: Record<Variant, Components> = {
@@ -44,6 +45,13 @@ const HEADINGS: Record<Variant, Components> = {
   document: {
     h1: ({ children }) => <h1 className="text-2xl font-normal tracking-[-0.02em] text-ink">{children}</h1>,
     h2: ({ children }) => <h2 className="pt-4 text-xl font-medium tracking-[-0.01em] text-ink">{children}</h2>,
+    h3: ({ children }) => <h3 className="pt-2 text-[17px] font-medium text-ink">{children}</h3>,
+    h4: ({ children }) => <h4 className="text-[15px] font-medium text-ink">{children}</h4>,
+  },
+  // 文章: 标题写在页头 (frontmatter), 正文从二级标题开始; 二级标题前多留一段空, 一眼分出段落
+  article: {
+    h1: ({ children }) => <h2 className="pt-6 text-xl font-medium tracking-[-0.01em] text-ink">{children}</h2>,
+    h2: ({ children }) => <h2 className="pt-6 text-xl font-medium tracking-[-0.01em] text-ink">{children}</h2>,
     h3: ({ children }) => <h3 className="pt-2 text-[17px] font-medium text-ink">{children}</h3>,
     h4: ({ children }) => <h4 className="text-[15px] font-medium text-ink">{children}</h4>,
   },
@@ -119,9 +127,30 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
   );
 }
 
+// 博客文章是我们自己写的: 站内链接 (/blog/…, /support) 在本页打开, 外部链接新标签页;
+// 图片只认自己网站 /assets/blog/ 下的 (别的地址照旧不显示)
+function ArticleLink({ href, children }: { href?: string; children?: React.ReactNode }) {
+  if (href?.startsWith("/")) {
+    return (
+      <a href={href} className={textLinkClasses}>
+        {children}
+      </a>
+    );
+  }
+  return <TextLink href={href}>{children}</TextLink>;
+}
+
+function ArticleImage({ src, alt }: { src?: string | Blob; alt?: string }) {
+  if (typeof src !== "string" || !src.startsWith("/assets/blog/")) return null;
+  // 文章配图是静态文件, 尺寸各不相同: 用普通 <img> 按宽度铺满, 不走 next/image 的尺寸计算
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt ?? ""} loading="lazy" className="w-full rounded-2xl border border-line" />;
+}
+
 const BY_VARIANT: Record<Variant, Components> = {
   answer: { ...components, ...HEADINGS.answer },
   document: { ...components, ...HEADINGS.document },
+  article: { ...components, ...HEADINGS.article, a: ArticleLink, img: ArticleImage },
 };
 
 // - 引用角标 -

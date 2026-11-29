@@ -85,6 +85,8 @@
 - 横屏：标题在左，画面在右；S3 那段用 S3 的横屏版式（`s3d.html?layout=landscape`），底色铺满全屏。
 - 拍照上传这段的素材：课本那页是做出来的照片（真实内容，讲 embedding），PDF 和 Word 由示例文档转换。网页预览里「从相册选」发出去的不是文件（按手机的方式组的表单），录制时在脚本里把请求换成真正的照片，后端照常用 Gemini 识别。
 
+**旁白和配乐（2026-11-28）**：7 句旁白（Zephyr）都配上了，每段的长度按旁白排：句子前留 0.4 秒、说完留 1.2 秒，agent 那一段放宽到 22 秒（四幕看得清），开头那句加快 12%，痛点段仍然只有约 4 秒。配乐用代码合成：痛点段几个低沉稀疏的音，Folio 登场后明亮的拨弦琶音，agent 段多一层轻快的高音节奏，结尾钟声和弦；旁白响起时音乐自动压低（侧链压缩）。全长 73 秒（含片头）。分段时间在混音脚本的 `full-voice.json` 里：痛点 0:03、登场 0:07、建库 0:13、提问 0:25、学习 0:37、进度 0:59、结尾 1:07。
+
 ## 四、亮点短视频（YouTube Shorts / 社交媒体，竖屏）
 
 开头接**快速片头**（`askfolio-intro-portrait-fast.mp4`：同样的动作两倍速，1 秒后正片就从 Folio 的位置扩开），这样第 1 秒多一点就看到结论标题。每条的第一个标题就是结论，结尾 1.5 秒图标收尾。
@@ -103,11 +105,92 @@
 
 每条按旁白排节奏：一组画面配一句，旁白说完至少留 1 秒，大标题至少停 2 秒多。
 
+## 四之二、教用户怎么用的视频（`howto/`，2026-11-27）
+
+只解决最常见的「找不到在哪儿」：一条只教一件事，每一步一个大标题（带步骤号），触点圆圈和放大镜头标出要点的按钮，静音也能照着做。开头接快速片头，左上角标签写「HOW TO」。
+
+| # | 视频 | 教什么 | 时长 |
+|---|---|---|---|
+| H1 | Use your own AI model | Me → Model & usage（先看免费额度）→ 选服务商和模型 → 粘贴 API key → Save & verify（录到粘贴为止，key 显示成圆点） | 约 21 秒 |
+| H2 | Set your preferences | 学习页小圆钮进 Preferences → 回答长度 → 题型 → 每轮题数 → 追问开关 → 记忆（What Folio remembers）→ 第二个入口 Me → Preferences | 约 34 秒 |
+| H3 | 3 ways to add your notes | 上传文件（PDF）→ 拍照上传（识别出文字、对照照片）→ 网页导入（贴链接）→ 三份都 Ready | 约 32 秒 |
+
+- 网页导入在本机录制时，代理会把域名解析成 198.18.x.x，被后端「只连公网地址」的安全检查挡掉；录制用的预览后端单独放行了这个网段（线上没有这个问题，仓库代码没改）。
+- 旁白每条 4–7 句（共 16 句），和其他新旁白一起按免费额度生成，配好后替换现在的无声版。
+- 发在哪：YouTube 播放列表「How to use Askfolio」、网站 Support 页；不作为社交媒体宣传的重点。
+
+## 四之三、Folio 小短片（`films/`，49 部，2026-11-28）
+
+不介绍产品的小动画：只讲 Folio 的小故事，好玩、能转发，让人记住这个角色。都是 12–14 秒竖屏，配乐和音效用代码合成（可以商用），没有旁白（不占旁白额度），片尾一句话 + 字标。源文件和做法在 `apps/mobile/store/video/films/source/`。
+
+| 片子 | 故事 | 片尾 |
+|---|---|---|
+| Paper Plane | Folio 看见纸飞机飞过，把自己折成纸飞机，翻个大跟头撞进书堆（BONK!），晕乎乎爬出来，最上面那本书正好落在头上 | Try. Crash. Learn. |
+| Highlighter | 荧光笔进来画重点，越画越停不下来，整页涂黄，还在 Folio 身上划一道；Folio 叫来三支彩色笔，把自己画成彩虹 | Highlight what matters. (Not everything.) |
+| 2 a.m. | 深夜台灯下，时钟跳到 2:00，Folio 打哈欠、点头、惊醒、又睡着；闪卡飘下来当被子，呼出的 z 变成 A B C，月亮眨眼，关灯 | Sleep is studying too. |
+| Copycat | 机器人学 Folio 的动作（蹦、摆、弹），Folio 空中转两圈，机器人转过头栽倒、眼睛变叉；Folio 扶它起来，击掌，冒爱心 | Better together. |
+| Snooze | 闹钟响了，Folio 扔枕头砸停接着睡；第二次闹钟变大，再砸；第三次大得吓人，Folio 吓醒弹出被窝冲出画面，闹钟得意地笑 | Five more minutes? Nope. |
+| Letter Rain | 云下起字母雨，Folio 撑伞走来，字母从伞上弹开；它收起伞仰起脸，字母落在身上被吸进去，身上印满字母，发光 | Let it sink in. |
+| Coffee | Folio 喝了一大杯咖啡，开始抖，然后带着残影满屏乱窜，晕乎乎停下，啪地趴倒睡着；咖啡杯全程一脸无语 | Pace yourself. Coffee is not a study plan. |
+| Gold Star | 金星放在高高的书架上，Folio 跳两次够不着；想到办法，书一本本飞来搭成台阶，它一级级跳上去，晃一晃，抱住金星 | One step at a time. |
+| Fishing | Folio 在码头打瞌睡钓鱼，咬钩惊醒，钓上一条问号鱼；歪头研究，问号变成亮起来的灯泡，水里的小问号鱼一起跳，它开心地再甩一竿 | Curiosity bites. |
+| Bookworm | 书虫在书里钻出一串小洞，最后开出一个大圆洞，Folio 从洞里探出头 | Read between the lines. |
+| Paper Boat | 雨天 Folio 把自己折成纸船，在水坑里遇见小黄鸭，雨停出彩虹 | Go with the flow. |
+| Pomodoro | 番茄钟 25 分钟专心看书，铃一响躺椅、遮阳伞、墨镜、果汁全出来，休息 5 分钟再回去 | 25 on. 5 off. |
+| Chef Bot（机器人） | 机器人厨师把一长卷笔记切成四个小节，跳进碗里，Folio 尝一口星星眼（agent 把文档切成小节） | Bite-sized learning. |
+| Domino | Folio 一推，一排闪卡像多米诺骨牌倒下，最后一张翻出大大的 ✓ | One idea leads to another. |
+| Balloon | 想法一个个冒出来，Folio 鼓成气球飘上天，啪地炸成彩纸，撑着纸降落伞落地 | Let your ideas fly. |
+| Hide & Seek（机器人） | Folio 躲进一堆文件，机器人用扫描光一张张找，找到了（agent 找出准确的那一段） | Found it. Every time. |
+| Snowball | 推着印「A」的小雪球越滚越大，粘满字母，Folio 戴红帽子爬上顶 | Learning snowballs. |
+| Juggle | 抛接的书从三本加到五本，越来越快，全砸下来，最后只顶一本 | Focus wins. |
+| Sticky Notes | 一阵风把便签贴满 Folio，它一抖，便签飞上墙拼成爱心 | Note to self: you've got this. |
+| Rocket | 骑铅笔火箭冲上月球，插上书签旗 | Aim high. |
+| Library Night | 图书馆熄灯，书变成鸟飞出书架，Folio 拿指挥棒让它们排成 A | Books have wings. |
+| Puzzle | 拼图缺最后一块，缺口的形状就是 Folio，它跳进去补上 | You're the missing piece. |
+| Seesaw（机器人） | 千页厚书把 Folio 翘上天，机器人一张张放闪卡直到平衡（agent 按你的情况调整练习） | Find your balance. |
+| Typewriter | 会笑的打字机打出「hello, folio!」，字母飞上天，Folio 认出名字跳起来 | Every word counts. |
+| Garden | 给花盆浇水，长出书页叶子，开出灯泡花 | Ideas grow. |
+| Treasure Map | 跟着地图虚线走到 X，挖出宝箱，里面是金星 | Every note leads somewhere. |
+| Recharge（机器人） | 机器人电量耗尽歪倒，Folio 跑来插上电，充满后蹦起来 | Recharge. Then try again. |
+| Constellation（机器人） | 机器人把星星一根根连起来，连成 Folio 形状的星座，眼睛变爱心（agent 把知识点连成图谱） | Connect the dots. |
+| Kite | 放闪卡风筝，大风把 Folio 也带上天，一起在空中转圈 | Let curiosity lift you. |
+| Skateboard | 尺子滑板冲坡，第一次摔个跟头，第二次稳稳落地 | Practice the tricks. |
+| Ice Cream | 冰淇淋球 A–E 越叠越高，最上面那球落在 Folio 头上 | Knowledge stacks up. |
+| Magic Hat（机器人） | 帽子里依次飞出铅笔、书、闪卡，最后蹦出机器人 | A little magic. |
+| Popcorn | 玉米粒爆成带字母的爆米花，最后炸出「POP QUIZ!」 | Pop quiz! |
+| Bubble Wrap | 一路踩破气泡膜，每个泡冒一颗星星，越踩越快 | Small wins add up. |
+| Laundry | 纸团丢进洗衣机，出来是一叠整齐的闪卡 | From messy to neat. |
+| Dance Party（机器人） | 迪斯科球下一起跳舞，机器人面罩变成音乐跳动条 | Study hard. Dance harder. |
+| Surf | 在卷起来的书页浪上冲浪，冲上浪尖翻一圈 | Ride the wave. |
+| Snap | 拍下课本一页，照片飞进手机变成整齐的文字（拍照上传） | Snap it. Learn it. |
+| Detective（机器人） | 机器人侦探拿放大镜找出答案里缺的那块，补上（agent 批改：找出漏掉的要点） | Every gap filled. |
+| Paper Toss | 纸团扔废纸篓，没进、没进，第三次 SWISH! | Third time's the charm. |
+| Sandcastle | 书形沙块堆的城堡被浪冲掉，再堆一座更高的 | Build it again. Better. |
+| Cat Nap | 猫趴在笔记上，Folio 用毛线球把它引开 | Distractions? Roll with it. |
+| Piano | 在一级级升高的琴键上跳出音阶，音符变星星 | Step by step, note by note. |
+| Hourglass | 沙漏流完就翻，一次比一次快 | Practice makes it easy. |
+| Chalkboard（机器人） | 机器人写「?」，Folio 写「!」，机器人眼睛变爱心（agent 出题，你作答） | Every question has an answer. |
+| Roller Coaster | 坐在「学习曲线」过山车上，最后冲到最高点 | Ups and downs are part of it. |
+| Fireflies | 用罐子收集萤火虫字母，罐子变成台灯 | Collect little lights. |
+| Pen Pals（机器人） | 纸飞机传信，机器人读完回一架，里面是金星（agent 批改给反馈） | Write back. It's worth it. |
+| Campfire（机器人） | 机器人用眼睛的光点火，一起烤星星棉花糖 | Best study buddies. |
+
+## 四之四、营销视频（`marketing/`，12 部，2026-11-28）
+
+按时间节点发的小动画，和 Folio 小短片同一种做法（源文件在 `films/source/m-*.html`，音频 `audio4.py`），每部 12–13 秒，有配乐和音效、没有旁白，开头就有大标题（静音也看得懂）。
+
+- 首发价倒计时（按 `docs/release/pricing.md`：首发 0.99、第 4 周涨到 2.99、买断）：Launch Price、Less Than a Latte、Pay Once、7 Days Left、Last Day
+- 季节节点（不写价格，每年能重发）：Back to School、Finals Week、New Year
+- 圣诞系列（不写价格，源文件 `x-*.html`，音频 `audio5.py`，旋律是自己写的、不用现成的圣诞歌）：Study Advent、Deck the Tree、Winter Break、Secret Santa
+
+发布时间、标题和文案见 `launch-media.md` 的「营销视频清单」。
+
 ## 五、进度（2026-11-26）
 
 1. ✅ 手机端新样式下重录全部录屏（模块 1、2、3，S3 的两段，完整版的建库 + 拍照 + 提问），截图重截。
 2. ✅ 模块视频 1–4 和宣传片换成新画面，每条接品牌片头、配封面；App Store 版不接片头，时长压进 15–30 秒。
 3. 🟡 短视频 S1–S9 和完整版（横 / 竖）：画面和封面都做好了，已放进 `shorts/`、`youtube/`、`covers/`。除了 S9，现在都是**无声版**：新旁白 30 句等免费额度生成（每天有上限），生成后按旁白长度排节奏、合成，原地替换。
+   - **完整版重做（2026-11-29 开始）**：作者在落地页上发现完整版少了网页导入，而且录屏是旧界面（资料库页没有「From a web page」入口）。在成片上硬插一段试过，旁白音色、节奏和截图都对不上，于是整支重做：结构、画面风格不变，建库（加网页导入）、提问、进度用现在的 App 重录，新加「Folio 会记住你」「语音 / 多端」两段，旁白一次全部重新生成。源文件和进度在 `apps/mobile/store/video/full/source/README.md`。✅ 2026-11-29 出片（95 秒，横竖两版），已替换 `youtube/` 的两支、封面、落地页的宣传片和首屏循环短片；开头「Read it three times」和结尾两屏的背景从米白换成米黄横线笔记本纸（试过淡紫、彩色光晕、渐变、浅暖灰，作者选了横线纸）。
 4. ✅ 模块视频的 YouTube 版和社交媒体版（1080 宽）把「等待」的地方换成 3.4 秒以上的机器人镜头，手机往右让出位置，旁边的标签写真实发生的事（App Store 版不加）：
    - 模块 1 文档处理中：Reading 3 documents → 14 sections, ready
    - 模块 2 出题中：Reading "Text becomes tokens" → Writing 10 questions；批改中（扫描眼）：Checking your answer

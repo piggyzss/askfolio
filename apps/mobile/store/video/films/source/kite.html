@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#bbd8f8");</script></head><body><div id="stage">
+<div id="world" class="abs" style="inset:0">
+<div id="clouds"></div>
+<div class="abs" style="left:-200px;top:1500px;width:1480px;height:900px;border-radius:50%;background:#86dcae"></div>
+</div>
+<div id="wind"></div>
+<svg id="str" class="abs" style="left:0;top:0" width="1080" height="1920"><path id="sp" fill="none" stroke="#2e2c45" stroke-width="4"/></svg>
+</div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Let curiosity<br><span style="color:#4a90e2">lift you.</span>`, { ox: 540, oy: 800 });
+[[80, 300], [640, 460], [300, 900], [760, 1100]].forEach(([x, y]) => $("clouds").insertAdjacentHTML("beforeend", `<svg class="abs" style="left:${x}px;top:${y}px" width="300" height="120" viewBox="0 0 300 120"><path d="M60 110a50 50 0 0 1 10-98 70 70 0 0 1 130 10 45 45 0 0 1 70 50 40 40 0 0 1-30 38z" fill="#fff" opacity=".85"/></svg>`));
+for (let i = 0; i < 6; i++) $("wind").insertAdjacentHTML("beforeend", '<div class="abs wl" style="height:10px;border-radius:5px;background:#fff;opacity:0"></div>');
+// 闪卡做的风筝 + 尾巴
+const kite = addEl(`<svg viewBox="-110 -140 220 420" width="220" height="420" style="overflow:visible"><path d="M0-130L100 0 0 130-100 0z" fill="#fff" stroke="#ab9ff2" stroke-width="8"/><path d="M0-130V130M-100 0H100" stroke="#ab9ff2" stroke-width="5"/><text x="0" y="-30" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="56" fill="#6a5ad6">?</text>
+  <path id="tail" d="M0 130q30 40 0 80t0 80" fill="none" stroke="#2e2c45" stroke-width="4"/><g fill="#ff9f88"><path d="M-14 180l28 10-28 10z"/><path d="M-14 250l28 10-28 10z" fill="#ffd966"/></g></svg>`, 220, 420);
+const folio = makeFolio($("stage"), 260);
+window.render = (t) => {
+  // 风筝: 一开始低低地飘; 4.0 风变大 (风线), 风筝猛地升高, 把 Folio 拽离地面 (4.6); 两个在天上画圈 (5.6–8.2)
+  const gust = t > 3.8 && t < 8.6;
+  document.querySelectorAll(".wl").forEach((w, i) => { const q = ((t * 1.8 + i * 0.37) % 1); w.style.width = 180 + (i % 3) * 80 + "px"; w.style.opacity = gust ? Math.sin(q * Math.PI) * 0.8 : 0; w.style.transform = `translate(${-200 + q * 1500}px, ${400 + i * 160}px)`; });
+  const lift = k(t, 4.4, 5.6, 0, 1, "inOut");
+  const loop = t > 5.6 ? (t - 5.6) * 1.6 : 0;
+  let kx = 760 + Math.sin(t * 1.4) * 60, ky = 820 - k(t, 3.8, 4.6, 0, 300, "out") + Math.sin(t * 2) * 30;
+  if (t > 5.6) { kx = 540 + Math.cos(loop) * 300; ky = 520 + Math.sin(loop) * 160; }
+  pos(kite, kx, ky, t > 5.6 ? Math.cos(loop) * 30 : Math.sin(t * 2) * 10, 1);
+  let fx = 320, fy = 1520;
+  if (lift > 0) { fx = 320 + (kx - 320) * lift * 0.6 - (t > 5.6 ? 0 : 0); fy = 1520 - lift * 600; }
+  if (t > 5.6) { fx = kx - 120; fy = ky + 520; }
+  $("world").style.transform = `translateY(${lift * 300}px)`;
+  folio.set({ x: fx, y: fy, rot: lift ? Math.sin(t * 4) * 14 : 0, eyes: t < 4.4 ? "happy" : t < 5.6 ? "wide" : "stars", mouth: t < 4.4 ? "grin" : t < 5.6 ? "o" : "grin", lookX: 3, lookY: -4, shadow: lift ? 0 : 1 });
+  $("sp").setAttribute("d", `M${fx + 60} ${fy - 200}Q${(fx + kx) / 2 - 40} ${(fy + ky) / 2 + 80} ${kx} ${ky + 40}`);
+  kite.querySelector("#tail").setAttribute("d", `M0 130q${30 * Math.sin(t * 6)} 40 0 80t0 80`);
+  end(t);
+};
+window.render(0);
+</script></body></html>

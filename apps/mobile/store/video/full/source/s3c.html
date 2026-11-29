@@ -1,0 +1,199 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1080px; height: 1920px; overflow: hidden; font-family: Figtree, sans-serif; color: #2e2c45; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #ddd4fc; }
+  .abs { position: absolute; }
+  .bg { position: absolute; inset: 0; }
+  .cap { position: absolute; left: 0; right: 0; top: 110px; text-align: center; }
+  .cap h1 { font-weight: 600; font-size: 74px; letter-spacing: -0.035em; line-height: 1.05; }
+  .cap h1 em { font-style: normal; color: #6a5ad6; }
+  .cap p { margin-top: 18px; font-size: 32px; color: rgba(46,44,69,.62); }
+  #phone { left: 350px; top: 440px; width: 640px; height: 1387px; border-radius: 58px; overflow: hidden; background: #fff;
+           box-shadow: 0 40px 100px rgba(46,44,69,.22), 0 0 0 6px rgba(255,255,255,.95); }
+  #phone img { position: absolute; left: 0; top: 0; width: 640px; height: 1387px; }
+  .tap { position: absolute; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 999px; background: rgba(106,90,214,.28); border: 4px solid rgba(106,90,214,.75); }
+  .chip { position: absolute; display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-radius: 999px; background: #fff;
+          box-shadow: 0 14px 36px rgba(46,44,69,.18); font-size: 26px; font-weight: 500; white-space: nowrap; transform-origin: 0 50%; }
+  .chip b { display: inline-flex; width: 36px; height: 36px; border-radius: 10px; align-items: center; justify-content: center; font-size: 22px; }
+  #card { left: 0; top: 0; width: 420px; padding: 20px 24px; border-radius: 28px; background: #8a7be3; color: #fff; font-size: 27px; font-weight: 500; line-height: 1.3;
+          box-shadow: 0 22px 56px rgba(46,44,69,.25); transform-origin: 50% 50%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" style="background:#ddd4fc"></div>
+  <div id="bg2" class="bg" style="background:#c9eedb"></div>
+  <div id="bg3" class="bg" style="background:#fbe6a2"></div>
+  <div id="bg4" class="bg" style="background:#d3e5fb"></div>
+
+  <div id="c0" class="cap"><h1>How Folio writes<br>your <em>questions</em></h1><p>Every question comes from your own notes</p></div>
+  <div id="c1" class="cap"><h1>It writes a question<br><em>just for you</em></h1><p>From the section you're studying</p></div>
+  <div id="c2" class="cap"><h1>It checks<br>what you <em>got</em></h1><p>And spots exactly what's missing</p></div>
+  <div id="c3" class="cap"><h1>Then it <em>decides</em><br>what's next</h1><p>Move on, or help you close the gap</p></div>
+  <div id="c4" class="cap"><h1>And it explains<br>what you <em>missed</em></h1><p>With the exact source from your notes</p></div>
+
+  <div id="phone" class="abs"><img id="imA"><img id="imB"><div id="taps"></div></div>
+
+  <svg id="fx" class="abs" width="1080" height="1920" style="left:0;top:0">
+    <polygon id="beam" points="" fill="#86dcae" opacity="0"/>
+    <path id="fkDim" d="M145 1190 V1250 H75 V1290" fill="none" stroke="#2e2c45" stroke-width="5" opacity="0" stroke-linecap="round"/>
+    <path id="fkOn" d="M145 1190 V1250 H235 V1390" fill="none" stroke="#6a5ad6" stroke-width="7" stroke-linecap="round" opacity="0"/>
+    <path id="dash" d="" fill="none" stroke="#6a5ad6" stroke-width="5" stroke-dasharray="4 14" stroke-linecap="round" opacity="0"/>
+  </svg>
+
+  <!-- 机器人 (定稿: Folio 的身体 + 两侧耳朵条 + 黄色方块天线 + 深色面罩里的发光眼睛, 不画嘴) -->
+  <svg id="robot" class="abs" viewBox="-20 -10 230 240" width="210" height="210" style="left:40px;top:980px">
+    <rect x="-8" y="96" width="18" height="56" rx="8" fill="#2e2c45"/><rect x="180" y="96" width="18" height="56" rx="8" fill="#2e2c45"/>
+    <line x1="94" y1="30" x2="94" y2="6" stroke="#1d1b26" stroke-width="7" stroke-linecap="round"/><rect id="ant" x="84" y="-6" width="20" height="16" rx="5" fill="#ffd966"/>
+    <path d="M28 30H136l44 44V196a18 18 0 0 1-18 18H28a18 18 0 0 1-18-18V48a18 18 0 0 1 18-18z" fill="#ab9ff2"/><path d="M136 30v28a16 16 0 0 0 16 16h28z" fill="#8a7be3"/>
+    <rect x="28" y="92" width="134" height="60" rx="30" fill="#2e2c45"/>
+    <g id="eNormal"><circle cx="74" cy="120" r="13" fill="#86dcae"/><circle cx="128" cy="120" r="13" fill="#86dcae"/><circle cx="78" cy="115" r="4" fill="#d6fbe7"/><circle cx="132" cy="115" r="4" fill="#d6fbe7"/></g>
+    <g id="eScan"><rect id="scanBar" x="44" y="115" width="102" height="10" rx="5" fill="#86dcae"/></g>
+    <g id="eThink"><text x="70" y="135" font-family="Figtree" font-weight="700" font-size="40" fill="#86dcae" text-anchor="middle">?</text><circle cx="126" cy="120" r="13" fill="#86dcae"/><circle cx="130" cy="115" r="4" fill="#d6fbe7"/></g>
+    <g id="eHappy"><path d="M58 128q16-18 32 0" fill="none" stroke="#86dcae" stroke-width="9" stroke-linecap="round"/><path d="M112 128q16-18 32 0" fill="none" stroke="#86dcae" stroke-width="9" stroke-linecap="round"/></g>
+    <circle cx="40" cy="182" r="9" fill="#ffab95"/><circle cx="150" cy="182" r="9" fill="#ffab95"/>
+  </svg>
+
+  <div id="card" class="abs"><div style="font:500 18px 'Source Code Pro';opacity:.8">QUESTION · EXPLAIN IT</div><div style="margin-top:8px">Explain why a chatbot's false statement is a hallucination, not a lie.</div></div>
+
+  <div id="chRead" class="chip" style="left:30px;top:1210px"><b style="background:#ddd4fc">📖</b>Reading the section</div>
+  <div id="chWrite" class="chip" style="left:30px;top:1210px"><b style="background:#fbe6a2">✎</b>Writing 1 of 10</div>
+  <div id="chOk" class="chip" style="left:30px;top:1210px"><b style="background:#c9eedb;color:#1e8e5a">✓</b>Covered: what a hallucination is</div>
+  <div id="chMiss" class="chip" style="left:30px;top:1300px"><b style="background:#fbe6a2;color:#b7791f">!</b>Missing: why it isn't a lie</div>
+  <div id="chNext" class="chip" style="left:20px;top:1290px"><b style="background:#e6e3dd">→</b>Next</div>
+  <div id="chFu" class="chip" style="left:125px;top:1390px"><b style="background:#ddd4fc">↺</b>Follow up</div>
+  <div id="chPiece" class="chip" style="left:30px;top:1210px"><b style="background:#fbe6a2">💡</b>The missing piece</div>
+  <div id="chSrc" class="chip" style="left:30px;top:1300px"><b style="background:#ddd4fc;font:500 20px 'Source Code Pro'">1</b>Why AI Makes Things Up</div>
+
+  <div id="outro" class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f5f4f1">
+    <img src="icon.png" style="width:260px;height:260px;border-radius:58px;box-shadow:0 36px 80px rgba(46,44,69,.2)">
+    <h2 style="margin-top:44px;font-weight:600;font-size:88px;letter-spacing:-0.04em">Askfolio</h2>
+  </div>
+</div>
+<script>
+const E = { out: (x) => 1 - Math.pow(1 - x, 3), inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+  back: (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }, in: (x) => x * x * x };
+const k = (t, a, b, f, to, e = "out") => (t <= a ? f : t >= b ? to : f + (to - f) * E[e]((t - a) / (b - a)));
+const $ = (id) => document.getElementById(id);
+const PX = 640 / 430, PH = { x: 350, y: 440 };
+const P = (x, y) => [PH.x + x * PX, PH.y + y * PX]; // 录屏坐标 → 画面坐标
+
+// 幕的时间 (秒)
+const S = { s1: 4.6, s2: 12.0, s3: 18.2, s4: 23.4, end: 31.4 };
+window.DURATION = S.end + 1.0;
+
+// 手机里播哪段录屏: [输出起, 输出止, 录屏, 录屏起, 录屏止]
+const PLAY = [
+  [0, 5.9, "rec-follow", 2.6, 5.6],         // 开头 + 第 1 幕开始: 「Writing your questions」
+  [5.9, 7.0, "rec-follow", 11.7, 11.75],    // 题卡落下: 题目出现
+  [7.0, 10.6, "rec-follow", 12.6, 15.3],    // 你打字作答, 点提交
+  [10.6, 12.0, "rec-follow", 15.3, 15.6],   // 提交后
+  [12.0, 13.6, "rec-follow", 15.6, 20.65],  // 批改中 (快进)
+  [13.6, 23.4, "rec-follow", 20.65, 23.9],  // 结果 + 追问, 停住
+  [23.4, 25.6, "rec-follow2", 3.7, 7.2],    // 你补答
+  [25.6, 26.8, "rec-follow2", 7.2, 12.5],   // 批改中 (快进)
+  [26.8, 33, "rec-follow2", 12.5, 15.0],    // 漏掉的那一点 + 出处, 停住
+];
+let M = {};
+window.setup = (m) => { M = m; };
+function frameAt(rec, r) {
+  const fs = M[rec].frames; let i = 0;
+  while (i + 1 < fs.length && fs[i + 1].t <= r) i++;
+  const a = fs[i], b = fs[i + 1];
+  const blend = b && b.t - a.t < 0.4 ? Math.min(1, Math.max(0, (r - a.t) / (b.t - a.t))) : 0;
+  return { a: a.file, b: b ? b.file : a.file, blend };
+}
+const show = (id, on, t0, t) => { const el = $(id); const o = on ? k(t, t0, t0 + 0.35, 0, 1) : 0; el.style.opacity = o;
+  el.style.transform = `scale(${on ? k(t, t0, t0 + 0.45, 0.6, 1, "back") : 0.6})`; };
+
+window.render = async (t) => {
+  // 背景: 每幕从中间扩开一种颜色
+  [["bg2", S.s2], ["bg3", S.s3], ["bg4", S.s4]].forEach(([id, a]) => { $(id).style.clipPath = `circle(${k(t, a - 0.15, a + 0.55, 0, 1500, "inOut")}px at 540px 960px)`; });
+  // 标题: 每幕换一个, 交叉淡入
+  const caps = [["c0", 0, S.s1], ["c1", S.s1, S.s2], ["c2", S.s2, S.s3], ["c3", S.s3, S.s4], ["c4", S.s4, S.end]];
+  caps.forEach(([id, a, b], i) => { const o = Math.min(i === 0 ? 1 : k(t, a + 0.1, a + 0.5, 0, 1), k(t, b - 0.25, b + 0.05, 1, 0, "in"));
+    $(id).style.opacity = o; $(id).style.transform = `translateY(${i === 0 ? 0 : k(t, a + 0.1, a + 0.6, 24, 0)}px)`; });
+
+  // 手机: 开头弹上来; 播录屏
+  $("phone").style.transform = `translateY(${k(t, 0, 0.7, 700, 0, "back")}px)`;
+  const tt = Math.min(t, S.end - 1e-3);
+  const seg = PLAY.find((p) => tt >= p[0] && tt < p[1]) || PLAY[PLAY.length - 1];
+  const r = seg[3] + ((tt - seg[0]) / (seg[1] - seg[0])) * (seg[4] - seg[3]);
+  const f = frameAt(seg[2], r);
+  const A = $("imA"), B = $("imB");
+  if (!A.src.endsWith(f.a)) A.src = `${seg[2]}/${f.a}`;
+  if (!B.src.endsWith(f.b)) B.src = `${seg[2]}/${f.b}`;
+  B.style.opacity = f.blend;
+  const taps = $("taps"); taps.innerHTML = "";
+  for (const tp of M[seg[2]].taps) { const dd = r - tp.t; if (dd < -0.15 || dd > 0.45) continue;
+    const el = document.createElement("div"); el.className = "tap"; el.style.left = tp.x * PX + "px"; el.style.top = tp.y * PX + "px";
+    const p = Math.max(0, dd + 0.15) / 0.6; el.style.transform = `scale(${0.6 + 0.7 * E.out(p)})`; el.style.opacity = dd < 0 ? 0.9 : 1 - p; taps.appendChild(el); }
+  await Promise.all([A.decode().catch(() => {}), B.decode().catch(() => {})]);
+
+  // 机器人: 1.2 秒登场, 之后一直在; 眼睛按幕换表情
+  $("robot").style.opacity = k(t, 1.2, 1.5, 0, 1);
+  $("robot").style.transform = `translateY(${k(t, 1.2, 1.9, 160, 0, "back")}px)`;
+  const eye = t >= S.s4 + 3.4 ? "eHappy" : t >= S.s3 + 0.2 && t < S.s4 ? "eThink" : t >= S.s2 + 0.2 && t < S.s2 + 2.4 ? "eScan" : "eNormal";
+  ["eNormal", "eScan", "eThink", "eHappy"].forEach((id) => { $(id).style.display = id === eye ? "inline" : "none"; });
+  $("scanBar").setAttribute("width", 40 + 62 * (0.5 + 0.5 * Math.sin(t * 9)));
+  $("scanBar").setAttribute("x", 95 - (40 + 62 * (0.5 + 0.5 * Math.sin(t * 9))) / 2);
+  $("ant").setAttribute("fill", (eye === "eScan" || eye === "eThink") && Math.floor(t * 5) % 2 ? "#ffd966" : "#fff0b8");
+
+  // 开头的小标签
+  show("chRead", t > 1.6 && t < S.s1 + 0.4, 1.6, t);
+
+  // 第 1 幕: 题卡从机器人沿弧线飞进手机, 落在题目上, 然后淡出 (手机里换成题目那一帧)
+  const fly = k(t, S.s1 + 0.4, S.s1 + 1.5, 0, 1, "inOut");
+  const [qx, qy] = P(215, 168);
+  const x0 = 150, y0 = 1050, cx = 300, cy = 640;
+  const bx = (1 - fly) ** 2 * x0 + 2 * (1 - fly) * fly * cx + fly ** 2 * qx, by = (1 - fly) ** 2 * y0 + 2 * (1 - fly) * fly * cy + fly ** 2 * qy;
+  $("card").style.left = bx - 210 + "px"; $("card").style.top = by - 60 + "px";
+  $("card").style.transform = `scale(${0.35 + 0.65 * fly}) rotate(${-14 + 10 * fly}deg)`;
+  $("card").style.opacity = t < S.s1 + 0.4 ? 0 : k(t, S.s1 + 1.35, S.s1 + 1.8, 1, 0, "in");
+  show("chWrite", t > S.s1 + 0.3 && t < S.s2, S.s1 + 0.3, t);
+
+  // 第 2 幕: 扫描光扫过你的回答, 然后弹出两个标签
+  const [ax, ay] = P(215, 182); // 提交后你的回答气泡
+  const beamOn = t > S.s2 + 0.2 && t < S.s2 + 2.4;
+  const sweep = 0.5 + 0.5 * Math.sin(t * 4);
+  $("beam").setAttribute("points", `210,1085 210,1115 985,${ay + 70 + sweep * 30} 985,${ay - 70 + sweep * 30}`);
+  $("beam").setAttribute("opacity", beamOn ? 0.28 * Math.min(k(t, S.s2 + 0.2, S.s2 + 0.5, 0, 1), k(t, S.s2 + 2.1, S.s2 + 2.4, 1, 0)) : 0);
+  show("chOk", t > S.s2 + 2.2 && t < S.s3, S.s2 + 2.2, t);
+  show("chMiss", t > S.s2 + 2.8 && t < S.s3, S.s2 + 2.8, t);
+
+  // 第 3 幕: 歪头想 → 分叉画出来 → 选中「Follow up」 → 虚线指向手机里的追问
+  const fork = t > S.s3 + 1.4 && t < S.s4;
+  ["fkDim", "fkOn"].forEach((id) => { const el = $(id); el.style.strokeDasharray = "400"; el.style.strokeDashoffset = k(t, S.s3 + 1.4, S.s3 + 2.0, 400, 0, "inOut"); });
+  $("fkDim").setAttribute("opacity", fork ? 0.25 : 0);
+  $("fkOn").setAttribute("opacity", fork ? k(t, S.s3 + 2.0, S.s3 + 2.3, 0.25, 1) : 0);
+  $("fkOn").setAttribute("stroke", t > S.s3 + 2.0 ? "#6a5ad6" : "#2e2c45");
+  show("chNext", fork, S.s3 + 1.8, t); if (fork) $("chNext").style.opacity *= 0.55;
+  show("chFu", fork, S.s3 + 1.9, t);
+  $("chFu").style.boxShadow = t > S.s3 + 2.1 ? "0 0 0 5px #6a5ad6, 0 18px 44px rgba(106,90,214,.35)" : "0 14px 36px rgba(46,44,69,.18)";
+  $("robot").style.rotate = eye === "eThink" ? `${-6 * Math.sin(Math.min(1, (t - S.s3) / 0.6) * Math.PI / 2)}deg` : "0deg";
+
+  // 虚线: 第 3 幕指向追问, 第 4 幕指向漏掉的那一点
+  let dash = null;
+  if (t > S.s3 + 2.4 && t < S.s4) { const [fx, fy] = P(20, 536); dash = [[275, 1420], [fx, fy], S.s3 + 2.4]; }
+  if (t > S.s4 + 3.6 && t < S.end) { const [mx, my] = P(20, 560); dash = [[270, 1250], [mx, my], S.s4 + 3.6]; }
+  if (dash) { const [[sx, sy], [ex, ey], a] = dash; const g = k(t, a, a + 0.6, 0, 1, "inOut");
+    const X = sx + (ex - sx) * g, Y = sy + (ey - sy) * g;
+    $("dash").setAttribute("d", `M${sx} ${sy} C ${sx + 60} ${sy}, ${X - 70} ${Y}, ${X} ${Y}`); $("dash").setAttribute("opacity", 1);
+  } else $("dash").setAttribute("opacity", 0);
+
+  // 第 4 幕: 漏掉的那一点出来后, 弹出两个标签
+  show("chPiece", t > S.s4 + 3.5, S.s4 + 3.5, t);
+  show("chSrc", t > S.s4 + 4.0, S.s4 + 4.0, t);
+
+  // 收尾 1 秒
+  $("outro").style.opacity = k(t, S.end, S.end + 0.35, 0, 1);
+  $("outro").style.transform = `scale(${k(t, S.end, S.end + 0.6, 0.9, 1, "back")})`;
+};
+</script>
+</body>
+</html>

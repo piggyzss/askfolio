@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet"><script src="lib.js"></script><script>frame("#fbe6a2");</script></head><body><div id="stage">
+<div class="abs" style="left:0;right:0;top:1560px;bottom:0;background:#f3d98a"></div></div>
+<script>
+window.DURATION = 11.5;
+const end = makeEnd(9.0, `Every word<br><span style="color:#6a5ad6">counts.</span>`, { ox: 540, oy: 800 });
+const machine = addEl(`<svg viewBox="0 0 620 420" width="620" height="420" style="overflow:visible">
+  <rect x="40" y="120" width="540" height="280" rx="50" fill="#ab9ff2"/><rect x="100" y="60" width="420" height="90" rx="20" fill="#8a7be3"/>
+  <rect id="paper" x="170" y="-120" width="280" height="200" rx="10" fill="#fff"/>
+  <g id="mf"><circle cx="250" cy="200" r="14" fill="#1d1b26"/><circle cx="370" cy="200" r="14" fill="#1d1b26"/><circle cx="255" cy="195" r="5" fill="#fff"/><circle cx="375" cy="195" r="5" fill="#fff"/>
+  <path d="M290 236q20 18 40 0" fill="none" stroke="#1d1b26" stroke-width="8" stroke-linecap="round"/></g>
+  <circle cx="190" cy="236" r="16" fill="#ff9f88"/><circle cx="430" cy="236" r="16" fill="#ff9f88"/></svg>`, 620, 420);
+pos(machine, 540, 1340);
+const keys = Array.from({ length: 10 }, (_, i) => addEl(`<div style="width:56px;height:56px;border-radius:50%;background:#2e2c45;box-shadow:inset 0 -6px 0 #000;color:#fff;font:600 24px Figtree;display:flex;align-items:center;justify-content:center">${"hellofoli!"[i]}</div>`, 56, 56));
+const TEXT = "hello, folio!".split("");
+const letters = TEXT.map((c) => addEl(`<div style="font:800 110px Figtree;color:${c === "!" ? "#e85a45" : "#2e2c45"}">${c}</div>`, 70, 130));
+const folio = makeFolio($("stage"), 280);
+const sp = sparks(10);
+window.render = (t) => {
+  // 每个字母: 按一个键 (键跳起来), 字母从纸上飞到空中排成一行 (两行: hello, / folio!)
+  TEXT.forEach((c, i) => {
+    const a = 1.0 + i * 0.36;
+    const q = k(t, a, a + 0.5, 0, 1, "back");
+    const row = i < 6 ? 0 : 1, col = i < 6 ? i : i - 6;
+    const tx = (row ? 540 - 3.5 * 80 : 540 - 3 * 80) + col * 80 + 40, ty = row ? 820 : 620;
+    pos(letters[i], 540 + (tx - 540) * q, 1180 + (ty - 1180) * q - Math.sin(Math.min(q, 1) * Math.PI) * 120, (1 - q) * 30, 1, t > a ? 1 : 0);
+  });
+  keys.forEach((kk, i) => {
+    const hit = TEXT.some((_, j) => (j * 7 + 3) % 10 === i && t > 1.0 + j * 0.36 && t < 1.0 + j * 0.36 + 0.15);
+    pos(kk, 300 + i * 53, 1460 + (hit ? 12 : 0) - (i % 2) * 40);
+  });
+  const typing = t > 1.0 && t < 5.8;
+  machine.style.transform += ` translateY(${typing ? Math.abs(Math.sin(t * 17)) * -8 : 0}px)`;
+  machine.querySelector("#paper").setAttribute("transform", `translate(${typing ? -((t - 1) * 30) % 60 : 0} 0)`);
+  // Folio 在旁边看, 6.0 认出了自己的名字, 跳起来挥手
+  folio.set({ x: 900, y: 1570 - hopY(t, 6.2, 100, 0.5) - hopY(t, 6.8, 100, 0.5), rot: t > 6.0 ? Math.sin(t * 8) * 8 : 0, eyes: t > 5.8 ? "stars" : "normal", mouth: t > 5.8 ? "grin" : "smile", lookY: -4, lookX: -3 });
+  burst(sp, t, 6.0, 540, 720, 420);
+  end(t);
+};
+window.render(0);
+</script></body></html>

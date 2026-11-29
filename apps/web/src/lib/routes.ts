@@ -19,6 +19,9 @@ export const routes = {
   privacy: "/privacy",
   terms: "/terms",
   support: "/support",
+  /** 博客 (公开): 列表页和一篇文章. 文章在 content/blog/<slug>.md */
+  blog: "/blog",
+  blogPost: (slug: string) => `/blog/${slug}`,
   /** 用户设置; 不带 tab = 第一个标签「个人资料」 */
   settings: "/settings",
   /** 设置页的「模型和用量」: 填 key 的地方 (Ask 出错时的 "Open Settings") */

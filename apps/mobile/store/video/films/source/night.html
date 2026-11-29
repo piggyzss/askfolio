@@ -1,0 +1,124 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; font-family: Figtree, sans-serif; color: #2e2c45; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #1b1a2c; }
+.abs { position: absolute; }
+</style></head><body>
+<div id="stage">
+  <!-- 窗户: 星星 + 会眨眼的月亮 -->
+  <div class="abs" style="left:560px;top:200px;width:420px;height:520px;border-radius:40px;background:#262546;box-shadow:inset 0 0 0 14px #34325a"></div>
+  <div class="abs" style="left:763px;top:214px;width:14px;height:492px;background:#34325a"></div>
+  <div class="abs" style="left:574px;top:453px;width:392px;height:14px;background:#34325a"></div>
+  <div id="stars"></div>
+  <svg id="moon" class="abs" style="left:600px;top:236px" width="210" height="210" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="40" fill="#fff3c4"/><circle cx="68" cy="38" r="34" fill="#262546"/>
+    <g id="moonEye"><ellipse cx="30" cy="52" rx="3.4" ry="4.4" fill="#2e2c45"/></g>
+    <path id="moonWink" d="M26 52q4 3.4 8 0" fill="none" stroke="#2e2c45" stroke-width="2.6" stroke-linecap="round" style="display:none"/>
+    <circle cx="24" cy="64" r="4" fill="#ffb39a" opacity=".7"/>
+  </svg>
+  <!-- 桌子 -->
+  <div class="abs" style="left:0;right:0;top:1360px;bottom:0;background:#2b2944"></div>
+  <div class="abs" style="left:0;right:0;top:1350px;height:22px;background:#3c3a60"></div>
+  <!-- 台灯的光 -->
+  <svg id="light" class="abs" style="left:0;top:0" width="1080" height="1920">
+    <defs><radialGradient id="glow" cx="0.45" cy="0" r="1"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient></defs>
+    <polygon points="330,700 430,700 1000,1360 -40,1360" fill="url(#glow)"/>
+    <ellipse cx="480" cy="1362" rx="460" ry="40" fill="#ffe7a3" opacity=".16"/>
+  </svg>
+  <!-- 台灯 -->
+  <svg class="abs" style="left:150px;top:520px" width="360" height="860" viewBox="0 0 360 860">
+    <rect x="40" y="800" width="170" height="36" rx="18" fill="#6a5ad6"/>
+    <path d="M125 806L70 420L250 210" fill="none" stroke="#8a7be3" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="70" cy="420" r="20" fill="#6a5ad6"/>
+    <path d="M200 140l120 80-40 70-130-50z" fill="#ab9ff2"/>
+    <ellipse id="bulb" cx="232" cy="262" rx="44" ry="16" fill="#fff3c4" transform="rotate(30 232 262)"/>
+  </svg>
+  <!-- 时钟 -->
+  <div class="abs" style="left:90px;top:1236px;width:190px;height:114px;border-radius:24px;background:#34325a;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center">
+    <span id="clock" style="font:500 56px 'Source Code Pro';color:#86dcae;text-shadow:0 0 18px rgba(134,220,174,.6)">1:59</span>
+  </div>
+  <div id="fol"></div>
+  <!-- 摊开的书 (在 Folio 前面) -->
+  <svg id="book" class="abs" style="left:430px;top:1250px" width="340" height="130" viewBox="0 0 340 130">
+    <path d="M170 30Q90 0 10 20V120Q90 100 170 124Q250 100 330 120V20Q250 0 170 30z" fill="#f5f4f1"/>
+    <path d="M170 30V124" stroke="#d9d6e3" stroke-width="3"/>
+    <g stroke="#d9d6e3" stroke-width="6" stroke-linecap="round"><path d="M40 50h100M40 72h90M40 94h100M200 50h100M200 72h80M200 94h100"/></g>
+    <path id="flip" d="M170 30Q250 0 330 20V120Q250 100 170 124z" fill="#ffffff" style="transform-origin:170px 70px"/>
+  </svg>
+  <!-- 闪卡被子 -->
+  <div id="card" class="abs" style="left:0;top:0;width:420px;height:250px;border-radius:28px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.35);transform-origin:50% 50%;display:flex;flex-direction:column;justify-content:center;padding:0 40px">
+    <div style="font:500 22px 'Source Code Pro';letter-spacing:.08em;color:#8a7be3">FLASHCARD · 12 / 40</div>
+    <div style="margin-top:14px;font-weight:600;font-size:40px;line-height:1.15">What is the context window?</div>
+  </div>
+  <div id="zs"></div>
+  <div id="dim" class="abs" style="inset:0;background:#0d0c18;opacity:0"></div>
+  <div id="end" class="abs" style="left:0;right:0;top:760px;text-align:center;color:#f5f4fb">
+    <div id="e1" style="font-weight:600;font-size:96px;letter-spacing:-0.035em;line-height:1.1">Sleep is<br><span style="color:#ffd966">studying too.</span></div>
+    <div id="e2" style="margin-top:70px;font-weight:600;font-size:64px;letter-spacing:-0.04em"></div>
+  </div>
+</div>
+<script src="lib.js"></script>
+<script>
+window.DURATION = 14;
+// 整个场景 (除了片尾和变暗那层) 放进一层, 以桌面为中心放大 1.15 倍, 往下挪 220: 画面下面不空
+const scene = document.createElement("div"); scene.style.cssText = "position:absolute;inset:0;transform-origin:540px 1360px;transform:translateY(220px) scale(1.15)";
+[...$("stage").children].filter((c) => c.id !== "dim" && c.id !== "end").forEach((c) => scene.appendChild(c));
+$("stage").insertBefore(scene, $("dim"));
+$("e2").innerHTML = WORDMARK.replace("#7b68e0", "#ab9ff2").replace("#6a5ad6", "#ab9ff2");
+// 窗外的星星
+const SP = [[610, 520], [700, 610], [880, 560], [930, 300], [840, 660], [620, 650], [900, 420]];
+SP.forEach(([x, y], i) => $("stars").insertAdjacentHTML("beforeend", `<div class="abs st" style="left:${x}px;top:${y}px;width:${20 + (i % 3) * 8}px;height:${20 + (i % 3) * 8}px">${star("#fff3c4")}</div>`));
+const folio = makeFolio($("fol"), 360);
+// 呼出的 z, 飘到半路变成字母
+const LET = ["A", "B", "C", "D"];
+LET.forEach((_, i) => $("zs").insertAdjacentHTML("beforeend", `<div class="abs z" style="left:0;top:0;font:800 64px Figtree;color:#ffd966;text-shadow:0 0 24px rgba(255,217,102,.6);opacity:0">z</div>`));
+
+window.render = (t) => {
+  // 时钟: 2 秒时 1:59 → 2:00 (跳的那一下放大一点)
+  $("clock").textContent = t < 2 ? "1:59" : "2:00";
+  $("clock").style.display = "inline-block";
+  $("clock").style.transform = `scale(${t > 2 && t < 2.3 ? 1.25 - (t - 2) : 1})`;
+  // 星星闪
+  document.querySelectorAll(".st").forEach((s, i) => { s.style.opacity = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7); s.style.transform = `scale(${0.8 + 0.25 * Math.sin(t * 2.4 + i * 1.7)})`; });
+  // 书翻一页 (1.0–1.6)
+  const fl = k(t, 1.0, 1.6, 0, 1, "inOut");
+  $("flip").style.transform = `scaleX(${Math.cos(fl * Math.PI)})`;
+  $("flip").style.opacity = fl > 0 && fl < 1 ? 1 : 0;
+  // Folio 的一夜
+  let eyes = "normal", mouth = "smile", lookX = 0, lookY = 3, rot = 0, sx = 1, sy = 1, x = 600, y = 1360;
+  if (t >= 2.0 && t < 2.8) { eyes = "wide"; mouth = "flat"; lookX = -4; lookY = 0; }
+  if (t >= 2.8 && t < 4.2) { eyes = "closed"; mouth = "yawn"; const q = Math.sin(((t - 2.8) / 1.4) * Math.PI); sy = 1 + 0.1 * q; sx = 1 - 0.04 * q; rot = -4 * q; }
+  if (t >= 4.2 && t < 5.4) { eyes = "droopy"; mouth = "sleep"; rot = 6 * E.inOut(clamp((t - 4.2) / 1.1, 0, 1)); }
+  if (t >= 5.4 && t < 6.3) { eyes = "wide"; mouth = "o"; rot = k(t, 5.4, 5.6, 6, 0); y -= t < 5.7 ? Math.sin(((t - 5.4) / 0.3) * Math.PI) * 50 : 0; }
+  if (t >= 6.3 && t < 7.8) { eyes = "droopy"; mouth = "sleep"; rot = 22 * E.inOut(clamp((t - 6.3) / 1.4, 0, 1)); x += rot * 2; }
+  if (t >= 7.8) { eyes = "closed"; mouth = "sleep"; rot = 22; x += 44; const br = Math.sin(t * 2.6) * 0.025; sy = 1 + br; sx = 1 - br / 2; }
+  folio.set({ x, y, rot, sx, sy, eyes, mouth, lookX, lookY, blink: t > 0.5 && t < 0.65 ? 1 : 0, shadow: 0 });
+  // 闪卡飘下来 (7.6–9.0), 盖在 Folio 身上
+  const c = clamp((t - 7.6) / 1.4, 0, 1);
+  const cx = 720 + Math.sin(c * Math.PI * 3) * 150 * (1 - c) - 50 * c, cy = -500 + (1440 + 500) * E.out(c);
+  const crot = Math.sin(c * Math.PI * 3) * 28 * (1 - c) + 9 * c;
+  $("card").style.opacity = t > 7.6 ? 1 : 0;
+  $("card").style.transform = `translate(${cx - 210}px, ${cy - 125}px) rotate(${crot}deg) scale(${1 - 0.12 * c})`;
+  // z → 字母
+  document.querySelectorAll(".z").forEach((z, i) => {
+    const a = 9.1 + i * 0.6, q = clamp((t - a) / 2.2, 0, 1);
+    z.textContent = q > 0.45 ? LET[i] : "z";
+    z.style.opacity = q > 0 && q < 1 ? Math.min(1, q * 6, (1 - q) * 3) : 0;
+    z.style.transform = `translate(${700 + q * 160 + Math.sin(q * 7 + i) * 40}px, ${1060 - q * 620}px) scale(${0.6 + q * 0.9}) rotate(${Math.sin(q * 5 + i) * 15}deg)`;
+  });
+  // 月亮眨眼 (10.6–11.0)
+  const wink = t > 10.6 && t < 11.0;
+  $("moonEye").style.display = wink ? "none" : "inline"; $("moonWink").style.display = wink ? "inline" : "none";
+  // 台灯关掉 (11.6): 光没了, 整个画面暗下来
+  const off = t > 11.6;
+  $("light").style.opacity = off ? 0 : 1 - (t > 11.5 ? 0.6 : 0);
+  $("bulb").setAttribute("fill", off ? "#5b5880" : "#fff3c4");
+  $("dim").style.opacity = k(t, 11.6, 12.4, 0, 0.82);
+  $("e1").style.opacity = k(t, 12.2, 12.7, 0, 1); $("e1").style.transform = `translateY(${k(t, 12.2, 12.8, 40, 0)}px)`;
+  $("e2").style.opacity = k(t, 12.8, 13.2, 0, 1);
+};
+window.render(0);
+</script></body></html>
