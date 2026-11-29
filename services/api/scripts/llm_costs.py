@@ -44,7 +44,8 @@ def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         firsts = [r["first_token_ms"] for r in items if r.get("first_token_ms") is not None]
         tokens_in = sum(r["input_tokens"] for r in items)
         tokens_out = sum(r["output_tokens"] for r in items)
-        cost = cost_usd(model, tokens_in, tokens_out)
+        tokens_cached = sum(r.get("cached_input_tokens") or 0 for r in items)
+        cost = cost_usd(model, tokens_in, tokens_out, tokens_cached)
         out.append(
             {
                 "step": step,
@@ -55,6 +56,8 @@ def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "total_p90": percentile(totals, 0.9),
                 "avg_in": round(statistics.mean(r["input_tokens"] for r in items)),
                 "avg_out": round(statistics.mean(r["output_tokens"] for r in items)),
+                # 输入里有多少比例命中了提示词缓存: 一直是 0 说明前缀每次都在变 (见 app/llm/chat/anthropic.py 开头)
+                "cached_pct": round(100 * tokens_cached / tokens_in) if tokens_in else 0,
                 "cost": cost,
                 "cost_per_call": cost / len(items) if cost is not None else None,
             }
@@ -90,6 +93,7 @@ async def main(days: int, user: str | None) -> None:
         "total p90",
         "avg in",
         "avg out",
+        "cached",
         "per call",
         "total",
     ]
@@ -103,6 +107,7 @@ async def main(days: int, user: str | None) -> None:
             _fmt(g["total_p90"], "ms"),
             str(g["avg_in"]),
             str(g["avg_out"]),
+            f"{g['cached_pct']}%",
             _fmt(g["cost_per_call"]),
             _fmt(g["cost"]),
         ]
