@@ -5,7 +5,7 @@
       → 判断难度 (agent/route.py)
           简单: 直接用这次检索到的段落
           复杂: 智能体自己再查几次 (agent/graph.py), 每查一步发一个 Step 给前端 (「查找过程」)
-      → LLM 生成 (提示词在 prompt.py), 回答里用 [n] 标出处 → 先把来源 (Sources) 发给前端, 再逐段转发回答
+      → LLM 生成 (提示词在 prompt.py; 输入一字不差地问过就复用那次的回答, answer_cache.py), 回答里用 [n] 标出处 → 先把来源 (Sources) 发给前端, 再逐段转发回答
       → 结束时记用量和历史 (连同来源)
 
 检索放在选 key 之前: 检索失败 (embedding 服务不可用) 时还没扣免费额度.
@@ -43,7 +43,7 @@ from app.modules.ask.agent import graph as agent
 from app.modules.ask.agent import prompts as agent_prompts
 from app.modules.ask.agent.graph import Step
 from app.modules.ask.agent.route import route
-from app.modules.ask.services import conversation
+from app.modules.ask.services import answer_cache, conversation
 from app.modules.ask.services.prompt import (
     build_system_prompt,
     build_user_message,
@@ -268,15 +268,25 @@ async def _answered(
     if note:
         message += f"\n\n{note}"
     chat = conversation.messages(history or conversation.History(turns=[]), message, notes)
-    # timed: 在最后的「账单」上补上这一步的首字和总耗时 (从调模型算起, 不含检索), 一起记进 llm_usage
-    events = timed(
-        lease.gateway.stream(
-            system=build_system_prompt(stored.answer, learner),
-            messages=chat,
-            options=generation_options(stored.generation, lease.source),
-        ),
-        "ask",
+    system = build_system_prompt(stored.answer, learner)
+    options = generation_options(stored.generation, lease.source)
+    # 同样的输入一天之内问过: 直接复用那次的回答 (answer_cache.py, 只对平台的 key)
+    ttl = get_settings().answer_cache_seconds
+    cache_key = (
+        answer_cache.key(lease.provider, lease.model, system, chat, options)
+        if ttl and lease.source == "platform"
+        else None
     )
+    hit = await answer_cache.lookup(cache_key) if cache_key else None
+    tracing.annotate(**{"ask.answer_cached": hit is not None})
+    if hit is not None:
+        source = answer_cache.replay(hit)
+    else:
+        source = lease.gateway.stream(system=system, messages=chat, options=options)
+        if cache_key:
+            source = answer_cache.remember(source, cache_key, ttl)
+    # timed: 在最后的「账单」上补上这一步的首字和总耗时 (从调模型算起, 不含检索), 一起记进 llm_usage
+    events = timed(source, "ask")
     try:
         # 先拿到第一个字再发来源: 模型开头就出错时, 调用方还能返回正常的 502/503 (见 start_answer)
         first = await anext(events)

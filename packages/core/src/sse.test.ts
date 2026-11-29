@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { createSseParser, readAskEvent, stopNote } from "./sse";
+import { describe, expect, it, vi } from "vitest";
+import { type ErrorBody, ErrorCode, type LearnRound } from "./api";
+import { ROUND_RECONNECT_MS, createSseParser, readAskEvent, stopNote, watchRound } from "./sse";
 
 describe("createSseParser", () => {
   it("一块里有好几个事件", () => {
@@ -40,5 +41,43 @@ describe("readAskEvent", () => {
     expect(readAskEvent({ event: "step", data: JSON.stringify(step) })).toEqual({ kind: "step", step });
     expect(stopNote("refusal", { cutOff: "cut", refused: "no" })).toBe("no");
     expect(stopNote("end_turn", { cutOff: "cut", refused: "no" })).toBeNull();
+  });
+});
+
+describe("watchRound", () => {
+  const stream = (text: string) =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(text));
+        c.close();
+      },
+    });
+  const round = (preparing: boolean) => ({ id: "r1", preparing }) as unknown as LearnRound;
+  const roundEvent = (preparing: boolean) => `event: round\ndata: ${JSON.stringify(round(preparing))}\n\n`;
+
+  it("reports each stage, then returns the prepared round", async () => {
+    const stages: string[] = [];
+    const got = await watchRound(
+      async () => stream('event: progress\ndata: {"stage":"deciding"}\n\n: ping\n\n' + roundEvent(false)),
+      (s) => stages.push(s),
+      new AbortController().signal,
+    );
+    expect(stages).toEqual(["deciding"]);
+    expect(got).toMatchObject({ id: "r1", preparing: false });
+  });
+
+  it("reconnects when a connection ends while still preparing", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const done = watchRound(async () => stream(roundEvent(++calls < 2)), () => {}, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(ROUND_RECONNECT_MS);
+    expect(await done).toMatchObject({ preparing: false });
+    expect(calls).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it("gives up on an error that retrying will not fix", async () => {
+    const error: ErrorBody = { code: ErrorCode.ROUND_NOT_FOUND, message: "round not found", retryable: false };
+    expect(await watchRound(async () => error, () => {}, new AbortController().signal)).toBe(error);
   });
 });

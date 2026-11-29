@@ -149,6 +149,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 19 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph）。11-19 定：这天做成本统计 ✅、CI 静态检查 ✅（H4–H6）、故障演练 ✅（见 `engineering/fault-drills.md`）；链路追踪、e2e 进 CI、截图对比、组件库 lint 留在 `harness-plan.md` 慢慢做 |
 | 20 | 新功能 | 3、6 | 自适应辅导：从学习报告进入，模型决定下一步（出题 / 讲一讲），代码判断目标和上限；先做网页 + 桌面（设计见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)，实现讲解见 [`learn-loop.md`](learn-loop.md) 十二点六） ✅ |
 | 21 | 验收 | — | 整体复盘与讲解演练 |
+| 22 | 工程化 | 3、5、6 | 上架后的并发和成本：共享状态（MongoDB / Redis 二选一）、检索缓存（按知识库内容版本号作废）、全局模型闸门、提示词缓存、每日 Agent 多实例安全、拆成 api / worker 两种实例、解析放进子进程、假模型压测、智能体防原地打转（[`ideas/engineering/production-readiness.md`](ideas/engineering/production-readiness.md)「做了什么（2026-11-29）」，日志 [`log/day22.md`](log/day22.md)） ✅ |
 
 这张表是项目的实际计划（`PLAN.md` 里最初的 28 天周期表已废弃）。
 最初是 10 天；2026-11-14 在 Day 8 和工程化之间插入了两天 LangGraph（原 Day 9、10 顺延为 Day 11、12）；
@@ -158,6 +159,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 2026-11-17 Day 11 插入了「用户表 + 手机号登录」（作者决定先做），原定 Day 11、12 的 LangGraph 内容（interrupt、存档器、追问、题型、真模型）也都并进了 Day 11，所以后面的天数往前收了一天，共 15 天。
 2026-11-18 作者决定先做多端（桌面端、手机端），插在工程化之前：Day 14 桌面端，Day 15 给手机端铺路（令牌登录 + 共享包），Day 16–18 手机端；原 Day 14、15 顺延为 Day 19、20。手机端的天数是估计，做的时候按进度调。
 2026-11-19 作者决定在验收前加一天自适应辅导（第一个真正由模型决定流程的智能体，和学习报告接起来），验收顺延为 Day 21。
+2026-11-29 iOS 1.0 提审期间，作者决定先把上架后要用的并发、缓存、压测做掉（Day 22）；Day 21 的验收还没做。
 
 ### 上架前要做的（2026-11-27 定）
 

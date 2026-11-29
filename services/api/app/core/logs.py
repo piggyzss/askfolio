@@ -53,6 +53,18 @@ class LogEvent(Enum):
         "the model's reply was not valid JSON; asked once more before failing",
     )
 
+    KV_UNAVAILABLE = (
+        "L0003",
+        WARNING,
+        "shared state (cache / locks / semaphores in Redis or MongoDB) failed; "
+        "fell back (cache miss, gate open) and kept serving",
+    )
+    LLM_GATE_FULL = (
+        "L0004",
+        WARNING,
+        "too many platform model calls at once; a request waited and was refused (busy)",
+    )
+
     # 02 文档 (后台任务, 索引)
     JOB_LEASE_LOST_RUNNING = (
         "L0201",
@@ -168,6 +180,11 @@ class LogEvent(Enum):
         "L0605",
         WARNING,
         "preparing the next step of an adaptive round failed; it will be retried",
+    )
+    LEARN_REST_FAILED = (
+        "L0607",
+        WARNING,
+        "writing the rest of a round's questions in the background failed; they are written when needed",
     )
     LEARN_REPORT_FAILED = (
         "L0606",

@@ -24,19 +24,18 @@ SSE 就是普通的 HTTP 响应, 能穿过 Vercel, 代理和负载均衡, 不需
 WebSocket 适合双向, 长连接的场景 (协同编辑, 聊天室).
 """
 
-import json
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from typing import Annotated
 
 import sentry_sdk
 from fastapi import APIRouter, Query
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core.errors import ErrorCode, LLMError
 from app.core.logs import LogEvent, log_event
 from app.core.schemas import ErrorBody, Page, Resp, error_response_doc, ok
+from app.core.sse import EventStreamResponse, sse
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.llm import Completion, TextDelta
 from app.modules.ask.agent.graph import Step
@@ -57,32 +56,21 @@ class AskRequest(BaseModel):
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$")
 
 
-class EventStreamResponse(StreamingResponse):
-    """只为了让 OpenAPI 里 200 的 content-type 写成 text/event-stream."""
-
-    media_type = "text/event-stream"
-
-
-def _sse(event: str, data: dict[str, object]) -> str:
-    # ensure_ascii=False: 中文按原样发送, 不转成 \uXXXX
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-
 def _sse_error(body: ErrorBody) -> str:
-    return _sse("error", body.model_dump(mode="json"))
+    return sse("error", body.model_dump(mode="json"))
 
 
 async def _to_sse(kb_id: str, events: AsyncIterator[ask_service.AskEvent]) -> AsyncIterator[str]:
     try:
         async for ev in events:
             if isinstance(ev, Step):
-                yield _sse("step", asdict(ev))
+                yield sse("step", asdict(ev))
             elif isinstance(ev, ask_service.Sources):
                 items = [s.model_dump(mode="json", exclude={"deleted"}) for s in ev.items]
                 # query 只在追问被改写过时才有 (多轮对话), 平常的格式不变
-                yield _sse("sources", {"items": items} | ({"query": ev.query} if ev.query else {}))
+                yield sse("sources", {"items": items} | ({"query": ev.query} if ev.query else {}))
             elif isinstance(ev, TextDelta):
-                yield _sse("delta", {"text": ev.text})
+                yield sse("delta", {"text": ev.text})
             elif isinstance(ev, Completion):
                 # 用量已由 ask/services/ask.py 记进 llm_usage 集合; 日志里也留一行, 在 Railway 里能看
                 log_event(
@@ -93,7 +81,7 @@ async def _to_sse(kb_id: str, events: AsyncIterator[ask_service.AskEvent]) -> As
                     tokens_in=ev.input_tokens,
                     tokens_out=ev.output_tokens,
                 )
-                yield _sse(
+                yield sse(
                     "done",
                     {
                         "stop_reason": ev.stop_reason,

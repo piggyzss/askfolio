@@ -8,6 +8,7 @@
  */
 
 import type { LearnGoal, LearnLesson } from "@askfolio/core/api";
+import type { RoundStage } from "@askfolio/core/sse";
 import { Feather } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
@@ -151,13 +152,14 @@ function Dots() {
   );
 }
 
-/** 下一步还在后台准备: 淡紫底一条, Folio + 「正在想下一题…」+ 跳动的点 */
-export function PreparingNext() {
+/** 下一步还在后台准备: 淡紫底一条, Folio + 推送过来的进度 (还没收到时是「正在想下一题…」) + 跳动的点 */
+export function PreparingNext({ stage = null }: { stage?: RoundStage | null }) {
   const t = useT().learn.adaptive;
+  const text = stage ? t.stages[stage] : t.preparing;
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={t.preparing} style={{ marginTop: space[1.5], flexDirection: "row", alignItems: "center", gap: space[3], borderRadius: radius.lg, backgroundColor: ui.brandWash, paddingHorizontal: space[4], paddingVertical: space[4] }}>
+    <View accessibilityRole="progressbar" accessibilityLabel={text} style={{ marginTop: space[1.5], flexDirection: "row", alignItems: "center", gap: space[3], borderRadius: radius.lg, backgroundColor: ui.brandWash, paddingHorizontal: space[4], paddingVertical: space[4] }}>
       <Art name="folio_lilac_happy" width={30} />
-      <T variant="body" color={ui.graphite} style={{ flexShrink: 1 }}>{t.preparing}</T>
+      <T variant="body" color={ui.graphite} style={{ flexShrink: 1 }}>{text}</T>
       <Dots />
     </View>
   );

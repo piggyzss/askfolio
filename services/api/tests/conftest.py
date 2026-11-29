@@ -19,10 +19,15 @@ os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
 # 问答默认全走快路 (检索一次就回答): 测试里没有 embedder, 检索结果是空的, 按规则会交给智能体.
 # 测智能体的测试自己打开 (test_ask_agent.py)
 os.environ["ASKFOLIO_ASK_AGENT"] = "off"
+# 回答缓存默认关: 很多测试同一个问题问好几次, 要的是每次都真的调 (假) 模型. 测缓存的测试自己打开 (test_answer_cache.py)
+os.environ["ASKFOLIO_ANSWER_CACHE_SECONDS"] = "0"
+# 图谱抽取的缓存同理: 几个测试用同样的原文建图, 要的是每次都真的调 (假) 模型. 测缓存的测试自己打开
+os.environ["ASKFOLIO_GRAPH_EXTRACT_CACHE_SECONDS"] = "0"
 # 配置默认按线上处理 (缺服务间密钥会拒绝启动), 测试是开发环境
 os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
 
 from app.core import db as database
+from app.core import kv
 from app.core.config import Settings, get_settings
 
 # 测试不读 services/api/.env: 那是本地开发用的配置, 里面可能有真的 LLM key.
@@ -57,9 +62,15 @@ async def client():
         await db.drop_collection(name)
     # 索引也要建: 唯一索引是幂等逻辑的一部分, 没有它, 去重测试测的就是假的
     await ensure_all_indexes(db)
+    # 共享状态 (app/core/kv): 每个测试一个新的事件循环, Redis 的连接池不能跨循环用, 重新建一个;
+    # 用 Redis 跑整套测试时 (ASKFOLIO_REDIS_URL), 也和 MongoDB 一样每个测试清空
+    kv.reset()
+    if settings.redis_url is not None:
+        await kv.get()._r.flushdb()  # type: ignore[attr-defined]
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+    await kv.close()
     await database.disconnect()
 
 

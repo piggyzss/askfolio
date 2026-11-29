@@ -36,7 +36,7 @@ from app.modules.auth.repositories import (
     users,
 )
 from app.modules.documents import api as documents_api
-from app.modules.documents.index.repositories import chunks, sections, suggestions, texts
+from app.modules.documents.index.repositories import chunks, sections, suggestions, texts, versions
 from app.modules.documents.jobs import repository as jobs
 from app.modules.documents.photos import repository as photo_pages
 from app.modules.documents.repositories import blobs
@@ -112,7 +112,10 @@ KEPT: dict[str, str] = {
     quota.COLLECTION: "only counters, no content; they expire within a day",
     llm_usage.COLLECTION: "cost ledger: kept, but user_id is replaced by DELETED_USER",
     qr_logins.COLLECTION: "no user id inside (who it is lives in sign_in_codes); expire in 2 minutes",
+    versions.COLLECTION: "one counter per knowledge base id, no content",
 }
+# 另外, 共享状态里的缓存 (app/core/kv: kv_cache 集合或 Redis) 有检索到的原文段落: 键里带主人 id 和知识库 id,
+# 注销后再也不会有人用这些键去查, 最多 6 小时 (retrieval.CONTEXT_TTL) 就过期删掉, 不在这里逐条删
 
 # 另外处理的 (按文档 id, 或者通过学习的轮次): 列在这里只是给测试对账用
 HANDLED_SEPARATELY: tuple[str, ...] = (

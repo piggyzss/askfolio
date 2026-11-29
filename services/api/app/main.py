@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
-from app.core import cleanup, tracing
+from app.core import cleanup, kv, tracing
 from app.core import db as database
 from app.core.config import get_settings
 from app.core.errors import DomainError, ErrorCode
@@ -94,7 +94,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # 后台 worker: 不停地领任务 → 解析和索引 → 改状态为 succeeded 或 failed
     # jobs 集合就是一个任务队列, worker 是处理这个队列的人
     worker_task: asyncio.Task[None] | None = None
-    if settings.worker_enabled:
+    # role (config.role): 同一个镜像, 两种启动方式. api 只接请求; worker 只跑后台 (文档处理、每日 Agent);
+    # all 两样都做 (本地开发、只开一个实例时). 拆开以后, 一下子传几十份 PDF 只让后台排队变长, 不拖慢别人的提问
+    background_here = settings.role != "api"
+    if settings.worker_enabled and background_here:
         # create_task 的意思是: 把这个协程交给事件循环去调度, 我不等它, 接着往下走. 它返回一个 Task 对象, 就是这个后台任务的把手, 之后可以拿它来取消或等待.
         # run_forever 是一项工作, create_task 是把这项工作交给事件循环的那个动作.
         worker_task = asyncio.create_task(
@@ -119,7 +122,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # 每日后台 Agent: 每小时看一次谁今天还没跑 (整理记忆 → 算今天到期的复习 → 写一句提醒).
     # 记忆的后台整理也是它的第一步, 不再单独起一个循环
     agenda_task: asyncio.Task[None] | None = None
-    if settings.daily_agent:
+    if settings.daily_agent and background_here:
         agenda_task = asyncio.create_task(agenda_api.run_forever(db, get_llm()))
 
     # MCP 服务端的会话管理器 (Claude Code / Cursor 连进来查知识库, 见 app/mcp/server.py)
@@ -136,6 +139,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         worker_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await worker_task
+    await kv.close()  # 共享状态是 Redis 时关掉连接池
     tracing.shutdown()  # 把还没发出去的 span 发完
     await checkpoint.disconnect()
     await database.disconnect()
@@ -274,7 +278,13 @@ def _error_response(
     details: dict[str, Any] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(code=code, message=message, retryable=retryable, details=details or {})
-    return JSONResponse(status_code=code.http_status, content=body.model_dump(mode="json"))
+    # details 里有 retry_after (秒) 的 (短信发太快、模型闸门满了): 同时放进标准的 Retry-After 响应头,
+    # 浏览器以外的客户端、代理和监控也看得懂
+    retry_after = (details or {}).get("retry_after")
+    headers = {"Retry-After": str(retry_after)} if isinstance(retry_after, int) else None
+    return JSONResponse(
+        status_code=code.http_status, content=body.model_dump(mode="json"), headers=headers
+    )
 
 
 @app.exception_handler(DomainError)

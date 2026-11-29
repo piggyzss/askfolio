@@ -12,6 +12,7 @@
       waiting: "3" | "3f" | "3t" | "prep" | "busy" | null,
       busy_until: …,                      ← waiting 是 busy 时: 这次认领到什么时候过期
       retry_at: …,                        ← waiting 是 prep 时: 上次后台准备失败了, 这之后才再试
+      rest: [题目, …],                    ← 固定的一轮: 开局之后在后台写好的其余题目 (第 3 题起), 轮到时取进存档
       created_at, updated_at }
 
 一轮的完整状态 (题目, 作答记录) 在存档器里 (app/modules/learn/graph/checkpoint.py), 这里只是一张 "索引卡":
@@ -84,6 +85,16 @@ async def create(
 async def get_owned(db: Database, owner_id: str, round_id: str) -> MongoDoc | None:
     """只有主人能看: 别人的和不存在的一样 (都是 404)."""
     return await db[COLLECTION].find_one({"_id": round_id, "owner_id": owner_id})
+
+
+async def set_rest(db: Database, round_id: str, questions: Sequence[MongoDoc]) -> None:
+    """后台写好的其余题目 (rounds/services/rest.py). 写在索引卡上, 别的实例处理下一次交答案时也取得到."""
+    await db[COLLECTION].update_one({"_id": round_id}, {"$set": {"rest": list(questions)}})
+
+
+async def get_rest(db: Database, round_id: str) -> list[MongoDoc] | None:
+    doc = await db[COLLECTION].find_one({"_id": round_id}, {"rest": 1})
+    return doc.get("rest") if doc else None
 
 
 async def claim(db: Database, owner_id: str, round_id: str, step: str, now: datetime) -> bool:

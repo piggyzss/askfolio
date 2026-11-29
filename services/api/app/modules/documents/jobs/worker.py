@@ -1,9 +1,8 @@
 """后台 worker: 从 jobs 集合里领任务, 执行, 收尾.
 
-和 API 跑在**同一个进程, 同一个事件循环**里 (lifespan 里 create_task 启动).
-这能成立的前提是 handler 全程 await I/O, 不做长时间的 CPU 计算 -
-否则它会卡住事件循环, API 请求也跟着卡. Day 5 解析 PDF 时会遇到这个问题,
-到时用 asyncio.to_thread 或拆成独立进程.
+和 API 跑在**同一个进程, 同一个事件循环**里 (lifespan 里 create_task 启动; ASKFOLIO_ROLE=api 的实例不启动它,
+=worker 的实例只跑它). 这能成立的前提是 handler 全程 await I/O, 不做长时间的 CPU 计算 -
+否则它会卡住事件循环, API 请求也跟着卡. 吃 CPU 的解析 (PDF / DOCX) 放在子进程里 (rag/parser 的 parse_isolated).
 
 run_once 和 run_forever 分开: 测试直接调 run_once, 一步一步推进状态机,
 不用起后台循环, 不用 sleep 等待 - 确定性的测试才是可信的测试.
@@ -17,6 +16,7 @@ from typing import Any
 from app.core.db import Database
 from app.core.errors import PermanentJobError
 from app.core.logs import LogEvent, log_event
+from app.llm import gate
 from app.modules.documents.index.services.indexing import index_document
 from app.modules.documents.jobs import repository as job_repo
 from app.modules.documents.jobs.repository import INDEX_JOB, Job
@@ -155,6 +155,13 @@ async def run_forever(
 
     单个任务的意外异常只记日志, 不能让整个循环退出 - 否则一个 bug 会让所有后续任务都没人处理.
     """
+    # 这个循环里发起的模型调用 (分节、建议问题) 都算后台: 在全局模型闸门里排在用户的请求后面 (app/llm/gate.py).
+    # ContextVar 会被 create_task 复制进每个任务的处理函数里
+    with gate.background():
+        await _loop(db, worker_id=worker_id, lease=lease, poll_interval=poll_interval)
+
+
+async def _loop(db: Database, *, worker_id: str, lease: timedelta, poll_interval: float) -> None:
     while True:
         try:
             did_work = await run_once(db, worker_id=worker_id, lease=lease)

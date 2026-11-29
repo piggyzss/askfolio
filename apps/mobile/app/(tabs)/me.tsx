@@ -30,7 +30,7 @@ import { useLoad } from "@/api/use-load";
 import { displayName, useSession } from "@/auth/session";
 import { WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
-import { type LocaleChoice, LOCALE_SWITCH_ENABLED, useLocaleChoice, useT } from "@/i18n";
+import { type LocaleChoice, useLocaleChoice, useLocaleSwitch, useT } from "@/i18n";
 import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
 import { UserAvatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -89,6 +89,7 @@ function Choices<V extends string>({ options, value, onPick }: { options: { valu
 
 export default function Me() {
   const t = useT();
+  const localeSwitch = useLocaleSwitch();
   const m = t.mobile.me;
   const p = t.settings.profile;
   const session = useSession();
@@ -155,7 +156,7 @@ export default function Me() {
     });
   }
 
-  // 回答语言 (先隐藏, 见 LOCALE_SWITCH_ENABLED): 先在界面上换过来, 再存到后端; 回答长度在「偏好」页
+  // 回答语言 (先隐藏, 后端开关 features.locale_switch): 先在界面上换过来, 再存到后端; 回答长度在「偏好」页
   async function saveAnswer(change: Partial<AnswerPreferences>) {
     if (!llm) return;
     const answer = { ...llm.answer, ...change };
@@ -287,10 +288,10 @@ export default function Me() {
               })()}
               onPress={() => router.push("/model")}
               navigate
-              last={!LOCALE_SWITCH_ENABLED}
+              last={!localeSwitch}
             />
             {/* 回答语言、界面语言: 先不放 (只支持英文; 回答一律跟提问的语言), 开关在 src/i18n.tsx */}
-            {LOCALE_SWITCH_ENABLED && (
+            {localeSwitch && (
             <Row label={m.answerLanguage} value={llm ? langs[llm.answer.language] : ""} open={open === "answer"} onPress={llm ? () => toggle("answer") : undefined}>
               <Choices
                 options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: langs[v] }))}
@@ -302,7 +303,7 @@ export default function Me() {
               </T>
             </Row>
             )}
-            {LOCALE_SWITCH_ENABLED && (
+            {localeSwitch && (
             <Row label={m.appLanguage} value={m.appLanguages[choice]} open={open === "app"} onPress={() => toggle("app")} last>
               <Choices<LocaleChoice>
                 options={(["auto", "en", "zh"] as const).map((v) => ({ value: v, label: m.appLanguages[v] }))}

@@ -211,7 +211,7 @@ async def get_document_content(db: Database, user_id: str, doc_id: str) -> Docum
         data = await blobs.store().load(db, doc_id)
         if data is None:
             raise _not_found(doc_id)
-        parsed = await parser.parse_in_thread(
+        parsed = await parser.parse_isolated(
             data, document.content_type, timeout=get_settings().parse_timeout_seconds
         )
     text = parsed.text

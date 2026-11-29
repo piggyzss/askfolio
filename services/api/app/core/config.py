@@ -19,6 +19,10 @@ class Settings(BaseSettings):
 
     mongo_url: str = "mongodb://localhost:27017"
     db_name: str = "askfolio"
+    # 共享状态 (缓存 / 锁 / 信号量, app/core/kv/) 放在哪: 不设 = MongoDB 里带 TTL 的集合 (默认, 不多一个服务);
+    # 设了 = Redis (例 redis://localhost:6380/0). 量大、要很快时再设 (docs/engineering/scale-checklist.md 阶段 3).
+    # SecretStr: 托管 Redis 的地址里带密码
+    redis_url: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:3001", "http://127.0.0.1:3001"]
 
     # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
@@ -30,6 +34,12 @@ class Settings(BaseSettings):
     # 软删除的保留期: 删除后数据先留着, 满这么多天由 MongoDB 的 TTL 索引自动清掉
     soft_delete_retention_days: int = 30
     worker_poll_seconds: float = 1.0
+    # 这个实例做什么 (同一个镜像, 用环境变量区分; docs/engineering/scale-checklist.md 阶段 2):
+    #   all     接请求 + 跑后台 (文档处理、每日 Agent). 本地开发和只开一个实例时用这个
+    #   api     只接请求. 可以开好几个, 前面的负载均衡轮流分请求
+    #   worker  只跑后台 (也照常回 /health, 平台的健康检查要用). 上传高峰时多开几个, 不影响提问
+    # 后台任务的队列在 MongoDB 里, 领任务带租约, 开几个 worker 都不会重复处理同一份文档
+    role: Literal["all", "api", "worker"] = "all"
 
     # 运行环境. 默认按线上处理 (fail closed): 少配一个变量时, 宁可启动失败, 也不要悄悄变得不安全.
     # 本地开发在 .env 里写 ASKFOLIO_ENVIRONMENT=development, 才会放开下面两处开发用的便利:
@@ -38,6 +48,9 @@ class Settings(BaseSettings):
     environment: str = "production"
     # 故障演练 (app/core/faults.py): 让指定的步骤故意失败 / 变慢, 只许在开发环境设. 例: "grade=error,sms=account"
     faults: str = ""
+    # 压测用的假模型 (app/llm/fake.py): 设了 (秒) 就把平台的模型换成它, 每次回答花这么多秒、不联网不花钱.
+    # 只许在开发环境设 (和 faults 一样). 用法见 services/api/loadtest/README.md
+    fake_llm_seconds: float | None = None
     # 服务间密钥: 业务接口只接受带正确 X-Internal-Key 的请求 (即只信任 Next.js 服务端).
     # 开发环境可以不设 (= 不检查); 其他环境必须设, 否则启动失败 (见 _secure_outside_development):
     # 不设的话, 任何人都能伪造 X-User-Id 冒充任何用户.
@@ -115,6 +128,10 @@ class Settings(BaseSettings):
     llm_provider: str = "anthropic"
     llm_api_key: SecretStr | None = None
     llm_model: str = "claude-sonnet-5-5"
+    # 便宜一档的模型 (同一个服务商、同一个 key), 给「简单、没人在等」的活用: 入库时切节、出建议问题 (只看文档骨架).
+    # 不设 = 和 llm_model 一样. 例: llm_model=gemini-3.6-flash 时设 gemini-3.5-flash-lite;
+    # 换之前先跑评测 (eval/), 看建议问题的质量有没有掉
+    llm_light_model: str | None = None
     # 单次回答的输出上限. 设太低会把回答截断在半句话上; 成本主要靠下面的 effort 控制.
     llm_max_tokens: int = 16000
     # 流式请求里, 这是 "两个数据块之间最多等多久", 不是整个回答的总时长
@@ -190,6 +207,27 @@ class Settings(BaseSettings):
     # 一个名额最多占多久 (秒): 进程崩了来不及归还时, 到期自动作废. 要比最长的一次回答长
     # (首字最多等 30 秒, 之后两段之间最多 60 秒, 智能体最多 6 次工具调用), 5 分钟足够
     answer_slot_seconds: int = 300
+    # 同样的输入 (模型、提示词、检索到的原文、问题一字不差) 多久之内直接复用上一次的回答, 不再调模型
+    # (ask/services/answer_cache.py). 只对平台的 key. 0 = 不缓存
+    answer_cache_seconds: int = Field(default=86_400, ge=0)
+    # 知识点图谱的抽取 (每批原文调一次模型抽概念, knowledge_graph/service.py 的 remembering):
+    # 同一批原文 (同一个模型、同样的提示词) 的结果留多久. 文档加了一份, 重建时没变的批直接用. 0 = 不缓存
+    graph_extract_cache_seconds: int = Field(default=30 * 86_400, ge=0)
+    # 全局模型闸门 (app/llm/gate.py): 所有实例加起来, 同一时刻最多几个平台模型请求. 按服务商的限速定:
+    # Gemini 付费第一档每分钟约 1000+ 次请求, 一个回答 5-20 秒, 20 个并发远够不到; 主要防的是突发 (一下子几百个)
+    # 把限速打满、所有人一起超时. 0 = 不设闸门
+    llm_gate_limit: int = 20
+    # 便宜一档的模型 (llm_light_model) 单独一个闸门: 服务商按模型分别限速, 两个模型共用名额的话,
+    # 入库高峰 (便宜模型) 会把用户提问 (主模型) 挤在门外. 不设 = 和 llm_gate_limit 一样多
+    llm_gate_light_limit: int | None = Field(default=None, ge=1)
+    # 后台任务 (索引、每日 Agent、图谱) 最多占总名额的多少: 总给用户正在等的请求留着位置
+    llm_gate_background_share: float = Field(default=0.5, gt=0, le=1)
+    # 用户的请求在闸门口最多排几秒, 排不上就回「现在人多, 稍后再试」(快速失败, 不让所有人一起慢慢超时)
+    llm_gate_wait_seconds: float = 8.0
+    # 排不上时告诉前端几秒后再试 (响应头 Retry-After + details.retry_after): 网页和手机会自动重试一次
+    llm_gate_retry_after_seconds: int = Field(default=4, ge=1, le=60)
+    # 一个名额最多占多久 (进程崩了没还时到期作废). 和 answer_slot_seconds 一样要比最长的一次调用长
+    llm_gate_slot_seconds: int = 300
 
     # 免费回答最长多少 token: 用户在设置页调大 "回答长度" 时, 平台的 key 最多给到这么多,
     # 防止有人把平台额度一次用得太猛. 用户自己的 key 不受这个限制
@@ -287,14 +325,24 @@ class Settings(BaseSettings):
     otlp_endpoint: str | None = None
     # 轨迹里记不记内容 (提示词、回答、用户的提问). 不设: 开发环境记, 其他环境不记 (用户的文档不发给第三方)
     trace_content: bool | None = None
-    # 回答语言能不能按用户设置固定 (中 / 英). 先只上海外、界面只有英文:
-    # 关着, 一律「用提问的语言回答」(app/modules/ask/services/prompt.py). 设置项和存的值都还在, 打开就恢复
+    # 语言切换: 界面能不能切中文、回答语言能不能按用户设置固定 (中 / 英), 两件事一个开关. 先只上海外、界面只有英文:
+    # 关着, 界面一律英文, 一律「用提问的语言回答」(app/modules/ask/services/prompt.py). 设置项和存的值都还在, 打开就恢复.
+    # 网页和 App 的切换入口也看它 (GET /app/config 的 features.locale_switch)
     answer_language_choice: bool = False
     # 分享链接 (docs/ideas/account/share-link.md): 先关着 (2026-11-27 作者决定). 关着时:
     # 生成 / 查看 / 停止分享、拿链接加入都返回 SHARE_LINKS_UNAVAILABLE, 「分享给我的」是空列表,
     # 已经加入的读者也读不到 (和没加入一样 404). 库里的 share_token / readers 原样留着, 打开后照旧生效.
-    # 网页端的入口由 NEXT_PUBLIC_FEATURE_SHARE 控制, 两边一起开
+    # 网页和手机的入口跟着同一个开关 (GET /app/config 的 features.share_links), 只改这一处
     share_links_enabled: bool = False
+
+    # - 界面上还没上线的功能 (2026-11-28 起所有界面开关都在后端, GET /app/config 的 features; 网页和 App 都按它显示) -
+    # 「更多练法」里的知识点图谱、模拟卷、编程练习 (网页): None = 只在开发环境显示. 接口本身不受影响
+    more_ways_enabled: bool | None = None
+    # 设置页「连接」(Claude Code / Cursor 通过 MCP 查知识库): None = 只在开发环境显示
+    mcp_enabled: bool | None = None
+    # 学习偏好里的「讲漏了要点时追问一次」开关: 第一版不显示 (2026-11-28 定). 追问是「学扎实」的关键,
+    # 让人随手关掉反而学得不扎实; 后端照常默认追问一次, 设置和接口都在
+    follow_up_switch_enabled: bool = False
 
     e2b_api_key: SecretStr | None = None
     chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -342,6 +390,8 @@ class Settings(BaseSettings):
         """故障演练开关 (app/core/faults.py) 会让真的请求失败: 只许在开发环境开."""
         if self.faults and self.environment != "development":
             raise ValueError("ASKFOLIO_FAULTS is only allowed with ASKFOLIO_ENVIRONMENT=development")
+        if self.fake_llm_seconds is not None and self.environment != "development":
+            raise ValueError("ASKFOLIO_FAKE_LLM_SECONDS is only allowed with ASKFOLIO_ENVIRONMENT=development")
         return self
 
     @model_validator(mode="after")
@@ -416,6 +466,14 @@ class Settings(BaseSettings):
         启动时 _known_provider 已经校验过它在目录里, 这里只是告诉类型检查器.
         """
         return cast("ProviderId", self.llm_provider)
+
+    @property
+    def more_ways_on(self) -> bool:
+        return self.more_ways_enabled if self.more_ways_enabled is not None else self.environment == "development"
+
+    @property
+    def mcp_on(self) -> bool:
+        return self.mcp_enabled if self.mcp_enabled is not None else self.environment == "development"
 
     @property
     def photos_enabled(self) -> bool:

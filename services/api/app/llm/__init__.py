@@ -19,7 +19,9 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from app.core.config import get_settings
+from app.llm import gate
 from app.llm.chat import LLMGateway
+from app.llm.gate import GatedGateway
 from app.llm.providers import PROVIDERS, Provider, ProviderId, supports_temperature
 from app.llm.timing import timed
 from app.llm.types import (
@@ -60,6 +62,7 @@ __all__ = [
     "ToolTurn",
     "build_gateway",
     "get_gateway_factory",
+    "get_light_llm",
     "get_llm",
     "supports_temperature",
     "timed",
@@ -106,12 +109,33 @@ def get_llm() -> LLMGateway | None:
     测试里用 app.dependency_overrides[get_llm] 换成假实现.
     """
     s = get_settings()
+    if s.fake_llm_seconds is not None:  # 压测 (只在开发环境, 配置校验保证): 假模型, 照样过闸门
+        from app.llm.fake import FakeGateway
+
+        fake = FakeGateway(s.fake_llm_seconds)
+        return GatedGateway(fake) if s.llm_gate_limit else fake
     key = s.llm_api_key
     if key is None:
         return None
     provider = s.platform_provider
     # tuned: effort, 拒答兜底这些调优参数只有 Claude 支持, 别家不加
-    return build_gateway(provider, s.llm_model, key.get_secret_value(), provider == "anthropic")
+    inner = build_gateway(provider, s.llm_model, key.get_secret_value(), provider == "anthropic")
+    # 平台的 key 过全局闸门 (gate.py): 所有实例加起来同一时刻最多 llm_gate_limit 个请求.
+    # 用户自己的 key (build_gateway) 不过: 花的是他自己的限速和钱
+    return GatedGateway(inner) if s.llm_gate_limit else inner
+
+
+def get_light_llm() -> LLMGateway | None:
+    """平台便宜一档的模型 (config.llm_light_model): 入库时切节、出建议问题这类简单的后台活.
+    没设就和 get_llm() 一样. 同样过全局闸门, 但是单独一个池 (llm_gate_light_limit)."""
+    s = get_settings()
+    key = s.llm_api_key
+    if s.llm_light_model is None or key is None or s.fake_llm_seconds is not None:
+        return get_llm()
+    provider = s.platform_provider
+    inner = build_gateway(provider, s.llm_light_model, key.get_secret_value(), provider == "anthropic")
+    # 自己一个闸门池 (gate.py「按模型分池」): 入库高峰不占用户提问的名额
+    return GatedGateway(inner, gate.LIGHT) if s.llm_gate_limit else inner
 
 
 def get_gateway_factory() -> GatewayFactory:

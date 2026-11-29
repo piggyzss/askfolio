@@ -27,7 +27,7 @@
   - `ASKFOLIO_ALIYUN_ACCESS_KEY_ID` / `ASKFOLIO_ALIYUN_ACCESS_KEY_SECRET`
   - `ASKFOLIO_ALIYUN_SMS_SIGN_NAME` / `ASKFOLIO_ALIYUN_SMS_TEMPLATE_CODE`
   - `ASKFOLIO_TOKEN_SECRET`（手机 App 的令牌登录；生成方法见 `services/api/.env.example`）
-- [x] 网页（Vercel）环境变量：`NEXT_PUBLIC_FEATURE_PHONE=on`（不设，线上登录页不显示手机号表单）
+- [x] 网页登录页的手机号表单：2026-11-28 起看后端开关（配了短信服务就显示），Vercel 上的 `NEXT_PUBLIC_FEATURE_PHONE` 不再用，可以删掉
 - [x] 线上用自己的号码走一遍：网页登录、手机 App 登录
 
 阿里云四项少配一项，后端启动就失败（`config.py` 的 `_aliyun_sms_complete`），不会带着半套配置上线。
@@ -152,7 +152,7 @@
 - [x] **第一次用 AI 前征得同意**（审核指南 5.1.2(i)）：登录后先看一页说明（`app/ai-consent.tsx`：发出去什么、发给谁、用来做什么 + 隐私政策链接），点「同意并继续」才进 App；「暂不同意」退出登录。发给谁变了就把 `features/consent/ai-consent.tsx` 的 `VERSION` 加一，所有人再问一次
 - [x] **加密出口合规**：`app.json` 加了 `ITSAppUsesNonExemptEncryption: false`
 - [x] **iPad**：支持，整个 App 在 iPad 上居中成一栏（最宽 640）；只竖屏、全屏（`requireFullScreen`，不参与分屏）
-- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（网页 `NEXT_PUBLIC_FEATURE_LOCALES`、手机 `src/i18n.tsx` 的 `LOCALE_SWITCH_ENABLED`、后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`）；`app.json` 声明开发语言 `en`、只支持 `en`（商店页只显示英文；中文的权限说明文字 `apps/mobile/locales/zh-Hans.json` 留着，以后恢复中文时在 `app.json` 的 `CFBundleLocalizations` 加回 `zh-Hans`、`locales` 加回这个文件）
+- [x] **语言**：第一版只有英文（2026-11-27 定：只上海外区），界面和回答语言的设置都先隐藏，中文和切换的代码留着（开关只有一个：后端 `ASKFOLIO_ANSWER_LANGUAGE_CHOICE`，网页和 App 都按 `GET /app/config` 的 `features.locale_switch` 显示）；`app.json` 声明开发语言 `en`、只支持 `en`（商店页只显示英文；中文的权限说明文字 `apps/mobile/locales/zh-Hans.json` 留着，以后恢复中文时在 `app.json` 的 `CFBundleLocalizations` 加回 `zh-Hans`、`locales` 加回这个文件）
 - [x] **打包配置**：`apps/mobile/eas.json`（development / preview / production，production 的 build 号自动递增），`app.json` 版本 `1.0.0`
 - [x] 正式包没配线上地址时一打开就报错（`src/config.ts`），不会悄悄连 localhost
 - [x] **App 图标**：黄底 + 右上斜压一块天蓝 + 冲出画面的淡紫 Folio，平涂、不带星星（`apps/mobile/assets/icon.png` 1024×1024 不透明，源文件 `icon.svg`）
@@ -168,6 +168,17 @@
 - [ ] 注销时撤销「通过 Apple 登录」的授权（苹果建议做）：要用开发者账号里生成的密钥调 Apple 的接口，有了开发者账号再做
 - [x] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）。2026-11-28 建好并配上：Sentry 组织 `youqudao`、项目 `askfolio-mobile`（平台选 Expo）。**不要运行 Sentry 页面推荐的 `@sentry/wizard`**：它会把 DSN 写死进代码、改 metro 配置、加源码映射上传，和现有做法冲突。DSN 在项目 Settings → Client Keys (DSN)，配进 EAS：`eas env:create（新版 CLI 叫 env:set）--environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --visibility plaintext`
 - [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization`（`youqudao`）和 `project`（`askfolio-mobile`）；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
+- [ ] **网页的错误上报**（2026-11-29 代码已接好：`apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts`；只在线上、配了 DSN 才开，不带个人信息）：在 Sentry 同一个组织 `youqudao` 里新建一个项目，平台选 **Next.js**，名字 `askfolio-web`；**同样不要运行 `@sentry/wizard`**（它会改 `next.config.ts`、加源码映射上传）。把 Settings → Client Keys (DSN) 复制下来，在 Vercel 项目 → Settings → Environment Variables 加 `NEXT_PUBLIC_SENTRY_DSN`（Production 和 Preview 都勾），然后重新部署一次（`NEXT_PUBLIC_` 开头的变量是打包时写进去的，不重新部署不生效）。验证：打开线上网页，浏览器控制台里执行 `setTimeout(() => { throw new Error("sentry test") })`，一两分钟内 Sentry 的 Issues 里应该出现这一条，Environment 是 production
+- [ ] **数据库换到有自动备份的档位，并恢复一次**（上架前必做，要你在 Atlas 上操作）：Atlas 免费档（M0）**没有自动备份**，要换到 Flex 或 M10 起，确认每天的快照在生成；然后把最近一个快照恢复到一个**新的临时集群**（绝不覆盖线上那个），用本地后端连上去抽查，记下恢复花了多久、快照是几小时前的，最后删掉临时集群（按小时收费）。一步一步的做法见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」，结果也记在那里
+- [ ] **Sentry 报警规则**（上架前必做，要你在 Sentry 后台建）：后端出了要紧的事会往 Sentry 发一条带编号的事件（编号见 `services/api/app/core/logs.py`），但没有报警规则就只是躺在列表里，没人通知你。在后端的项目里 Alerts → Create Alert → Issues，建下面几条，通知发到你的邮箱：
+  - **花费熔断**：消息包含 `L0402`（平台模型今天的花费到了上限，免费回答、练习和概念图暂停到 UTC 零点）→ 马上通知
+  - **花费到 80%**：tag `log_event` 等于 `L0401` → 通知
+  - **短信被刷**：tag `log_event` 等于 `L0510`（短信到了全平台每小时或每天的上限）→ 马上通知
+  - **短信发不出去**：消息包含 `L0502` / `L0503`（短信账号出问题 / 发送失败）→ 通知
+  - **每日学习 Agent 出错**：消息包含 `L0902` → 通知
+  - **出错率**：任意新的错误（A new issue is created）→ 通知；同一个错误 1 小时内超过 20 次 → 马上通知。网页、手机两个项目各建一条同样的
+  - **健康检查失败**：Sentry 的 Uptime Monitor（Alerts → Uptime）盯线上后端的 `/health/ready`，连续失败就通知。它不依赖后端自己报错：整个服务挂了、后端发不出任何事件时也能知道
+  - 建好以后各触发一次试试（比如在开发环境把熔断预算调到很低），确认邮件收得到
 - [ ] 邮箱登录：苹果不要求（要求的是有第三方登录就必须有 Apple 登录，已经有了），暂不做
 
 线上要配的：
@@ -288,7 +299,7 @@
 ### 7. 打正式包、提交审核
 
 - [ ] `eas build --platform ios --profile production`：打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）。2026-11-28 构建版本 3 已打好并 `eas submit` 上传。注意：EAS 打包用的是工作区里的文件，这个包带进了另一个会话**还没提交**的改动（自己的拍书页相机代替系统文档扫描插件、`expo-updates` 远程更新和 `eas.json` 的更新渠道、「请更新」整屏提示）。提交审核前要确认这些改动已经提交并过了 CI，TestFlight 里重点测拍照扫描；没做完的话等提交后再打一个包
-- [ ] `eas submit --platform ios`：把包传到 App Store Connect
+- [x] `eas submit --platform ios`：把包传到 App Store Connect（2026-11-28 构建版本 3）
 - [ ] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
 - [x] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交。2026-11-29 已用**构建版本 7**（main 3893619：关于你、记忆页修复、Ask 输入框、相机 / 麦克风的权限说明）提交
 - [ ] **审核期间线上后端（Railway）一直在线**，平台模型的 key 和额度要够用
@@ -358,7 +369,35 @@
 - 三套打包配置各有一个频道（`eas.json` 的 `channel`：development / preview / production），推到哪个频道就只到哪种包
 
 **最低版本门槛（`GET /app/config`）**：接口改得旧版 App 用不了时，在 Railway 设 `ASKFOLIO_MIN_APP_VERSION=1.0.2`（新版的版本号），比它旧的 App 一打开就整屏提示「该更新了」，按钮带去 App Store。平时不设（接口尽量只加不删，让旧版照常用）。问不到这个接口（没网）时不拦。
-- 同一个接口还告诉 App「拍照上传开没开」：线上没开时，知识库标签不显示「Scan pages」入口
+- 同一个接口还给出**所有界面开关**（`features`，2026-11-28 起网页和 App 都只看它）。改开关 = 改 Railway 的环境变量，网页最多 1 分钟后跟上，App 回到前台（隔 30 分钟）或下次打开时跟上，**不用重新部署网页、不用发版**：
+
+| 开关 | 环境变量 | 不设时 |
+|---|---|---|
+| 拍照上传 | `ASKFOLIO_PHOTO_UPLOAD_ENABLED` | 只在开发环境开 |
+| 手机号登录 | 配了短信服务（`ASKFOLIO_SMS_PROVIDER=aliyun` 等）就开 | 开发环境用假短信，也开 |
+| 分享链接 | `ASKFOLIO_SHARE_LINKS_ENABLED` | 关 |
+| 语言切换（界面中文 + 回答语言） | `ASKFOLIO_ANSWER_LANGUAGE_CHOICE` | 关 |
+| 学习偏好里的追问开关 | `ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED` | 关 |
+| 网页「更多练法」（图谱、模拟卷、编程练习） | `ASKFOLIO_MORE_WAYS_ENABLED` | 只在开发环境开 |
+| 设置页「连接」（MCP） | `ASKFOLIO_MCP_ENABLED` | 只在开发环境开 |
+
+Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
+
+**并发和成本相关的配置（2026-11-29 起，都在 Railway 后端服务上设；不设都能正常跑）**：
+
+| 做什么 | 环境变量 | 不设时 | 什么时候改 |
+|---|---|---|---|
+| 全局模型闸门：所有实例加起来同一时刻最多几个平台模型请求 | `ASKFOLIO_LLM_GATE_LIMIT` | 20（0 = 不设闸门） | 按 Gemini 付费层的限速定：每分钟请求数 ÷ 60 × 平均回答秒数，再留余量 |
+| 这个实例做什么 | `ASKFOLIO_ROLE` | `all`（接请求 + 跑后台） | 日活上千、要拆成两个服务时：一个 `api`、一个 `worker`（步骤见 `docs/engineering/scale-checklist.md`「怎么拆」） |
+| 共享状态放 Redis | `ASKFOLIO_REDIS_URL` | 用 MongoDB | 阶段 3：在 Railway 加一个 Redis，把地址填进来 |
+| 入库的简单活用便宜一档的模型 | `ASKFOLIO_LLM_LIGHT_MODEL` | 和平台模型一样 | 先跑评测确认建议问题质量不掉 |
+| 便宜一档的模型自己的闸门名额 | `ASKFOLIO_LLM_GATE_LIGHT_LIMIT` | 和 `ASKFOLIO_LLM_GATE_LIMIT` 一样 | 开了便宜模型以后，按它的限速定 |
+| 闸门满了时告诉前端几秒后再试（前端自动重试一次） | `ASKFOLIO_LLM_GATE_RETRY_AFTER_SECONDS` | 4 | 一般不用改 |
+| 同样的输入多久之内直接复用上一次的回答 | `ASKFOLIO_ANSWER_CACHE_SECONDS` | 86400（一天；0 = 不缓存） | 一般不用改 |
+
+`ASKFOLIO_FAKE_LLM_SECONDS`（压测用的假模型）线上不能设，设了服务拒绝启动。
+
+**部署 2026-11-28 的代码健康这批以后，跑一次**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（给以前的文本块补记向量模型；线上从 Day 6 起一直是这个模型），之后再跑不带参数的看一眼，应该全是 current。
 
 ---
 

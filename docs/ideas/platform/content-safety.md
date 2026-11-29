@@ -90,5 +90,5 @@
 
 - 入库审核：`app/llm/moderation.py`（OpenAI 审核接口，作者选的），在 `documents/index/services/indexing.py` 切块之前跑；只拦 `sexual/minors`，拍照的原图也看。拦下：删原文件、规范文本和照片，文档失败（「This file can't be added…」），记 ERROR L0207；审核接口不可用：任务重试，不放过
 - 没配 `ASKFOLIO_MODERATION_API_KEY` 时不审核（开发环境），线上报警 L0208 —— **上线前要配 OpenAI 的 key**
-- 分享链接关掉（服务端 `ASKFOLIO_SHARE_LINKS_ENABLED`，网页 `NEXT_PUBLIC_FEATURE_SHARE`）
+- 分享链接关掉（后端 `ASKFOLIO_SHARE_LINKS_ENABLED`，网页和 App 的入口都跟着它）
 - 还没做：举报（重开分享前做）；隐私政策和用户协议的话（草稿 `legal-additions.md`，等作者确认）

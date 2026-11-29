@@ -4,6 +4,7 @@
 """
 
 import json
+import uuid
 
 from app.modules.knowledge_graph import prompts, service
 from app.modules.knowledge_graph.communities import key_of, label_propagation
@@ -205,3 +206,37 @@ async def test_deleting_the_kb_deletes_the_graph(client, db, use_llm) -> None:
     await client.delete(f"/knowledge-bases/{kb}", headers=as_user(ALICE))
     for coll in ("graph_concepts", "graph_relations", "graph_builds"):
         assert await db[coll].count_documents({}) == 0
+
+
+# ----------------------------------------------------------------------------- 抽取的按批缓存
+
+
+async def test_extraction_is_remembered_per_batch(db, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "graph_extract_cache_seconds", 3600)
+    calls: list[str] = []
+
+    async def ask(system: str, message: str, max_tokens: int):
+        calls.append(message)
+        return None if "broken" in message else {"concepts": [message]}
+
+    remembered = service.remembering(ask)
+    batch = f"<section>{uuid.uuid4().hex}</section>"  # 每次跑测试一批新的原文, 不撞上次留下的缓存
+    assert await remembered(prompts.EXTRACT_SYSTEM, batch, 3000) == {"concepts": [batch]}
+    assert await remembered(prompts.EXTRACT_SYSTEM, batch, 3000) == {"concepts": [batch]}
+    assert calls == [batch]  # 同一批原文: 第二次直接用上次的结果
+    other = batch + " changed"
+    await remembered(prompts.EXTRACT_SYSTEM, other, 3000)
+    assert calls == [batch, other]  # 原文变了一个字: 键就变了, 重新抽
+    broken = f"broken {uuid.uuid4().hex}"
+    await remembered(prompts.EXTRACT_SYSTEM, broken, 3000)
+    await remembered(prompts.EXTRACT_SYSTEM, broken, 3000)
+    assert calls.count(broken) == 2  # 失败的 (None) 不存, 下次再试
+
+
+async def test_extraction_cache_can_be_turned_off() -> None:
+    async def ask(system: str, message: str, max_tokens: int):
+        return {}
+
+    assert service.remembering(ask) is ask  # 测试里默认关 (conftest)

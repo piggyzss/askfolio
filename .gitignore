@@ -61,3 +61,4 @@ services/api/eval/ocr/.cache/
 services/api/eval/graph/inputs/
 services/api/eval/graph/.cache/
 services/api/eval/graph/out/
+services/api/loadtest/.users.json

@@ -16,11 +16,14 @@
 """
 
 import asyncio
+import hashlib
+import json
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.core import tracing
+from app.core import kv, tracing
+from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import (
     DomainError,
@@ -29,7 +32,7 @@ from app.core.errors import (
     LLMUnavailableError,
 )
 from app.core.logs import LogEvent, log_event
-from app.llm import LLMGateway
+from app.llm import LLMGateway, gate
 from app.llm.structured import UsageHook, ask_json
 from app.modules.documents import api as documents
 from app.modules.knowledge_bases.api import require_owned, require_readable
@@ -144,7 +147,8 @@ async def start_build(
 
 async def _build_safely(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) -> None:
     try:
-        await build(db, gateway, owner_id, kb_id)
+        with gate.background():  # 没人在页面上等每一步: 在全局模型闸门里排在用户的请求后面
+            await build(db, gateway, owner_id, kb_id)
     except Exception as e:
         log_event(LogEvent.GRAPH_BUILD_FAILED, exc_info=True, kb=kb_id)
         await repo.set_build(db, kb_id, {"status": "failed", "error": str(e)[:300]})
@@ -184,7 +188,8 @@ async def build(db: Database, gateway: LLMGateway, owner_id: str, kb_id: str) ->
     async def progress(done: int, total: int) -> None:
         await repo.set_build(db, kb_id, {"progress": f"{done} / {total}"})
 
-    state = await pipeline.build_graph(ask=ask, progress=progress).ainvoke(
+    graph = pipeline.build_graph(ask=ask, progress=progress, extract_ask=remembering(ask))
+    state = await graph.ainvoke(
         {
             "kb_name": kb.name,
             "kb_description": kb.description or "",
@@ -253,6 +258,34 @@ async def wait_for_builds() -> None:
     """等后台的生成跑完 (测试用)."""
     if _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
+
+
+def remembering(ask: pipeline.AskJson) -> pipeline.AskJson:
+    """抽取那一步的结果按 "这一批原文" 存进共享缓存 (app/core/kv): 加了一份文档重建图谱时,
+    没变的那些批直接用上次的结果, 不再调模型. 图谱是最费 token 的后台任务之一, 重建时大部分批都没变.
+
+    键 = (服务商, 模型, 提示词, 这一批的原文, 最多几个 token) 的指纹: 任何一样变了 (改了提示词、换了模型、
+    这一节的原文改了) 键就变了, 不会用到过期的结果, 也就不用 "删缓存". 只存成功的 (None 是这批失败了, 下次再试).
+    批是按章节顺序装的 (merge.batches): 新文档排在后面时前面的批不变; 插在中间时它后面的批会错开, 那几批重新抽.
+    """
+    s = get_settings()
+    if s.graph_extract_cache_seconds <= 0:
+        return ask
+
+    async def ask_or_recall(system: str, message: str, max_tokens: int) -> Any:
+        raw = json.dumps([s.llm_provider, s.llm_model, system, message, max_tokens], ensure_ascii=False)
+        cache_key = "graph:extract:" + hashlib.sha256(raw.encode()).hexdigest()
+        hit = await kv.cached_get(cache_key)
+        if hit is not None:
+            return json.loads(hit)
+        data = await ask(system, message, max_tokens)
+        if data is not None:
+            await kv.cached_set(
+                cache_key, json.dumps(data, ensure_ascii=False).encode(), s.graph_extract_cache_seconds
+            )
+        return data
+
+    return ask_or_recall
 
 
 def asker(gateway: LLMGateway, usage: UsageHook) -> pipeline.AskJson:

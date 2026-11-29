@@ -54,6 +54,8 @@ apps/desktop/test-results/
 # ---- apps/mobile/.gitignore ----
 apps/mobile/ios
 apps/mobile/android
+apps/mobile/test-results/
+apps/mobile/playwright-report/
 
 # ---- apps/web/.gitignore ----
 apps/web/e2e/.auth/

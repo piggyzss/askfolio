@@ -5,9 +5,10 @@
  *   done     结束 (stop_reason: 正常 / 太长被截断 / 模型拒答)
  *   error    流开始之后出的错 (流开始之前的错是普通 JSON + 错误状态码)
  * 读流用 expo/fetch (api/client.ts 的 askStream): 响应体能边到边读, 字一段段出来.
+ * 模型那边人多 (503 带 retry_after): 流开始之前的这种错误等几秒自动重试一次 (和网页一样, core 的 autoRetryDelay).
  */
 
-import { type AnswerSource, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { type AnswerSource, autoRetryDelay, errorMessage, toErrorBody } from "@askfolio/core/api";
 import { createSseParser, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { useEffect, useRef, useState } from "react";
 import { askStream } from "@/api/client";
@@ -47,7 +48,10 @@ export function useAsk(kbId: string | null) {
     setNote(message);
   }
 
-  async function ask(q: string) {
+  // 对外只给 ask(q): retried 是自动重试时自己用的 (不让按钮的事件对象被误当成它)
+  const ask = (q: string) => run(q, false);
+
+  async function run(q: string, retried: boolean) {
     if (!kbId) return;
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -59,7 +63,13 @@ export function useAsk(kbId: string | null) {
 
     try {
       const res = await askStream(kbId, q, controller.signal);
-      if (!res.ok || !res.body) return finish("error", errorMessage(toErrorBody(await res.json().catch(() => null), res.status), dict));
+      if (!res.ok || !res.body) {
+        const error = toErrorBody(await res.json().catch(() => null), res.status);
+        const delay = retried ? null : autoRetryDelay(error);
+        if (delay === null) return finish("error", errorMessage(error, dict));
+        await waitUnlessAborted(delay, controller.signal); // 等的时候离开了页面: 抛出, 走下面的「被中止」
+        return void run(q, true);
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       const push = createSseParser();
@@ -89,4 +99,15 @@ export function useAsk(kbId: string | null) {
   }
 
   return { question, answer, sources, phase, note, ask, stop: () => controllerRef.current?.abort(), reset };
+}
+
+/** 等 ms 毫秒; 中途被中止就抛错 (和 fetch 被中止一样) */
+function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
 }

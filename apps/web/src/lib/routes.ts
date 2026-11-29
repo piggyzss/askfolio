@@ -90,6 +90,8 @@ export const routes = {
   /** 浏览器直接请求的 Route Handler */
   api: {
     ask: (kbId: string) => `/api/kb/${kbId}/ask`,
+    /** 自适应的一轮: 后台准备下一步的推送 (SSE) */
+    roundEvents: (roundId: string) => `/api/learn/rounds/${roundId}/events`,
     /** 知识库里文档状态的指纹 (自动刷新用: 变了才重新渲染整页) */
     documentStatus: (kbId: string) => `/api/kb/${kbId}/documents/status`,
     /** 原始文件 (PDF 用浏览器自带的阅读器看, Word 由前端取下来渲染) */

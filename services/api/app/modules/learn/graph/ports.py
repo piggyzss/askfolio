@@ -4,6 +4,8 @@
     QuestionWriter  按原文和题型, 一次出一批题     真的实现: app/modules/learn/graph/tutor.py (调 LLM 网关)
     Grader          批改 "用自己的话讲", 出追问     真的实现: 同上
     Coach           自适应的一轮: 决定下一步        真的实现: 同上 (docs/ideas/agent/adaptive-tutor.md)
+    RestOfRound     固定的一轮: 开局之后在后台写好的其余题目
+                                                  真的实现: app/modules/learn/rounds/services/rest.py
 
 测试里换成假的实现, 不调模型也能把整张图跑通; 换实现时图不用改.
 和问答链路一样: 业务代码只认自己定义的类型, 不认 SDK.
@@ -29,19 +31,27 @@ class PassageSource(Protocol):
     async def passages_for(self, scope: Scope) -> list[Passage]:
         """这一轮要考的原文片段.
 
-        一节: 这一节的段落; 一份文档: 每节取一些; 混合: 按 Next up 规则挑节
+        一节: 这一节的段落; 一份文档: 每节取一些; 混合 / 从提问带来的一问: 在整个知识库里均匀地挑
         """
         ...
 
 
 class QuestionWriter(Protocol):
     async def write_batch(
-        self, plan: Sequence[tuple[Passage, Mode]], learner: str = ""
+        self, plan: Sequence[tuple[Passage, Mode]], learner: str = "", avoid: Sequence[str] = ()
     ) -> list[Question]:
         """一次出一批题: plan 里每一项是 (出自哪段原文, 用什么题型), 返回同样多、同样顺序的题.
 
-        一次调用出完一整轮 (docs/ideas/agent/learn-graph.md 第七节): 后面每道题都不用再等模型.
+        固定的一轮分两次写: 开局先写前 FIRST_BATCH 道 (nodes.py), 用户作答时后台写其余的.
+        avoid: 这一轮已经出过的题干, 第二次写的时候别再出一样的 (原文不够时同一段会考两次)
         """
+        ...
+
+
+class RestOfRound(Protocol):
+    async def take(self, round_id: str) -> list[Question] | None:
+        """开局之后在后台写好的其余题目. 还在写就等它写完;
+        没有 (写失败了, 进程重启了, 后台任务在别的实例上还没写完) 返回 None, 由 make_question 当场写."""
         ...
 
 

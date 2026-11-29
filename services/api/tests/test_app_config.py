@@ -13,10 +13,26 @@ async def test_no_login_needed_and_defaults(client):
 
 
 async def test_reflects_settings(client, monkeypatch):
-    monkeypatch.setattr(get_settings(), "min_app_version", "1.0.2")
-    monkeypatch.setattr(get_settings(), "photo_upload_enabled", False)
+    s = get_settings()
+    monkeypatch.setattr(s, "min_app_version", "1.0.2")
+    monkeypatch.setattr(s, "photo_upload_enabled", False)
+    monkeypatch.setattr(s, "share_links_enabled", True)
+    monkeypatch.setattr(s, "answer_language_choice", True)
+    monkeypatch.setattr(s, "more_ways_enabled", False)
     data = (await client.get("/app/config")).json()["data"]
-    assert data == {"min_app_version": "1.0.2", "photo_upload": False}
+    assert data["min_app_version"] == "1.0.2"
+    assert data["photo_upload"] is False  # 1.0.0 的 App 读这一项, 要一直在
+    f = data["features"]
+    assert f["photo_upload"] is False and f["share_links"] is True and f["locale_switch"] is True
+    assert f["more_ways"] is False  # 显式关掉的, 开发环境也关
+    assert f["phone_sign_in"] is True  # 测试里是开发环境的假短信
+
+
+async def test_dev_only_features_default_by_environment(client, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "mcp_enabled", None)
+    monkeypatch.setattr(s, "environment", "production")
+    assert (await client.get("/app/config")).json()["data"]["features"]["mcp"] is False
 
 
 @pytest.mark.parametrize("bad", ["v1.2", "1.2-beta", "1..2", ""])

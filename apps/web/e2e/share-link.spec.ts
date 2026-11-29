@@ -16,10 +16,12 @@ async function signInAs(page: Page, uid: string) {
   await page.context().addCookies([{ name: cookie, value, domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" }]);
 }
 
-// 分享链接先关掉了 (src/lib/features.ts 的 SHARE_LINKS_ENABLED): 两边的开关都打开时才跑
-test.skip(process.env.NEXT_PUBLIC_FEATURE_SHARE !== "on", "分享链接已关闭 (NEXT_PUBLIC_FEATURE_SHARE / ASKFOLIO_SHARE_LINKS_ENABLED)");
-
-test.beforeEach(async ({ request }) => resetUser(request));
+// 分享链接先关掉了: 后端开关 (ASKFOLIO_SHARE_LINKS_ENABLED, 网页和 App 都看 GET /app/config 的 features.share_links) 打开时才跑
+test.beforeEach(async ({ request }) => {
+  const config = await (await request.get(`${API_URL}/app/config`)).json();
+  test.skip(!config.data.features.share_links, "分享链接已关闭 (ASKFOLIO_SHARE_LINKS_ENABLED)");
+  await resetUser(request);
+});
 
 test("share a library with a link, then stop sharing", async ({ page, browser, request }) => {
   const kbId = await createKnowledgeBase(request, "Shared notes");

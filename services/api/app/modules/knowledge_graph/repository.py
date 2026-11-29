@@ -1,12 +1,13 @@
 """知识点图谱的存储: 一个知识库一份图, 每次生成整份替换.
 
     graph_builds    { _id: kb_id, owner_id, status, error, progress, started_at, built_at,
-                      communities: [{id, title, summary, size}] }
-    graph_concepts  { kb_id, key, name, description, community, degree, mentions: [...] }
-    graph_relations { kb_id, source, target, type, section_id }
+                      topic, communities: [{id, title, summary, size, hub}] }
+    graph_concepts  { kb_id, key, name, description, community, degree, hub, mentions: [...] }
+    graph_relations { kb_id, source, target, type, section_id, label, kind, why, evidence: [...] }
+                    kind="link": 整理时模型提出的领域之间的联系, 没有 section_id, 依据在 evidence (逐字核对过)
 
 为什么不用图数据库: 一个知识库的图只有几十到几百个概念, 整份读进内存处理就够了;
-多跳查询 (A 的邻居的邻居) 在 Python 里做, 或者用 Mongo 的 $graphLookup. 少引入一个数据库.
+查询在 Python 里做 (现在只有一跳: 一个概念直接相连的概念). 少引入一个数据库.
 删知识库时一起删 (graph 模块的 api.delete_for_kb).
 """
 

@@ -2,20 +2,26 @@
 
     POST /knowledge-bases/{kb_id}/learn/rounds   开一轮, 返回第 1 题 (level=report: 从学习报告开的自适应一轮)
     POST /learn/rounds/{round_id}/answer         交答案, 返回批改 + 下一题 / 追问 / 讲解 / 收获
-    GET  /learn/rounds/{round_id}                当前状态 (刷新页面, Continue; 自适应时后台还在准备下一步也读这个)
+    GET  /learn/rounds/{round_id}                当前状态 (刷新页面, Continue)
+    GET  /learn/rounds/{round_id}/events         自适应: 后台准备下一步的进度 (SSE 推送), 好了推最终状态
     POST /learn/rounds/{round_id}/dictation      语音作答说完后, 对照题目和原文改掉听错的字
 
 由 learn/router.py 挂上 (那里统一加 "只给 App 用户" 的门).
 每个请求现搭一张图 (很快, 只是把节点和边登记一下), 装上存档器和 "取原文 / 出题批改" 的实现.
 """
 
+from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
+import sentry_sdk
 from fastapi import APIRouter, Depends, status
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from app.core.config import get_settings
-from app.core.schemas import Resp, error_response_doc, ok
+from app.core.errors import DomainError, ErrorCode
+from app.core.logs import LogEvent, log_event
+from app.core.schemas import ErrorBody, Resp, error_response_doc, ok
+from app.core.sse import PING, STREAM_HEADERS, EventStreamResponse, sse
 from app.deps import CurrentUserId, Db, PlatformLlm, UserLlmFactory
 from app.modules.learn.graph.checkpoint import get_checkpointer
 from app.modules.learn.graph.demo import DemoTutor
@@ -102,6 +108,56 @@ async def get_round(
     round_id: str, db: Db, user_id: CurrentUserId, learning: Learning
 ) -> Resp[LearnRound]:
     return ok(await service.get_round(db, learning, user_id, round_id))
+
+
+@router.get(
+    "/learn/rounds/{round_id}/events",
+    response_class=EventStreamResponse,
+    responses={
+        200: {
+            "description": "SSE 流: 若干个 progress ({stage}: deciding / retrying / fallback / finishing), "
+            "最后一个 round (和 GET /learn/rounds/{round_id} 同样的形状; 等太久还没准备好时 preparing 仍是 true, "
+            "重新连一次); 出错时最后是 error (ErrorBody)"
+        },
+        **_ROUND_ERRORS,
+    },
+)
+async def round_events(
+    round_id: str, db: Db, user_id: CurrentUserId, learning: Learning
+) -> EventStreamResponse:
+    """自适应的一轮交完答案后, 下一步在后台准备 (模型现想下一题). 页面订阅这个接口等它, 不用每秒读一次状态.
+
+    为什么是 SSE 不是 WebSocket: 这里只有服务器往页面推 (进度 + 最后的状态), 页面不用往回说话;
+    SSE 是普通的 HTTP 响应, 和提问的流走同一条路 (网页经 Next.js 转发, 手机直接连).
+    """
+    view = await service.get_round(db, learning, user_id, round_id)  # 权限在流开始之前查: 404 能正常返回
+    return EventStreamResponse(
+        _round_sse(round_id, service.follow(db, learning, user_id, round_id, view)),
+        headers=STREAM_HEADERS,
+    )
+
+
+async def _round_sse(round_id: str, events: AsyncIterator[tuple[str, Any]]) -> AsyncIterator[str]:
+    try:
+        async for event, data in events:
+            if event == "ping":
+                yield PING
+            elif event == "round":
+                yield sse("round", data.model_dump(mode="json"))
+            else:
+                yield sse(event, data)
+    except DomainError as e:
+        yield sse("error", ErrorBody(code=e.code, message=e.message, retryable=e.retryable).model_dump(mode="json"))
+    except Exception as e:
+        # 状态码早就发出去了: 手动报给 Sentry, 再给页面一个能显示的错误事件, 页面退回读一次状态
+        sentry_sdk.capture_exception(e)
+        log_event(LogEvent.LEARN_PREPARE_FAILED, exc_info=True, round=round_id, error="events stream")
+        yield sse(
+            "error",
+            ErrorBody(
+                code=ErrorCode.INTERNAL_ERROR, message="unexpected error while waiting", retryable=True
+            ).model_dump(mode="json"),
+        )
 
 
 @router.post("/learn/rounds/{round_id}/dictation", responses=_ROUND_ERRORS)

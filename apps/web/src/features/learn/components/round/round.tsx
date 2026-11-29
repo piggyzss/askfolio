@@ -11,14 +11,15 @@
  * 状态都在后端: 刷新页面, 换标签, 明天回来, 都能从停下的地方接着做 (首页的 Continue).
  */
 
-import { useState } from "react";
-import { usePolling } from "@/lib/use-polling";
+import { useEffect, useRef, useState } from "react";
+import { routes } from "@/lib/routes";
 import { useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/icon-button";
 import { CloseIcon } from "@/components/ui/icons";
 import type { LearnRound } from "@/lib/api/client";
-import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { type RoundStage, watchRound } from "@askfolio/core/sse";
 import { answerAction, fixDictationAction, loadRoundAction } from "../../actions";
 import { modeOfKind, type TypePreference } from "@askfolio/core/learn";
 import { ScopeTile } from "../parts";
@@ -56,6 +57,9 @@ export function Round({
   const t = useT();
   const [round, setRound] = useState(first);
   const [error, setError] = useState<string | null>(null);
+  // 推送等到的状态是 "做完了" 时要调 onFinish: 放进 ref, 父组件每次渲染换一个新函数也不用重新订阅
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   const send: Send = async (answer, followUp = false) => {
     setError(null);
@@ -80,19 +84,29 @@ export function Round({
   };
 
   // 自适应: 交完答案下一步在后台准备 (模型在想下一题), 返回里 preparing=true.
-  // 用户读讲解的时候它在跑, 点「下一题」时多半已经好了; 还没好就每秒读一次, 好了就换上
-  // 先 400ms 看一眼 (多半已经好了), 之后每秒一次; 换上的新状态 preparing=false, 轮询随之停下
-  usePolling(
-    async (signal) => {
-      const fresh = await loadRoundAction(round.id);
-      if (signal.aborted || !fresh.ok || fresh.data.preparing) return;
-      if (fresh.data.status === "finished") onFinish(fresh.data);
-      else setRound(fresh.data);
-    },
-    1000,
-    !!round.preparing,
-    { firstDelay: 400 },
-  );
+  // 用户读讲解的时候它在跑; 页面订阅推送 (SSE, 经 Route Handler 转发): 准备到哪一步推过来 (stage),
+  // 好了推最终状态, 马上换上. 连接断了 / 等太久会自己重连 (watchRound, 和手机 App 共用)
+  const [stage, setStage] = useState<RoundStage | null>(null);
+  const roundId = round.id;
+  const preparing = !!round.preparing;
+  const index = round.index;
+  useEffect(() => {
+    if (!preparing) return;
+    const controller = new AbortController();
+    setStage(null);
+    const connect = async (signal: AbortSignal) => {
+      const res = await fetch(routes.api.roundEvents(roundId), { signal, cache: "no-store" });
+      if (!res.ok || !res.body) return toErrorBody(await res.json().catch(() => null), res.status);
+      return res.body;
+    };
+    void watchRound(connect, setStage, controller.signal).then((got) => {
+      if (controller.signal.aborted || got === null) return;
+      if (!("status" in got)) return setError(errorMessage(got, t)); // 这一轮没了 (过期, 被删)
+      if (got.status === "finished") onFinishRef.current(got);
+      else setRound(got);
+    });
+    return () => controller.abort();
+  }, [roundId, preparing, index, t]);
 
   const adaptive = round.mode === "adaptive";
   const question = round.question;
@@ -138,7 +152,7 @@ export function Round({
               />
             </>
           ) : (
-            <PreparingNext />
+            <PreparingNext stage={stage} />
           )}
           {error && <Alert className="mt-4">{error}</Alert>}
         </div>

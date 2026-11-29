@@ -14,11 +14,14 @@
  * 错误分两种时机:
  *   流开始之前 - 普通 JSON + 错误状态码 (404 / 409 / 503 ...)
  *   流开始之后 - 状态码已经是 200, 只能是流里的 error 事件; data 和普通错误响应里的 error 字段同一个形状
+ *
+ * 模型那边人多 (后端全局闸门满了, 503 带 retry_after): 流开始之前的这种错误, 等几秒自动重试一次
+ * (@askfolio/core 的 autoRetryDelay), 用户看到的只是多转了几秒; 还是满的才显示「稍后再试」.
  */
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ErrorBody, ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { type ErrorBody, ErrorCode, autoRetryDelay, errorMessage, toErrorBody } from "@askfolio/core/api";
 import { type AskStep, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { readSse } from "@/lib/sse";
 import { routes } from "@/lib/routes";
@@ -102,7 +105,7 @@ export function useAskStream(kbId: string) {
     void stream(question);
   }
 
-  async function stream(question: string) {
+  async function stream(question: string, retried = false) {
     // 上一次还在生成 (正常情况下按钮是 Stop, 发不出新的; 这里兜底): 先中断它, 两条流不会同时往 answer 里写
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -121,7 +124,13 @@ export function useAskStream(kbId: string) {
         body: JSON.stringify({ question, conversationId: conversationRef.current }),
         signal: controller.signal,
       });
-      if (!res.ok || !res.body) return fail(toErrorBody(await res.json().catch(() => null), res.status));
+      if (!res.ok || !res.body) {
+        const error = toErrorBody(await res.json().catch(() => null), res.status);
+        const delay = retried ? null : autoRetryDelay(error);
+        if (delay === null) return fail(error);
+        await waitUnlessAborted(delay, controller.signal); // 等的时候点了 Stop: 抛出, 走下面的「被中止」
+        return void stream(question, true);
+      }
 
       // 每个事件读成一件事 (@askfolio/core/sse, 和手机 App 共用).
       // data 不是 JSON (被截断, 代理改坏了) 是服务端的问题, 和 "连不上服务器" 分开报
@@ -184,6 +193,17 @@ export function useAskStream(kbId: string) {
     newConversation,
     stop: () => controllerRef.current?.abort(),
   };
+}
+
+/** 等 ms 毫秒; 中途被中止就抛错 (和 fetch 被中止一样) */
+function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
 }
 
 /** 会话 id: 32 位十六进制 (后端只认字母、数字、- 和 _, 8–64 位) */

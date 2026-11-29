@@ -10,6 +10,7 @@
 | [`llm.md`](./ai/llm.md) | 大模型速记：原理（分词、注意力、KV Cache）、提示词、接口与调用 |
 | [`prompt.md`](./ai/prompt.md) | Prompt 工程：怎么让模型稳定地照你说的做 |
 | [`context-engineering.md`](./ai/context-engineering.md) | 上下文工程：每次调用模型时，上下文里放什么 |
+| [`prompt-caching.md`](./ai/prompt-caching.md) | 提示词缓存：不变的放前面，让服务商记住每次都一样的开头（便宜、首字更快） |
 
 ## `rag/` 检索增强生成
 
@@ -23,7 +24,9 @@
 
 | 文档 | 讲什么 |
 |---|---|
+| [`agent-basics.md`](./agent/agent-basics.md) | **入口篇**：智能体是什么、和工作流的区别、由哪几部分组成、工具怎么设计、怎么管住、怎么评测；先读这篇 |
 | [`langgraph-agent.md`](./agent/langgraph-agent.md) | LangGraph：编排多步的模型调用（工具调用、ReAct、存档器） |
+| [`langgraph-runtime.md`](./agent/langgraph-runtime.md) | LangGraph 进阶：把执行过程推给页面（流式模式）、节点重试、节点缓存和键的粒度、图外的后台工作和单写者、存档时机、时间旅行、`Send` 并行分支、上下文压缩 |
 | [`memory.md`](./agent/memory.md) | 记忆：让 AI 应用跨会话地「记住」用户 |
 | [`background-agents.md`](./agent/background-agents.md) | 后台 Agent：不等用户来，自己定时干活 |
 | [`mcp.md`](./agent/mcp.md) | MCP：让外部的 AI 工具调用你的服务 |
@@ -40,6 +43,9 @@
 | [`asyncio.md`](./backend/asyncio.md) | Python asyncio：协程、Task 和事件循环 |
 | [`base.md`](./backend/base.md) | ASGI 事件循环；字节、编码解码、blob |
 | [`sse.md`](./backend/sse.md) | SSE：服务端推送和流式输出 |
+| [`caching-and-redis.md`](./backend/caching-and-redis.md) | 缓存和 Redis：缓存什么、键怎么定、用版本号作废、什么时候值得上 Redis |
+| [`backpressure-locks-semaphores.md`](./backend/backpressure-locks-semaphores.md) | 背压、信号量、分布式锁：并发多了以后怎么不被拖垮；子进程隔离、拆接口和后台进程 |
+| [`load-testing.md`](./backend/load-testing.md) | 压测：把贵的依赖换成假的、一波波加压、看拐点、算实例数 |
 | [`errors.md`](./backend/errors.md) | 插曲：统一错误码 |
 | [`auth.md`](./backend/auth.md) | 插曲：接入 GitHub / Google 登录 |
 | [`backend-map.md`](./backend/backend-map.md) | 本项目后端与 LLM 层梳理（面试版） |

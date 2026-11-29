@@ -8,7 +8,7 @@
     ASKFOLIO_TRACING=otlp      发到任意 OTLP 地址 (ASKFOLIO_OTLP_ENDPOINT): 自己部署的 Langfuse、Phoenix、Jaeger…
 
 一条轨迹 = 一棵 span 树. 本项目的 span:
-    ask / learn.* / agenda.run / memory.consolidate / graph.build / coding.*   一次运行 (根)
+    ask / agenda.run / memory.consolidate / graph.build / coding.*   一次运行 (根; 练习一轮还没有根)
       ├─ llm.<step>        一次模型调用 (app/llm/timing.py): 模型、token、耗时, 按 OTel GenAI 约定命名
       ├─ agent.turn        智能体的一轮 (要调哪些工具)
       ├─ tool.<name>       一次工具调用: 参数、结果摘要、出没出错

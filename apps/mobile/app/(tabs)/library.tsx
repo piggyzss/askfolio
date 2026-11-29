@@ -30,7 +30,7 @@ import { MenuSheet } from "@/ui/menu-sheet";
 import { DocRow, StatusPill } from "@/ui/doc-row";
 import { SwipeRow } from "@/ui/swipe-row";
 import { EmptyState, PhotoEntry, Steps, UploadTile, WebEntry } from "@/ui/empty";
-import { usePhotoUploadEnabled } from "@/features/app-config/app-config";
+import { useFeatures } from "@/features/app-config/app-config";
 import { WebImportSheet } from "@/features/libraries/web-import-sheet";
 import { Item, Layout, Reveal, Swap } from "@/ui/motion";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
@@ -47,7 +47,7 @@ export default function Library() {
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [webOpen, setWebOpen] = useState(false);
-  const photoUpload = usePhotoUploadEnabled();
+  const photoUpload = useFeatures().photo_upload;
   useProcessingPoll(current?.kb.id, current?.documents);
   const actions = useDocActions(current?.kb.id ?? "", current?.kb.name ?? "");
 

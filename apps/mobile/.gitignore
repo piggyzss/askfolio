@@ -7,3 +7,7 @@ expo-env.d.ts
 # 原生工程由 `npx expo run:ios / run:android` (prebuild) 按 app.json 生成, 不进仓库: 配置只改 app.json
 /ios
 /android
+
+# Playwright (手机端 e2e, 在网页预览上跑): 失败时的截图和录像
+test-results/
+playwright-report/

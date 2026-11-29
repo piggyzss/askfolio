@@ -1,6 +1,6 @@
 # 上架以后：并发、安全、缓存
 
-> 状态：🟡 上架前必做的 5 项：代码部分 2026-11-27 做完（见最后「做了什么」），备份恢复和 Sentry 报警要作者在后台操作；其余上架后看情况。层：L5（工程化）· 基础
+> 状态：🟡 上架前必做的 5 项：代码部分 2026-11-27 做完；并发、缓存、拆进程、压测 2026-11-29 做完（见最后「做了什么」）。备份恢复和 Sentry 报警要作者在后台操作。层：L5（工程化）· 基础
 > 和 [上线前清单](../../release/checklist.md) 的分工：那份是账号、签名、提审；这份是服务真有人用以后会遇到的问题。
 
 ## 先估一下规模，再谈「高并发」
@@ -11,7 +11,7 @@
 - **真正的瓶颈是模型调用**：一次回答要流式输出 5–20 秒，一直占着一个连接和一个模型请求名额；批改、出题、图谱也都在等模型
 - 所以「高并发」在我们这里的意思是：**同时有很多模型调用在跑时，服务别卡死、钱别失控、一个人别拖垮所有人**
 
-## 现在已经有的（不用重做）
+## 动手之前已经有的（2026-11-27）
 
 | 方面 | 现状 |
 |---|---|
@@ -65,7 +65,7 @@
 | 文档原文和原文件 | 文档 id（内容不会变） | 不用作废 | 浏览器和以后的 CDN 直接缓存（`Cache-Control: immutable`） |
 | **不缓存**：回答本身 | — | — | 每个人的上下文、记忆、追问都不同；以后公共知识库里的常见问题可以考虑 |
 
-**要不要上 Redis？** 现在不用。MongoDB 加一个带 TTL 索引（到期自动删）的集合就能当缓存，少一个要维护的服务。等到这几种情况再上：多实例共享的限流要很快（每个请求都查）、要跨实例推消息（比如一个实例上的任务完成要通知另一个实例上挂着的连接）。
+**要不要上 Redis？** 2026-11-29 的做法：两种都支持，用哪种只看配置。缓存、锁、信号量写成一个接口（`app/core/kv/`），默认用 MongoDB 里带 TTL 索引的集合（少一个要维护的服务），配了 `ASKFOLIO_REDIS_URL` 就换成 Redis。现在的量用 MongoDB 足够；等到这几种情况再在 Railway 上加 Redis：每个请求都要查的限流要很快、全局闸门的排队很频繁、要跨实例推消息（比如一个实例上的任务完成要通知另一个实例上挂着的连接）。
 
 ## 三、安全：按「出事的代价」排
 
@@ -119,7 +119,41 @@
 | 备份恢复 | ⬜ | **要作者在 Atlas 上做**，步骤见 `docs/engineering/fault-drills.md` 最后一节 |
 | App 版本门槛 + 热更新（2026-11-28） | ✅ | `GET /app/config`（不用登录）给最低版本（`ASKFOLIO_MIN_APP_VERSION`）和拍照上传开关，旧版整屏提示更新；`expo-updates` 按版本号推 JS 修复（`eas update --channel production`）。要从下一个正式包开始带上，见 `docs/release/checklist.md` 第五节 |
 
-**Sentry 里要建的报警**：消息包含 `L0402`（熔断了）→ 马上通知；tag `log_event` = `L0401`（花到 80%）→ 通知；tag `log_event` = `L0510`（短信到了全平台上限，多半在被刷）→ 马上通知；消息包含 `L0502` / `L0503`（短信账号问题 / 发送失败）、`L0902`（每日 Agent 出错）→ 通知。
+**Sentry 里要建的报警**（连同出错率、健康检查两条，已列进 `docs/release/checklist.md` 的「还要做的」）：消息包含 `L0402`（熔断了）→ 马上通知；tag `log_event` = `L0401`（花到 80%）→ 通知；tag `log_event` = `L0510`（短信到了全平台上限，多半在被刷）→ 马上通知；消息包含 `L0502` / `L0503`（短信账号问题 / 发送失败）、`L0902`（每日 Agent 出错）→ 通知。
 
 **上线时要确认的配置**：`ASKFOLIO_CLIENT_IP_HOPS`（Railway 前面有几层代理，默认 1）；熔断预算按实际花费调。
 
+## 做了什么（2026-11-29：并发、缓存、拆进程、压测）
+
+| 项 | 怎么做的 | 代码 |
+|---|---|---|
+| 共享状态 | 缓存 / 锁 / 信号量一个接口，MongoDB（默认）和 Redis（`ASKFOLIO_REDIS_URL`）两种实现；同一组测试两边都跑（CI 里有 Redis 服务）；出错时缓存当没命中、闸门放行（L0003） | `app/core/kv/` |
+| 检索缓存 | 问题的向量（按模型 + 文字哈希，存成 float32 二进制）和检索结果（键里带知识库的内容版本号 + 检索配置的哈希）；内容版本号在写块 / 删块的唯一出口加一，不在各条业务路上记 | `documents/services/retrieval.py`、`documents/index/repositories/versions.py` |
+| 全局模型闸门 | 平台的 key 所有实例加起来同一时刻最多 `ASKFOLIO_LLM_GATE_LIMIT`（默认 20）个请求；后台任务（入库、每日 Agent、图谱）最多占一半；用户的请求排 8 秒排不上就回 503「人多，稍后再试」（L0004）；用户自己的 key 不过闸门 | `app/llm/gate.py` |
+| 提示词缓存 | Claude 的系统提示词带 `cache_control`；各家的用量统一成「输入总数 + 其中命中缓存的」，记进 `llm_usage.cached_input_tokens`；`scripts/llm_costs.py` 多一列 cached% | `app/llm/chat/anthropic.py`、`openai.py`、`pricing.py` |
+| 每日 Agent 多实例 | 扫描锁（同一时刻一个实例在扫）+ 每人锁（同一个人同一天一处在跑，首页「刷新」也拿这把）；一次 4 个人并行；模型调用走后台名额 | `agenda/service.py` |
+| 拆进程 | `ASKFOLIO_ROLE=all / api / worker`：同一个镜像，worker 和每日 Agent 只在不是 api 的实例上跑 | `app/main.py` |
+| 解析放进子进程 | PDF / DOCX 在子进程里解析，超时就杀掉，Linux 上限制 1GB 内存；md / txt 照旧在进程里 | `app/rag/parser/__init__.py` 的 `parse_isolated`、`child.py` |
+| 压测 | 假模型（`ASKFOLIO_FAKE_LLM_SECONDS`，只许开发环境）+ 一波一波加压的脚本；结果：一个进程同时 100 个回答很从容、200 个首字涨到 1.5 秒；闸门把过载变成快速的 503，没有一个请求慢慢超时 | `services/api/loadtest/`（结果在它的 README） |
+| Agent | 问答智能体：一模一样的工具调用（同一个工具、同样的参数）不再执行，告诉模型换个说法或直接回答；入库的切节、建议问题可以用便宜一档的模型（`ASKFOLIO_LLM_LIGHT_MODEL`，默认不设） | `ask/agent/graph.py`、`app/llm/__init__.py` 的 `get_light_llm` |
+| 智能体的工具同时执行（第二批） | 模型一轮要了几个调用就一起跑（`asyncio.gather`），结果按模型要的顺序收，证据编号不变 | `ask/agent/graph.py` 的 `run_tools` |
+| 智能体历史的缓存标记（第二批） | Claude 的请求在最后一条消息上也打 `cache_control`：下一步时前面的工具结果整段读缓存 | `app/llm/chat/anthropic.py` 的 `_cached_messages` |
+| 闸门按模型分池（第二批） | 便宜一档的模型单独一个池（`ASKFOLIO_LLM_GATE_LIGHT_LIMIT`）：入库高峰不挤用户提问 | `app/llm/gate.py` |
+| 闸门满了自动重试一次（第二批） | 503 带 `details.retry_after` 和 `Retry-After` 头；网页和手机在流开始前收到这种错误，等几秒重试一次 | `main.py` 的 `_error_response`、`packages/core` 的 `autoRetryDelay`、网页 `use-ask-stream.ts`、手机 `use-ask.ts` |
+| 回答缓存（第二批） | 发给模型的输入一字不差（模型、提示词、检索到的原文、问题、参数）时，一天之内直接回放上一次的回答；只对平台的 key、只存正常说完的 | `ask/services/answer_cache.py` |
+| 检索评测进 PR（第二批） | 改到检索 / 切分 / 向量相关文件的 PR 自动跑一次检索评测，和基线比（要 GitHub 密钥 `EVAL_GEMINI_API_KEY`，没配就跳过） | `.github/workflows/eval.yml` |
+| 网页错误上报（第二批） | `@sentry/nextjs`：浏览器、服务端、页面出错三处；只在线上、配了 `NEXT_PUBLIC_SENTRY_DSN` 才开，不带个人信息 | `apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts` |
+
+**取舍**
+
+- 版本号让缓存作废，而不是内容变了去删缓存：删要知道「哪些键和这个知识库有关」，漏一个就一直返回旧结果；版本号一变，旧键自然没人用，到期消失
+- 版本号存在 MongoDB 里，不放缓存：缓存被清掉时版本号会从 0 重新数，正好对上版本 0 的旧缓存
+- 闸门满了快速失败，而不是无限排队：排队的请求占着连接，等到超时谁都没拿到；早点告诉用户「稍后再试」体验更好，服务也不会被拖垮
+- 回答缓存的键是「发给模型的全部输入」的哈希，不是问题本身：每个人的记忆、偏好、对话、检索到的原文都在输入里，任何一样变了键就变了，所以不会把别人的、过期的回答给出去，也不需要作废。代价是命中率不高（只有主人能提问，多是同一个人重复问同一句）
+- 自动重试只做一次、只在流开始之前：还是满的说明真忙，再试只会更挤；流开始以后前面的字已经显示了，重来会重复
+
+**上线时要做的**（作者在 Railway / 后台操作）
+
+- 先不加 Redis，也先不拆：一个实例、`ASKFOLIO_ROLE` 不设（= all）。到了 scale-checklist 阶段 2 再拆成两个服务（同一个仓库，一个设 `ASKFOLIO_ROLE=api`、一个设 `worker`）
+- `ASKFOLIO_LLM_GATE_LIMIT` 按 Gemini 付费层的限速定（每分钟请求数 ÷ 60 × 平均回答秒数，再留余量）
+- 用同样的压测脚本对着预发环境再测一次（线上的机器和数据库网络都和本机不一样）

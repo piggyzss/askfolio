@@ -106,7 +106,7 @@ test("explain it: a short answer gets one follow-up", async ({ page, request }) 
 test("explain it: with follow-up questions turned off, a short answer shows what was missed right away", async ({ page, request }) => {
   await openLearn(page, request);
   await alwaysUse(page, "Always Explain it");
-  // 追问开关第一版不在设置页显示 (@askfolio/core/learn 的 FOLLOW_UP_SWITCH_ENABLED), 后端照常支持: 直接调接口关掉
+  // 追问开关第一版不在设置页显示 (后端开关 features.follow_up_switch), 后端照常支持: 直接调接口关掉
   const back = page.url();
   await page.goto("/settings?tab=preferences");
   await expect(page.getByRole("radiogroup", { name: "Question types" })).toBeVisible();

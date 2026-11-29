@@ -64,6 +64,9 @@ class Completion:
     input_tokens: int
     output_tokens: int
     step: "Step | None" = None
+    # input_tokens 里有多少是从服务商的提示词缓存里读的 (便宜很多, 见 app/llm/chat/anthropic.py 开头).
+    # input_tokens 永远是输入的总数 (含缓存的部分), 各家的口径在网关里统一成这样
+    cached_input_tokens: int = 0
     first_token_ms: int | None = None
     total_ms: int | None = None
 

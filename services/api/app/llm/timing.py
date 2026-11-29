@@ -46,6 +46,7 @@ async def timed(
                             "gen_ai.response.model": event.model,
                             "gen_ai.usage.input_tokens": event.input_tokens,
                             "gen_ai.usage.output_tokens": event.output_tokens,
+                            "gen_ai.usage.cache_read.input_tokens": event.cached_input_tokens,
                             "gen_ai.response.finish_reasons": event.stop_reason,
                             "askfolio.first_token_ms": first,
                         },

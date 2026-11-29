@@ -5,20 +5,25 @@
 
 一轮跨好几个请求, 靠存档器接起来 (thread_id = 这一轮的 id):
 
-    开一轮    ainvoke(初始状态)              → 出题, 停在第 1 题的 wait_answer
+    开一轮    ainvoke(初始状态)              → 写前两道题, 停在第 1 题的 wait_answer;
+                                               其余的题在后台写 (rest.py), 轮到第 3 题时取进存档
     交答案    ainvoke(Command(resume=答案))  → 批改 (→ 追问时停回 wait_answer) → 记录 → 停在下一题
     读状态    aget_state                     → 刷新页面, Continue 时用, 不推进图
 
 自适应的一轮 (level=report, 图在 app/modules/learn/graph/adaptive.py, 设计见 docs/ideas/agent/adaptive-tutor.md):
 下一题要由模型现想 (约 2-3 秒). 为了交答案仍然秒回, 交答案只跑到批改记录完 (停在 decide 之前),
 马上返回批改; 下一步放到后台准备 (prepare.py). 前端读讲解的时候它在跑,
-读状态时 preparing=true 就过一会儿再读.
+页面订阅推送接口 (GET /learn/rounds/{id}/events, 见 follow): 准备的每一步推过去, 好了推最终状态.
     交答案  ainvoke(Command(resume=答案), interrupt_before=[decide])
             → 批改, 记录, 停在 decide 之前
     后台    ainvoke(None) → decide (模型) → 停在下一题 / 讲解卡 / 结束 (练完生成新报告)
     读状态  停在 decide 之前又没人在准备 (进程重启了, 上次失败了): 认领后在后台再准备一次
+    推送    follow: 跟着后台准备一步一步推 (events.py), 好了推一次最终状态
 """
 
+import asyncio
+import time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import uuid4
@@ -36,9 +41,9 @@ from app.core.errors import (
 )
 from app.modules.documents.api import split_section_id
 from app.modules.knowledge_bases.api import require_readable
-from app.modules.learn.graph import adaptive
+from app.modules.learn.graph import adaptive, nodes
 from app.modules.learn.graph.graph import initial_state
-from app.modules.learn.graph.state import Goal, Scope
+from app.modules.learn.graph.state import Goal, RoundState, Scope
 from app.modules.learn.repositories import answers as learn_answers
 from app.modules.learn.repositories import preferences as learn_preferences
 from app.modules.learn.repositories import reports as learn_reports
@@ -49,6 +54,7 @@ from app.modules.learn.rounds.schemas import (
     LearnRound,
     LearnRoundCreate,
 )
+from app.modules.learn.rounds.services import events, rest
 from app.modules.learn.rounds.services import view as learn_view
 from app.modules.learn.rounds.services.prepare import start_preparing
 from app.modules.learn.rounds.services.setup import (
@@ -118,7 +124,8 @@ async def start_round(
             await llm_access.refund(db, lease)
         raise
     snapshot = await graph.aget_state(config(round_id))
-    passages = cast(dict[str, Any], snapshot.values).get("passages", [])
+    values = cast(RoundState, snapshot.values)
+    passages = values.get("passages", [])
     view = learn_view.round_view(snapshot, round_id, kb_id)
     await learn_rounds.create(
         db,
@@ -135,6 +142,10 @@ async def start_round(
         locale=payload.locale,
         total=view.total,
     )
+    if not adaptive_round and len(values.get("questions", [])) < values["round_length"]:
+        # 开局只写了前两道: 其余的在后台写 (用户答前两道的时候), 调用次数记在这一轮上
+        writer = learning.tutor(lease.gateway, round_usage(db, owner_id, kb_id, lease, round_id))
+        rest.start(db, round_id, lambda: nodes.write_rest(values, writer))
     return view
 
 
@@ -319,3 +330,36 @@ async def get_round(db: Database, learning: Learning, owner_id: str, round_id: s
     if view.preparing and await learn_rounds.claim_prepare(db, round_id, datetime.now(UTC)):
         start_preparing(db, learning, owner_id, round_id)
     return view
+
+
+# 推送接口: 一次连接最多等多久. 到了还没准备好, 就把当前状态 (preparing=true) 发过去结束, 页面重新连
+WATCH_SECONDS = 45
+# 后台准备不在这个进程里 (在别的实例上, 或者要等失败后的重试时间): 隔多久读一次状态
+POLL_SECONDS = 0.5
+PING_SECONDS = 15  # 这么久没有事件就发一行注释, 免得代理把连接当成断了
+
+
+async def follow(
+    db: Database, learning: Learning, owner_id: str, round_id: str, view: LearnRound
+) -> AsyncIterator[tuple[str, Any]]:
+    """推送接口的事件: ("progress", {"stage": …}) 若干个, ("ping", None) 若干个, 最后一个 ("round", 状态).
+
+    view: 路由里先读好的状态 (权限也在那时查过, 出错能正常返回 404). 不在准备 → 直接推它, 结束.
+    在准备: 这个进程里有这一轮的后台准备 → 跟着它一步一步推; 没有 → 每半秒读一次状态
+    (get_round 读的时候, 没人在准备会认领并在这个进程里开始准备, 下一圈就能一步一步推了).
+    """
+    deadline = time.monotonic() + WATCH_SECONDS
+    quiet_since = time.monotonic()
+    while view.preparing and time.monotonic() < deadline:
+        run = events.current(round_id)
+        if run is not None:
+            async for stage in run.follow(deadline):
+                yield "progress", {"stage": stage}
+            quiet_since = time.monotonic()
+        else:
+            await asyncio.sleep(POLL_SECONDS)
+            if time.monotonic() - quiet_since > PING_SECONDS:
+                yield "ping", None
+                quiet_since = time.monotonic()
+        view = await get_round(db, learning, owner_id, round_id)
+    yield "round", view

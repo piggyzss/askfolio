@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import type { SignInMethod } from "@/lib/api/client";
 import { BIND_RESULT_COOKIE, type BindResult } from "@/lib/auth/bind";
 import { desktopBridge } from "@/lib/desktop";
-import { PHONE_SIGN_IN_ENABLED } from "@/lib/features";
+import { useFeatures } from "@/components/layout/features-provider";
 import { bindPhoneAction, sendBindCodeAction, startBindAction, unbindAction } from "../actions";
 
 type Provider = SignInMethod["provider"];
@@ -38,9 +38,10 @@ export function SignInMethods({ methods, result }: { methods: SignInMethod[]; re
     document.cookie = `${BIND_RESULT_COOKIE}=; path=/; max-age=0`;
   }, []);
 
+  const phoneSignIn = useFeatures().phone_sign_in;
   const bound = new Map(methods.map((m) => [m.provider, m]));
   const order: Provider[] = ["phone", "github", "google", "apple"];
-  const rows = order.filter((p) => bound.has(p) || (p === "phone" ? PHONE_SIGN_IN_ENABLED : p !== "apple"));
+  const rows = order.filter((p) => bound.has(p) || (p === "phone" ? phoneSignIn : p !== "apple"));
   const name = (p: Provider) => (p === "phone" ? (bound.get(p) ? t.phone(bound.get(p)!.label) : t.phoneUnlinked) : t[p]);
   const only = methods.length <= 1;
 

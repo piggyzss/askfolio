@@ -8,7 +8,7 @@ LangGraph 的规则: 节点返回 {字段: 新值}, 只更新它返回的字段.
 没写 reducer 的字段直接覆盖;
 results 写了 Annotated[..., operator.add], 节点返回的列表会**追加**到后面.
 
-全用 TypedDict (普通字典 + 类型): 以后接存档器 (checkpointer) 时状态要能存进 MongoDB, 字典最省事.
+全用 TypedDict (普通字典 + 类型): 状态每走完一个节点都由存档器 (checkpoint.py) 存进 MongoDB, 字典最省事.
 """
 
 import operator

@@ -94,7 +94,7 @@ class OpenAIGateway:
         if options.max_tokens is not None:
             extra[self._max_tokens_param] = options.max_tokens
 
-        model, stop_reason, tokens_in, tokens_out = self._model, None, 0, 0
+        model, stop_reason, tokens_in, tokens_out, cached = self._model, None, 0, 0, 0
         try:
             stream = await self._client.chat.completions.create(
                 model=self._model, # 用哪个模型
@@ -122,6 +122,7 @@ class OpenAIGateway:
                     if chunk.usage:
                         tokens_in = chunk.usage.prompt_tokens
                         tokens_out = chunk.usage.completion_tokens
+                        cached = _cached(chunk.usage)
                     if not chunk.choices:
                         continue
                     choice = chunk.choices[0]
@@ -139,7 +140,11 @@ class OpenAIGateway:
 
         # 最后一块，生成账单
         yield Completion(
-            model=model, stop_reason=stop_reason, input_tokens=tokens_in, output_tokens=tokens_out
+            model=model,
+            stop_reason=stop_reason,
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            cached_input_tokens=cached,
         ) # 把最后一块拼成一个 Completion 发给调用方
 
     async def tool_turn(
@@ -190,8 +195,17 @@ class OpenAIGateway:
                 stop_reason=_STOP_REASONS.get(choice.finish_reason, choice.finish_reason),
                 input_tokens=usage.prompt_tokens if usage else 0,
                 output_tokens=usage.completion_tokens if usage else 0,
+                cached_input_tokens=_cached(usage),
             ),
         )
+
+
+def _cached(usage: Any) -> int:
+    """输入里命中了缓存的 token 数. OpenAI 和 Gemini 是自动缓存 (不用改请求): 一次请求的开头和最近的请求
+    一样长 (OpenAI 至少 1024 token), 这一段就按缓存价算. 报在 prompt_tokens_details.cached_tokens,
+    有的服务商不报 (没有这个字段) → 0."""
+    details = getattr(usage, "prompt_tokens_details", None) if usage else None
+    return int(getattr(details, "cached_tokens", 0) or 0)
 
 
 def _agent_messages(messages: Sequence[AgentMessage]) -> list[Any]:

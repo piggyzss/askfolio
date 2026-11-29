@@ -16,13 +16,14 @@
 
 import asyncio
 import math
+import secrets
 from datetime import UTC, datetime, time, timedelta
 
-from app.core import tracing
+from app.core import kv, tracing
 from app.core.db import Database
 from app.core.errors import DomainError
 from app.core.logs import LogEvent, log_event
-from app.llm import LLMGateway
+from app.llm import LLMGateway, gate
 from app.llm.structured import ask_json
 from app.modules.agenda import repository as repo
 from app.modules.agenda.schemas import Today, TodayKb
@@ -149,27 +150,81 @@ async def _message(
 async def refresh(db: Database, platform: LLMGateway | None, user_id: str) -> Today:
     """「刷新」: 今天的三步重新做一遍 (设置页 / 首页手动触发, 也方便演示)."""
     now = datetime.now(UTC)
-    await repo.reset(db, user_id, _today(now)[0])
-    await run(db, platform, user_id, now)
+    date = _today(now)[0]
+    store = kv.get()
+    owner = secrets.token_hex(8)
+    key = f"agenda:{user_id}:{date}"
+    # 后台的扫描正在给他跑: 不再同时跑一遍, 直接给现在的结果 (后台跑完首页会看到新的)
+    if await store.try_lock(key, owner, USER_LOCK_SECONDS):
+        try:
+            await repo.reset(db, user_id, date)
+            await run(db, platform, user_id, now)
+        finally:
+            await store.unlock(key, owner)
     return await today(db, user_id, now)
 
 
+# 多个实例时 (docs/engineering/scale-checklist.md 阶段 2), 每个实例都有这个每小时的循环. 两把锁 (app/core/kv):
+#   扫描锁   同一时刻只有一个实例在扫「谁今天还没跑」; 扫完就放开, 下一个小时谁先到谁扫
+#   每人锁   同一个人同一天, 同一时刻只有一处在跑 (另一个实例的扫描、首页上点「刷新」都算)
+# 锁都带到期时间: 实例跑到一半崩了, 锁到期自己作废, 下一轮接着跑 (做完的步骤记在 daily_plans 里, 不会重做).
+SWEEP_LOCK_SECONDS = 50 * 60
+USER_LOCK_SECONDS = 10 * 60
+# 一次同时给几个人跑. 每个人要调两次模型 (整理记忆、写提醒): 一个一个跑, 人多时一小时跑不完;
+# 全部一起跑, 又会一下子占满模型的名额. 模型调用本身还要过全局闸门的后台名额 (app/llm/gate.py)
+CONCURRENCY = 4
+
+
 async def run_due(db: Database, platform: LLMGateway | None, now: datetime | None = None) -> int:
-    """后台的一次: 最近 7 天活跃、今天还没跑完的人, 逐个跑. 返回跑了几个人."""
+    """后台的一次: 最近 7 天活跃、今天还没跑完的人, 几个人一起跑. 返回跑了几个人.
+
+    别的实例正在扫: 这次什么都不做, 返回 0. 共享状态出错 (Redis 连不上): 也跳过这一轮, 下个小时再来 -
+    宁可晚一点, 也不要两个实例同时给所有人跑一遍 (钱花两次).
+    """
     now = now or datetime.now(UTC)
-    since = now - ACTIVE_WITHIN
-    owners = set(await learn_api.answer_owners_since(db, since)) | set(
-        await ask_api.question_owners_since(db, since)
-    )
-    date = _today(now)[0]
-    count = 0
-    for user_id in sorted(owners):
-        done = set(((await repo.get(db, user_id, date)) or {}).get("steps_done", []))
-        if done >= set(STEPS):
-            continue
+    store = kv.get()
+    owner = secrets.token_hex(8)
+    try:
+        if not await store.try_lock("agenda:sweep", owner, SWEEP_LOCK_SECONDS):
+            return 0
+    except Exception as e:
+        log_event(LogEvent.KV_UNAVAILABLE, op="agenda.sweep", error=repr(e))
+        return 0
+    try:
+        since = now - ACTIVE_WITHIN
+        owners = set(await learn_api.answer_owners_since(db, since)) | set(
+            await ask_api.question_owners_since(db, since)
+        )
+        date = _today(now)[0]
+        limit = asyncio.Semaphore(CONCURRENCY)
+
+        async def one(user_id: str) -> bool:
+            async with limit:
+                done = set(((await repo.get(db, user_id, date)) or {}).get("steps_done", []))
+                if done >= set(STEPS):
+                    return False
+                return await _run_locked(db, platform, user_id, now, date)
+
+        results = await asyncio.gather(*(one(u) for u in sorted(owners)))
+        return sum(results)
+    finally:
+        await store.unlock("agenda:sweep", owner)
+
+
+async def _run_locked(
+    db: Database, platform: LLMGateway | None, user_id: str, now: datetime, date: str
+) -> bool:
+    """抢到这个人今天的锁才跑. 没抢到 = 别处正在给他跑, 跳过."""
+    store = kv.get()
+    owner = secrets.token_hex(8)
+    key = f"agenda:{user_id}:{date}"
+    if not await store.try_lock(key, owner, USER_LOCK_SECONDS):
+        return False
+    try:
         await run(db, platform, user_id, now)
-        count += 1
-    return count
+        return True
+    finally:
+        await store.unlock(key, owner)
 
 
 async def run_forever(db: Database, platform: LLMGateway | None, hours: float = 1) -> None:
@@ -178,9 +233,11 @@ async def run_forever(db: Database, platform: LLMGateway | None, hours: float = 
     意外的异常 (比如数据库断了一下) 记一条带堆栈的日志、不退出循环: 和 documents/jobs/worker.py 一样,
     循环一退出, 之后每天都没人跑了; 但也不能悄悄吞掉, 否则出了问题日志里什么都看不到.
     """
-    while True:
-        try:
-            await run_due(db, platform)
-        except Exception:
-            log_event(LogEvent.AGENDA_LOOP_CRASHED, exc_info=True)
-        await asyncio.sleep(hours * 3600)
+    # 这里发起的模型调用都算后台: 在全局模型闸门里排在用户正在等的请求后面 (app/llm/gate.py)
+    with gate.background():
+        while True:
+            try:
+                await run_due(db, platform)
+            except Exception:
+                log_event(LogEvent.AGENDA_LOOP_CRASHED, exc_info=True)
+            await asyncio.sleep(hours * 3600)
