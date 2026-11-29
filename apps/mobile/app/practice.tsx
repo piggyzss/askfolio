@@ -24,7 +24,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { answerRound, fixDictation, getRound, startRound } from "@/api/client";
+import { answerLearnRound, fixDictation, getLearnRound, startLearnRound } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
@@ -69,10 +69,10 @@ export default function Practice() {
     started.current = attempt;
     (async () => {
       try {
-        if (p.round) return setRound(await getRound(p.round));
+        if (p.round) return setRound(await getLearnRound(p.round));
         if (!p.kb) return;
         setRound(
-          await startRound(p.kb, {
+          await startLearnRound(p.kb, {
             level: p.level ?? "mixed",
             document_id: p.doc ?? null,
             section_id: p.section ?? null,
@@ -99,7 +99,7 @@ export default function Practice() {
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     const poll = async () => {
-      const fresh = await getRound(roundId).catch(() => null);
+      const fresh = await getLearnRound(roundId).catch(() => null);
       if (stopped) return;
       if (fresh && !fresh.preparing) setRound(fresh);
       else timer = setTimeout(poll, 1000);
@@ -125,7 +125,7 @@ export default function Practice() {
     if (!round) return;
     setError(null);
     try {
-      setRound(await answerRound(round.id, { index: round.index, follow_up: false, lesson: true, answer: "ok" }));
+      setRound(await answerLearnRound(round.id, { index: round.index, follow_up: false, lesson: true, answer: "ok" }));
     } catch (e) {
       setError({ message: errorText(e, t), retryable: true });
     }
@@ -135,11 +135,11 @@ export default function Practice() {
     if (!round) return null;
     setError(null);
     try {
-      return await answerRound(round.id, { index: round.index, follow_up: followUp, lesson: false, answer });
+      return await answerLearnRound(round.id, { index: round.index, follow_up: followUp, lesson: false, answer });
     } catch (e) {
       if (isApiError(e, ErrorCode.ROUND_ANSWER_CONFLICT)) {
         // 这一步已经交过了 (连点两下, 另一台设备): 刷新到后端现在等的那一步
-        const fresh = await getRound(round.id).catch(() => null);
+        const fresh = await getLearnRound(round.id).catch(() => null);
         if (fresh) setRound(fresh);
       }
       setError({ message: errorText(e, t), retryable: true });

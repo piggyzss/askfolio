@@ -11,7 +11,7 @@
  * --header-h: 网页里吸顶的东西 (文档搜索框) 按网页顶栏的高度往下让; 桌面里工作区自己滚动, 不用让.
  */
 
-import { LOCALE_SWITCH_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
@@ -41,7 +41,7 @@ export async function DesktopChrome({
   sidebar?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const user = await getCurrentUser();
+  const [user, features] = await Promise.all([getCurrentUser(), getFeatures()]);
   const t = (await getT()).common.header;
   const name = user ? userDisplayName(user, t) : "";
 
@@ -54,7 +54,7 @@ export async function DesktopChrome({
         </span>
         <div className="flex-1" />
         <div className={`flex items-center gap-0.5 ${NO_DRAG}`}>
-          {LOCALE_SWITCH_ENABLED && <LocaleToggle tone="inverse" />}
+          {features.locale_switch && <LocaleToggle tone="inverse" />}
           <ThemeToggle tone="inverse" />
           {user && (
             <>

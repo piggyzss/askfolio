@@ -1,0 +1,63 @@
+# 每周跑一次 RAG 检索评测, 和仓库里的基线 (services/api/eval/baseline.json) 比, 掉得多就失败 (GitHub 会发邮件).
+#
+# 为什么不放进每次提交的 CI: 要调 embedding 接口 (花一点钱, 几十道题 + 一百多个文本块, 每次不到 1 美分),
+# 而且检索的退步大多来自换配置 / 换模型, 不是每次提交. 改了检索、切分、提示词时, 本地照常手动跑 (CLAUDE.md).
+# 只评检索 (eval.run 不带 --answers): 不调回答模型. 回答质量的评测更贵, 还是手动跑.
+#
+# 要在 GitHub 仓库的 Settings → Secrets and variables → Actions 里加 EVAL_GEMINI_API_KEY
+# (平台 Gemini key 所在项目里另建一个 key, 方便单独看用量、单独作废). 没配就跳过, 不算失败.
+
+name: Eval
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # 每周一 UTC 02:00 (北京时间 10:00)
+  workflow_dispatch: # 也可以在 Actions 页面手动点一次
+
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ASKFOLIO_EMBEDDING_API_KEY: ${{ secrets.EVAL_GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without a key
+        if: env.ASKFOLIO_EMBEDDING_API_KEY == ''
+        run: echo "::notice::EVAL_GEMINI_API_KEY is not set, skipping the eval"
+      - uses: astral-sh/setup-uv@v6
+        if: env.ASKFOLIO_EMBEDDING_API_KEY != ''
+        with:
+          enable-cache: true
+      - name: Embedding cache
+        # 文本块和问题没变就不重新算向量 (eval/.cache 不进 git): 省钱, 也更快
+        if: env.ASKFOLIO_EMBEDDING_API_KEY != ''
+        uses: actions/cache@v4
+        with:
+          path: services/api/eval/.cache
+          key: eval-${{ hashFiles('services/api/eval/corpus/**', 'services/api/eval/questions.jsonl') }}
+      - name: Run and compare
+        if: env.ASKFOLIO_EMBEDDING_API_KEY != ''
+        run: |
+          uv sync --frozen
+          cp eval/baseline.json "$RUNNER_TEMP/base.json"
+          uv run python -m eval.run
+          uv run python -m eval.compare "$RUNNER_TEMP/base.json" eval/baseline.json
+      - name: Keep the report
+        if: always() && env.ASKFOLIO_EMBEDDING_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: |
+            services/api/eval/report.md
+            services/api/eval/baseline.json

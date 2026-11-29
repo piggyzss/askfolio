@@ -101,15 +101,26 @@ class LlmPreferenceUpdate(BaseModel):
     generation: GenerationSettings | None = None
 
 
-class AppConfig(BaseModel):
-    """App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.
+class Features(BaseModel):
+    """界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,
+    改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."""
 
-    功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,
-    而不是让用户点进去才看到「暂时不可用」.
-    """
+    photo_upload: bool  # 拍照上传 (ASKFOLIO_PHOTO_UPLOAD_ENABLED)
+    phone_sign_in: bool  # 手机号登录 (配了短信服务就开)
+    share_links: bool  # 分享链接 (ASKFOLIO_SHARE_LINKS_ENABLED)
+    locale_switch: bool  # 界面切中文 + 回答语言设置 (ASKFOLIO_ANSWER_LANGUAGE_CHOICE)
+    follow_up_switch: bool  # 学习偏好里的「答错后追问」开关 (ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED)
+    more_ways: bool  # 网页「更多练法」里的图谱、模拟卷、编程练习 (ASKFOLIO_MORE_WAYS_ENABLED)
+    mcp: bool  # 设置页「连接」(ASKFOLIO_MCP_ENABLED)
+
+
+class AppConfig(BaseModel):
+    """一打开就问的几件事 (不用登录): 这个版本的 App 还能不能用, 哪些功能开着."""
 
     min_app_version: str | None  # 比它旧的 App 要先更新; null = 不拦
-    photo_upload: bool  # 拍照上传开没开
+    # 和 features.photo_upload 一样. 1.0.0 的 App 读的是这一项 (那时还没有 features), 要一直留着
+    photo_upload: bool
+    features: Features
 
 
 class UsageBySource(BaseModel):

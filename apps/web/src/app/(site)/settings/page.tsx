@@ -16,7 +16,7 @@
  * 头像和偏好改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
-import { MCP_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
 import { Collapsible } from "@/components/ui/collapsible";
 import { LinkTabs, TabPanel } from "@/components/ui/link-tabs";
@@ -63,15 +63,16 @@ const GROUPS = [
   { id: "study", tabs: ["preferences", "memory", "connect"] },
 ] as const;
 type Tab = (typeof GROUPS)[number]["tabs"][number];
-// 「连接」(MCP) 还没在真的客户端里验证过, 线上先不显示 (lib/features.ts)
-const visible = (id: Tab) => id !== "connect" || MCP_ENABLED;
-const VISIBLE_TABS = GROUPS.flatMap((g) => g.tabs).filter(visible);
 // 以前的地址 (Answers / Parameters 两个标签, 2026-11-27 并进 Preferences)
 const MOVED: Record<string, Tab> = { answers: "preferences", parameters: "preferences" };
 const hrefOf = (id: Tab) => (id === "profile" ? routes.settings : `${routes.settings}?tab=${id}`);
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: asked } = await searchParams;
+  // 「连接」(MCP) 还没在真的客户端里验证过, 线上先不显示 (后端开关 features.mcp)
+  const { mcp } = await getFeatures();
+  const visible = (id: Tab) => id !== "connect" || mcp;
+  const VISIBLE_TABS = GROUPS.flatMap((g) => g.tabs).filter(visible);
   const requested = (asked && MOVED[asked]) ?? asked;
   const tab: Tab = VISIBLE_TABS.find((id) => id === requested) ?? "profile";
   const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);

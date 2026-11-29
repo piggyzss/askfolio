@@ -77,10 +77,6 @@ export type Mode = "quick" | "explain" | "cards";
  *  每一轮的 total 会带回来, 显示「第几题 / 共几题」用 total, 这个常量只是旧数据的兜底 */
 export const ROUND_LENGTH = 10;
 
-/** 偏好页的「追问开关」(用自己的话讲漏了要点时追问一次): 第一版先不放出来 (2026-11-28 定), 后端照常默认追问.
- *  追问是「学扎实」的关键, 让人随手关掉反而学得不扎实; 代码和接口都留着 (学习设置的 follow_up), 改成 true 网页和手机一起出现 */
-export const FOLLOW_UP_SWITCH_ENABLED = false;
-
 /** 后端的题目种类 → 题型 */
 export const modeOfKind = { choice: "quick", explain: "explain", card: "cards" } as const satisfies Record<string, Mode>;
 

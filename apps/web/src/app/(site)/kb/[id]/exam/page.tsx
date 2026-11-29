@@ -4,7 +4,7 @@
  */
 
 import { notFound } from "next/navigation";
-import { MORE_WAYS_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { panelClasses } from "@/components/ui/card";
@@ -22,7 +22,7 @@ import { ErrorCode, isApiError } from "@askfolio/core/api";
 
 export default async function ExamsPage({ params }: { params: Promise<{ id: string }> }) {
   // 还没上线 (lib/features.ts): 线上直接打开也是 404
-  if (!MORE_WAYS_ENABLED) notFound();
+  if (!(await getFeatures()).more_ways) notFound();
   const { id } = await params;
   const [kb, docs, exams] = await loadPage(
     Promise.all([getKnowledgeBase(id), listDocuments(id), examsOrLocked(id)]),

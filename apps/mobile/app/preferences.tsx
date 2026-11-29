@@ -9,7 +9,8 @@
  */
 
 import type { LlmSettings } from "@askfolio/core/api";
-import { FOLLOW_UP_SWITCH_ENABLED, type TypePreference } from "@askfolio/core/learn";
+import type { TypePreference } from "@askfolio/core/learn";
+import { useFeatures } from "@/features/app-config/app-config";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -37,6 +38,8 @@ const ROUND_LENGTHS: RoundLength[] = [5, 10, 15, 20];
 
 export default function Preferences() {
   const t = useT();
+  // 追问开关第一版不放出来 (后端开关 features.follow_up_switch): 追问是「学扎实」的关键, 让人随手关掉反而学得不扎实
+  const followUpSwitch = useFeatures().follow_up_switch;
   const s = t.settings;
   // 每次切回这一页都重新取 (网页上可能改过)
   const llmLoad = useLoad(getLlmSettings, [], { onFocus: true });
@@ -131,7 +134,7 @@ export default function Preferences() {
                 onChange={(v) => void saveLearn({ round_length: Number(v) as RoundLength })}
               />
             </SettingItem>
-            {FOLLOW_UP_SWITCH_ENABLED && (
+            {followUpSwitch && (
             <SettingItem title={s.learnPrefs.followUp} description={s.learnPrefs.followUpHint(learn.follow_up)}>
               <Segmented
                 fill

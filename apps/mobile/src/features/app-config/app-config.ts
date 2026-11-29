@@ -1,5 +1,6 @@
 /**
- * 后端给的「App 配置」(GET /app/config, 不用登录): 最低版本, 哪些功能开着.
+ * 后端给的「App 配置」(GET /app/config, 不用登录): 最低版本, 哪些功能开着 (features: 所有界面开关都在这里,
+ * 网页读同一份; 改开关只改后端配置, 不用重新发版).
  * App 一打开问一次, 之后每次回到前台、离上次超过 30 分钟再问一次 (改了线上开关, 不用等用户杀掉 App 重开).
  *
  * 问不到 (没网、后端出错) 时是 null, 各处按「不拦、照常显示」处理: 配置只是兜底,
@@ -14,6 +15,18 @@ import { getAppConfig } from "@/api/client";
 import { APP_VERSION } from "@/config";
 
 type AppConfig = components["schemas"]["AppConfig"];
+type Features = components["schemas"]["Features"];
+
+/** 问到之前 (或问不到) 用的值: 和第一版上线时一样. 已经上线的功能当成开着, 没上线的当成关着 */
+const BEFORE_KNOWN: Features = {
+  photo_upload: true, // 真关着的话, 点进去会看到「暂时不可用」
+  phone_sign_in: true,
+  share_links: false,
+  locale_switch: false,
+  follow_up_switch: false,
+  more_ways: false,
+  mcp: false,
+};
 
 const REFRESH_MS = 30 * 60 * 1000;
 
@@ -56,7 +69,7 @@ export function useUpdateRequired(): boolean {
   return isOlderVersion(APP_VERSION, useAppConfig()?.min_app_version);
 }
 
-/** 拍照上传开着吗 (问不到时当成开着: 真关着的话, 点进去会看到「暂时不可用」) */
-export function usePhotoUploadEnabled(): boolean {
-  return useAppConfig()?.photo_upload ?? true;
+/** 功能开关 (问到之前用 BEFORE_KNOWN) */
+export function useFeatures(): Features {
+  return useAppConfig()?.features ?? BEFORE_KNOWN;
 }

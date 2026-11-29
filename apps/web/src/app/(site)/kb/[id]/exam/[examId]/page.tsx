@@ -3,7 +3,7 @@
  */
 
 import { notFound } from "next/navigation";
-import { MORE_WAYS_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { routes } from "@/lib/routes";
 
 export default async function ExamPage({ params }: { params: Promise<{ id: string; examId: string }> }) {
   // 还没上线 (lib/features.ts): 线上直接打开也是 404
-  if (!MORE_WAYS_ENABLED) notFound();
+  if (!(await getFeatures()).more_ways) notFound();
   const { id, examId } = await params;
   const exam = await loadPage(getExam(examId), routes.exam(id, examId));
   const [dict, desktop] = await Promise.all([getT(), desktopPlatform()]);

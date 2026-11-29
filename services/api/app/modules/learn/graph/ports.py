@@ -29,7 +29,7 @@ class PassageSource(Protocol):
     async def passages_for(self, scope: Scope) -> list[Passage]:
         """这一轮要考的原文片段.
 
-        一节: 这一节的段落; 一份文档: 每节取一些; 混合: 按 Next up 规则挑节
+        一节: 这一节的段落; 一份文档: 每节取一些; 混合 / 从提问带来的一问: 在整个知识库里均匀地挑
         """
         ...
 

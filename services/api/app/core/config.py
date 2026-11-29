@@ -287,14 +287,24 @@ class Settings(BaseSettings):
     otlp_endpoint: str | None = None
     # 轨迹里记不记内容 (提示词、回答、用户的提问). 不设: 开发环境记, 其他环境不记 (用户的文档不发给第三方)
     trace_content: bool | None = None
-    # 回答语言能不能按用户设置固定 (中 / 英). 先只上海外、界面只有英文:
-    # 关着, 一律「用提问的语言回答」(app/modules/ask/services/prompt.py). 设置项和存的值都还在, 打开就恢复
+    # 语言切换: 界面能不能切中文、回答语言能不能按用户设置固定 (中 / 英), 两件事一个开关. 先只上海外、界面只有英文:
+    # 关着, 界面一律英文, 一律「用提问的语言回答」(app/modules/ask/services/prompt.py). 设置项和存的值都还在, 打开就恢复.
+    # 网页和 App 的切换入口也看它 (GET /app/config 的 features.locale_switch)
     answer_language_choice: bool = False
     # 分享链接 (docs/ideas/account/share-link.md): 先关着 (2026-11-27 作者决定). 关着时:
     # 生成 / 查看 / 停止分享、拿链接加入都返回 SHARE_LINKS_UNAVAILABLE, 「分享给我的」是空列表,
     # 已经加入的读者也读不到 (和没加入一样 404). 库里的 share_token / readers 原样留着, 打开后照旧生效.
-    # 网页端的入口由 NEXT_PUBLIC_FEATURE_SHARE 控制, 两边一起开
+    # 网页和手机的入口跟着同一个开关 (GET /app/config 的 features.share_links), 只改这一处
     share_links_enabled: bool = False
+
+    # - 界面上还没上线的功能 (2026-11-28 起所有界面开关都在后端, GET /app/config 的 features; 网页和 App 都按它显示) -
+    # 「更多练法」里的知识点图谱、模拟卷、编程练习 (网页): None = 只在开发环境显示. 接口本身不受影响
+    more_ways_enabled: bool | None = None
+    # 设置页「连接」(Claude Code / Cursor 通过 MCP 查知识库): None = 只在开发环境显示
+    mcp_enabled: bool | None = None
+    # 学习偏好里的「讲漏了要点时追问一次」开关: 第一版不显示 (2026-11-28 定). 追问是「学扎实」的关键,
+    # 让人随手关掉反而学得不扎实; 后端照常默认追问一次, 设置和接口都在
+    follow_up_switch_enabled: bool = False
 
     e2b_api_key: SecretStr | None = None
     chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -416,6 +426,14 @@ class Settings(BaseSettings):
         启动时 _known_provider 已经校验过它在目录里, 这里只是告诉类型检查器.
         """
         return cast("ProviderId", self.llm_provider)
+
+    @property
+    def more_ways_on(self) -> bool:
+        return self.more_ways_enabled if self.more_ways_enabled is not None else self.environment == "development"
+
+    @property
+    def mcp_on(self) -> bool:
+        return self.mcp_enabled if self.mcp_enabled is not None else self.environment == "development"
 
     @property
     def photos_enabled(self) -> bool:

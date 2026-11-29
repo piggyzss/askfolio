@@ -12,7 +12,8 @@
 
 import { defineConfig } from "@playwright/test";
 
-const WEB_URL = "http://localhost:3001";
+// 默认测 :3001 (作者开着的 next dev). 在另一个工作目录 (git worktree) 里测时, 用 E2E_WEB_URL 指向那边自己起的开发服务器
+const WEB_URL = process.env.E2E_WEB_URL ?? "http://localhost:3001";
 const API_URL = process.env.ASKFOLIO_API_URL ?? "http://localhost:8000";
 
 export default defineConfig({

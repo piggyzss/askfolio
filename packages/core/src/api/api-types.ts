@@ -1501,7 +1501,7 @@ export interface paths {
         };
         /**
          * App Config
-         * @description 手机 App 一打开就问: 最低版本 (比它旧的先更新), 哪些功能开着. 不用登录, 不碰数据库.
+         * @description 网页和手机 App 都来问: 最低版本 (比它旧的 App 先更新), 哪些功能开着. 不用登录, 不碰数据库.
          */
         get: operations["app_config_app_config_get"];
         put?: never;
@@ -1636,16 +1636,14 @@ export interface components {
         };
         /**
          * AppConfig
-         * @description App 一打开就问的几件事 (不用登录): 自己的版本还能不能用, 哪些功能开着.
-         *
-         *     功能开关以后端为准: 线上关着的功能 (比如还没开的拍照上传), App 就不显示入口,
-         *     而不是让用户点进去才看到「暂时不可用」.
+         * @description 一打开就问的几件事 (不用登录): 这个版本的 App 还能不能用, 哪些功能开着.
          */
         AppConfig: {
             /** Min App Version */
             min_app_version: string | null;
             /** Photo Upload */
             photo_upload: boolean;
+            features: components["schemas"]["Features"];
         };
         /**
          * AppPhoneCodeRequest
@@ -2161,6 +2159,27 @@ export interface components {
             score?: number | null;
             /** Max Score */
             max_score: number;
+        };
+        /**
+         * Features
+         * @description 界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,
+         *     改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口.
+         */
+        Features: {
+            /** Photo Upload */
+            photo_upload: boolean;
+            /** Phone Sign In */
+            phone_sign_in: boolean;
+            /** Share Links */
+            share_links: boolean;
+            /** Locale Switch */
+            locale_switch: boolean;
+            /** Follow Up Switch */
+            follow_up_switch: boolean;
+            /** More Ways */
+            more_ways: boolean;
+            /** Mcp */
+            mcp: boolean;
         };
         /**
          * FreeTurns

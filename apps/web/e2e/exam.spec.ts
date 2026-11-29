@@ -33,8 +33,10 @@ test("sample paper to a scored mock exam", async ({ page, request }) => {
   await expect(page.getByRole("timer")).toContainText("left");
 
   // 两道选择都选 A (演示版答案是 A), 简答随便写
+  // 点卡片 (label) 而不是 check() 里面的 radio: radio 是视觉上隐藏的 (sr-only), check() 会一直等它「可见」直到超时
   for (const group of await page.getByRole("radiogroup").all()) {
-    await group.getByRole("radio").first().check();
+    await group.locator("label").first().click();
+    await expect(group.getByRole("radio").first()).toBeChecked();
   }
   await page.getByLabel("Your answer").fill("Mitochondria make energy.");
   await page.getByRole("button", { name: "Submit" }).click();

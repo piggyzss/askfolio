@@ -19,7 +19,7 @@ function appAccessToken(userId: string): string {
     "import sys",
     "from datetime import UTC, datetime, timedelta",
     "from app.modules.auth.services.sessions import signing_secret",
-    "from app.modules.auth.tokens import create_access_token",
+    "from app.modules.auth.services.tokens import create_access_token",
     `sys.stdout.write(create_access_token(${JSON.stringify(userId)}, secret=signing_secret(), now=datetime.now(UTC), ttl=timedelta(minutes=5)))`,
   ].join("\n");
   return execFileSync("uv", ["run", "python", "-c", script], { cwd: API_DIR }).toString();

@@ -2,14 +2,14 @@
 
 /**
  * 设置页 "Answers": 回答用什么语言, 写多长. 改了就存 (auto-save.ts).
- * 回答语言: 线上先只支持英文界面, 这一项不显示 (LOCALE_SWITCH_ENABLED), 回答一律用提问的语言 (后端同样处理).
+ * 回答语言: 线上先只支持英文界面, 这一项不显示 (后端开关 features.locale_switch), 回答一律用提问的语言 (后端同样处理).
  * 后端把它们追加在系统提示词的最后 (services/api/app/modules/ask/services/ask.py 的 build_system_prompt).
  */
 
 import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
-import { LOCALE_SWITCH_ENABLED } from "@/lib/features";
+import { useFeatures } from "@/components/layout/features-provider";
 import type { AnswerPreferences as Prefs } from "@/lib/api/client";
 import { saveAnswerAction } from "../actions";
 import { useAutoSave } from "../hooks/auto-save";
@@ -22,10 +22,11 @@ const LENGTHS: Prefs["length"][] = ["concise", "balanced", "detailed"];
 export function AnswerPreferences({ initial }: { initial: Prefs }) {
   const { value, change, status } = useAutoSave(initial, saveAnswerAction);
   const t = useT().settings.answerPrefs;
+  const localeSwitch = useFeatures().locale_switch;
 
   return (
     <Card className="space-y-6">
-      {LOCALE_SWITCH_ENABLED && (
+      {localeSwitch && (
       <SettingRow
         title={t.language}
         description={value.language === "auto" ? t.languageAuto : t.languageFixed}

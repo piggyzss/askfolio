@@ -23,6 +23,7 @@
 
 import re
 from collections.abc import Iterable, Sequence
+from typing import Any
 
 from pymongo import ReplaceOne, UpdateOne
 from pymongo.errors import OperationFailure
@@ -84,16 +85,38 @@ async def replace_for_document(
         await db[coll].delete_many({"doc_id": document.id, "seq": {"$gte": len(docs)}})
 
 
-async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector]) -> None:
-    """给一篇文档的子块写上向量: 第 i 个向量属于 seq = i 的子块 (索引任务按 seq 顺序算的)."""
+async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector], model: str) -> None:
+    """给一篇文档的子块写上向量: 第 i 个向量属于 seq = i 的子块 (索引任务按 seq 顺序算的).
+
+    model: 算向量用的 embedding 模型, 和向量一起存 (2026-11-28 起). 不同模型的向量不能互相比,
+    以后换模型 (或者模型被服务商下线) 时, 靠它找出哪些块还是旧模型算的、要重新算 (scripts/embedding_models.py).
+    """
     if vectors:
         await db[CHILDREN].bulk_write(
             [
-                UpdateOne({"doc_id": doc_id, "seq": seq}, {"$set": {"embedding": v}})
+                UpdateOne({"doc_id": doc_id, "seq": seq}, {"$set": {"embedding": v, "embedding_model": model}})
                 for seq, v in enumerate(vectors)
             ],
             ordered=False,
         )
+
+
+async def count_by_embedding_model(db: Database) -> dict[str | None, int]:
+    """有向量的子块按 embedding 模型数一数. None = 2026-11-28 以前算的, 没记模型."""
+    pipeline: list[dict[str, Any]] = [
+        {"$match": {"embedding": {"$exists": True}}},
+        {"$group": {"_id": "$embedding_model", "n": {"$sum": 1}}},
+    ]
+    return {row["_id"]: row["n"] async for row in await db[CHILDREN].aggregate(pipeline)}
+
+
+async def backfill_embedding_model(db: Database, model: str) -> int:
+    """给没记模型的子块补上模型名 (确认它们都是这个模型算的才用). 返回补了几块."""
+    result = await db[CHILDREN].update_many(
+        {"embedding": {"$exists": True}, "embedding_model": {"$exists": False}},
+        {"$set": {"embedding_model": model}},
+    )
+    return result.modified_count
 
 
 def _dot(a: Sequence[float], b: Sequence[float]) -> float:

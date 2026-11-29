@@ -1,4 +1,4 @@
-import { LOCALE_SWITCH_ENABLED } from "@/lib/features";
+import { getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { signOutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -17,7 +17,7 @@ const TEXT_LINK = "rounded-full text-sm text-graphite transition hover:text-ink 
 
 // 顶栏要显示当前用户: 它是 Server Component, 直接在服务端取会话
 export async function SiteHeader() {
-  const user = await getCurrentUser();
+  const [user, features] = await Promise.all([getCurrentUser(), getFeatures()]);
   const t = (await getT()).common.header;
   // 手机号登录的用户没有名字和邮箱: 显示 "用户 8000" (尾号)
   const displayName = user ? userDisplayName(user, t) : "";
@@ -29,7 +29,7 @@ export async function SiteHeader() {
         <Wordmark />
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
-            {LOCALE_SWITCH_ENABLED && <LocaleToggle />}
+            {features.locale_switch && <LocaleToggle />}
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}
             {user && (
