@@ -92,15 +92,15 @@
         "expo-image-picker",
         {
           "photosPermission": "Askfolio uses the photos you pick as your profile picture, or as pages of your notes to add to a knowledge base.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "Askfolio uses the camera to scan the sign-in QR code on the askfolio website, and to scan pages of your textbooks and notes when you choose to add them.",
+          "microphonePermission": "Askfolio uses the microphone when you choose to say your answer instead of typing it."
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "Askfolio uses the camera to scan the sign-in QR code on the askfolio website, and to scan pages of your textbooks and notes when you choose to add them.",
-          "microphonePermission": false,
+          "microphonePermission": "Askfolio uses the microphone when you choose to say your answer instead of typing it.",
           "recordAudioAndroid": false
         }
       ],
