@@ -11,10 +11,11 @@
 
 - [ ] **等审核结果**：2026-11-29 提交，一般 1–3 天；被拒了把原因发给 Claude。通过后停在「Pending Developer Release」，12/8 再点 Release（「二、7」）
 - [ ] **审核期间线上后端一直在线**，平台模型的 key 和额度够用（「二、7」）
-- [ ] **数据库换到有自动备份的档位（Flex），并恢复演练一次**（「二、5」的「还要做的」；步骤见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」）。2026-11-30：已用 `mongodump` 手动导出一份（5.3 MB），正在升级到 Flex
-- [ ] **Sentry 报警规则**：花费熔断、花费 80%、短信被刷、短信发不出、每日 Agent 出错、出错率、健康检查（「二、5」的「还要做的」）
-- [ ] **网页的错误上报**：Sentry 建 `askfolio-web` 项目，Vercel 配 `NEXT_PUBLIC_SENTRY_DSN` 后重新部署（「二、5」的「还要做的」）
+- [ ] **数据库换到有自动备份的档位（Flex），并恢复演练一次**（「二、5」的「还要做的」；步骤见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」）。2026-11-30：已用 `mongodump` 手动导出一份（5.3 MB），**已升级到 Flex**；恢复演练排在 12/01（等第一份快照，见 `daily-plan.md`）
+- [x] **Sentry 报警规则**：花费熔断、花费 80%、短信被刷、短信发不出、每日 Agent 出错、出错率、健康检查（「二、5」的「还要做的」）。2026-11-30 建好：「后端关键事件（花费 / 短信 / 每日 Agent）」（askfolio-api，消息包含 L0402 / L0401 / L0510 / L0502 / L0503 / L0902）、三个项目各一条默认的「high priority issues」（新错误、错误变多、处理过的又出现）、Uptime 监控 `/health/ready`（每分钟一次，连续 3 次失败报警，规则「后端宕机（健康检查）」）；邮件已收到过测试
+- [x] **网页的错误上报**：Sentry 建 `askfolio-web` 项目，Vercel 配 `NEXT_PUBLIC_SENTRY_DSN` 后重新部署（「二、5」的「还要做的」）。2026-11-30 建好 `askfolio-web`，Vercel 配了 DSN（Production + Preview），线上测试错误收到了
 - [ ] **GitHub 加密钥 `EVAL_GEMINI_API_KEY`**：仓库 Settings → Secrets and variables → Actions → New repository secret，值是一个 Gemini 的 API key（可以和线上用的分开建一个，方便看花费）。没有它，改到检索的 PR 上的检索评测跑不起来
+- [x] **Railway 设月度上限**：Usage → Set limits，10 美元发提醒邮件、20 美元硬上限（2026-11-30）。现在每月约 1.5 美元，在 Hobby 的 5 美元额度内
 - [ ] **线上补记向量模型**：Railway 后端服务的终端（`railway ssh`）→ `python -m scripts.embedding_models --backfill gemini-embedding-001`（「五」最后；要等 2026-11-30 以后的部署：之前的镜像里没有 scripts/）
 - [ ] **分享扩展重新打包**：用 Apple 账号登录跑 `eas build`，三个 profile 都要重打（「二、5」的「从别的 App 分享进来」）
 - [ ] **真机测试清单**走一遍（「二、4」）
@@ -195,9 +196,9 @@
 - [ ] 注销时撤销「通过 Apple 登录」的授权（苹果建议做）：要用开发者账号里生成的密钥调 Apple 的接口，有了开发者账号再做
 - [x] 在 Sentry 建一个 React Native 项目，把 DSN 配进 EAS 环境变量 `EXPO_PUBLIC_SENTRY_DSN`（production）。2026-11-28 建好并配上：Sentry 组织 `youqudao`、项目 `askfolio-mobile`（平台选 Expo）。**不要运行 Sentry 页面推荐的 `@sentry/wizard`**：它会把 DSN 写死进代码、改 metro 配置、加源码映射上传，和现有做法冲突。DSN 在项目 Settings → Client Keys (DSN)，配进 EAS：`eas env:create（新版 CLI 叫 env:set）--environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --visibility plaintext`
 - [ ] （可选）崩溃堆栈对应回源码：在 Sentry 生成 Auth Token，配进 EAS 的 `SENTRY_AUTH_TOKEN`；`app.json` 的 `@sentry/react-native` 插件加上 `organization`（`youqudao`）和 `project`（`askfolio-mobile`）；删掉 `eas.json` 里的 `SENTRY_DISABLE_AUTO_UPLOAD`（没配密钥时必须留着，不然打包会失败）
-- [ ] **网页的错误上报**（2026-11-29 代码已接好：`apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts`；只在线上、配了 DSN 才开，不带个人信息）：在 Sentry 同一个组织 `youqudao` 里新建一个项目，平台选 **Next.js**，名字 `askfolio-web`；**同样不要运行 `@sentry/wizard`**（它会改 `next.config.ts`、加源码映射上传）。把 Settings → Client Keys (DSN) 复制下来，在 Vercel 项目 → Settings → Environment Variables 加 `NEXT_PUBLIC_SENTRY_DSN`（Production 和 Preview 都勾），然后重新部署一次（`NEXT_PUBLIC_` 开头的变量是打包时写进去的，不重新部署不生效）。验证：打开线上网页，浏览器控制台里执行 `setTimeout(() => { throw new Error("sentry test") })`，一两分钟内 Sentry 的 Issues 里应该出现这一条，Environment 是 production
+- [x] **网页的错误上报**（2026-11-29 代码已接好：`apps/web/src/instrumentation.ts`、`instrumentation-client.ts`、`lib/sentry.ts`；只在线上、配了 DSN 才开，不带个人信息）：在 Sentry 同一个组织 `youqudao` 里新建一个项目，平台选 **Next.js**，名字 `askfolio-web`；**同样不要运行 `@sentry/wizard`**（它会改 `next.config.ts`、加源码映射上传）。把 Settings → Client Keys (DSN) 复制下来，在 Vercel 项目 → Settings → Environment Variables 加 `NEXT_PUBLIC_SENTRY_DSN`（Production 和 Preview 都勾），然后重新部署一次（`NEXT_PUBLIC_` 开头的变量是打包时写进去的，不重新部署不生效）。验证：打开线上网页，浏览器控制台里执行 `setTimeout(() => { throw new Error("sentry test") })`，一两分钟内 Sentry 的 Issues 里应该出现这一条，Environment 是 production（2026-11-30 做完，见上面「现在要做的」）
 - [ ] **数据库换到有自动备份的档位，并恢复一次**（上架前必做，要你在 Atlas 上操作）：Atlas 免费档（M0）**没有自动备份**，要换到 Flex 或 M10 起，确认每天的快照在生成；然后把最近一个快照恢复到一个**新的临时集群**（绝不覆盖线上那个），用本地后端连上去抽查，记下恢复花了多久、快照是几小时前的，最后删掉临时集群（按小时收费）。一步一步的做法见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」，结果也记在那里
-- [ ] **Sentry 报警规则**（上架前必做，要你在 Sentry 后台建）：后端出了要紧的事会往 Sentry 发一条带编号的事件（编号见 `services/api/app/core/logs.py`），但没有报警规则就只是躺在列表里，没人通知你。在后端的项目里 Alerts → Create Alert → Issues，建下面几条，通知发到你的邮箱：
+- [x] **Sentry 报警规则**（上架前必做，要你在 Sentry 后台建）：后端出了要紧的事会往 Sentry 发一条带编号的事件（编号见 `services/api/app/core/logs.py`），但没有报警规则就只是躺在列表里，没人通知你。在后端的项目里 Alerts → Create Alert → Issues，建下面几条，通知发到你的邮箱：（2026-11-30 做完，见上面「现在要做的」）
   - **花费熔断**：消息包含 `L0402`（平台模型今天的花费到了上限，免费回答、练习和概念图暂停到 UTC 零点）→ 马上通知
   - **花费到 80%**：tag `log_event` 等于 `L0401` → 通知
   - **短信被刷**：tag `log_event` 等于 `L0510`（短信到了全平台每小时或每天的上限）→ 马上通知
