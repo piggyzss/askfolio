@@ -323,7 +323,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
         │   ├── services/rest.py  ✅      固定的一轮（2026-11-29）：开局只写前两道，这里在后台写其余的，写好存在索引卡上（learn_rounds.rest）；RoundRest.take 给图的 make_question 取（还在写就等，写失败了返回 None 由节点当场写）
         │   ├── services/view.py  ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
         │   └── services/dictation.py ✅  语音作答的纠错：让模型对照题目和原文把听错的字改回来
-        ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张；repository.py review_cards；router.py / schemas.py 复习的接口
+        ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张，每评一次分追加一条复习记录；repositories/cards.py review_cards（每张卡只存最新状态）、repositories/logs.py review_logs（复习记录：每次的评分、复习前的状态、隔了几天，2026-11-30，以后给 FSRS 优化器拟合个人参数用）；router.py / schemas.py 复习的接口
         ├── coding/               ✅      编程题（2026-11-25）：writer.py 出题（参考答案 + 6 条测试）和提示；harness.py 判题脚本（和用户代码一起进沙箱，结果行带随机 nonce）；service.py 出题前先用参考答案验证测试、交代码判分；router.py / schemas.py 编程题的接口
         ├── exams/                ✅      按样卷出题（模拟卷，2026-11-25）：service.py 读样卷格式、并发出各部分、交卷；material.py 挑原文、grading.py 判分（都是纯函数，只依赖 schemas.py 里的数据形状，比如 Grade）；writer.py + prompts.py 调模型；router.py / schemas.py 卷子的接口
         ├── graph/                ✅      一轮的 LangGraph 图（留在 learn/ 根下：总览算掌握程度也用 progress，存档器的集合删账号时要清）：state / ports / nodes / graph / checkpoint / tutor + prompts / progress / demo；

@@ -32,7 +32,8 @@ from app.modules.learn.repositories import (
 from app.modules.learn.repositories import (
     rounds as learn_rounds,
 )
-from app.modules.learn.review import repository as review_cards
+from app.modules.learn.review.repositories import cards as review_cards
+from app.modules.learn.review.repositories import logs as review_logs
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
 from app.modules.settings.repositories import answer_slots, llm_usage, quota
@@ -60,6 +61,7 @@ async def ensure_all_indexes(db: Database) -> None:
         learn_reports,
         learn_exams,
         review_cards,
+        review_logs,
         coding_exercises,
         memories,
         daily_plans,

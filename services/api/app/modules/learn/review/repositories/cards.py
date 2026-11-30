@@ -5,6 +5,7 @@
       fsrs: {state, step, stability, difficulty, due, last_review},    ← py-fsrs 的状态
       due, reps, lapses, last_rating, created_at, updated_at }
 
+这里只有最新状态: 每复习一次覆盖一次. 每一次的评分和时间另记在 review_logs (logs.py).
 due 单独放一份 (datetime): 「到期的卡」按它查, 走索引.
 (owner_id, round_id, question_id) 唯一: 同一道题只生成一张, 重复写 (中途失败后重试) 不会多.
 删文档 / 删知识库时一起删 (原文没了, 题目和讲解也不该留).
