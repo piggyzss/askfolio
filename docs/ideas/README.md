@@ -60,7 +60,7 @@
 | 🟡 | [定价和订阅](platform/pricing.md) | 第一版付费下载 0.99 → 2.99 美元；成本测算；网页没买 App 的每天 3 次；下一版免费下载 + 订阅 Pro（更多练法、更高额度） | 产品 | 订阅等上线一个月的数据和更多练法的质量（操作步骤在 `docs/release/pricing.md`） |
 | ⬜ | [桌面端上线](platform/desktop-release.md) | 先在官网放签名 + 公证过的 dmg 下载；不走 Mac App Store，新建 App 时不勾 macOS | 基础 | 等手机版上线稳定后做（步骤在 `docs/release/checklist.md` 第三节） |
 | 🟡 | [官网落地页](platform/landing-page.md) | 没登录时的首页升级成落地页（方案 B）：手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题；页脚社交媒体链接（填了才显示） | 产品 | 填社交媒体链接、网站绑定 askfolio.net、上架后在 Vercel 设 App Store 链接和首发价截止日 |
-| ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 待作者决定：要改隐私政策、配发信服务 |
+| ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 2026-11-30 定上架前不做（时间留给视频和 1.0.1）；上架后看安卓 / 等打折的人多不多再说 |
 | ✅ | 博客（`askfolio.net/blog`，操作见 `docs/release/blog.md`） | 能被搜到的文章：Markdown 文件就是一篇文章，sitemap / robots / canonical 都配好；第一篇已写 | 产品 | 按 `blog.md` 的计划每两周写一篇；上线后设 Google Search Console |
 | ⬜ | [App 里的评分弹窗](platform/review-prompt.md) | 第 2 次全对通关后用苹果自带的评分弹窗问一次（一年最多 3 次） | 产品 | 要加原生模块、重新打包：现在重打还是放进 1.0.1 待定 |
 | ⬜ | [手机桌面小组件](platform/home-widget.md) | 桌面上看「接下来练哪一节」 | 产品 | 整个没做（WidgetKit 原生扩展，工作量大） |
