@@ -7,4 +7,4 @@ __pycache__
 .mypy_cache
 .ruff_cache
 tests
-scripts
+# scripts/ 要进镜像: 迁移、统计脚本在线上的终端里跑 (见 Dockerfile)

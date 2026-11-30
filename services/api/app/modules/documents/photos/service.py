@@ -34,6 +34,7 @@ from app.modules.documents.photos import repository as photo_repo
 from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as doc_repo
 from app.modules.documents.schemas import Document
+from app.modules.documents.services import storage
 from app.modules.knowledge_bases import api as kb_api
 from app.modules.settings import api as llm_access
 from app.rag.parser import Parsed
@@ -82,6 +83,8 @@ async def add_page(db: Database, owner_id: str, kb_id: str, data: bytes, *, max_
     await kb_api.require_owned(db, owner_id, kb_id)
     if len(data) > max_bytes:
         raise FileTooLargeError(f"photo exceeds {max_bytes} bytes", details={"max_bytes": max_bytes})
+    # 存满了就别识别了 (识别要花钱, 最后也成不了文档); create_document 里还会再查一次
+    await storage.require_room(db, owner_id)
 
     prepared = images.prepare(data)
     sha256 = hashlib.sha256(prepared.jpeg).hexdigest()
@@ -183,6 +186,8 @@ async def create_document(
     if existing is not None:
         await job_repo.enqueue(db, INDEX_JOB, existing.id, owner_id)
         return existing, False
+    # 和普通上传同一个存储上限 (services/storage.py)
+    await storage.require_room(db, owner_id)
 
     doc_id = doc_repo.new_id()
     await blobs.store().save(db, doc_id, owner_id, manifest)

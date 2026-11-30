@@ -50,6 +50,7 @@ features/documents/components/upload-form.tsx → documents/actions.ts uploadDoc
   → documents/router.py（kb_documents：/knowledge-bases/{kb_id}/documents 这一组）
     → documents/services/documents.py upload()
         ├ knowledge_bases/service.py require_owned()   只有主人能传
+        ├ documents/services/storage.py require_room() 每人 30 份 / 约 1,500 页的上限（同一个文件再传不占额度）；存满了 403 STORAGE_LIMIT_REACHED
         ├ documents/repositories/documents.py         存原文（document_blobs）+ 文档记录（documents）
         ├ knowledge_bases/repository.py   $inc 文档计数
         └ documents/jobs/repository.py enqueue()    放一个 index_document 任务
@@ -230,6 +231,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── clients/sms.py        ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）；发码前的防刷（2026-11-27，services/auth.py）：每个号码每天、每个 IP 每小时 / 每天、每个号段（前 7 位）每天、全平台每小时 / 每天各有上限（ASKFOLIO_SMS_*），全平台上限到了报警 L0510。网页的 IP 由 Next.js 转过来（apps/web/src/lib/client-ip.ts）
     │   └── repositories/
     │       ├── users.py          ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
+    │       │                            last_active_at（2026-11-30）：最近用过的那天，deps.get_current_user_id 每个请求顺手记（api.note_active，一个进程里一人一天只写一次库）
     │       │                            自己设的 nickname / avatar 和登录方式带来的 name / image 分开存，显示时自己设的优先
     │       ├── qr_logins.py      ✅      qr_logins：网页登录页上的二维码（pending / scanned / approved / rejected），2 分钟过期，不存用户 id
     │       ├── accounts.py       ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
@@ -266,6 +268,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── router.py / schemas.py               上传、列表、删除的接口
     │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
     │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
+    │   │   ├── storage.py        ✅      每人能存多少（2026-11-30）：加新文档（上传、网页导入、拍照）之前 require_room；按子块数限（每个子块一个向量，是数据库成本的来源），对用户换算成页（÷2）；上限在配置 max_documents_per_user / max_chunks_per_user。为什么这样定见 docs/ideas/engineering/storage-limits.md
     │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因
     │   │   └── retrieval.py      ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
     │   │                         ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
@@ -286,7 +289,9 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       │   └── suggestions.py ✅ D13 Ask 的建议问题：文档骨架 → 模型出题 → 检索验证 → 留 6 道；各文档轮流显示
     │       └── repositories/     ✅      数据层
     │           ├── chunks.py     ✅ D5  parent_chunks / child_chunks；D6 子块加 embedding，检索两种实现：本地在 Python 里算（vector_search=local），
-    │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）
+    │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）；
+    │           │                        2026-11-30：向量存成 BSON 二进制（float32，9.9 KB → 3.1 KB；pack / unpack，旧的数组两种都认），
+    │           │                        索引打开压缩（vector_quantization=scalar，内存约 1/4），定义变了启动时自动更新，Atlas 不支持就记 L0211 继续用旧的
     │           ├── versions.py   ✅      kb_content_versions（2026-11-29）：知识库的内容版本号，写块 / 删块时加一；检索缓存的键里带它，版本一变旧缓存自然用不上
     │           ├── texts.py      ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
     │           ├── sections.py   ✅ D12 document_sections：每份文档的 5-12 节（字符区间 + 标题），派生数据，随文档硬删
@@ -335,6 +340,7 @@ services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没
 services/api/eval/graph/      ✅      知识点图谱评测（2026-11-26）：metrics.py 算指标（领域大小、联系留下几条、两头都有证据、跨文档、各文档读了几节；纯函数）；run.py 用知识库的快照（inputs/）跑一遍生成流程，模型回答按指纹缓存在 .cache/（同样的调用不再花钱）；uv run python -m eval.graph.run <名字> [--snapshot <kb_id> | --offline | --save-baseline]
 services/api/scripts/learn_replay.py      ✅      （2026-11-29）把学习的一轮按存档一步步打印出来（aget_state_history，只读，只许开发环境）：排查「这题批错了」
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
+services/api/scripts/pack_embeddings.py    ✅      （2026-11-30）把以前存成数字数组的向量转成二进制，一次性迁移，可以重复跑（不加 --apply 只数一数）
 services/api/scripts/embedding_models.py   文本块的向量是哪个模型算的：各多少块、有没有过期（换 embedding 模型前后跑）；--backfill 给以前没记模型的块补上
 services/api/loadtest/        ✅      压测（2026-11-29）：ask_load.py 一波一波加大同时提问的人数，量首字时间、成功 / 被闸门挡回 / 出错；后端用假模型（ASKFOLIO_FAKE_LLM_SECONDS）不花钱；怎么跑和结果见它的 README
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py；compare.py 和基线比（Recall@3、MRR、上下文、拒答，任何一项掉 3 个点以上算退步；`.github/workflows/eval.yml` 每周一在 CI 里只评检索、跑完比一次，要配 EVAL_GEMINI_API_KEY）

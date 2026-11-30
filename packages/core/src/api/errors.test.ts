@@ -39,6 +39,12 @@ describe("给用户看的一句话", () => {
     expect(errorMessage({ code: ErrorCode.FILE_TOO_LARGE, details: { max_bytes: 4_000_000 } }, en)).toBe(en.errors.codes.fileTooLargeMax("4 MB"));
     expect(errorMessage({ code: ErrorCode.FILE_TOO_LARGE, details: {} }, en)).toBe(en.errors.codes.fileTooLarge);
   });
+  it("存满了: 按 details.kind 说是份数还是页数到上限", () => {
+    const code = ErrorCode.STORAGE_LIMIT_REACHED;
+    expect(errorMessage({ code, details: { kind: "documents", used: 30, limit: 30 } }, en)).toBe(en.errors.codes.storageDocumentsFull(30));
+    expect(errorMessage({ code, details: { kind: "pages", used: 1500, limit: 1500 } }, en)).toContain("1,500 pages");
+    expect(errorMessage({ code, details: {} }, en)).toBe(en.errors.codes.storageFull);
+  });
   it("前端还不认识的错误码 (后端先部署了): 退回通用的一句, 不报错", () => {
     expect(errorMessage({ code: 999_999 as ErrorCode, details: {} }, en)).toBe(en.errors.codes.internal);
   });

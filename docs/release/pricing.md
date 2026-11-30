@@ -57,6 +57,8 @@ App Store Connect → 选 Askfolio →「价格与销售范围」（Pricing and 
 | `ASKFOLIO_PHOTO_PAGES_PER_DAY` | 10 | 每人每天能识别几页照片（单独计数，不占问答次数） |
 | `ASKFOLIO_PLATFORM_DAILY_TOKEN_BUDGET` | 5000000 | 全平台每天最多花多少 token（约 1.5–3 美元），花完了免费的部分暂停到 UTC 零点；填了自己 key 的人不受影响 |
 | `ASKFOLIO_PLATFORM_DAILY_TURN_CAP` | 500 | 全平台每天最多多少次免费问答 |
+| `ASKFOLIO_MAX_DOCUMENTS_PER_USER` | 30 | 每人最多存几份文档（所有知识库加起来）；超了只拦新上传，已有的照常用（2026-11-30） |
+| `ASKFOLIO_MAX_CHUNKS_PER_USER` | 3000 | 每人最多存多少个子块（约 1,500 页，一页约 2 个子块）。数据库的成本主要看它；为什么这样定、各档位的成本估算见 `docs/ideas/engineering/storage-limits.md` |
 
 不设就用上面的默认值（写在 `services/api/app/core/config.py`）。调低额度要谨慎：已经买了 App 的人会觉得变少了，优先调全平台的那两个。
 
