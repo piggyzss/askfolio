@@ -168,13 +168,13 @@ Notes on features:
 
 ## 七、提交顺序
 
-1. [ ] 在审核账号里准备好示例内容（两个知识库、问答、练习、报告）
-2. [ ] App Store Connect：新建 App → 填第二到第六节
-3. [ ] 打正式包并上传：在 `apps/mobile` 下
+1. [x] 在审核账号里准备好示例内容（两个知识库、问答、练习、报告）
+2. [x] App Store Connect：新建 App → 填第二到第六节
+3. [x] 打正式包并上传（构建版本 7）：在 `apps/mobile` 下
    ```bash
    eas build --profile production --platform ios
    eas submit --platform ios --latest
    ```
    上传后在 App Store Connect 里等它处理完（十几分钟到一小时），版本页的「Build」里就能选到
-4. [ ] （建议）先通过 TestFlight 在自己手机上装正式包试一遍：连的是线上后端，登录、问答、Apple 登录、分享进来都走一下
-5. [ ] 版本页选上 Build → **Add for Review** → **Submit**。审核一般 1–3 天；被拒的话，Resolution Center 里会写原因，把原文发我
+4. [x] （建议）先通过 TestFlight 在自己手机上装正式包试一遍：连的是线上后端，登录、问答、Apple 登录、分享进来都走一下
+5. [x] 版本页选上 Build（2026-11-29 已提交） → **Add for Review** → **Submit**。审核一般 1–3 天；被拒的话，Resolution Center 里会写原因，把原文发我
