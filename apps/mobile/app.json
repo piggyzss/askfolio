@@ -3,7 +3,7 @@
     "name": "Askfolio",
     "slug": "askfolio",
     "scheme": "askfolio",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },

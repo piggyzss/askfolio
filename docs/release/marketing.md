@@ -9,7 +9,8 @@
 
 | 日期 | 做什么 |
 |---|---|
-| 11/29 | 已提交审核（构建版本 7，发布方式选「手动发布」）；提交推荐提名（App Launch），上架日期填 12/8 |
+| 11/29 | ✅ 已提交审核（构建版本 7，发布方式选「手动发布」） |
+| 11/30 | ✅ 已提交推荐提名「Askfolio Launch」（App Launch，日期 12/8，素材：官网 + Google Drive 素材文件夹；怎么填见第二节）。提交后的提名还能改一部分（类型和 Related Apps 不能改），TestFlight 公开链接有了可以补进素材 |
 | 12/1 左右 | 审核通过后**先不点 Release**，停在「Pending Developer Release」（可以停几周，不会过期） |
 | 12/1–12/7 | TestFlight 外部测试群（先过一两天的 Beta 审核，再试用几天）；生成各平台的追踪链接（第一节）；在「价格表」排好 1/12 涨价 |
 | **12/8（周二）** | **北京时间晚上 9–10 点**点 Release（= 美国东部 12/8 早上 8–9 点：只上海外区，按美国的一天开始算；提名表单里填的也是北京时间 12/8）；Vercel 设 `NEXT_PUBLIC_APP_STORE_URL` 和 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL=2027-01-12`；朋友群评分；按 `launch-media.md` 发视频 |
@@ -74,25 +75,61 @@
 
 **是什么**：App Store 编辑团队会挑 App 放在「Today」和各种推荐位上。2024 年起开发者可以在 App Store Connect 里直接提名自己的 App。提交了不一定被选上，但不提交基本没机会。
 
-**什么时候交**：越早越好，**至少在上架前 3 周**（苹果的说明里建议提前几周到几个月）。上架日期定下来就交。
+**什么时候交**：越早越好。苹果的两处说明不一致：一处写「至少提前 3 周」，另一处写「至少提前两周，最好提前三个月」。我们 11/30 交、12/8 上架，只提前 8 天，**照样交**：不花成本，而且 1 月的第二次提名（App Enhancements）会有一个月的准备时间。
 
-**怎么做**
-1. App Store Connect → 「App」→ 选 Askfolio → 左边栏「推荐」（Featuring）下面的「提名」（Nominations）
-2. 点「提名」旁边的「+」→「创建提名」（Create Nomination；第一次要先点 Get Started）
-3. 起个名字（自己看的，比如 *Launch 2026*），类型选 **「App 发布」（App Launch）**
-4. 按表单填（下面有英文草稿），先存成草稿，检查完点右上角「提交提名」（Submit Nomination）
-5. 需要的角色：账户持有人、管理员、App 管理或营销，个人账号就是账户持有人，没问题
+**编辑看什么**（苹果原话的意思）：没有固定清单；看体验和界面设计、新意、无障碍、本地化，以及商店页本身（截图、预览视频、描述、评分）。介绍里要写清楚**这次提名的是什么、为什么现在、有什么特别**。
 
-以后有大更新（比如新的练习方式）可以再提一次，类型选「App 改进」（App Enhancements）。
+### 1. 提交前准备（约 30 分钟）
 
-**表单内容草稿**（英文，按实际情况改）
+| 要准备的 | 怎么做 | 用在表单哪里 |
+|---|---|---|
+| 一个公开的素材文件夹链接 | 在 Google Drive 或 iCloud Drive 建文件夹 *Askfolio press kit*，设成「有链接的人都能查看」，放进：宣传片 `apps/mobile/store/video/askfolio-promo-1080x1920.mp4`、App 预览 `askfolio-app-preview-886x1920.mp4`、截图 `apps/mobile/store/screenshots/en-v2/`（iPhone 和 iPad 各 6 张）、App 图标 `apps/mobile/assets/icon.png` | Supplemental Materials |
+| 官网能打开 | 用手机打开 `https://askfolio.net`，确认没登录时看到的是落地页 | Supplemental Materials |
+| （可选）TestFlight 公开链接 | 外部测试群通过 Beta 审核后才有；如果提名提交以后还能编辑素材就补上，不能就算了 | Supplemental Materials |
 
-- **Description（介绍）**：
-  > Askfolio turns your own notes into a tutor. Upload PDFs, Word docs or a photo of a textbook page, then ask anything: every answer cites the exact passage it came from, so students can check it. Then an AI tutor writes questions from each section, grades explanations written in your own words, asks a follow-up on what you missed, and schedules reviews with spaced repetition. A study report shows what you've mastered and what to review next.
-- **Why it's special（为什么值得推荐）**：
-  > Most AI study apps answer from the internet. Askfolio answers only from the student's own materials and shows the source, which matters for exams. Practice is built from the notes themselves, not a generic question bank. Pay once, no subscription. Designed for iPhone and iPad, with light and dark mode.
-- **Relevant moments（适合的时间点）**：Back to school, finals season, New Year's resolutions
-- **Links（链接）**：完整版宣传片的 YouTube 链接、官网落地页、媒体资料包（第五节）
+YouTube 账号暂时不开（见 `social-accounts.md`），所以视频放网盘文件夹，不放 YouTube。
+
+### 2. 逐项填写
+
+入口：App Store Connect → 「App」→ 选 Askfolio → 左边栏「推荐」（Featuring）→「提名」（Nominations）→「+」（第一次要先点 Get Started）。需要账户持有人、管理员、App 管理或营销角色，个人账号就是账户持有人。
+
+| 顺序 | 字段 | 填什么 |
+|---|---|---|
+| 1 | 名字（只给自己看） | `Launch – Dec 2026` |
+| 2 | Choose a Type | **App Launch**（**提交后不能改**） |
+| 3 | Description | 下面的英文 A |
+| 4 | Choose a Publish Date | 选 **Day**，**Dec 8, 2026**。日期按你电脑的时区算，填北京时间的 12/8 就对（我们是北京时间 12/8 晚上点 Release） |
+| 5 | Related Apps | 默认已经勾了 Askfolio（灰色，改不了），别的 App 不要勾（**提交后不能改**） |
+| 6 | Platforms | iOS（iPhone 和 iPad） |
+| 7 | Relevant Countries or Regions | 保持默认的 All，不用去掉中国大陆和欧盟：这里只是告诉编辑「在哪些地区推荐有意义」，不决定 App 在哪里卖，没上架的地区编辑本来也推荐不了 |
+| 8 | Localizations | English (U.S.)（商店页只有英文） |
+| 9 | In-App Events | 不填 |
+| 10 | Supplemental Materials（最多 5 个链接） | ① `https://askfolio.net` ② 素材文件夹链接 ③（有的话）TestFlight 公开链接 |
+| 11 | Helpful Details | 下面的英文 B |
+
+最后先点 **Save as Draft**，从头看一遍，再点 **Submit Nomination** → 弹窗里 **Submit**。
+
+**A. Description**（上限 1000 个字符，这段约 890）
+
+> Askfolio is a new study app for iPhone and iPad, launching December 8 as university finals begin.
+>
+> Students add their own course material (PDFs, Word files, notes or photos of textbook pages) and ask questions in plain language. Every answer comes only from their documents and cites the exact passage, so they can check it before an exam. If the answer isn't there, Askfolio says so instead of guessing.
+>
+> The same material becomes practice: quick checks, flashcards and "explain it in your own words" questions, graded against the key points with a follow-up on what was missed, and reviews scheduled with spaced repetition. A study report shows what's mastered and what to review next.
+>
+> Students can tell Askfolio who they are and what they're studying for (an exam, a job interview or just to learn), and examples and questions lean toward that goal.
+>
+> One-time purchase, no subscription.
+
+**B. Helpful Details**（上限 500 个字符，这段 474）
+
+> Solo indie developer. Answers come only from the student's own files, each citing the exact passage, unlike chatbots that answer from the internet, which is what worries students and teachers at exam time. Private libraries; the app asks consent before sending anything to AI providers, and data can be deleted in-app. Practice can be answered by voice, and it follows system light/dark mode. Works on the web too. Timed for December finals; 1.0.1 planned for late December.
+
+### 3. 交了以后
+
+- 苹果**不会通知「没选上」**，选上了也不一定提前说。如果在考虑你，会给有管理员 / App 管理 / 营销角色的人发邮件要宣传图（不带字的主视觉、App 图标等）：**看到就尽快回**，素材用上面那个文件夹，缺什么再做
+- 状态在「提名」列表里能看到（草稿 / 已提交）
+- 1 月的第二次提名：12 月上中旬，1.0.1 送审后，回到这里点「+」，类型选 **App Enhancements**，日期填 1/5，介绍写 1.0.1 新增的东西和「新年 / 新学期」；可以用「复制」（Duplicate）从这次的提名开始改，但日期、平台、素材链接不会被复制，要重新填
 
 ---
 

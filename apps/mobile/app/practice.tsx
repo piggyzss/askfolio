@@ -6,6 +6,7 @@
  *   做题     头部: × · 练的是什么 · 进度短条 + 第几题; 下面是这一题 (三种题型见 features/practice/steps.tsx)
  *   收获     这一轮弄清楚了什么 (绿勾), 哪里值得再看看 (黄色箭头, 带原文); 全对通关时先整屏放一段彩蛋 (features/practice/celebrate.tsx)
  *   这几块之间换的时候 (出题中 → 每一题 → 收获) 新内容淡入上浮 (ui/motion.tsx 的 Swap)
+ *   做完一轮时可能弹系统的评分弹窗 (全对的那轮, 或累计第 3 轮; 每个版本最多一次, 规则在 features/review/rule.ts)
  *
  * 自适应的一轮 (从学习报告「按这份报告练一轮」进来, level=report): 每一步由模型决定 (features/practice/adaptive.tsx)
  *   头部下面一排目标小卡 (代替进度条, 题数不固定); 每题上面 Folio 说一句为什么出这道题;
@@ -32,6 +33,7 @@ import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/pra
 import { Celebrate } from "@/features/practice/celebrate";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
+import { noteRoundFinished, requestReview } from "@/features/review/prompt";
 import { keyboardTaps } from "@/ui/screen";
 import { ResultMark } from "@/ui/blocks";
 import { useLocale, useT } from "@/i18n";
@@ -52,6 +54,9 @@ type Params = {
   report?: string;
   title?: string;
 };
+
+// 收获页 / 彩蛋收起后等多久再弹评分 (先让人看清这一轮的结果)
+const REVIEW_DELAY_MS = 1200;
 
 export default function Practice() {
   const t = useT();
@@ -122,6 +127,35 @@ export default function Practice() {
     celebrated.current = true;
     setScene(pickCelebration());
   }, [round]);
+
+  // 请用户评分 (features/review): 在这页上做完一轮时记一笔; 该问时, 全对的等彩蛋收起来再弹, 否则收获页出来一会儿再弹
+  // 只算「在这页上从没做完变成做完」的, 打开一轮已经做完的不算
+  const sawOpen = useRef(false);
+  const reviewNoted = useRef(false);
+  const reviewAfterCelebrate = useRef(false);
+  useEffect(() => {
+    if (!round) return;
+    if (round.status !== "finished") {
+      sawOpen.current = true;
+      return;
+    }
+    if (!sawOpen.current || reviewNoted.current) return;
+    reviewNoted.current = true;
+    const perfect = isPerfectRound(round.summary);
+    if (!noteRoundFinished(perfect)) return;
+    if (perfect) {
+      reviewAfterCelebrate.current = true;
+      return;
+    }
+    const timer = setTimeout(() => void requestReview(), REVIEW_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [round]);
+  const closeCelebration = () => {
+    setScene(null);
+    if (!reviewAfterCelebrate.current) return;
+    reviewAfterCelebrate.current = false;
+    setTimeout(() => void requestReview(), REVIEW_DELAY_MS);
+  };
 
   // 讲解卡的「懂了，继续」: 和交答案同一个接口, lesson=true
   const ack = async () => {
@@ -200,7 +234,7 @@ export default function Practice() {
         </Swap>
         {round && error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error.message}</T>}
       </ScrollView>
-      <Celebrate scene={scene} total={round?.summary?.total ?? 0} name={title} onDone={() => setScene(null)} />
+      <Celebrate scene={scene} total={round?.summary?.total ?? 0} name={title} onDone={closeCelebration} />
     </KeyboardAvoidingView>
   );
 }

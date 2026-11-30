@@ -105,6 +105,13 @@ class LogEvent(Enum):
     )
     WEB_PAGE_IMPORTED = ("L0209", INFO, "a web page was imported into a library")
     WEB_IMPORT_REFUSED = ("L0210", INFO, "a web page could not be imported (site rules, login, unsafe address...)")
+    VECTOR_INDEX_NOT_UPDATED = (
+        "L0211",
+        WARNING,
+        "could not create or update the Atlas vector index (e.g. quantization not supported on this "
+        "tier); search keeps using the existing index. See error; ASKFOLIO_VECTOR_QUANTIZATION=none "
+        "turns quantization off",
+    )
 
     # 03 问答
     ASK_COMPLETED = ("L0301", INFO, "answer finished")

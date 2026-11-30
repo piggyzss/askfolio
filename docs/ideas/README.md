@@ -60,7 +60,7 @@
 | 🟡 | [定价和订阅](platform/pricing.md) | 第一版付费下载 0.99 → 2.99 美元；成本测算；网页没买 App 的每天 3 次；下一版免费下载 + 订阅 Pro（更多练法、更高额度） | 产品 | 订阅等上线一个月的数据和更多练法的质量（操作步骤在 `docs/release/pricing.md`） |
 | ⬜ | [桌面端上线](platform/desktop-release.md) | 先在官网放签名 + 公证过的 dmg 下载；不走 Mac App Store，新建 App 时不勾 macOS | 基础 | 等手机版上线稳定后做（步骤在 `docs/release/checklist.md` 第三节） |
 | 🟡 | [官网落地页](platform/landing-page.md) | 没登录时的首页升级成落地页（方案 B）：手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题；页脚社交媒体链接（填了才显示） | 产品 | 填社交媒体链接、网站绑定 askfolio.net、上架后在 Vercel 设 App Store 链接和首发价截止日 |
-| ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 待作者决定：要改隐私政策、配发信服务 |
+| ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 2026-11-30 定上架前不做（时间留给视频和 1.0.1）；上架后看安卓 / 等打折的人多不多再说 |
 | ✅ | 博客（`askfolio.net/blog`，操作见 `docs/release/blog.md`） | 能被搜到的文章：Markdown 文件就是一篇文章，sitemap / robots / canonical 都配好；第一篇已写 | 产品 | 按 `blog.md` 的计划每两周写一篇；上线后设 Google Search Console |
 | ⬜ | [App 里的评分弹窗](platform/review-prompt.md) | 第 2 次全对通关后用苹果自带的评分弹窗问一次（一年最多 3 次） | 产品 | 要加原生模块、重新打包：现在重打还是放进 1.0.1 待定 |
 | ⬜ | [手机桌面小组件](platform/home-widget.md) | 桌面上看「接下来练哪一节」 | 产品 | 整个没做（WidgetKit 原生扩展，工作量大） |
@@ -72,6 +72,7 @@
 | 🟡 | [代码健康：值得改的 6 处](engineering/code-health.md) | 功能开关集中到后端、两份接口封装合一、藏着的功能决定去留、MongoDB 一身五职、手机 e2e 和评测进 CI、多会话用分支 | 基础 | 1、2、6 做完；3 定了留着做 Pro；5 剩 Maestro（要先配模拟器）；4 等日活上千 |
 | ✅ | [后端按功能模块重新组织](engineering/backend-modules.md) | `app/modules/` 按业务分，模块之间只通过 `api.py`，`lint-imports` 检查 | 基础 | — |
 | 🟡 | [上架以后：并发、安全、缓存](engineering/production-readiness.md) | 瓶颈在模型调用：闸门、拆分后台任务、按知识库版本号作废的缓存、越权测试、防刷钱 | L5 | 上架前必做 5 项、并发 / 缓存 / 拆进程 / 压测（2026-11-29）的代码已做；Sentry 报警规则和备份恢复要作者在后台操作；线上拆实例、加 Redis 等到扩容清单的阶段 2、3 |
+| 🟡 | [每人能存多少、数据库多少钱](engineering/storage-limits.md) | 每人 30 份 / 约 1,500 页（按子块数算）；各档位成本估算；向量存成二进制（省到 1/3）、Atlas 索引压缩（内存约 1/4）；记录最后活跃时间 | L5 | 2026-11-30 做了上限、压缩、活跃时间；长期不用的用户归档 2027 年再做，原始文件挪到对象存储见 upload-storage |
 | ⬜ | [反馈入口 + 后台页](engineering/feedback-and-admin.md) | App 和网页的「发送反馈」（自动带上版本、页面、错误码，Sentry 通知）；只有作者能进的后台：每日面板、查一个用户（看不到原文） | L5 | 2026-11-29 作者同意，方案待看；建议先做反馈 |
 | 🟡 | [大文件上传](engineering/upload-storage.md) | 浏览器直传存储桶，突破 4MB 上限 | 基础 | 注册 R2 后做直传（文字量上限和存储层接口已做） |
 

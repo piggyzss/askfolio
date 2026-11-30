@@ -150,6 +150,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 20 | 新功能 | 3、6 | 自适应辅导：从学习报告进入，模型决定下一步（出题 / 讲一讲），代码判断目标和上限；先做网页 + 桌面（设计见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)，实现讲解见 [`learn-loop.md`](learn-loop.md) 十二点六） ✅ |
 | 21 | 验收 | — | 整体复盘与讲解演练 |
 | 22 | 工程化 | 3、5、6 | 上架后的并发和成本：共享状态（MongoDB / Redis 二选一）、检索缓存（按知识库内容版本号作废）、全局模型闸门、提示词缓存、每日 Agent 多实例安全、拆成 api / worker 两种实例、解析放进子进程、假模型压测、智能体防原地打转（[`ideas/engineering/production-readiness.md`](ideas/engineering/production-readiness.md)「做了什么（2026-11-29）」，日志 [`log/day22.md`](log/day22.md)） ✅ |
+| 23 | 工程化 | 4、5 | 每人能存多少：30 份 / 约 1,500 页的上限（按子块数算）、向量改成二进制存、Atlas 向量索引压缩、记录最后活跃时间（[`ideas/engineering/storage-limits.md`](ideas/engineering/storage-limits.md)，日志 [`log/day23.md`](log/day23.md)） ✅ |
 
 这张表是项目的实际计划（`PLAN.md` 里最初的 28 天周期表已废弃）。
 最初是 10 天；2026-11-14 在 Day 8 和工程化之间插入了两天 LangGraph（原 Day 9、10 顺延为 Day 11、12）；

@@ -9,6 +9,8 @@
       avatar: {kind: "upload", version: 3} | null
                                      ← 用户自己设的头像. 有它就显示它, 不显示 image.
                                        上传的图片在 user_avatars 集合
+      last_active_at: datetime       ← 最近一次用的那天 (每天最多记一次, mark_active). 以后清理长期不用的用户靠它
+                                       (docs/ideas/engineering/storage-limits.md)
       app_since: datetime            ← 第一次在手机 App 里登录的时间. 有它 = 「App 用户」(买过 App),
                                        网页版的 Learn 只开给 App 用户 (docs/ideas/account/app-unlock-qr-login.md)
       created_at, updated_at,
@@ -131,6 +133,18 @@ async def get_profile(db: Database, user_id: str) -> Profile | None:
         {"_id": user_id}, {"name": 1, "image": 1, "phone_last4": 1, "nickname": 1, "avatar": 1}
     )
     return to_profile(doc) if doc else None
+
+
+async def mark_active(db: Database, user_id: str, now: datetime) -> None:
+    """记下这个人今天用过. 当天已经记过就不改 (条件里带 "早于今天"), 一天最多写一次."""
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    await db[COLLECTION].update_one(
+        {
+            "_id": user_id,
+            "$or": [{"last_active_at": {"$exists": False}}, {"last_active_at": {"$lt": today}}],
+        },
+        {"$set": {"last_active_at": now}},
+    )
 
 
 async def mark_app_user(db: Database, user_id: str, now: datetime) -> None:

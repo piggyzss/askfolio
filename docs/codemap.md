@@ -50,6 +50,7 @@ features/documents/components/upload-form.tsx → documents/actions.ts uploadDoc
   → documents/router.py（kb_documents：/knowledge-bases/{kb_id}/documents 这一组）
     → documents/services/documents.py upload()
         ├ knowledge_bases/service.py require_owned()   只有主人能传
+        ├ documents/services/storage.py require_room() 每人 30 份 / 约 1,500 页的上限（同一个文件再传不占额度）；存满了 403 STORAGE_LIMIT_REACHED
         ├ documents/repositories/documents.py         存原文（document_blobs）+ 文档记录（documents）
         ├ knowledge_bases/repository.py   $inc 文档计数
         └ documents/jobs/repository.py enqueue()    放一个 index_document 任务
@@ -230,6 +231,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── clients/sms.py        ✅ D11 手机号验证码：SmsVerifier 接口 + FakeSms（开发，验证码 000000）+ AliyunSms（阿里云短信认证）；发码前的防刷（2026-11-27，services/auth.py）：每个号码每天、每个 IP 每小时 / 每天、每个号段（前 7 位）每天、全平台每小时 / 每天各有上限（ASKFOLIO_SMS_*），全平台上限到了报警 L0510。网页的 IP 由 Next.js 转过来（apps/web/src/lib/client-ip.ts）
     │   └── repositories/
     │       ├── users.py          ✅ D11 users：每人一份（名字、头像、手机尾号 + 设置）；不存邮箱；启动时把旧的 user_settings 并进来；
+    │       │                            last_active_at（2026-11-30）：最近用过的那天，deps.get_current_user_id 每个请求顺手记（api.note_active，一个进程里一人一天只写一次库）
     │       │                            自己设的 nickname / avatar 和登录方式带来的 name / image 分开存，显示时自己设的优先
     │       ├── qr_logins.py      ✅      qr_logins：网页登录页上的二维码（pending / scanned / approved / rejected），2 分钟过期，不存用户 id
     │       ├── accounts.py       ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
@@ -266,6 +268,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── router.py / schemas.py               上传、列表、删除的接口
     │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
     │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
+    │   │   ├── storage.py        ✅      每人能存多少（2026-11-30）：加新文档（上传、网页导入、拍照）之前 require_room；按子块数限（每个子块一个向量，是数据库成本的来源），对用户换算成页（÷2）；上限在配置 max_documents_per_user / max_chunks_per_user。为什么这样定见 docs/ideas/engineering/storage-limits.md
     │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因
     │   │   └── retrieval.py      ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
     │   │                         ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
@@ -286,7 +289,9 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       │   └── suggestions.py ✅ D13 Ask 的建议问题：文档骨架 → 模型出题 → 检索验证 → 留 6 道；各文档轮流显示
     │       └── repositories/     ✅      数据层
     │           ├── chunks.py     ✅ D5  parent_chunks / child_chunks；D6 子块加 embedding，检索两种实现：本地在 Python 里算（vector_search=local），
-    │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）
+    │           │                        线上 Atlas $vectorSearch（=atlas，启动时自动建向量索引）；D8 + search_keyword（BM25，本地和线上同一个实现）；
+    │           │                        2026-11-30：向量存成 BSON 二进制（float32，9.9 KB → 3.1 KB；pack / unpack，旧的数组两种都认），
+    │           │                        索引打开压缩（vector_quantization=scalar，内存约 1/4），定义变了启动时自动更新，Atlas 不支持就记 L0211 继续用旧的
     │           ├── versions.py   ✅      kb_content_versions（2026-11-29）：知识库的内容版本号，写块 / 删块时加一；检索缓存的键里带它，版本一变旧缓存自然用不上
     │           ├── texts.py      ✅ D8  document_texts：每份文档解析出的规范文本（派生数据，覆盖写、和块一起硬删）；查看页读它
     │           ├── sections.py   ✅ D12 document_sections：每份文档的 5-12 节（字符区间 + 标题），派生数据，随文档硬删
@@ -335,6 +340,7 @@ services/api/eval/learn/      ✅ D12 学习链路评测：切节、出题有没
 services/api/eval/graph/      ✅      知识点图谱评测（2026-11-26）：metrics.py 算指标（领域大小、联系留下几条、两头都有证据、跨文档、各文档读了几节；纯函数）；run.py 用知识库的快照（inputs/）跑一遍生成流程，模型回答按指纹缓存在 .cache/（同样的调用不再花钱）；uv run python -m eval.graph.run <名字> [--snapshot <kb_id> | --offline | --save-baseline]
 services/api/scripts/learn_replay.py      ✅      （2026-11-29）把学习的一轮按存档一步步打印出来（aget_state_history，只读，只许开发环境）：排查「这题批错了」
 services/api/scripts/llm_costs.py         ✅ D19 按步骤汇总 llm_usage：调用次数、首字 / 总耗时（p50、p90）、平均 token、估算成本（--days、--user）
+services/api/scripts/pack_embeddings.py    ✅      （2026-11-30）把以前存成数字数组的向量转成二进制，一次性迁移，可以重复跑（不加 --apply 只数一数）
 services/api/scripts/embedding_models.py   文本块的向量是哪个模型算的：各多少块、有没有过期（换 embedding 模型前后跑）；--backfill 给以前没记模型的块补上
 services/api/loadtest/        ✅      压测（2026-11-29）：ask_load.py 一波一波加大同时提问的人数，量首字时间、成功 / 被闸门挡回 / 出错；后端用假模型（ASKFOLIO_FAKE_LLM_SECONDS）不花钱；怎么跑和结果见它的 README
 services/api/eval/            ✅ D7  评测：corpus/（8 篇文档快照）+ questions.jsonl（33 题）+ metrics.py（纯函数）+ run.py；compare.py 和基线比（Recall@3、MRR、上下文、拒答，任何一项掉 3 个点以上算退步；`.github/workflows/eval.yml` 每周一在 CI 里只评检索、跑完比一次，要配 EVAL_GEMINI_API_KEY）
@@ -455,7 +461,7 @@ apps/mobile/                                  🌱 D16 Expo 手机 App（iOS + �
 ├── app.json、eas.json、locales/                    App 的配置（iPhone + iPad 竖屏、加密声明、版本号、开发语言英文，第一版只声明英文；locales/zh-Hans.json 是中文的权限说明，先不挂进 app.json，恢复中文时加回）；EAS 打包的三套配置（development / preview / production），线上地址在 EAS 的环境变量里，见 docs/release/checklist.md
 ├── design/                                         D17 的设计稿截图（「学习笔记本 + Folio」，2026-11-19）；已被 2026-11-20 的「彩色方块 + Folio 陪你学」取代，规则见样式规范 12.5
 ├── src/art/                                        D17 网页插画的数据（web-art.json，scripts/gen-art.mjs 生成，pnpm gen:art）+ art.tsx 照着画，零件能动
-├── src/features/                                   app-config/（后端 GET /app/config 给的最低版本和功能开关：打开时问、回到前台隔 30 分钟再问，问不到当成不拦；update-required.tsx 版本太旧时盖住所有页面的「请更新」整屏）、onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、graph/（知识点图谱：store.ts 每个知识库一份图谱数据、几个图谱页共用，点进去的页面存着就直接用、没有才取；parts.tsx 领域颜色、文档色块、知识点胶囊、联系卡；mini-map.tsx 小星团（core 的 starLayout 缩进手机宽度）；link-sheet.tsx 一条联系的抽屉；map-layout.ts 全屏地图在某个镜头下画什么（适配屏幕、团名、名字）、cluster-layout.ts 一团的联系图怎么排（树、关系名带子、下面的知识点），都是纯函数，测试在 layout.test.ts；pan-zoom.ts 双指缩放和拖动的换算 + 测试，use-pan-zoom.ts 接手势的 hook）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（store.ts 学习模块自己的数据：每个知识库一份学习总览（和图谱一样用 api/keyed-store.ts），useLearnLibrary 按知识库取、已就绪文档数变了重新取；summary.ts 一个知识库的学习概况 + 测试；section-sheet.tsx 章节详情抽屉、question-types.tsx 题型的四张卡片（偏好页用）+ 学习页大方块右上角去偏好页的小圆钮）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（web-import-sheet.tsx 从网页导入的底部抽屉（知识库标签「扫描页面」下面那一行进来，2026-11-27）；library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片；store.ts 四个标签页共用的知识库数据：知识库 + 文档（文件名、大小、上传和索引状态），**不含学习数据**，取一次大家用，上传 / 新建后 reloadLibraries；boundaries.test.ts 守依赖方向：这个目录不引用 features/learn、@askfolio/core/learn 和学习接口（学习模块可以引用这里，反过来不行）；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、documents/（pdf-view.tsx 文档详情里直接显示 PDF：iOS 用 WebView 带令牌取原文件，安卓和显示不了时退回「打开 PDF」；preview.ts 把原文件下载到本机交给系统预览）、learn/documents-list.tsx（学习标签的「学习进度」：进度圆环 + 数字）、libraries/library-card.tsx（知识库标签上当前知识库的一张卡：名字、简介、几份文档、「···」编辑 / 删除）、photos/（capture.ts 拍照 + 相册 + 统一成 JPEG；page-camera.tsx 自己的拍书页相机（按快门才拍、连拍、缩略图点掉，2026-11-27 换掉系统文档扫描：iOS 上画面一稳就自动拍）；pages.ts 一页一页送去识别的小队列，pages-model.ts 状态和规则 + 测试）、share/（incoming.ts：从别的 App 进来、等着上传的文件，传完或取消删掉临时副本）、source/（原文查看：切段落、引用框哪几段的规则在 @askfolio/core/source-blocks（和网页共用），format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试；cited-indexed.tsx 带引用卡片的正文）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题；celebrate.tsx 全对通关的整屏彩蛋，动图在 assets/celebrate/）
+├── src/features/                                   app-config/（后端 GET /app/config 给的最低版本和功能开关：打开时问、回到前台隔 30 分钟再问，问不到当成不拦；update-required.tsx 版本太旧时盖住所有页面的「请更新」整屏）、onboarding.ts（上手阶段：只在还没有任何文档时引导 + 测试）、splash（开屏：三张随机挑一张）、welcome/（intro-art.tsx 介绍页三张出血大图 + 登录页头图，只给这两处用；seen.ts 看过介绍的本机记录）、graph/（知识点图谱：store.ts 每个知识库一份图谱数据、几个图谱页共用，点进去的页面存着就直接用、没有才取；parts.tsx 领域颜色、文档色块、知识点胶囊、联系卡；mini-map.tsx 小星团（core 的 starLayout 缩进手机宽度）；link-sheet.tsx 一条联系的抽屉；map-layout.ts 全屏地图在某个镜头下画什么（适配屏幕、团名、名字）、cluster-layout.ts 一团的联系图怎么排（树、关系名带子、下面的知识点），都是纯函数，测试在 layout.test.ts；pan-zoom.ts 双指缩放和拖动的换算 + 测试，use-pan-zoom.ts 接手势的 hook）、home/（学习页紫色大方块的规则 home-model.ts：当前知识库下一步做什么）、learn/（store.ts 学习模块自己的数据：每个知识库一份学习总览（和图谱一样用 api/keyed-store.ts），useLearnLibrary 按知识库取、已就绪文档数变了重新取；summary.ts 一个知识库的学习概况 + 测试；section-sheet.tsx 章节详情抽屉、question-types.tsx 题型的四张卡片（偏好页用）+ 学习页大方块右上角去偏好页的小圆钮）、ask/（提问的状态机 use-ask.ts、markdown.ts 回答排版 + 测试、answer.tsx 回答正文和出处胶囊（提问页和历史共用）、history.tsx 问答历史抽屉）、libraries/（web-import-sheet.tsx 从网页导入的底部抽屉（知识库标签「扫描页面」下面那一行进来，2026-11-27）；library-form.tsx 知识库表单，新建和设置共用；doc-actions.tsx 文档的删除和重试 + 失败提示卡片；store.ts 四个标签页共用的知识库数据：知识库 + 文档（文件名、大小、上传和索引状态），**不含学习数据**，取一次大家用，上传 / 新建后 reloadLibraries；boundaries.test.ts 守依赖方向：这个目录不引用 features/learn、@askfolio/core/learn 和学习接口（学习模块可以引用这里，反过来不行）；use-current.ts 三个标签页共用的当前知识库、建议问题、处理中的轮询；upload.ts 选文件 + 上传；current.ts 共用的当前知识库）、documents/（pdf-view.tsx 文档详情里直接显示 PDF：iOS 用 WebView 带令牌取原文件，安卓和显示不了时退回「打开 PDF」；preview.ts 把原文件下载到本机交给系统预览）、learn/documents-list.tsx（学习标签的「学习进度」：进度圆环 + 数字）、libraries/library-card.tsx（知识库标签上当前知识库的一张卡：名字、简介、几份文档、「···」编辑 / 删除）、photos/（capture.ts 拍照 + 相册 + 统一成 JPEG；page-camera.tsx 自己的拍书页相机（按快门才拍、连拍、缩略图点掉，2026-11-27 换掉系统文档扫描：iOS 上画面一稳就自动拍）；pages.ts 一页一页送去识别的小队列，pages-model.ts 状态和规则 + 测试）、share/（incoming.ts：从别的 App 进来、等着上传的文件，传完或取消删掉临时副本）、source/（原文查看：切段落、引用框哪几段的规则在 @askfolio/core/source-blocks（和网页共用），format.ts 段落里的 Markdown 排成格式且记着原文位置，都有测试；cited-indexed.tsx 带引用卡片的正文）、practice/（三种题型 + 共用零件：紫色题卡、批改是对话；adaptive.tsx 从学习报告开的自适应一轮：目标小卡条、Folio 说一句、讲解卡、在想下一题；celebrate.tsx 全对通关的整屏彩蛋，动图在 assets/celebrate/）、review/（请用户在 App Store 评分：rule.ts 什么时候问（一轮全对、或累计做完第 3 轮；每个版本最多一次）+ 测试，prompt.ts 记数和弹系统的评分弹窗，1.0.1 起）
 ├── src/api/client.ts                               调后端的唯一出口：带访问令牌，收到 4010502 续一次再重发；和网页共用的接口封装从 @askfolio/core/api/endpoints 取，这里只剩手机自己的和多做一步的（改资料通知页面、注销清令牌）
 ├── e2e/ + playwright.config.ts                     端到端测试：在网页预览上用 Playwright 跑主流程（知识库和文档、新建、开关、请更新、练一轮），`pnpm test:e2e`；原生部分（相机、分享进来）还按真机清单
 ├── src/api/use-load.ts、keyed-store.ts              取数据的两种方式：页面自己取一份（useLoad：没取到给「再试一次」，换了参数清掉旧的、只认最后一次请求）；几个页面共用、按知识库 id 存的（createKeyedStore：同一个 id 同时只有一个请求，再取失败留着旧数据，有测试）

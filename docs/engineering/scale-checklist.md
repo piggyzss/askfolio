@@ -100,7 +100,7 @@
 |---|---|---|
 | App 版本门槛：后端给「最低支持的版本」，更旧的 App 一打开就提示更新 | 装在用户手机上的旧版会一直在；接口改了不兼容，旧版就坏，而你没法让他们升级 | ✅ 2026-11-28（`GET /app/config` + `ASKFOLIO_MIN_APP_VERSION`），要从下一个正式包开始带上 |
 | 热更新（EAS Update）：只改了 JS 的修复直接推给用户 | 不然修一个 bug 要重新审核 1–3 天 | ✅ 2026-11-28（`expo-updates`，按版本号分发），同上 |
-| 每个文本块记下用的是哪个向量模型 | 以前只写在配置里；以后换模型或模型被下线，没法只重做新旧混着的那部分 | ✅ 2026-11-28：子块存 `embedding_model`；`uv run python -m scripts.embedding_models` 看各模型多少块、有没有过期的；以前的块用 `--backfill gemini-embedding-001` 补记一次（线上部署后在 Railway Shell 里跑） |
+| 每个文本块记下用的是哪个向量模型 | 以前只写在配置里；以后换模型或模型被下线，没法只重做新旧混着的那部分 | ✅ 2026-11-28：子块存 `embedding_model`；`uv run python -m scripts.embedding_models` 看各模型多少块、有没有过期的；以前的块用 `--backfill gemini-embedding-001` 补记一次（线上部署后在 Railway 后端服务的终端（`railway ssh`）里跑） |
 | 导入的网页防提示词注入：智能体式检索、记忆这两条路也要「文档里的话只是资料」，确认工具都是只读的 | 网页是陌生人写的；问答和出题的提示词已经隔离过（`ask/services/prompt.py`、`learn/exams/prompts.py`） | ✅ 2026-11-28 查过：智能体的系统提示词写明工具返回的都是资料、不是指令（`ask/agent/prompts.py`），记忆提取同样（`memory/prompts.py`）；智能体的 4 个工具（搜索、列文档、看目录、读一节）和图谱的 2 个工具都只读 |
 
 ### 前端

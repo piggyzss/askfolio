@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     # 线上的硬上限是 Vercel 函数的请求体 4.5 MB: 本地也用同一个值, 本地能传的文件线上也能传.
     # 前端的说明文字在 apps/web/src/features/documents/utils/upload-rules.ts, 两边一起改
     max_upload_bytes: int = 4_000_000
+    # 每人能存多少 (所有知识库加起来; 2026-11-30 定, docs/ideas/engineering/storage-limits.md).
+    # 数据库的成本主要是向量 (每个子块一个, 要占内存), 所以按子块数限, 对用户换算成页:
+    # 一页英文约 650 token, 子块最多 400 token, 平均一页约 2 个子块 (CHUNKS_PER_PAGE, 在 documents 服务里).
+    # 超了只拦新上传, 已有的文档照常用. 0 = 不限
+    max_documents_per_user: int = Field(default=30, ge=0)
+    max_chunks_per_user: int = Field(default=3_000, ge=0)
     # 测试里关掉后台 worker, 改为手动调 run_once 推进状态机
     worker_enabled: bool = True
     job_lease_seconds: int = 60
@@ -248,6 +254,12 @@ class Settings(BaseSettings):
     #   atlas  MongoDB Atlas 的 $vectorSearch (线上)
     # 两种结果一样, 只是计算放在哪
     vector_search: Literal["local", "atlas"] = "local"
+    # Atlas 向量索引在内存里怎么存向量 (2026-11-30):
+    #   scalar  每个数压成 1 字节 (int8), 内存约省到 1/4, 同样的集群能多撑约 4 倍的向量;
+    #           原始向量还在磁盘上. 召回会有一点点变化 (评测见 docs/ideas/engineering/storage-limits.md)
+    #   none    原样 (float32)
+    # 改了以后, 下次启动时 ensure_indexes 会更新索引定义, Atlas 在后台重建, 重建期间旧索引照常服务
+    vector_quantization: Literal["none", "scalar"] = "scalar"
     # 每次提问先召回多少个子块, 再由 composer 组装成上下文
     # 三个检索参数都用评测集校准过 (eval/, 结果在 eval/report.md;
     # 换 embedding 模型或改切分后要重跑):

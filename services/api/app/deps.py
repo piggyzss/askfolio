@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.core.db import Database, get_db
 from app.core.errors import AccessTokenInvalidError, PhoneSignInUnavailableError, UnauthorizedError
 from app.llm import GatewayFactory, LLMGateway, get_gateway_factory, get_llm
+from app.modules.auth import api as auth_api
 from app.modules.auth.clients.sms import SmsVerifier, get_sms
 from app.modules.auth.services.sessions import signing_secret
 from app.modules.auth.services.tokens import read_access_token
@@ -70,6 +71,7 @@ FromApp = Annotated[bool, Depends(called_from_app)]
 
 async def get_current_user_id(
     caller: Annotated[str | None, Depends(authenticate)],
+    db: Annotated[Database, Depends(get_db)],
 ) -> str:
     """当前用户 id, 作为 owner_id 交给所有业务接口.
     --------------------------------------------------------------
@@ -84,6 +86,8 @@ async def get_current_user_id(
     """
     if not caller:
         raise UnauthorizedError("missing X-User-Id header")
+    # 顺手记下 "今天用过" (以后清理长期不用的用户靠它); 一个进程里一人一天只写一次库
+    await auth_api.note_active(db, caller)
     return caller
 
 

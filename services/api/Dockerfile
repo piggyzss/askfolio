@@ -23,6 +23,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
 COPY app ./app
+# 运维脚本 (迁移、统计) 也放进镜像: 线上要在 Railway 的终端里跑 (python -m scripts.xxx), 它们只读写数据库, 不影响服务
+COPY scripts ./scripts
 
 # 不用 root 跑：万一应用被攻破，攻击者拿到的也只是一个普通用户
 RUN useradd --create-home askfolio

@@ -204,4 +204,7 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.PHOTO_UNREADABLE]: (_, m) => m.photoUnreadable,
   [ErrorCode.PHOTO_PAGES_EXHAUSTED]: (d, m) => (typeof d.limit === "number" ? m.photoPagesExhaustedMax(d.limit) : m.photoPagesExhausted),
   [ErrorCode.PHOTOS_UNAVAILABLE]: (_, m) => m.photosUnavailable,
+  // 存满了: kind = documents (份数) | pages (页数); limit 是上限, 已有的文档照常能用
+  [ErrorCode.STORAGE_LIMIT_REACHED]: (d, m) =>
+    typeof d.limit !== "number" ? m.storageFull : d.kind === "pages" ? m.storagePagesFull(d.limit) : m.storageDocumentsFull(d.limit),
 };
