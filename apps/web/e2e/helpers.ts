@@ -58,6 +58,8 @@ export async function resetUser(request: APIRequestContext): Promise<void> {
   // 个人资料改回登录方式带来的名字和头像 (页面顶部显示的名字, 别的测试会用到)
   await request.put(`${API_URL}/me/profile/nickname`, { headers: headers(), data: { nickname: null } });
   await request.delete(`${API_URL}/me/profile/avatar`, { headers: headers() });
+  // 「先认识一下你」: 存一份空的 (= 跳过), 首页不再自动弹出对话框挡住页面
+  await request.put(`${API_URL}/me/learner-profile`, { headers: headers(), data: {} });
   // 学习设置 (每个人一份, 所有知识库通用) 改回默认: 自动题型, 一轮 10 道
   await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { preference: "auto", round_length: 10, follow_up: true } });
 }

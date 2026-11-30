@@ -59,7 +59,7 @@
 | 发布日期 | 标题 | 讲什么 | 可以改写的已有材料 | 状态 |
 |---|---|---|---|---|
 | 2026-11-29 | Active Recall vs. Rereading: What the Research Says | 「读三遍还是忘」的原因；研究结论；今晚就能用的四个方法 | 宣传片的开场白 | ✅ 已发 |
-| 2026-12-08（上架日） | How to Study for Finals in One Week | 期末一周怎么排：先测再读、间隔复习、睡眠 | K7 Finals Week | ⬜ |
+| 2026-12-08（上架日） | How to Study for Finals in One Week | 期末一周怎么排：先测再读、间隔复习、混着练、睡眠；7 天和 3 天两种排法 | K7 Finals Week | ✅ 已写好，到日期自动出现 |
 | 2026-12-22 | How to Study with Spaced Repetition (Without Making Flashcards) | 间隔复习是什么、为什么有效、怎么排复习 | `docs/learning/learn/spaced-repetition.md` | ⬜ |
 | 2027-01-05 | The Feynman Technique: Learn Anything by Explaining It | 用自己的话讲一遍为什么有用、怎么做 | 「用自己的话讲」题型的设计 | ⬜ |
 | 2027-01-19 | How to Turn a PDF into Practice Questions | 从一份讲义到一套练习题的方法 | `docs/learning/rag/rag.md`（切分成小节的部分） | ⬜ |
