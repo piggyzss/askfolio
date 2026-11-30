@@ -1,3 +1,5 @@
+import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
+
 /** 首页: 主视觉, How it works. 带 *星号* 的片段是强调 (components/ui/rich.tsx), \n 是换行 */
 export const home = {
   eyebrow: "AI knowledge base",
@@ -77,7 +79,7 @@ export const home = {
         },
         {
           q: "What can I upload?",
-          a: "PDF, Word (.docx), Markdown and plain text files up to 4 MB, a link to a web page, or photos of pages taken in the app.",
+          a: `PDF, Word (.docx), Markdown and plain text files up to 4 MB, a link to a web page, or photos of pages taken in the app. Up to ${MAX_DOCUMENTS_PER_USER} documents (about ${MAX_PAGES_PER_USER.toLocaleString("en-US")} pages) in total.`,
         },
       ],
     },

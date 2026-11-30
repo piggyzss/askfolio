@@ -49,3 +49,12 @@ export const UPLOAD_MIME_TYPES = [...FILE_FORMATS.map((f) => f.mime), "text/x-ma
 
 /** 上传大小上限. 线上的硬上限是 Vercel 函数的请求体 4.5 MB, 后端设为 4,000,000 (见 docs/log/day03.md 2.8) */
 export const MAX_UPLOAD_BYTES = 4_000_000;
+
+/**
+ * 每人能存多少 (所有知识库加起来): 30 份文档 / 约 1,500 页. 上传前就告诉用户 (上传按钮的说明, 手机的上传方块).
+ * 后端的来源是 services/api/app/core/config.py 的 max_documents_per_user (30) / max_chunks_per_user (3000 个子块),
+ * 对用户说的「页」= 子块数 ÷ 2 (documents/services/storage.py 的 CHUNKS_PER_PAGE). 后端改了这里要跟着改.
+ * 为什么是这个数: docs/ideas/engineering/storage-limits.md
+ */
+export const MAX_DOCUMENTS_PER_USER = 30;
+export const MAX_PAGES_PER_USER = 1_500;

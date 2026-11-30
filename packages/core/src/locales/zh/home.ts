@@ -1,4 +1,5 @@
 import type { Dictionary } from "..";
+import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
 
 /** 首页. 不是逐句翻译: 按中文习惯重写, 短句, 重点用 *星号* 标出 */
 export const home: Dictionary["home"] = {
@@ -53,7 +54,7 @@ export const home: Dictionary["home"] = {
           q: "能用自己的 AI 模型吗？",
           a: "能。在设置的「模型和用量」里选服务商（OpenAI、Anthropic、Google Gemini、DeepSeek、通义千问或 OpenRouter），粘贴 API key 即可，key 加密保存。",
         },
-        { q: "能上传什么？", a: "4 MB 以内的 PDF、Word（.docx）、Markdown 和纯文本，网页链接，或者在 App 里拍的书页照片。" },
+        { q: "能上传什么？", a: `4 MB 以内的 PDF、Word（.docx）、Markdown 和纯文本，网页链接，或者在 App 里拍的书页照片。总共最多 ${MAX_DOCUMENTS_PER_USER} 份文档（约 ${MAX_PAGES_PER_USER.toLocaleString("en-US")} 页）。` },
       ],
     },
   },

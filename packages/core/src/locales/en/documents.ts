@@ -58,11 +58,16 @@ export const documents = {
     /** "Markdown, text, PDF or Word (.docx), up to 4 MB" */
     hint: (formats: string, size: string) => `${formats}, up to ${size}`,
     inputLabel: (hint: string) => `Upload a file: ${hint}`,
-    tooltip: (hint: string) => `Upload a file. ${hint}.`,
+    /** 每人能存多少 (数字在 @askfolio/core/formats): 上传按钮的说明, 手机的上传方块 */
+    storageLimit: (docs: number, pages: number) => `Up to ${docs} documents (about ${pages.toLocaleString("en-US")} pages) in total.`,
+    /** limit = storageLimit 那句 */
+    tooltip: (hint: string, limit: string) => `Upload a file. ${hint}. ${limit}`,
     tooltipPanelDrop: " You can also drop files anywhere on this panel.",
     dropHere: "Drop a file here to add it",
     chooseFromComputer: "or choose one from your computer",
-    upTo: (size: string) => `up to ${size}`,
+    /** 拖放区格式小标签后面: 单个文件多大, 一共能存多少 */
+    upTo: (size: string, docs: number, pages: number) =>
+      `up to ${size} each, ${docs} documents (about ${pages.toLocaleString("en-US")} pages) in total`,
     release: "Release to upload",
     dropFiles: "Drop files here",
     /** Server Action 返回的提示 (弹出提示) */

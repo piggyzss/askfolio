@@ -20,7 +20,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { UploadArt } from "@/components/illustrations/scenes";
 import { UploadIcon } from "@/components/ui/icons";
 import { Toast } from "@/components/ui/toast";
-import { UPLOAD_EXTENSIONS, UPLOAD_RULES, uploadHint } from "../utils/upload-rules";
+import { storageLimitHint, UPLOAD_EXTENSIONS, UPLOAD_RULES, uploadHint } from "../utils/upload-rules";
 import { type UploadState, uploadDocumentAction } from "../actions";
 
 // 拖拽状态挂在 input 上: 它铺满整个区域, 在最上层, 进出事件不会被子元素打断
@@ -62,7 +62,7 @@ function ButtonTrigger({ panelDrop }: { panelDrop: boolean }) {
       className="shrink-0"
       content={
         <>
-          {pending ? t.uploading : t.tooltip(uploadHint(t))}
+          {pending ? t.uploading : t.tooltip(uploadHint(t), storageLimitHint(t))}
           {!pending && panelDrop && t.tooltipPanelDrop}
         </>
       }
@@ -104,7 +104,7 @@ function DropzoneTrigger() {
         {UPLOAD_EXTENSIONS.map((ext) => (
           <Tag key={ext}>{ext}</Tag>
         ))}
-        <span className="ml-0.5 font-mono text-xs text-graphite">{t.upTo(UPLOAD_RULES.maxSize)}</span>
+        <span className="ml-0.5 font-mono text-xs text-graphite">{t.upTo(UPLOAD_RULES.maxSize, UPLOAD_RULES.maxDocuments, UPLOAD_RULES.maxPages)}</span>
       </span>
 
       {/* 整个区域都能点 (file input 铺满), 这里只是看起来像按钮 */}
