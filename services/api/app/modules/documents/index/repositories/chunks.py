@@ -356,37 +356,45 @@ async def ensure_indexes(db: Database) -> None:
             settings.embedding_dimensions, settings.vector_quantization
         )
         try:
-            await db[CHILDREN].create_search_index(
-                {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": definition}
-            )
+            await _ensure_vector_index(db, definition)
         except OperationFailure as e:
-            if "already exists" in str(e):
-                await _update_vector_index(db, definition)
-            elif settings.vector_quantization != "none":
-                # 新建时这一档不支持压缩: 不压缩也要先有索引, 记一条警告
-                log_event(LogEvent.VECTOR_INDEX_NOT_UPDATED, error=str(e)[:300])
-                plain = _vector_index_definition(settings.embedding_dimensions, "none")
-                await db[CHILDREN].create_search_index(
-                    {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": plain}
-                )
-            else:
-                raise
+            # 索引建不了 / 改不了都不能让服务起不来: 已有的索引照常服务, 记一条警告去查
+            log_event(LogEvent.VECTOR_INDEX_NOT_UPDATED, error=str(e)[:300])
 
 
-async def _update_vector_index(db: Database, definition: MongoDoc) -> None:
-    """索引已经在了: 定义变了 (比如打开了压缩) 才更新. Atlas 在后台重建, 重建完之前旧索引照常服务.
+async def _ensure_vector_index(db: Database, definition: MongoDoc) -> None:
+    """先看索引在不在, 再决定建还是改. 不靠报错文字判断 "已经存在":
+    Atlas 不同档位的说法不一样 ("already exists" / "is already defined"), 2026-11-30 就因此走错了分支.
 
+    已经在了: 只有关键的几项变了 (比如打开了压缩) 才更新, Atlas 在后台重建, 重建完之前旧索引照常服务.
     每个实例启动都会走到这里: 定义一样就什么都不做, 所以重复调用没关系.
+    还没有: 新建; 这一档不支持压缩就退回不压缩的, 先有索引再说.
     """
     current = [ix async for ix in await db[CHILDREN].list_search_indexes(VECTOR_INDEX)]
-    latest = current[0].get("latestDefinition") if current else None
-    if latest is not None and _index_key(latest) == _index_key(definition):
+    if current:
+        latest = current[0].get("latestDefinition")
+        if latest is not None and _index_key(latest) == _index_key(definition):
+            return
+        await db[CHILDREN].update_search_index(VECTOR_INDEX, definition)
         return
     try:
-        await db[CHILDREN].update_search_index(VECTOR_INDEX, definition)
+        await db[CHILDREN].create_search_index(
+            {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": definition}
+        )
     except OperationFailure as e:
-        # 比如这一档集群不支持压缩: 旧索引照常能用, 不能因为它让服务起不来
+        quantized = any("quantization" in f for f in definition["fields"])
+        if not quantized:
+            raise
         log_event(LogEvent.VECTOR_INDEX_NOT_UPDATED, error=str(e)[:300])
+        plain = _vector_index_definition(_dims(definition), "none")
+        await db[CHILDREN].create_search_index(
+            {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": plain}
+        )
+
+
+def _dims(definition: MongoDoc) -> int:
+    vector = next(f for f in definition["fields"] if f.get("type") == "vector")
+    return int(vector["numDimensions"])
 
 
 def _index_key(definition: MongoDoc) -> tuple[object, ...]:

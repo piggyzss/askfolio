@@ -69,5 +69,6 @@ App 是一次性买断（首发 0.99 美元，之后 2.99 美元；苹果抽 15%
 1. 部署后，进 Railway 后端服务的终端，跑 `python -m scripts.pack_embeddings`（先看有多少），再加 `--apply` 真的转，最后不加参数再跑一次，应该是 0 个。转的过程中检索照常
    - **怎么进终端**：电脑上装 Railway 的命令行（`brew install railway`），`railway login` 登录，在项目目录里 `railway link` 选中这个项目和后端服务，然后 `railway ssh`，就进到线上正在跑的容器里了。也可以在 Railway 网页上右键后端服务的卡片 → Copy SSH Command，粘到本机终端里运行
    - 2026-11-30 以前的镜像里没有 `scripts/`（`.dockerignore` 排除了），这次一起改成放进镜像
-2. 启动时 `ensure_indexes` 发现索引定义变了（加了压缩），会让 Atlas 在后台重建索引：Atlas → 集群 → Atlas Search 标签页，`child_embedding` 会先显示重建中，几分钟后变回 Ready。如果 Flex 不支持压缩（重建报错），在 Railway 设 `ASKFOLIO_VECTOR_QUANTIZATION=none` 再重启
+   - **进不了终端时**（比如本机开着代理，`railway ssh` 连上就断，连接地址是 198.18.x.x）：在本机最新的 main 上直接连线上数据库跑，脚本只读写数据库。`read -s "MURL?粘贴连接串: "` 把 Railway 里 `ASKFOLIO_MONGO_URL` 的值读进变量（不显示、不进命令历史），然后 `ASKFOLIO_ENVIRONMENT=development ASKFOLIO_MONGO_URL="$MURL" ASKFOLIO_DB_NAME=askfolio uv run python -m scripts.pack_embeddings`，跑完 `unset MURL`。2026-11-30 就是这样转的：276 个，剩 0 个
+2. 启动时 `ensure_indexes` 先查索引在不在，发现定义变了（加了压缩），会让 Atlas 在后台重建索引（2026-11-30 第一次上线时这里判断错了，见 `log/day23.md` 第三部分第 4 条，已修）：Atlas → 集群 → Atlas Search 标签页，`child_embedding` 会先显示重建中，几分钟后变回 Ready。如果 Flex 不支持压缩（重建报错），在 Railway 设 `ASKFOLIO_VECTOR_QUANTIZATION=none` 再重启
 3. 用两三个固定的问题在 App 里问一下，引用的出处和以前一样就行

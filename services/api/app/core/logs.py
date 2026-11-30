@@ -108,8 +108,9 @@ class LogEvent(Enum):
     VECTOR_INDEX_NOT_UPDATED = (
         "L0211",
         WARNING,
-        "Atlas refused the vector index definition (e.g. quantization not supported on this tier); "
-        "kept the existing index. Set ASKFOLIO_VECTOR_QUANTIZATION=none to stop retrying",
+        "could not create or update the Atlas vector index (e.g. quantization not supported on this "
+        "tier); search keeps using the existing index. See error; ASKFOLIO_VECTOR_QUANTIZATION=none "
+        "turns quantization off",
     )
 
     # 03 问答

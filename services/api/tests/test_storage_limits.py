@@ -156,3 +156,76 @@ async def test_requests_record_last_active_once_a_day(client, db):
     auth_api._SEEN.clear()
     await client.get("/knowledge-bases", headers=as_user(ALICE))
     assert (await db.users.find_one({"_id": ALICE}))["last_active_at"].date() == datetime.now(UTC).date()
+
+
+# ---------- Atlas 向量索引: 建还是改 (用假的集合, 不连 Atlas) ----------
+
+
+class FakeSearchIndexes:
+    """模拟 Atlas 搜索索引的几个调用; fail_create / fail_update 设成异常就让那一步失败."""
+
+    def __init__(self, existing=None, fail_create=None, fail_update=None):
+        self.existing = existing  # 现有索引的 latestDefinition, None = 没有
+        self.fail_create = fail_create
+        self.fail_update = fail_update
+        self.created: list[dict] = []
+        self.updated: list[dict] = []
+
+    async def list_search_indexes(self, name):
+        rows = [{"name": name, "latestDefinition": self.existing}] if self.existing else []
+
+        async def gen():
+            for r in rows:
+                yield r
+
+        return gen()
+
+    async def create_search_index(self, model):
+        if self.fail_create and "quantization" in str(model["definition"]):
+            raise self.fail_create
+        self.created.append(model["definition"])
+
+    async def update_search_index(self, name, definition):
+        if self.fail_update:
+            raise self.fail_update
+        self.updated.append(definition)
+
+    async def create_index(self, *args, **kwargs):
+        return None
+
+
+def _db(coll):
+    return {chunks.PARENTS: coll, chunks.CHILDREN: coll}
+
+
+async def test_vector_index_same_definition_is_left_alone():
+    scalar = chunks._vector_index_definition(768, "scalar")
+    coll = FakeSearchIndexes(existing=scalar)
+    await chunks._ensure_vector_index(_db(coll), scalar)
+    assert coll.created == [] and coll.updated == []
+
+
+async def test_vector_index_is_updated_when_quantization_changes():
+    coll = FakeSearchIndexes(existing=chunks._vector_index_definition(768, "none"))
+    scalar = chunks._vector_index_definition(768, "scalar")
+    await chunks._ensure_vector_index(_db(coll), scalar)
+    assert coll.updated == [scalar] and coll.created == []
+
+
+async def test_missing_vector_index_falls_back_to_plain_when_quantization_is_refused():
+    from pymongo.errors import OperationFailure
+
+    coll = FakeSearchIndexes(fail_create=OperationFailure("quantization not supported"))
+    await chunks._ensure_vector_index(_db(coll), chunks._vector_index_definition(768, "scalar"))
+    assert coll.created == [chunks._vector_index_definition(768, "none")]
+
+
+async def test_index_errors_never_block_startup(monkeypatch):
+    from pymongo.errors import OperationFailure
+
+    monkeypatch.setattr(get_settings(), "vector_search", "atlas")
+    coll = FakeSearchIndexes(
+        existing=chunks._vector_index_definition(768, "none"),
+        fail_update=OperationFailure('An index named "child_embedding" is already defined'),
+    )
+    await chunks.ensure_indexes(_db(coll))  # 不抛: 记一条 L0211, 旧索引照常服务
