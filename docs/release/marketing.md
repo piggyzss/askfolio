@@ -9,8 +9,8 @@
 
 | 日期 | 做什么 |
 |---|---|
-| 11/29 | 已提交审核（构建版本 7，发布方式选「手动发布」） |
-| 11/30 | 提交推荐提名（App Launch），上架日期填 12/8（怎么填见第二节） |
+| 11/29 | ✅ 已提交审核（构建版本 7，发布方式选「手动发布」） |
+| 11/30 | ✅ 已提交推荐提名「Askfolio Launch」（App Launch，日期 12/8，素材：官网 + Google Drive 素材文件夹；怎么填见第二节）。提交后的提名还能改一部分（类型和 Related Apps 不能改），TestFlight 公开链接有了可以补进素材 |
 | 12/1 左右 | 审核通过后**先不点 Release**，停在「Pending Developer Release」（可以停几周，不会过期） |
 | 12/1–12/7 | TestFlight 外部测试群（先过一两天的 Beta 审核，再试用几天）；生成各平台的追踪链接（第一节）；在「价格表」排好 1/12 涨价 |
 | **12/8（周二）** | **北京时间晚上 9–10 点**点 Release（= 美国东部 12/8 早上 8–9 点：只上海外区，按美国的一天开始算；提名表单里填的也是北京时间 12/8）；Vercel 设 `NEXT_PUBLIC_APP_STORE_URL` 和 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL=2027-01-12`；朋友群评分；按 `launch-media.md` 发视频 |
@@ -85,7 +85,6 @@
 |---|---|---|
 | 一个公开的素材文件夹链接 | 在 Google Drive 或 iCloud Drive 建文件夹 *Askfolio press kit*，设成「有链接的人都能查看」，放进：宣传片 `apps/mobile/store/video/askfolio-promo-1080x1920.mp4`、App 预览 `askfolio-app-preview-886x1920.mp4`、截图 `apps/mobile/store/screenshots/en-v2/`（iPhone 和 iPad 各 6 张）、App 图标 `apps/mobile/assets/icon.png` | Supplemental Materials |
 | 官网能打开 | 用手机打开 `https://askfolio.net`，确认没登录时看到的是落地页 | Supplemental Materials |
-| 无障碍说法核实一下 | 打开 iPhone 的旁白（设置 → 辅助功能 → 旁白），在提问页和练习页点几个按钮，确认会读出按钮名字。读不出就把下面 Helpful Details 里关于旁白的那半句删掉 | Helpful Details |
 | （可选）TestFlight 公开链接 | 外部测试群通过 Beta 审核后才有；如果提名提交以后还能编辑素材就补上，不能就算了 | Supplemental Materials |
 
 YouTube 账号暂时不开（见 `social-accounts.md`），所以视频放网盘文件夹，不放 YouTube。
@@ -100,9 +99,9 @@ YouTube 账号暂时不开（见 `social-accounts.md`），所以视频放网盘
 | 2 | Choose a Type | **App Launch**（**提交后不能改**） |
 | 3 | Description | 下面的英文 A |
 | 4 | Choose a Publish Date | 选 **Day**，**Dec 8, 2026**。日期按你电脑的时区算，填北京时间的 12/8 就对（我们是北京时间 12/8 晚上点 Release） |
-| 5 | Related Apps | 不选（我们只有这一个 App；**提交后不能改**） |
+| 5 | Related Apps | 默认已经勾了 Askfolio（灰色，改不了），别的 App 不要勾（**提交后不能改**） |
 | 6 | Platforms | iOS（iPhone 和 iPad） |
-| 7 | Relevant Countries or Regions | 保持默认（就是上架的地区：全部减去中国大陆和欧盟 27 国）。如果只能挑重点，选 United States、United Kingdom、Canada、Australia |
+| 7 | Relevant Countries or Regions | 保持默认的 All，不用去掉中国大陆和欧盟：这里只是告诉编辑「在哪些地区推荐有意义」，不决定 App 在哪里卖，没上架的地区编辑本来也推荐不了 |
 | 8 | Localizations | English (U.S.)（商店页只有英文） |
 | 9 | In-App Events | 不填 |
 | 10 | Supplemental Materials（最多 5 个链接） | ① `https://askfolio.net` ② 素材文件夹链接 ③（有的话）TestFlight 公开链接 |
@@ -110,24 +109,21 @@ YouTube 账号暂时不开（见 `social-accounts.md`），所以视频放网盘
 
 最后先点 **Save as Draft**，从头看一遍，再点 **Submit Nomination** → 弹窗里 **Submit**。
 
-**A. Description**
+**A. Description**（上限 1000 个字符，这段约 890）
 
-> Askfolio is a new study app for iPhone and iPad, launching on December 8, just as university finals begin.
+> Askfolio is a new study app for iPhone and iPad, launching December 8 as university finals begin.
 >
-> Students add their own course material (PDFs, Word files, notes, or photos of textbook pages) and ask questions in plain language. Every answer is written only from their documents and cites the exact passage, so they can check it before an exam. If the answer isn't in their material, Askfolio says so instead of guessing.
+> Students add their own course material (PDFs, Word files, notes or photos of textbook pages) and ask questions in plain language. Every answer comes only from their documents and cites the exact passage, so they can check it before an exam. If the answer isn't there, Askfolio says so instead of guessing.
 >
-> Then the same material becomes practice: quick checks, flashcards and "explain it in your own words" questions. Explanations are graded against the key points, with a follow-up question on whatever was missed, and reviews are scheduled with spaced repetition. A study report shows what has been mastered and what needs review next.
+> The same material becomes practice: quick checks, flashcards and "explain it in your own words" questions, graded against the key points with a follow-up on what was missed, and reviews scheduled with spaced repetition. A study report shows what's mastered and what to review next.
+>
+> Students can tell Askfolio who they are and what they're studying for (an exam, a job interview or just to learn), and examples and questions lean toward that goal.
 >
 > One-time purchase, no subscription.
 
-**B. Helpful Details**
+**B. Helpful Details**（上限 500 个字符，这段 474）
 
-> - Made by one independent developer.
-> - Grounded by design: answers come only from the student's own files, each with numbered sources that open the original passage. It is the opposite of a chatbot that answers from the internet, which is what students and teachers worry about at exam time.
-> - Privacy: libraries are private. Before first use, the app explains exactly what is sent to AI providers and asks for consent. Any document, library or the whole account can be deleted inside the app.
-> - Accessibility: practice questions can be answered by voice (Apple's speech recognition), controls have VoiceOver labels, and the app follows the system light or dark mode.
-> - The same account works on the web: scan a QR code on askfolio.net to sign in.
-> - Timely: December finals, then New Year study plans. A 1.0.1 update is planned for late December.
+> Solo indie developer. Answers come only from the student's own files, each citing the exact passage, unlike chatbots that answer from the internet, which is what worries students and teachers at exam time. Private libraries; the app asks consent before sending anything to AI providers, and data can be deleted in-app. Practice can be answered by voice, and it follows system light/dark mode. Works on the web too. Timed for December finals; 1.0.1 planned for late December.
 
 ### 3. 交了以后
 
