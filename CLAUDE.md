@@ -20,7 +20,7 @@
 - `packages/core`：三端共用的逻辑（接口类型、错误码和文案、中英文案、Learn 规则、日期格式化），不依赖 React / Next；`packages/tokens`：颜色（浅色 / 深色）三端只有这一份：手机直接用，网页的 `tokens.css` 由它生成（改完跑 `pnpm gen:tokens`，没重新生成测试会失败）
 - 前端是一个 pnpm 工作区（根目录 `pnpm-workspace.yaml`），**依赖在仓库根装**：`pnpm install`
 - `services/api`：FastAPI + MongoDB（后端、RAG、后台任务），开发服务器在 **:8000**
-- `docs/`：`architecture` / `codemap` / `plan/YYYY-MM.md`（当月逐日计划，作者照着打勾）/ `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `release/`（上线：清单 checklist.md、定价操作 pricing.md、商店文案 app-store-listing.md、营销操作 marketing.md、每日待办 daily-plan.md、视频清单和发布日历 video-catalog.md、社交账号和防限流 social-accounts.md、注册账号清单 account-signup.md、博客文章 blog.md、域名和邮箱 domain.md、以后补上欧盟 eu.md、上线后的日常维护 operations.md）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记，按方向分目录，总索引 `learning/README.md`）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
+- `docs/`：`architecture` / `codemap` / `plan/YYYY-MM.md`（当月逐日计划，作者照着打勾）/ `log/dayNN`（每天做了什么）/ `product/design-log`（产品决定和理由）/ `release/`（上线：清单 checklist.md、定价操作 pricing.md、商店文案 app-store-listing.md、营销操作 marketing.md、视频清单和发布日历 video-catalog.md、社交账号和防限流 social-accounts.md、注册账号清单 account-signup.md、博客文章 blog.md、域名和邮箱 domain.md、以后补上欧盟 eu.md、上线后的日常维护 operations.md）/ `ideas/`（想法，按方向分目录，总索引 `ideas/README.md`）/ `learning/`（通用知识笔记，按方向分目录，总索引 `learning/README.md`）/ `engineering/` / `interview/`（岗位对照和 AI 知识地图 `ai-roadmap.md`）
 
 ## 命令
 
