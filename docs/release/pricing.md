@@ -28,7 +28,13 @@ App Store Connect → 选 Askfolio →「价格与销售范围」（Pricing and 
    Launch price: $0.99 for the first weeks. Turn your notes, PDFs and docs into answers with sources, practice questions and a study report.
    ```
 
-   涨价那天把这句换回 [`app-store-listing.md`](app-store-listing.md) 里的原文
+   2026-11-30 起每人有存储上限（30 份文档 / 约 1,500 页），买断制要让买的人事先知道。建议把上面这句换成带上限的版本（157 个字符，没超 170；苹果按字符数算，空格和标点都算）：
+
+   ```
+   Launch price: $0.99 for the first weeks. Turn your notes, PDFs and docs into answers with sources and practice. Holds up to 30 documents (about 1,500 pages).
+   ```
+
+   涨价那天把这句换回 [`app-store-listing.md`](app-store-listing.md) 里的原文（那里也有带上限的版本）
 5. **官网的价格**：在 Vercel 的环境变量里设 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL` = 上面排的涨价那一天（`2027-01-12`），再设 `NEXT_PUBLIC_APP_STORE_URL` = 带 `ct=website` 的 App Store 链接，重新部署一次。过了那一天，官网自动只显示 2.99，不用记着回来改（`apps/web/src/lib/marketing.ts`）
 
 说明：
