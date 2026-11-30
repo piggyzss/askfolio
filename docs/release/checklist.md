@@ -15,10 +15,10 @@
 - [ ] **Sentry 报警规则**：花费熔断、花费 80%、短信被刷、短信发不出、每日 Agent 出错、出错率、健康检查（「二、5」的「还要做的」）
 - [ ] **网页的错误上报**：Sentry 建 `askfolio-web` 项目，Vercel 配 `NEXT_PUBLIC_SENTRY_DSN` 后重新部署（「二、5」的「还要做的」）
 - [ ] **GitHub 加密钥 `EVAL_GEMINI_API_KEY`**：仓库 Settings → Secrets and variables → Actions → New repository secret，值是一个 Gemini 的 API key（可以和线上用的分开建一个，方便看花费）。没有它，改到检索的 PR 上的检索评测跑不起来
-- [ ] **线上补记向量模型**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（「五」最后）
+- [ ] **线上补记向量模型**：Railway 后端服务的终端（`railway ssh`）→ `python -m scripts.embedding_models --backfill gemini-embedding-001`（「五」最后；要等 2026-11-30 以后的部署：之前的镜像里没有 scripts/）
 - [ ] **分享扩展重新打包**：用 Apple 账号登录跑 `eas build`，三个 profile 都要重打（「二、5」的「从别的 App 分享进来」）
 - [ ] **真机测试清单**走一遍（「二、4」）
-- [ ] **存储上限和向量压缩上线后**（2026-11-30 的改动，部署以后做一次）：Railway 后端服务 → Shell → `uv run python -m scripts.pack_embeddings --apply`（把以前的向量转成省空间的格式）；Atlas → 集群 → Atlas Search，`child_embedding` 重建完变回 Ready；在 App 里问两三个问题，出处和以前一样。详见 `docs/ideas/engineering/storage-limits.md` 最后一节
+- [ ] **存储上限和向量压缩上线后**（2026-11-30 的改动，部署以后做一次）：Railway 后端服务的终端（`railway ssh`，见 `docs/ideas/engineering/storage-limits.md` 最后一节）→ `python -m scripts.pack_embeddings --apply`（把以前的向量转成省空间的格式）；Atlas → 集群 → Atlas Search，`child_embedding` 重建完变回 Ready；在 App 里问两三个问题，出处和以前一样。详见 `docs/ideas/engineering/storage-limits.md` 最后一节
 
 **上架后第一天就要用，Claude 来做（方案写好了，等你看过再动手）**
 
@@ -423,7 +423,7 @@ Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
 
 `ASKFOLIO_FAKE_LLM_SECONDS`（压测用的假模型）线上不能设，设了服务拒绝启动。
 
-**部署 2026-11-28 的代码健康这批以后，跑一次**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（给以前的文本块补记向量模型；线上从 Day 6 起一直是这个模型），之后再跑不带参数的看一眼，应该全是 current。
+**部署 2026-11-28 的代码健康这批以后，跑一次**：Railway 后端服务的终端（`railway ssh`）→ `python -m scripts.embedding_models --backfill gemini-embedding-001`（给以前的文本块补记向量模型；线上从 Day 6 起一直是这个模型），之后再跑不带参数的看一眼，应该全是 current。
 
 ---
 
