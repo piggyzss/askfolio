@@ -148,7 +148,7 @@ child_chunks    _id, parent_seq, doc_id, kb_id, owner_id, seq, text,
 | 16–18 | 新客户端 | 1 | 手机端（Expo：iOS + 安卓一套代码）：登录、Learn、Ask，界面单独打磨得更精致。Day 16 骨架 + 登录 ✅；Day 17 视觉定稿（11-19 换成「学习笔记本」）+ 开屏 / 欢迎 / 学习 / 提问 / 知识库 / 我的 ✅；Day 18 做题 ✅ |
 | 19 | 支撑设施 | — | 故障处理、成本统计、Agent 工程与 CI 回归基线（一起覆盖 RAG 和 LangGraph）。11-19 定：这天做成本统计 ✅、CI 静态检查 ✅（H4–H6）、故障演练 ✅（见 `engineering/fault-drills.md`）；链路追踪、e2e 进 CI、截图对比、组件库 lint 留在 `harness-plan.md` 慢慢做 |
 | 20 | 新功能 | 3、6 | 自适应辅导：从学习报告进入，模型决定下一步（出题 / 讲一讲），代码判断目标和上限；先做网页 + 桌面（设计见 [`ideas/agent/adaptive-tutor.md`](ideas/agent/adaptive-tutor.md)，实现讲解见 [`learn-loop.md`](learn-loop.md) 十二点六） ✅ |
-| 21 | 验收 | — | 整体复盘与讲解演练 |
+| 21 | 验收 | — | 整体复盘与讲解演练。2026-11-30 检查全部通过、讲解材料备好（[`interview/walkthrough.md`](interview/walkthrough.md)，日志 [`log/day21.md`](log/day21.md)）；讲解演练 12-01 由作者做 🟡 |
 | 22 | 工程化 | 3、5、6 | 上架后的并发和成本：共享状态（MongoDB / Redis 二选一）、检索缓存（按知识库内容版本号作废）、全局模型闸门、提示词缓存、每日 Agent 多实例安全、拆成 api / worker 两种实例、解析放进子进程、假模型压测、智能体防原地打转（[`ideas/engineering/production-readiness.md`](ideas/engineering/production-readiness.md)「做了什么（2026-11-29）」，日志 [`log/day22.md`](log/day22.md)） ✅ |
 | 23 | 工程化 | 4、5 | 每人能存多少：30 份 / 约 1,500 页的上限（按子块数算）、向量改成二进制存、Atlas 向量索引压缩、记录最后活跃时间（[`ideas/engineering/storage-limits.md`](ideas/engineering/storage-limits.md)，日志 [`log/day23.md`](log/day23.md)） ✅ |
 
