@@ -38,6 +38,7 @@ from app.modules.documents.photos.service import PHOTOS_CONTENT_TYPE
 from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as doc_repo
 from app.modules.documents.schemas import Document, DocumentContent, ParentChunkSpan, WebSource
+from app.modules.documents.services import storage
 from app.modules.knowledge_bases import api as knowledge_bases
 from app.modules.knowledge_bases.api import KbCheck, require_owned, require_readable
 from app.rag import parser
@@ -157,6 +158,9 @@ async def upload(
         # enqueue 本身也是幂等的: 不会产生两个任务, 也不会把正在执行的任务重置成排队状态
         await job_repo.enqueue(db, INDEX_JOB, existing.id, owner_id)
         return existing, False
+
+    # 存满了不能再加新的 (services/storage.py). 放在去重之后: 重复上传已有的文件不占新的额度, 照常返回
+    await storage.require_room(db, owner_id)
 
     # ----------- step4: 按固定顺序写入 (blob → 元数据 → 计数 → 入队) -----------
     # id 在插入前生成: blob 和文档用同一个 id 关联

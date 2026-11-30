@@ -54,6 +54,8 @@ class ErrorCode(IntEnum):
     PHOTO_TOO_BLURRY = 4220202
     PHOTO_UNREADABLE = 4220203
     PHOTO_PAGES_EXHAUSTED = 4290201
+    # 存满了 (每人的文档份数 / 页数上限): details = {kind: documents | pages, used, limit}
+    STORAGE_LIMIT_REACHED = 4030201
     PHOTOS_UNAVAILABLE = 5030201
     # 03 问答
     LLM_NOT_CONFIGURED = 5030301
@@ -591,6 +593,15 @@ class PhotoUnreadableError(DomainError):
     """照片上没认出文字, 或者模型的输出不可信 (被截断, 原地打转): 换个角度重拍, 或者手动输入."""
 
     code = ErrorCode.PHOTO_UNREADABLE
+
+
+class StorageLimitReachedError(DomainError):
+    """每人能存的文档份数或页数到上限了, 不能再加新文档 (已有的照常用).
+
+    details: kind = "documents" (份数) | "pages" (页数, 由子块数换算), used, limit
+    """
+
+    code = ErrorCode.STORAGE_LIMIT_REACHED
 
 
 class PhotoPagesExhaustedError(DomainError):

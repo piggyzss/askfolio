@@ -1,7 +1,33 @@
 # 上线前清单：账号、签名、发布渠道
 
-> 状态：清单（2026-11-18 整理，2026-11-24 补全 App Store 部分，2026-11-25 改成按顺序的步骤）。还没排进 `architecture.md` 的计划表。现在卡在：苹果开发者账号还在审核（「二、1」）。
+> 状态：清单（2026-11-18 整理，2026-11-24 补全 App Store 部分，2026-11-25 改成按顺序的步骤）。还没排进 `architecture.md` 的计划表。现在：App 已提交审核（2026-11-29，构建版本 7），等结果；12 月 8 日手动发布。下面「现在要做的」是上架前后最要紧的事，做完就打勾。
 > 办完一项就在前面打勾。价格和政策以各平台当时的要求为准。
+
+## 现在要做的（2026-11-30 整理）
+
+每一条都链到详细步骤；做完在这里打勾（下面章节里对应的那条一起打勾）。
+
+**上架前，你在各个后台操作（最急）**
+
+- [ ] **等审核结果**：2026-11-29 提交，一般 1–3 天；被拒了把原因发给 Claude。通过后停在「Pending Developer Release」，12/8 再点 Release（「二、7」）
+- [ ] **审核期间线上后端一直在线**，平台模型的 key 和额度够用（「二、7」）
+- [ ] **数据库换到有自动备份的档位（Flex），并恢复演练一次**（「二、5」的「还要做的」；步骤见 `docs/engineering/fault-drills.md`「数据库备份恢复演练」）。2026-11-30：已用 `mongodump` 手动导出一份（5.3 MB），正在升级到 Flex
+- [ ] **Sentry 报警规则**：花费熔断、花费 80%、短信被刷、短信发不出、每日 Agent 出错、出错率、健康检查（「二、5」的「还要做的」）
+- [ ] **网页的错误上报**：Sentry 建 `askfolio-web` 项目，Vercel 配 `NEXT_PUBLIC_SENTRY_DSN` 后重新部署（「二、5」的「还要做的」）
+- [ ] **GitHub 加密钥 `EVAL_GEMINI_API_KEY`**：仓库 Settings → Secrets and variables → Actions → New repository secret，值是一个 Gemini 的 API key（可以和线上用的分开建一个，方便看花费）。没有它，改到检索的 PR 上的检索评测跑不起来
+- [ ] **线上补记向量模型**：Railway 后端服务 → Shell → `uv run python -m scripts.embedding_models --backfill gemini-embedding-001`（「五」最后）
+- [ ] **分享扩展重新打包**：用 Apple 账号登录跑 `eas build`，三个 profile 都要重打（「二、5」的「从别的 App 分享进来」）
+- [ ] **真机测试清单**走一遍（「二、4」）
+- [ ] **存储上限和向量压缩上线后**（2026-11-30 的改动，部署以后做一次）：Railway 后端服务 → Shell → `uv run python -m scripts.pack_embeddings --apply`（把以前的向量转成省空间的格式）；Atlas → 集群 → Atlas Search，`child_embedding` 重建完变回 Ready；在 App 里问两三个问题，出处和以前一样。详见 `docs/ideas/engineering/storage-limits.md` 最后一节
+
+**上架后第一天就要用，Claude 来做（方案写好了，等你看过再动手）**
+
+- [ ] **反馈入口**：App「我」和网页「设置」里的「发送反馈」，自动带上版本、页面、错误码，Sentry 发邮件通知（`docs/ideas/engineering/feedback-and-admin.md` 第一节）
+- [ ] **复习记录**：每次复习的评分另存一条（现在会被覆盖），复习排期算法以后调个人参数要用（`docs/ideas/rag/behavior-signals.md` 第 1 步；不改界面，不用改隐私政策）
+- [ ] **其余行为信号**：点开了哪个出处、「没帮上忙」、「这题有问题」（同上第 2、3 步）。要先改隐私政策（中英文），你在 App Store Connect 的隐私标签里加「产品交互」；按钮样子先出方案给你挑
+- [ ] **后台页**：每日面板、查一个用户（`feedback-and-admin.md` 第二节）。做好之前，每天照 `docs/release/operations.md` 去各个后台看
+
+上线以后的日常（每天、每周、每月看什么，报警了怎么办）见 [`operations.md`](operations.md)。
 
 ## 线上地址
 

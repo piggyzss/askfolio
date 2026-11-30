@@ -5,9 +5,14 @@ users 集合归本模块, 但设置模块 (用户设置) 和个人资料模块 (
 
 is_app_user: 这个人在手机 App 里登录过没有 (= 买过 App). 网页版的 Learn 只开给 App 用户.
 phone_sign_in_available: 手机号登录开没开 (界面开关 GET /app/config 用).
+note_active: 记下这个人今天用过 (每个登录后的请求都调, 一个进程里一人一天只写一次库).
 """
 
+from datetime import UTC, date, datetime
+
+from app.core.db import Database
 from app.modules.auth.clients.sms import get_sms
+from app.modules.auth.repositories import users as users_repo
 from app.modules.auth.repositories.users import is_app_user
 from app.modules.auth.services.access_tokens import resolve as resolve_access_token
 from app.modules.auth.services.identity import signed_in
@@ -18,4 +23,25 @@ def phone_sign_in_available() -> bool:
     return get_sms() is not None
 
 
-__all__ = ["is_app_user", "phone_sign_in_available", "resolve_access_token", "signed_in"]
+# 这个进程里今天已经记过的人: 用户 id → 日期. 一天只写一次库; 进程重启或多个实例时多写几次也没关系
+# (mark_active 本身当天只改一次). 只留今天的, 不会越积越多
+_SEEN: dict[str, date] = {}
+
+
+async def note_active(db: Database, user_id: str) -> None:
+    now = datetime.now(UTC)
+    if _SEEN.get(user_id) == now.date():
+        return
+    if any(d != now.date() for d in _SEEN.values()):
+        _SEEN.clear()
+    await users_repo.mark_active(db, user_id, now)
+    _SEEN[user_id] = now.date()
+
+
+__all__ = [
+    "is_app_user",
+    "note_active",
+    "phone_sign_in_available",
+    "resolve_access_token",
+    "signed_in",
+]

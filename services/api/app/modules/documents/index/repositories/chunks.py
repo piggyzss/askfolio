@@ -25,11 +25,13 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from bson.binary import Binary, BinaryVectorDtype
 from pymongo import ReplaceOne, UpdateOne
 from pymongo.errors import OperationFailure
 
 from app.core.config import get_settings
 from app.core.db import Database, MongoDoc
+from app.core.logs import LogEvent, log_event
 from app.llm.embeddings import Vector
 from app.modules.documents.index.repositories import versions
 from app.modules.documents.schemas import ChunkSpan, Document, ParentChunkSpan
@@ -40,6 +42,22 @@ from app.rag.types import Chunk, ParentChunk
 
 PARENTS = "parent_chunks"
 CHILDREN = "child_chunks"
+
+
+# 向量怎么存 (2026-11-30 起): BSON 的二进制向量 (float32), 不是数字数组.
+# 数组里每个数要带类型和序号 ("0" "1" ... "767"), 768 维约 9.9 KB; 二进制约 3.1 KB, 存储省到 1/3.
+# 精度从 float64 降到 float32 (小数点后约 7 位), 对相似度没有影响; Atlas 的向量索引两种都认.
+# 以前存的数组由 scripts/pack_embeddings.py 一次性转过来; 读的地方 (unpack) 两种都接受.
+
+
+def pack(vector: Vector) -> Binary:
+    return Binary.from_vector(vector, BinaryVectorDtype.FLOAT32)
+
+
+def unpack(stored: Binary | Sequence[float]) -> Sequence[float]:
+    if isinstance(stored, Binary):
+        return [float(x) for x in stored.as_vector().data]
+    return stored
 
 
 def _fields(chunk: Chunk) -> MongoDoc:
@@ -96,7 +114,10 @@ async def set_embeddings(db: Database, doc_id: str, vectors: Sequence[Vector], m
     if vectors:
         await db[CHILDREN].bulk_write(
             [
-                UpdateOne({"doc_id": doc_id, "seq": seq}, {"$set": {"embedding": v, "embedding_model": model}})
+                UpdateOne(
+                    {"doc_id": doc_id, "seq": seq},
+                    {"$set": {"embedding": pack(v), "embedding_model": model}},
+                )
                 for seq, v in enumerate(vectors)
             ],
             ordered=False,
@@ -113,6 +134,30 @@ async def count_by_embedding_model(db: Database) -> dict[str | None, int]:
         {"$group": {"_id": "$embedding_model", "n": {"$sum": 1}}},
     ]
     return {row["_id"]: row["n"] async for row in await db[CHILDREN].aggregate(pipeline)}
+
+
+async def pack_embeddings(db: Database, batch: int = 500) -> int:
+    """把还存成数字数组的向量转成二进制 (见上面的 pack). 一次性的迁移, 可以重复跑. 返回转了几块."""
+    done = 0
+    while True:
+        rows = await db[CHILDREN].find(
+            {"embedding": {"$type": "array"}}, {"_id": 1, "embedding": 1}
+        ).to_list(batch)
+        if not rows:
+            return done
+        await db[CHILDREN].bulk_write(
+            [
+                UpdateOne({"_id": r["_id"]}, {"$set": {"embedding": pack(r["embedding"])}})
+                for r in rows
+            ],
+            ordered=False,
+        )
+        done += len(rows)
+
+
+async def count_unpacked(db: Database) -> int:
+    """还存成数字数组的向量有几个 (pack_embeddings 之前看一眼, 之后应该是 0)."""
+    return await db[CHILDREN].count_documents({"embedding": {"$type": "array"}})
 
 
 async def backfill_embedding_model(db: Database, model: str) -> int:
@@ -142,7 +187,9 @@ async def search_local(
         {"_id": 0, "doc_id": 1, "seq": 1, "parent_seq": 1, "text": 1, "embedding": 1},
     )
     hits = [
-        Candidate(c["doc_id"], c["seq"], c["parent_seq"], c["text"], _dot(query, c["embedding"]))
+        Candidate(
+            c["doc_id"], c["seq"], c["parent_seq"], c["text"], _dot(query, unpack(c["embedding"]))
+        )
         async for c in cursor
     ]
     hits.sort(key=lambda h: h.score, reverse=True)
@@ -194,15 +241,20 @@ async def mentions_any(db: Database, owner_id: str, kb_id: str, names: Sequence[
 VECTOR_INDEX = "child_embedding"
 
 
-def _vector_index_definition(dimensions: int) -> MongoDoc:
+def _vector_index_definition(dimensions: int, quantization: str) -> MongoDoc:
+    """quantization: "scalar" = 索引在内存里把每个数压成 1 字节 (内存约省到 1/4), "none" = 原样.
+    配置项 vector_quantization 的说明在 core/config.py."""
+    vector: MongoDoc = {
+        "type": "vector",
+        "path": "embedding",
+        "numDimensions": dimensions,
+        "similarity": "dotProduct",
+    }
+    if quantization != "none":
+        vector["quantization"] = quantization
     return {
         "fields": [
-            {
-                "type": "vector",
-                "path": "embedding",
-                "numDimensions": dimensions,
-                "similarity": "dotProduct",
-            },
+            vector,
             {"type": "filter", "path": "kb_id"},
             {"type": "filter", "path": "owner_id"},
         ]
@@ -300,14 +352,53 @@ async def ensure_indexes(db: Database) -> None:
     await db[CHILDREN].create_index([("kb_id", 1), ("owner_id", 1)])
     settings = get_settings()
     if settings.vector_search == "atlas":
+        definition = _vector_index_definition(
+            settings.embedding_dimensions, settings.vector_quantization
+        )
         try:
             await db[CHILDREN].create_search_index(
-                {
-                    "name": VECTOR_INDEX,
-                    "type": "vectorSearch",
-                    "definition": _vector_index_definition(settings.embedding_dimensions),
-                }
+                {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": definition}
             )
         except OperationFailure as e:
-            if "already exists" not in str(e):
+            if "already exists" in str(e):
+                await _update_vector_index(db, definition)
+            elif settings.vector_quantization != "none":
+                # 新建时这一档不支持压缩: 不压缩也要先有索引, 记一条警告
+                log_event(LogEvent.VECTOR_INDEX_NOT_UPDATED, error=str(e)[:300])
+                plain = _vector_index_definition(settings.embedding_dimensions, "none")
+                await db[CHILDREN].create_search_index(
+                    {"name": VECTOR_INDEX, "type": "vectorSearch", "definition": plain}
+                )
+            else:
                 raise
+
+
+async def _update_vector_index(db: Database, definition: MongoDoc) -> None:
+    """索引已经在了: 定义变了 (比如打开了压缩) 才更新. Atlas 在后台重建, 重建完之前旧索引照常服务.
+
+    每个实例启动都会走到这里: 定义一样就什么都不做, 所以重复调用没关系.
+    """
+    current = [ix async for ix in await db[CHILDREN].list_search_indexes(VECTOR_INDEX)]
+    latest = current[0].get("latestDefinition") if current else None
+    if latest is not None and _index_key(latest) == _index_key(definition):
+        return
+    try:
+        await db[CHILDREN].update_search_index(VECTOR_INDEX, definition)
+    except OperationFailure as e:
+        # 比如这一档集群不支持压缩: 旧索引照常能用, 不能因为它让服务起不来
+        log_event(LogEvent.VECTOR_INDEX_NOT_UPDATED, error=str(e)[:300])
+
+
+def _index_key(definition: MongoDoc) -> tuple[object, ...]:
+    """比较两个索引定义只看这几项: Atlas 返回的定义可能多带一些默认值, 整个比会 "永远不一样",
+    每次启动都重建一遍索引."""
+    fields = definition.get("fields", [])
+    vector: MongoDoc = next((f for f in fields if f.get("type") == "vector"), {})
+    filters = sorted(f.get("path") for f in fields if f.get("type") == "filter")
+    return (
+        vector.get("path"),
+        vector.get("numDimensions"),
+        vector.get("similarity"),
+        vector.get("quantization", "none"),
+        tuple(filters),
+    )

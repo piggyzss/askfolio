@@ -6,6 +6,7 @@ embedding 用 conftest 里的 FakeEmbedder (按单词计数): 用词相同就相
 from app.core.config import get_settings
 from app.core.errors import LLMUnavailableError
 from app.modules.ask.services.prompt import SYSTEM_PROMPT
+from app.modules.documents.index.repositories import chunks
 from app.modules.documents.services import retrieval as retriever
 from bson import ObjectId
 from tests.ask_helpers import ask, parse_sse
@@ -28,7 +29,7 @@ async def test_indexing_stores_a_vector_on_every_child_chunk(client, db, use_emb
     await kb_with(client, db, ("deploy.md", DEPLOY))
 
     children = await db.child_chunks.find().to_list(None)
-    assert children and all(len(c["embedding"]) == 64 for c in children)
+    assert children and all(len(chunks.unpack(c["embedding"])) == 64 for c in children)
     # 每块记下是哪个模型算的: 换模型时靠它找出要重算的块 (scripts/embedding_models.py)
     assert all(c["embedding_model"] == get_settings().embedding_model for c in children)
 

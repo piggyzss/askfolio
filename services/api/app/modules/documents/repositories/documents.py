@@ -199,6 +199,7 @@ async def ensure_indexes(db: Database) -> None:
     2. 去重: 同一知识库内, **没被删除的**文档 sha256 唯一 (部分唯一索引).
        owner_id 不在里面 - kb_id 本身已经属于唯一的 owner.
     3. 软删除的 TTL 清理 (document_blobs 的在 blobs.py).
+    4. 每人存了多少 (usage, 存储上限): 等值 owner_id + deleted.
     """
     await ensure_ttl_index(db, COLLECTION)
 
@@ -211,3 +212,24 @@ async def ensure_indexes(db: Database) -> None:
         partialFilterExpression={"deleted": False},
         name=DEDUP_INDEX,
     )
+    await db[COLLECTION].create_index([("owner_id", 1), ("deleted", 1)])
+
+
+async def usage(db: Database, owner_id: str) -> tuple[int, int]:
+    """这个人现在存了多少: (文档份数, 子块数). 所有知识库加起来, 删掉的 (软删除) 不算.
+
+    子块数来自每份文档处理完写的 stats.chunks: 还在处理的文档暂时算 0 块.
+    走 (owner_id, deleted) 索引 (ensure_indexes 第 4 条); 一个人最多几十份文档, 聚合很便宜.
+    """
+    pipeline: list[MongoDoc] = [
+        {"$match": {"owner_id": owner_id, **ALIVE}},
+        {
+            "$group": {
+                "_id": None,
+                "docs": {"$sum": 1},
+                "chunks": {"$sum": {"$ifNull": ["$stats.chunks", 0]}},
+            }
+        },
+    ]
+    rows = await (await db[COLLECTION].aggregate(pipeline)).to_list(None)
+    return (rows[0]["docs"], rows[0]["chunks"]) if rows else (0, 0)
