@@ -2,6 +2,7 @@
 
 > 照着做的清单。2026-11-29 写；平台规则常改，下面是写的时候的经验判断，**发之前以各平台当时的规定为准**。
 > 发什么视频、什么时候发见 [`video-catalog.md`](video-catalog.md) 和 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；整体营销步骤见 [`marketing.md`](marketing.md)。
+> **现在就要注册？照着 [`account-signup.md`](account-signup.md) 一步步做**（按顺序、带勾选框）。
 
 ## 一、两种账号，分工不同
 
