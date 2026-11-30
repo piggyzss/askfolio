@@ -1,6 +1,6 @@
 # 营销：上架前后要做的事（操作步骤）
 
-> 照着做的步骤。发什么视频、什么时候发、配什么文案见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；定价见 [`pricing.md`](pricing.md)；上架流程见 [`checklist.md`](checklist.md)。
+> 照着做的步骤。每条视频的文件、发布日期、文案见 [`video-catalog.md`](video-catalog.md)，发布策略见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；账号怎么注册、怎么避免限流见 [`social-accounts.md`](social-accounts.md)；文章见 [`blog.md`](blog.md)；定价见 [`pricing.md`](pricing.md)；上架流程见 [`checklist.md`](checklist.md)。
 > 状态：2026-11-28 写好；2026-11-29 定了上架日期（见下面「定下来的时间安排」），已提交审核。苹果的后台常改，下面的菜单路径以当时 App Store Connect 里看到的为准。
 
 ## 定下来的时间安排（2026-11-29）
@@ -31,10 +31,11 @@
 | 什么时候 | 做什么 | 见第几节 |
 |---|---|---|
 | 上架前 3 周以上 | 提交「推荐提名」 | 二 |
-| 上架前 1–2 周 | 拉一个 TestFlight 朋友群；准备博主名单和邮件；做好每个平台的追踪链接 | 四、三、一 |
-| 上架当天 | 朋友群下载 + 评分；按发布计划发帖 | 四 |
+| 上架前 1–2 周 | 注册账号、养号（`social-accounts.md`）；拉一个 TestFlight 朋友群；准备博主名单和邮件；做好每个平台的追踪链接；登记产品目录网站 | 四、三、一、八 |
+| 上架当天 | 朋友群下载 + 评分；按发布计划发帖；Show HN | 四、八 |
 | 上架后第 1–4 周 | 每天回评论和 App Store 评价；第 1 周给博主发邀请 | 四、三 |
-| 上架后长期 | 每两周写一篇能被搜到的文章；看追踪数据决定在哪个平台加力 | 六、一 |
+| 上架后第 1–2 周 | 设好 App Store 关键词和 In-App Event；Apple Search Ads 小预算试投两周 | 八 |
+| 上架后长期 | 每两周写一篇能被搜到的文章；公开开发（build in public）；找学生和老师；看追踪数据决定在哪个平台加力 | 六、八、一 |
 
 ---
 
@@ -163,18 +164,7 @@
 
 ## 六、长期能被搜到的内容（文章）
 
-视频一周后就没人看了，**文章能被 Google 搜到好几年**。放在官网（比如 `/blog`），每篇结尾放下载按钮。上线后每两周写一篇，先写下面这些（标题英文，按搜索习惯起）：
-
-| 标题 | 讲什么 | 可以改写的已有笔记 |
-|---|---|---|
-| How to Study with Spaced Repetition (Without Making Flashcards) | 间隔复习是什么、为什么有效、怎么排复习 | `docs/learning/learn/spaced-repetition.md` |
-| How to Turn a PDF into Practice Questions | 从一份讲义到一套练习题的方法 | `docs/learning/rag/rag.md`（切分成小节的部分） |
-| The Feynman Technique: Learn Anything by Explaining It | 用自己的话讲一遍为什么有用 | 「用自己的话讲」题型的设计 |
-| Can You Trust AI for Studying? Why Sources Matter | AI 会编、怎么让回答有出处（讲给学生听的 RAG） | `docs/learning/rag/` |
-| Active Recall vs. Rereading: What the Research Says | 「读三遍还是忘」的原因 | — |
-| How to Study for Finals in One Week | 期末一周怎么排 | — |
-
-**写法**：标题就是别人会搜的问题；第一段直接回答；中间讲方法（不是广告）；最后一段才提 Askfolio。每篇 1000–1500 词，配 2–3 张截图或视频截图。
+视频一周后就没人看了，**文章能被 Google 搜到好几年**。博客已经做好：`askfolio.net/blog`，第一篇《Active Recall vs. Rereading》已写好。放在哪、怎么写一篇新文章、写作计划（每两周一篇，排到 2027 年 2 月）、转发到 Medium / dev.to / LinkedIn 的做法、Google Search Console 的设置，都在 [`blog.md`](blog.md)。
 
 ---
 
@@ -216,3 +206,85 @@ TikTok、Reels 上真人内容通常比动画好很多，「我一个人做了�
 3. 一个人怎么把它做出来、上线到 App Store（网页、桌面、手机共用一套后端）
 
 拍的时候：手机竖着拍、自然光、背景整洁；一条拍不好就分段拍，剪辑我来做（配字幕、配乐、调节奏、加 Askfolio 的片头片尾）。
+
+---
+
+## 八、还能做的推广（2026-11-29 补充）
+
+### 1. 落地页留邮箱（要先决定）
+
+还没上架时，落地页的下载按钮是「Coming soon」，感兴趣的人没地方留下联系方式。加一个留邮箱的框，12/8 给这些人发一封「上线了，首发价到 1/12」。主动想要的人比关注者值钱。
+
+**要改代码，也要改隐私政策**（现在写的是「我们不存邮箱」），所以先记在 [`../ideas/platform/email-waitlist.md`](../ideas/platform/email-waitlist.md)，作者定了再做。
+
+### 2. 登记到产品目录网站（上架前后，半天）
+
+每个都是一条免费外链（对 Google 排名有用）加一点流量。资料统一用：名字 Askfolio、一句话 *Turn your notes into a tutor that quizzes you*、介绍用 `app-store-listing.md` 的宣传文本、图用商店截图 en-v2、视频用完整版 YouTube 链接、链接用官网（带 `?ref=<网站名>` 方便在网站数据里区分）。
+
+| 网站 | 什么时候 | 怎么填 / 注意 |
+|---|---|---|
+| **BetaList**（betalist.com） | 上架前（现在就可以） | 收「还没上线的产品」；免费排队要几周，付费可以加快（不必） |
+| **Indie Hackers**（indiehackers.com → Products） | 上架前 | 个人账号建产品页；之后发「上线了」帖、每月更新一次数据 |
+| **AlternativeTo**（alternativeto.net） | 上架日 | 添加 Askfolio，并标成 **Quizlet、NotebookLM、Anki** 的替代品：搜这些产品替代品的人会看到 |
+| **There's An AI For That**（theresanaiforthat.com） | 上架日 | AI 工具目录，分类选 Study / Education；免费提交排队较久 |
+| **Futurepedia**（futurepedia.io） | 上架日 | 同上 |
+| **Uneed**、**Microlaunch**、**Peerlist Launchpad** | 上架后几周，错开 Product Hunt | 小一些的发布平台，各自有每周榜单 |
+| **SaaSHub**（saashub.com） | 上架后 | 同 AlternativeTo，可以标替代品 |
+
+记一张表：网站 / 提交日期 / 上线日期 / 链接 / 带来的访问。网站现在**没有访问统计**，看不到每个网站带来多少人；要看的话得先开访问统计（也记在 [`../ideas/platform/email-waitlist.md`](../ideas/platform/email-waitlist.md) 里，和留邮箱一起决定）。
+
+### 3. Hacker News「Show HN」（上架日或之后一两天，美国东部早上 8–10 点）
+
+HN 的读者是程序员，在意「怎么做的」，适合讲技术。**用个人账号**，账号最好提前注册、先正常评论过几次。
+
+- **标题**（平实，不加感叹号和营销词）：`Show HN: Askfolio – a study app that answers only from your notes and quizzes you`
+- **链接**：官网 `https://askfolio.net`（不要直接放 App Store：HN 的读者很多用安卓或电脑，网页版能直接试）
+- **第一条评论**（自己发，讲清楚是什么、怎么做的、想要什么反馈）：
+
+  > Hi HN, I built Askfolio to learn RAG and LangGraph, and it turned into something I use for studying.
+  > You upload your notes (PDF, Word, a photo of a page, or a web page). Answers come only from your documents, with a citation to the exact passage. Then an agent built with LangGraph writes questions from each section, grades what you write against the source, and asks a follow-up on what you missed.
+  > Stack: Next.js and Expo on the front, FastAPI and MongoDB on the back. Happy to go into the retrieval and the agent design. There's a free daily limit, or you can bring your own API key.
+  > I'd love feedback on the practice flow: what would make you actually use it before an exam?
+
+- 当天一直在评论区回复；**不要叫朋友去点赞**（同一网络的投票会被识别，帖子会被降权）
+
+### 4. App Store 页面优化（上架后第 1–2 周开始，之后每月看一次）
+
+商店页决定「搜的人能不能找到」和「看到了会不会下载」。现在的副标题、关键词在 `app-store-listing.md`。
+
+1. **关键词**：上架一两周后，App Store Connect → App 分析 →「获客」看「App Store 搜索」带来多少下载；用下面第 5 点 Search Ads 试出来的高转化词替换效果差的词（关键词改了要随新版本一起提交）
+2. **前三张截图最重要**：大多数人只看到前三张就决定了。按转化率调整顺序（App 分析 →「指标」→ 商店页转化率）
+3. **In-App Events（App 内活动）**：上架后可以建活动卡片，会出现在搜索结果和 App 页面上，相当于多占一个位置。适合的活动：*Finals Week Prep*（12 月、5 月）、*New Year Study Reset*（1 月）、*Back to School*（8–9 月）。App Store Connect → 选 Askfolio →「App 内活动」→ 新建：活动名（30 字符内）、简短描述、长描述、一张 1920×1080 的卡片图、开始结束时间（最长 31 天），要过审，提前一周提交
+4. **评分**：见第四节；评分数量和分数也直接影响搜索排名
+
+### 5. Apple Search Ads 小预算试投（上架后，两周，可选）
+
+不是为了买量，是为了**花一点钱知道哪些搜索词能带来下载**，再把这些词用到免费的关键词里。
+
+1. searchads.apple.com 用开发者账号登录 → 选 **Advanced**（Basic 不让选关键词）→ 付款方式
+2. 建一个活动：国家选美国，每日预算 5–10 美元；广告组里手动加 10–20 个关键词，比如 `study app`、`flashcards`、`quiz maker`、`pdf study`、`exam prep`、`ai tutor`、`notes quiz`，匹配方式选「完全匹配」；再开一个「搜索匹配」（Search Match）的广告组让苹果自己找词
+3. 两周后看「关键词」报告：每个词的花费、点击、下载、每次下载的成本（CPA）。把 CPA 低、下载多的词放进免费关键词；没有下载的词停掉
+4. 总花费控制在 100–150 美元；之后要不要长期投，看一个下载值多少钱（现在买断 0.99 / 2.99，长期投大概率不划算）
+
+### 6. 直接找学生和老师（长期）
+
+刷到视频的人很快就走了；在学习社群里认识你的人留得久。
+
+- **Discord 学习服务器**（比如 Study Together 这类大服务器，和各专业、各考试的小服务器）：先当普通成员参与；有「自我推广」或「资源分享」频道的，按规则发一次
+- **大学的 subreddit**（r/<学校名>）和备考版（r/MCAT、r/APStudents 这类）：**先读规则**，多数不让推广；能发的用「我做了这个，期末周免费试用，想听意见」的口气
+- **老师和助教**：老师推荐给整个班的效果最好。找教育类博主和老师社群（X 上 #EduTwitter、LinkedIn 上的教育工作者），发一封短邮件，讲「学生用自己的讲义练习，答案带出处，不会胡编」，附 TestFlight 或促销码
+- **校园大使**（以后）：有了一些用户后，每个学校找一个学生，给他们推荐码和小礼物
+
+### 7. 公开开发（build in public，长期，个人号）
+
+在 X 和 LinkedIn 上用个人号持续分享做产品的过程：每周一两条。这批关注者以后的作品也用得上（见 `social-accounts.md` 第一节）。
+
+可以发的：
+- **数字**：下载量、收入、转化率、哪个平台带来的用户（真实数字，好坏都发；「上架第一周卖了 37 份」这种比「我们很成功」吸引人得多）
+- **决定和理由**：为什么买断不订阅、为什么 12/8 上架、为什么回答只用你的文档
+- **技术细节**：一张架构图 + 一段话；一个 bug 怎么查出来的
+- **失败和教训**：比如宣传片第一次插入的片段为什么被推翻重做
+- 节点：上架、第 100 / 1000 个用户、第一次被苹果推荐（如果有）、第一个差评和怎么改的
+
+格式：第一句就是结论或数字；配一张截图；话题标签 `#buildinpublic #indiehackers`。
+

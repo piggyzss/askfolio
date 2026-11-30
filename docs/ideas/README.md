@@ -55,11 +55,13 @@
 | ✅ | [多端：桌面端和手机端](platform/multi-platform.md) | Electron 桌面端 + Expo 手机端 | 基础 | — |
 | 🟡 | [上线前清单](../release/checklist.md) | 账号、签名、发布渠道；App Store 先上国外区 | 基础 | 你正在按清单推进（Railway 付费、提审） |
 | 🟡 | [宣传视频策划](platform/promo-videos.md) | YouTube 完整版（横竖两版）+ 模块视频 + 9 条亮点短视频；agent 机器人形象定稿，以后 agent 功能的视频都用它 | 产品 | 手机端新样式定下后统一重录；其余短视频和完整版 |
-| 🟡 | [媒体发布计划](platform/launch-media.md) | 上架前后在 YouTube / TikTok / Instagram / X / LinkedIn / Product Hunt / Reddit 发什么、什么时候发、每条的英文文案 | 产品 | 等新旁白配完、App Store 上架日期定下 |
+| 🟡 | [媒体发布计划](platform/launch-media.md) | 上架前后在 YouTube / TikTok / Instagram / X / LinkedIn / Product Hunt / Reddit 发什么、为什么这样排、几点发；每条视频的文案和具体日期在 `docs/release/video-catalog.md` | 产品 | 上架后按数据调整 |
 | 🟡 | [上传内容的安全检查](platform/content-safety.md) | 只拦违法内容（不按话题拦）；分享页可举报，确认违规关掉分享 | L5 · 产品 | 入库审核（只拦违法）和关掉分享已做；上线前要配 OpenAI 审核的 key；重开分享前先做举报；法律文案待确认 |
 | 🟡 | [定价和订阅](platform/pricing.md) | 第一版付费下载 0.99 → 2.99 美元；成本测算；网页没买 App 的每天 3 次；下一版免费下载 + 订阅 Pro（更多练法、更高额度） | 产品 | 订阅等上线一个月的数据和更多练法的质量（操作步骤在 `docs/release/pricing.md`） |
 | ⬜ | [桌面端上线](platform/desktop-release.md) | 先在官网放签名 + 公证过的 dmg 下载；不走 Mac App Store，新建 App 时不勾 macOS | 基础 | 等手机版上线稳定后做（步骤在 `docs/release/checklist.md` 第三节） |
 | 🟡 | [官网落地页](platform/landing-page.md) | 没登录时的首页升级成落地页（方案 B）：手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题；页脚社交媒体链接（填了才显示） | 产品 | 填社交媒体链接、网站绑定 askfolio.net、上架后在 Vercel 设 App Store 链接和首发价截止日 |
+| ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 待作者决定：要改隐私政策、配发信服务 |
+| ✅ | 博客（`askfolio.net/blog`，操作见 `docs/release/blog.md`） | 能被搜到的文章：Markdown 文件就是一篇文章，sitemap / robots / canonical 都配好；第一篇已写 | 产品 | 按 `blog.md` 的计划每两周写一篇；上线后设 Google Search Console |
 | ⬜ | [App 里的评分弹窗](platform/review-prompt.md) | 第 2 次全对通关后用苹果自带的评分弹窗问一次（一年最多 3 次） | 产品 | 要加原生模块、重新打包：现在重打还是放进 1.0.1 待定 |
 | ⬜ | [手机桌面小组件](platform/home-widget.md) | 桌面上看「接下来练哪一节」 | 产品 | 整个没做（WidgetKit 原生扩展，工作量大） |
 

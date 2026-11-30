@@ -62,3 +62,6 @@ services/api/eval/graph/inputs/
 services/api/eval/graph/.cache/
 services/api/eval/graph/out/
 services/api/loadtest/.users.json
+
+# 发布包 (scripts/publish-kit/build.py 生成, 视频是硬链接)
+apps/mobile/store/publish/
