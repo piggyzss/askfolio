@@ -46,6 +46,14 @@
 Turn your notes, PDFs and docs into answers with sources, practice questions and a study report that shows what you've mastered.
 ```
 
+2026-11-30 起每人有存储上限（30 份文档 / 约 1,500 页，见 `docs/ideas/engineering/storage-limits.md`）。买断制的 App 要让买的人事先知道，建议换成下面这句（142 个字符，没超 170）：
+
+```
+Turn your notes, PDFs and docs into answers with sources, practice questions and a study report. Holds up to 30 documents (about 1,500 pages).
+```
+
+首发价期间用 [`pricing.md`](pricing.md) 第二节第 4 步那句（也已经带上了上限）。
+
 ### 描述 Description（最多 4000 个字符）
 
 ```
@@ -71,6 +79,7 @@ YOUR LIBRARIES
 • Scan pages from books or handouts and keep the photos with the text
 • Share files into Askfolio from other apps
 • Use the website too: scan the QR code on the sign-in page and you're in
+• Room for up to 30 documents (about 1,500 pages) across all your libraries, enough for a full term of courses. Once you reach it, delete some to add new ones; existing documents keep working
 
 PRIVATE BY DESIGN
 • Your libraries are private to you

@@ -1,3 +1,4 @@
+import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
 import type { Dictionary } from "..";
 
 export const legal: Dictionary["legal"] = {
@@ -75,6 +76,7 @@ export const legal: Dictionary["legal"] = {
         title: "服务内容",
         body: [
           "Askfolio 让你用自己的文档建立知识库，就文档提问，并进行练习。每天有一定的回答和练习额度；用完了可以填入受支持的模型服务商的 API key。iPhone App 是一次性付费购买，付款和退款由 Apple 处理。",
+          `每个账号有合理的存储上限，目前是所有知识库加起来 ${MAX_DOCUMENTS_PER_USER} 份文档（约 ${MAX_PAGES_PER_USER.toLocaleString("en-US")} 页）。到了上限就不能再添加新文档，已有的文档照常能用。这个上限以后可能调整。`,
         ],
       },
       {
@@ -121,7 +123,7 @@ export const legal: Dictionary["legal"] = {
         q: "怎么注销账号？",
         a: "iPhone App：我的 → 注销账号。网站：设置 → 个人资料 → 注销账号。所有数据会立刻删除。",
       },
-      { q: "可以上传哪些文件？", a: "PDF、Word（.docx）、Markdown 和纯文本文件。" },
+      { q: "可以上传哪些文件？", a: `PDF、Word（.docx）、Markdown 和纯文本文件。总共最多 ${MAX_DOCUMENTS_PER_USER} 份文档（约 ${MAX_PAGES_PER_USER.toLocaleString("en-US")} 页）。` },
       {
         q: "今天的免费回答用完了。",
         a: "免费回答每天重置。你也可以填自己的 API key：网站上在 设置 → 模型和用量，App 里在 我的 → 模型和用量。",

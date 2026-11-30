@@ -117,6 +117,59 @@ async def test_deleting_the_kb_deletes_its_cards(client, db) -> None:
     await cards(db, kb, ("q1", True, "choice"))
     await client.delete(f"/knowledge-bases/{kb}", headers=as_user(ALICE))
     assert await db.review_cards.count_documents({}) == 0
+    assert await db.review_logs.count_documents({}) == 0  # 复习记录跟着卡片一起删
+
+
+# ----------------------------------------------------------------------------- 复习记录
+
+
+async def test_first_schedule_from_a_round_writes_one_log_even_when_retried(client, db) -> None:
+    kb = await make_kb(client)
+    await cards(db, kb, ("q1", False, "choice"), ("q2", True, "card"))
+    await cards(db, kb, ("q1", False, "choice"))  # 重试: 卡片没多, 记录也不多
+    assert await db.review_logs.count_documents({}) == 2
+    q1 = await db.review_cards.find_one({"question_id": "q1"})
+    log = await db.review_logs.find_one({"card_id": str(q1["_id"])})
+    assert log["owner_id"] == ALICE and log["kb_id"] == kb and log["doc_id"] == "doc1"
+    assert log["rating"] == "again"  # 一轮里答错了
+    assert log["elapsed_days"] is None  # 第一次: 之前没复习过
+    assert log["state_before"] == {"state": 1, "step": 0, "stability": None, "difficulty": None}
+    assert log["reviewed_at"].replace(tzinfo=UTC) == NOW
+
+
+async def test_a_review_appends_a_log_with_the_state_before_it(client, db) -> None:
+    kb = await make_kb(client)
+    two_days_ago = datetime.now(UTC) - timedelta(days=2)
+    await cards(db, kb, ("q1", True, "card"), at=two_days_ago)
+    card = await db.review_cards.find_one({})
+    before = card["fsrs"]
+
+    r = await client.post(
+        f"/review/cards/{card['_id']}", json={"rating": "hard"}, headers=as_user(ALICE)
+    )
+    assert r.status_code == 200
+    rows = (
+        await db.review_logs.find({"card_id": str(card["_id"])})
+        .sort("reviewed_at", 1)
+        .to_list(None)
+    )
+    assert [row["rating"] for row in rows] == ["good", "hard"]  # 第一次在一轮里, 第二次在复习页
+    log = rows[1]
+    assert log["state_before"] == {
+        "state": before["state"],
+        "step": before["step"],
+        "stability": before["stability"],
+        "difficulty": before["difficulty"],
+    }
+    assert 1.99 < log["elapsed_days"] < 2.01  # 距上次 (两天前在一轮里答的) 两天
+    # 卡片本身照旧只存最新状态
+    assert (await db.review_cards.find_one({}))["last_rating"] == "hard"
+
+
+def test_elapsed_days_is_none_for_a_new_card() -> None:
+    assert schedule.elapsed_days(schedule.new(NOW), NOW) is None
+    later = NOW + timedelta(hours=36)
+    assert schedule.elapsed_days(schedule.first("good", NOW), later) == 1.5
 
 
 # ----------------------------------------------------------------------------- 每日后台 Agent

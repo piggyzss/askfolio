@@ -58,7 +58,8 @@ from app.modules.learn.repositories import (
 from app.modules.learn.repositories import (
     rounds as learn_rounds,
 )
-from app.modules.learn.review import repository as review_cards
+from app.modules.learn.review.repositories import cards as review_cards
+from app.modules.learn.review.repositories import logs as review_logs
 from app.modules.learner_profile import repository as learner_profiles
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
@@ -75,6 +76,7 @@ OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (learn_reports.COLLECTION, "owner_id"),
     (learn_exams.COLLECTION, "owner_id"),  # 按样卷出的卷子
     (review_cards.COLLECTION, "owner_id"),  # 复习卡片 (FSRS)
+    (review_logs.COLLECTION, "owner_id"),  # 复习记录 (每次评了几分, 什么时候)
     (coding_exercises.COLLECTION, "owner_id"),  # 编程题
     (memories.COLLECTION, "owner_id"),  # Folio 记得的事
     (memories.SETTINGS, "_id"),  # 记忆的开关
@@ -101,6 +103,7 @@ BY_KB: tuple[str, ...] = (
     learn_reports.COLLECTION,
     learn_exams.COLLECTION,
     review_cards.COLLECTION,
+    review_logs.COLLECTION,
     coding_exercises.COLLECTION,
     memories.COLLECTION,
     graph_repo.CONCEPTS,

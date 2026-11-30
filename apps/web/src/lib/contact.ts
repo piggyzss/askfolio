@@ -3,4 +3,4 @@
 export const CONTACT_EMAIL = "hello@askfolio.net";
 
 /** 隐私政策和用户协议最后一次修改的日期: 改了 locales 里的 legal 文案, 这里跟着改 */
-export const LEGAL_UPDATED = "2026-11-27";
+export const LEGAL_UPDATED = "2026-11-30";

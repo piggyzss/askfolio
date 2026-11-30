@@ -4,6 +4,8 @@
  * 每一节 = 标题 + 几段; 段落里的联系邮箱由页面补在最后, 不写在文案里.
  */
 
+import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
+
 type Section = { title: string; body: string[] };
 
 const privacy: { title: string; intro: string; sections: Section[] } = {
@@ -83,6 +85,8 @@ const terms: { title: string; intro: string; sections: Section[] } = {
       title: "The service",
       body: [
         "Askfolio lets you build libraries from your own documents, ask questions about them and practice. A daily allowance of answers and practice is included; when it runs out, you can add your own API key from a supported model provider. In the iPhone app, the price you pay is a one-time purchase handled by Apple, including refunds.",
+        // 每人能存多少: 数字在 @askfolio/core/formats (和后端的配置对齐)
+        `Each account has a reasonable storage limit, currently ${MAX_DOCUMENTS_PER_USER} documents (about ${MAX_PAGES_PER_USER.toLocaleString("en-US")} pages) across all libraries. Once you reach it, you can't add new documents, but your existing ones keep working. We may change this limit.`,
       ],
     },
     {
@@ -134,7 +138,7 @@ const support: { title: string; intro: string; questions: { q: string; a: string
     },
     {
       q: "Which files can I upload?",
-      a: "PDF, Word (.docx), Markdown and plain text files.",
+      a: `PDF, Word (.docx), Markdown and plain text files. Up to ${MAX_DOCUMENTS_PER_USER} documents (about ${MAX_PAGES_PER_USER.toLocaleString("en-US")} pages) in total.`,
     },
     {
       q: "I've used up today's free answers.",

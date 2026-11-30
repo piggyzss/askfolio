@@ -8,6 +8,7 @@
  * 有了文档以后, 各页面按自己的样子显示, 不再出现引导.
  */
 
+import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "@askfolio/core/formats";
 import { Feather } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { Art, type ArtName } from "@/art/art";
@@ -136,7 +137,10 @@ export function UploadTile({ onPress, busy, big = false }: { onPress: () => void
         <Art name="upload" width={big ? 140 : 96} />
       </View>
       <T variant="body" style={{ marginTop: big ? space[3] : space[2], fontFamily: font.medium }}>{busy ? t.documents.upload.uploading : t.mobile.library.upload}</T>
-      <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1], ...typo[12] }}>{t.documents.upload.formats}</T>
+      {/* 格式, 下一行是每人一共能存多少 (上传前就告诉用户, 数字在 @askfolio/core/formats) */}
+      <T variant="small" color={alpha(onTile.ink, alphas[60])} style={{ marginTop: space[1], ...typo[12], textAlign: "center" }}>
+        {`${t.documents.upload.formats}\n${t.documents.upload.storageLimit(MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER)}`}
+      </T>
     </Tile>
   );
 }

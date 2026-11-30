@@ -142,7 +142,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `apps/web/src/lib/routes.ts` | 站内所有路径（链接、跳转、`revalidatePath`）。**不手写 `"/kb/..."` 这种字符串**，改路由只改这里；打开文档抽屉的链接一律 `replace` |
 | `apps/web/src/lib/api/load-page.ts` | 页面取数：找不到 → 404，没登录 → 去登录页 |
 | `apps/web/src/features/documents/utils/summary.ts` | `summarizeDocuments`：页面头部和提问框共用的「文档准备好了没」 |
-| `apps/web/src/features/documents/utils/upload-rules.ts` | 上传格式和大小的说明文字（后端改规则时同步改这里） |
+| `apps/web/src/features/documents/utils/upload-rules.ts` | 上传格式、大小和每人存储上限的说明文字（数字在 `packages/core/src/formats.ts`，后端改规则时同步改那里） |
 | `apps/web/src/lib/sse.ts` | 极简 SSE 解析器：`pipeThrough` 串起"字节→文字→事件"两段转换流（为什么不用 EventSource） |
 | `apps/web/src/lib/kb-tab.ts` | 知识库页的三个标签（documents / ask / learn）和「上次停在哪个标签」：打开哪个（`?tab=` → cookie → 空知识库 Documents，否则 Ask）；cookie 的 path 是知识库自己的地址，每个知识库各一份 |
 | `packages/core/src/api/endpoints.ts` | 网页和手机共用的接口封装 `createEndpoints(client, { fresh })`：一个接口只写一遍（36 个）；上传、流式回答这种和平台有关的留在各自的 client.ts |
@@ -323,7 +323,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
         │   ├── services/rest.py  ✅      固定的一轮（2026-11-29）：开局只写前两道，这里在后台写其余的，写好存在索引卡上（learn_rounds.rest）；RoundRest.take 给图的 make_question 取（还在写就等，写失败了返回 None 由节点当场写）
         │   ├── services/view.py  ✅      存档里的状态 → 给前端的一轮（交答案前题目不带答案、讲解、出处）
         │   └── services/dictation.py ✅  语音作答的纠错：让模型对照题目和原文把听错的字改回来
-        ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张；repository.py review_cards；router.py / schemas.py 复习的接口
+        ├── review/               ✅      间隔重复复习（2026-11-25）：schedule.py 包 py-fsrs（第一次排期、复习后排下一次）；service.py 答过的题 → 复习卡片、到期的卡、复习一张，每评一次分追加一条复习记录；repositories/cards.py review_cards（每张卡只存最新状态）、repositories/logs.py review_logs（复习记录：每次的评分、复习前的状态、隔了几天，2026-11-30，以后给 FSRS 优化器拟合个人参数用）；router.py / schemas.py 复习的接口
         ├── coding/               ✅      编程题（2026-11-25）：writer.py 出题（参考答案 + 6 条测试）和提示；harness.py 判题脚本（和用户代码一起进沙箱，结果行带随机 nonce）；service.py 出题前先用参考答案验证测试、交代码判分；router.py / schemas.py 编程题的接口
         ├── exams/                ✅      按样卷出题（模拟卷，2026-11-25）：service.py 读样卷格式、并发出各部分、交卷；material.py 挑原文、grading.py 判分（都是纯函数，只依赖 schemas.py 里的数据形状，比如 Grade）；writer.py + prompts.py 调模型；router.py / schemas.py 卷子的接口
         ├── graph/                ✅      一轮的 LangGraph 图（留在 learn/ 根下：总览算掌握程度也用 progress，存档器的集合删账号时要清）：state / ports / nodes / graph / checkpoint / tutor + prompts / progress / demo；
@@ -390,7 +390,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │                                查看器专用的逻辑（pages.ts）和类型跟着放在这里，不拆到 utils/
 │   └── utils/
 │       ├── summary.ts        ✅      页面头部和提问框共用的「文档准备好了没」（有单元测试）
-│       └── upload-rules.ts   ✅      上传格式和大小的说明文字
+│       └── upload-rules.ts   ✅      上传格式、大小和每人存储上限的说明文字
 ├── knowledge-base/           ✅      卡片、表单、设置 / 删除
 │   ├── actions.ts            ✅      新建、修改、删除知识库的 Server Action
 │   ├── components/
@@ -478,6 +478,7 @@ packages/core/（@askfolio/core）              ✅ D15 三端共用的逻辑层
 ├── src/offsets.ts                                  后端的字符区间（Python 码点）→ JS 下标（网页高亮出处、手机看原文共用）+ 测试
 ├── src/source-blocks.ts                            看原文时把规范文本切成段落（标题、``` 代码块各自成段），引用的区间框住哪几段、在哪一节（网页的文档查看器和手机的文档详情共用）+ 测试
 ├── src/format.ts                                   日期（固定东八区）、大小、单复数、网址的站点名 urlHost + 测试
+├── src/formats.ts                                  上传的规则（网页和手机共用）：接受哪些文件格式、单个文件多大（4 MB）、每人一共能存多少（MAX_DOCUMENTS_PER_USER 30 份 / MAX_PAGES_PER_USER 约 1,500 页，照着后端 core/config.py 的默认值写，后端改了要跟着改）
 ├── src/concept-map/                                知识点图谱三端共用的数据规则和排版（见上面「共享包」那一行）
 ├── eslint.config.mjs                               lint 守「不依赖 React / Next / Expo / React Native / Electron」（依赖都装在仓库根，import 了也能编译过，只能靠 lint 拦）；tsconfig 不带浏览器类型（window、localStorage 在手机上没有）
 └── src/learn/model.ts                              Learn 的规则（软状态、Next up、状态的依据）+ model.test.ts

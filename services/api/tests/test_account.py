@@ -31,6 +31,9 @@ async def seed_learning(db, user: str, kb_id: str, doc_id: str) -> None:
         {"_id": f"{user}:{kb_id}", "owner_id": user, "kb_id": kb_id}
     )
     await db["learn_reports"].insert_one({"owner_id": user, "kb_id": kb_id, "created_at": NOW})
+    await db["review_logs"].insert_one(
+        {"owner_id": user, "card_id": f"c-{user}", "kb_id": kb_id, "doc_id": doc_id}
+    )
     await db["ask_history"].insert_one({"owner_id": user, "kb_id": kb_id, "deleted": False})
     await db["llm_usage"].insert_one({"user_id": user, "kb_id": kb_id, "created_at": NOW})
     await db["document_texts"].insert_one({"_id": doc_id, "text": "hello"})
@@ -100,6 +103,7 @@ async def test_delete_account_erases_everything_of_this_user_only(client, db, sm
         "learn_answers",
         "learn_preferences",
         "learn_reports",
+        "review_logs",
         "llm_usage",
         CHECKPOINTS,
     ):
