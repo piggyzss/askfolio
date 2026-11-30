@@ -5,6 +5,9 @@
 复习页
     → due_deck: 这个知识库现在到期的卡 (最早到期的在前)
     → review: 选择题按对错评分, 闪卡 / 用自己的话讲由用户自己评; 排下一次
+
+每评一次分 (包括 add_from_round 的第一次) 都往 review_logs 追加一条 (repositories/logs.py):
+卡片只存最新状态, 完整历史留给以后按每个人的记录优化 FSRS 参数.
 """
 
 from collections.abc import Sequence
@@ -17,8 +20,9 @@ from app.core.db import Database
 from app.core.errors import ReviewCardNotFoundError
 from app.modules.documents.api import split_section_id
 from app.modules.knowledge_bases.api import require_readable
-from app.modules.learn.review import repository as repo
 from app.modules.learn.review import schedule
+from app.modules.learn.review.repositories import cards as repo
+from app.modules.learn.review.repositories import logs
 from app.modules.learn.review.schemas import (
     ReviewCard,
     ReviewDeck,
@@ -43,13 +47,17 @@ async def add_from_round(
     by_id = {q["id"]: q for q in questions}
     for r in results:
         q = by_id[r["question_id"]]
-        fsrs = schedule.first(schedule.rating_for(r["right"], r.get("followed_up", False)), now)
-        await repo.insert(
+        rating = schedule.rating_for(r["right"], r.get("followed_up", False))
+        fsrs = schedule.first(rating, now)
+        card_id = ObjectId()
+        doc_id = split_section_id(r["section_id"])[0]
+        inserted = await repo.insert(
             db,
             {
+                "_id": card_id,
                 "owner_id": owner_id,
                 "kb_id": kb_id,
-                "doc_id": split_section_id(r["section_id"])[0],
+                "doc_id": doc_id,
                 "section_id": r["section_id"],
                 "round_id": round_id,
                 "question_id": q["id"],
@@ -69,6 +77,19 @@ async def add_from_round(
                 "updated_at": now,
             },
         )
+        # 只在卡片真的插进去时记第一次: 重试时卡片已经有了 (insert 返回 False), 不会多记一条
+        if inserted:
+            await logs.add(
+                db,
+                owner_id=owner_id,
+                card_id=str(card_id),
+                kb_id=kb_id,
+                doc_id=doc_id,
+                rating=rating,
+                state_before=schedule.snapshot(schedule.new(now)),
+                elapsed_days=None,
+                reviewed_at=now,
+            )
 
 
 def _view(doc: dict[str, Any]) -> ReviewCard:
@@ -108,6 +129,18 @@ async def review(
     fsrs = schedule.review(doc["fsrs"], rating, now)
     due = schedule.due_of(fsrs)
     await repo.save_review(db, ObjectId(doc["_id"]), fsrs, due, rating, now)
+    # 先存卡片再记历史: 中途崩了最多少一条记录, 不会出现「记了但没排上」
+    await logs.add(
+        db,
+        owner_id=owner_id,
+        card_id=str(doc["_id"]),
+        kb_id=doc["kb_id"],
+        doc_id=doc["doc_id"],
+        rating=rating,
+        state_before=schedule.snapshot(doc["fsrs"]),
+        elapsed_days=schedule.elapsed_days(doc["fsrs"], now),
+        reviewed_at=now,
+    )
     return ReviewOutcome(right=right, rating=rating, next_due=due)
 
 

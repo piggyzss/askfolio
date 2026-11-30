@@ -37,9 +37,27 @@ def rating_for(right: bool, followed_up: bool) -> RatingName:
     return "hard" if followed_up else "good"
 
 
+def new(now: datetime) -> dict[str, Any]:
+    """还没复习过的新卡片 (第一次评分之前的状态)."""
+    return cast(dict[str, Any], Card(due=now).to_dict())
+
+
 def first(rating: RatingName, now: datetime) -> dict[str, Any]:
     """新卡片: 在 now 这一刻按 rating 复习了第一次 (就是在一轮练习里答的那一次)."""
-    return review(cast(dict[str, Any], Card(due=now).to_dict()), rating, now)
+    return review(new(now), rating, now)
+
+
+def snapshot(state: dict[str, Any]) -> dict[str, Any]:
+    """复习记录里存的「复习前的状态」: 只留会影响这次结果的四个数 (state 是 fsrs.State 的整数)."""
+    return {k: state.get(k) for k in ("state", "step", "stability", "difficulty")}
+
+
+def elapsed_days(state: dict[str, Any], now: datetime) -> float | None:
+    """距上一次复习多少天 (小数). 从没复习过的新卡片是 None."""
+    last = state.get("last_review")
+    if not last:
+        return None
+    return (now - datetime.fromisoformat(last)).total_seconds() / 86400
 
 
 def review(state: dict[str, Any], rating: RatingName, now: datetime) -> dict[str, Any]:
