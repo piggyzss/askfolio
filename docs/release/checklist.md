@@ -18,7 +18,7 @@
 - [ ] **线上补记向量模型**：Railway 后端服务的终端（`railway ssh`）→ `python -m scripts.embedding_models --backfill gemini-embedding-001`（「五」最后；要等 2026-11-30 以后的部署：之前的镜像里没有 scripts/）
 - [ ] **分享扩展重新打包**：用 Apple 账号登录跑 `eas build`，三个 profile 都要重打（「二、5」的「从别的 App 分享进来」）
 - [ ] **真机测试清单**走一遍（「二、4」）
-- [ ] **存储上限和向量压缩上线后**（2026-11-30 的改动，部署以后做一次）：Railway 后端服务的终端（`railway ssh`，见 `docs/ideas/engineering/storage-limits.md` 最后一节）→ `python -m scripts.pack_embeddings --apply`（把以前的向量转成省空间的格式）；Atlas → 集群 → Atlas Search，`child_embedding` 重建完变回 Ready；在 App 里问两三个问题，出处和以前一样。详见 `docs/ideas/engineering/storage-limits.md` 最后一节
+- [x] **存储上限和向量压缩上线后**（2026-11-30 的改动，部署以后做一次；2026-11-30 做完：276 个向量转成二进制，剩 0 个，App 里提问正常。Railway 的 `railway ssh` 被本机代理拦了，改成在本机连线上数据库跑，见 `docs/ideas/engineering/storage-limits.md` 最后一节）：Railway 后端服务的终端（`railway ssh`，见 `docs/ideas/engineering/storage-limits.md` 最后一节）→ `python -m scripts.pack_embeddings --apply`（把以前的向量转成省空间的格式）；Atlas → 集群 → Atlas Search，`child_embedding` 重建完变回 Ready；在 App 里问两三个问题，出处和以前一样。详见 `docs/ideas/engineering/storage-limits.md` 最后一节
 
 **上架后第一天就要用，Claude 来做（方案写好了，等你看过再动手）**
 
