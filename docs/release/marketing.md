@@ -13,26 +13,12 @@
 | 11/30 | ✅ 已提交推荐提名「Askfolio Launch」（App Launch，日期 12/8，素材：官网 + Google Drive 素材文件夹；怎么填见第二节）。提交后的提名还能改一部分（类型和 Related Apps 不能改），TestFlight 公开链接有了可以补进素材 |
 | 12/1 左右 | 审核通过后**先不点 Release**，停在「Pending Developer Release」（可以停几周，不会过期） |
 | 12/1–12/7 | TestFlight 外部测试群（先过一两天的 Beta 审核，再试用几天）；生成各平台的追踪链接（第一节）；在「价格表」排好 1/12 涨价 |
-| **12/8（周二）** | **北京时间晚上 9–10 点**点 Release（= 美国东部 12/8 早上 8–9 点：只上海外区，按美国的一天开始算；提名表单里填的也是北京时间 12/8）；Vercel 设 `NEXT_PUBLIC_APP_STORE_URL` 和 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL=2027-01-12`；朋友群评分；按 `launch-media.md` 发视频 |
+| **12/8（周二）** | **北京时间 14:00** 点 Release（= 美国东部 12/8 凌晨 1 点，美国仍是 12/8；2026-11-30 从晚上 9–10 点提前：Product Hunt 在美东 03:01 = 北京 16:01 上线，要在那之前能买到；提名表单里填的北京 12/8 不受影响）；Vercel 设 `NEXT_PUBLIC_APP_STORE_URL` 和 `NEXT_PUBLIC_LAUNCH_PRICE_UNTIL=2027-01-12`；朋友群评分；按 `launch-media.md` 发视频 |
 | 12/8–12/20 | 每天回评论；做 1.0.1（App 里的评分弹窗 + 第一周的问题），**赶在 12/22 前送审**（苹果大约 12/23–27 圣诞停审） |
 | 12 月上中旬 | 用 1.0.1 提第二次推荐，类型 **App Enhancements**，时间点填 1/5，主题「新年计划 / 新学期」 |
 | 2027-01-12 前后 | 价格自动涨到 2.99 美元 |
 
-### 这周（12/1–12/7）要办的，办完打勾
-
-> 都在仓库的文档里，换一台电脑 `git pull` 就能接着做。只在本机的东西：**发布包**（`apps/mobile/store/publish/`，不进 git）在新电脑上用 `python3 scripts/publish-kit/build.py 2026-12-01 2026-12-08` 重新生成；**素材文件夹**在 Google Drive 上（链接已填进推荐提名），和电脑无关。
-
-- [ ] **数据库备份恢复演练**（上架前必做）：Atlas 上确认有每天的快照，恢复到一个临时的新集群看数据在不在，步骤见 `docs/engineering/fault-drills.md` 最后一节
-- [ ] **花费和出错率报警**：Sentry 里按 `checklist.md` 的「Sentry 报警规则」设好（报警来了怎么办见 `operations.md`）（2026-11-30 在另一个会话里做）
-- [ ] **按发布包发视频**：12/1、12/2、12/5 各一条，几点发、发什么见 `apps/mobile/store/publish/README-1201-1208.md`（账号注册见 `account-signup.md`）
-- [ ] **TestFlight 外部测试群**：先过一两天的 Beta 审核；有了公开链接，补进推荐提名的 Supplemental Materials（第二节）
-- [ ] **分享进来在真机上测一遍**：TestFlight 装的正式包，从文件 App / 微信 / 邮件 / Safari 分享到「Save to Askfolio」（`checklist.md` 第五节）
-- [ ] **排好 1/12 涨价**：价格表里加一条 2027-01-12 → 2.99 美元（`pricing.md` 第二节）
-- [ ] **追踪链接**：每个平台一条，`ct` 的名字见第一节；`ct=website` 那条上架日填进 Vercel
-- [ ] **Hacker News 账号**：注册后先正常评论几次，上架日发 Show HN（第八节 3）
-- [ ] **登记 BetaList、Indie Hackers**（第八节 2）
-- [ ] **博主名单**：20 个左右记成表，上架后第一周发邮件（第三节）
-- [ ] **审核通过后**：看左边栏有没有「促销码」，决定送博主用促销码还是礼品卡（第三节）
+**12 月每一天要做什么**（上架、欧盟、推荐、视频、文章、推广、学习）排在 [`../plan/2026-12.md`](../plan/2026-12.md)，做完在那里打勾。这张表只记关键日期。
 
 **为什么这么定**（讨论过的几个日期）：
 
