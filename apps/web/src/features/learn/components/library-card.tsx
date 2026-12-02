@@ -20,14 +20,15 @@ import { Pill } from "@/components/ui/pill";
 import { routes } from "@/lib/routes";
 import { StateProgress } from "./parts";
 
-// 颜色按名字挑 (同一个知识库每次一样), 和 Learn 文档卡同一组淡色
+// 颜色按名字挑 (同一个知识库每次一样). 色块和手机知识库卡片一样只用这个颜色的 16%, Folio 身体是 40% (pale):
+// Folio 要比色块深一档才看得出来 (2026-12-02 作者指出黄色那张的色块 cream/70 和 Folio 几乎一样深)
 const COLORS = ["lilac", "sky", "butter", "mint"] as const satisfies ArtColor[];
 type CardColor = (typeof COLORS)[number];
 const BLOB: Record<CardColor, string> = {
-  lilac: "bg-art-lilac/15",
-  sky: "bg-art-sky/18",
-  butter: "bg-cream/70",
-  mint: "bg-art-mint/18",
+  lilac: "bg-art-lilac/16",
+  sky: "bg-art-sky/16",
+  butter: "bg-art-butter/16",
+  mint: "bg-art-mint/16",
 };
 
 function colorOf(name: string): CardColor {
