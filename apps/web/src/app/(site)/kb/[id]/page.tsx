@@ -161,7 +161,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           indexing={summary.inFlight}
           panels={{
             // 公共库的文档是平台的: 只读列表 (没有上传、删除)
-            documents: owner ? <DocumentsPanel {...documents} /> : <ReadOnlyDocuments {...documents} />,
+            documents: owner ? <DocumentsPanel {...documents} /> : <ReadOnlyDocuments {...documents} inPanel />,
             // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
             ask: <AskPanel
                 kbId={id}
