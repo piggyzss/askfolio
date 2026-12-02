@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isLow, packSaving, STAR_PACKS, spendable, untilRefill } from "./stars";
+import { dailyShare, packSaving, starsChip, STAR_PACKS, spendable, untilRefill } from "./stars";
 
 describe("stars", () => {
-  it("counts both books and flags low balances", () => {
+  const costs = { ask: 1, learn: 4, photo: 1 };
+  it("counts all three books; the chip shows only when a round is out of reach", () => {
     expect(spendable({ daily_left: 2, rewarded: 3, bought: 2 })).toBe(7);
-    expect(isLow({ daily_left: 2, rewarded: 1, bought: 0 })).toBe(true);
-    expect(isLow({ daily_left: 0, rewarded: 0, bought: 0 })).toBe(false); // 用完了是另一种提示
-    expect(isLow({ daily_left: 4, rewarded: 0, bought: 0 })).toBe(false);
+    expect(starsChip({ daily_left: 2, rewarded: 1, bought: 0, costs })).toEqual({ show: true, left: 3, out: false });
+    expect(starsChip({ daily_left: 0, rewarded: 0, bought: 0, costs })).toEqual({ show: true, left: 0, out: true });
+    expect(starsChip({ daily_left: 4, rewarded: 0, bought: 0, costs }).show).toBe(false);
+  });
+
+  it("daily share stays within 0–1", () => {
+    expect(dailyShare({ daily_left: 5, daily_limit: 20 })).toBe(0.25);
+    expect(dailyShare({ daily_left: 5, daily_limit: 0 })).toBe(0);
+    expect(dailyShare({ daily_left: 30, daily_limit: 20 })).toBe(1);
   });
 
   it("counts down to the refill", () => {

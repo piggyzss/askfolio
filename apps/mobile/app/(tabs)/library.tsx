@@ -4,7 +4,7 @@
  *         抽屉最下面「+ 新建知识库」); 右上角扫码. 卡片和标题的间距和学习页一样 (space[5])
  *   当前知识库的一张卡 (features/libraries/library-card.tsx): 名字、简介、几份文档, 右上角「···」→ 抽屉里编辑 / 删除 (ui/menu-sheet.tsx)
  *   下面「文档」小标题 + 文档列表
- *   还在上手阶段 (一份文档都没有, src/features/onboarding.ts): 三步进度
+ *   还在上手阶段 (一份文档都没有, @askfolio/core/documents 的 onboardingStep): 三步进度
  *   文档: 每份一行 (文件小图块 + 文件名 + 大小 + 右边上传和索引的状态胶囊: 排队中 / 处理中 / 已就绪 / 失败); 刚上传的每 2 秒刷新一次.
  *         不显示学习状态 (在学 / 熟悉 / 已掌握): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
  *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面; 下面两行: 拍照上传, 从网页导入 (点了弹出贴网址的抽屉)
@@ -13,6 +13,7 @@
  *   文档不能左滑删除, 没有上传 / 拍照 / 网页入口; 「···」里是「从我的知识库移除」和「移除并删除我的记录」.
  */
 
+import { groupDocuments } from "@askfolio/core/documents";
 import { formatBytes } from "@askfolio/core/format";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -69,6 +70,8 @@ export default function Library() {
   // 公共库: 移除 (记录保留) / 移除并删除我的记录
   const [leaving, setLeaving] = useState<"keep" | "erase" | null>(null);
   const catalog = current?.kb.catalog ?? null;
+  // 没读成功的单独放最上面 (要动手处理); 公共资源库不分组 (规则 core documents.ts 的 groupDocuments)
+  const groups = groupDocuments(current?.documents ?? [], { catalog: !!catalog });
   async function removeKb() {
     if (!current) return;
     setKbBusy(true);
@@ -154,17 +157,12 @@ export default function Library() {
           <View style={{ gap: space[1.5], marginTop: space[3] }}>
             {/* 自己的知识库: 处理失败的不放进列表, 单独一块提示, 能重试 / 删除 (features/libraries/doc-actions.tsx).
                 公共库的文档是平台的: 失败的照常放在列表里 (状态胶囊写着失败), 没有这两个操作, 也不能左滑删除 */}
-            {!catalog &&
-              current.documents
-                .filter((d) => d.status === "failed")
-                .map((d) => (
+            {groups.failed.map((d) => (
                   <Item key={d.id}>
                     <FailedCard doc={d} retrying={actions.retrying === d.id} onRetry={() => actions.retry(d)} onRemove={() => actions.askRemove(d)} />
                   </Item>
                 ))}
-            {current.documents
-              .filter((d) => catalog || d.status !== "failed")
-              .map((d, i) => {
+            {groups.rest.map((d, i) => {
                 const row = (
                   <DocRow
                     filename={d.filename}

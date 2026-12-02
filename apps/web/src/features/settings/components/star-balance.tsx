@@ -4,14 +4,14 @@
  * 细线下面「奖励 n · 购买 n · 不过期」; 加油包只在 iPhone App 里买, 网页上写一句. 只读, Server Component.
  */
 
-import { untilRefill } from "@askfolio/core/stars";
+import { dailyShare, untilRefill } from "@askfolio/core/stars";
 import type { components } from "@askfolio/core/api";
 import { StarArt, StarGlyph } from "@/components/illustrations/star";
 import { getT } from "@/lib/i18n-server";
 
 export async function StarBalanceCard({ balance }: { balance: components["schemas"]["StarBalance"] }) {
   const s = (await getT()).stars;
-  const share = balance.daily_limit > 0 ? (balance.daily_left / balance.daily_limit) * 100 : 0;
+  const share = dailyShare(balance) * 100;
   const { hours } = untilRefill(balance.resets_at);
   return (
     <div className="relative">

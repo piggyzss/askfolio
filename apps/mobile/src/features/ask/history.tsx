@@ -26,7 +26,7 @@ import { Mine, Say } from "@/ui/blocks";
 import { Item, Swap } from "@/ui/motion";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
-import { ActionPill, AnswerText, citedSources, SourceChips } from "./answer";
+import { ActionPill, AnswerText, answerSources, SourceChips } from "./answer";
 
 type Loaded = { items: AskHistoryItem[]; total: number };
 
@@ -156,14 +156,14 @@ function Expanded({ item, kbId, onCollapse, onLeave }: { item: AskHistoryItem; k
   const t = useT();
   const locale = useLocale();
   const [copied, setCopied] = useState(false);
-  const cited = citedSources(item.answer, item.sources);
+  const cited = answerSources(item.answer, item.sources);
   return (
     <View style={{ gap: space[3], paddingVertical: space[1] }}>
       <Mine>{item.question}</Mine>
       <Say
         footer={
           <View style={{ gap: space[2] }}>
-            <SourceChips sources={cited} onOpen={onLeave} />
+            <SourceChips shown={cited} onOpen={onLeave} />
             <T variant="small" style={{ ...typo[12], fontFamily: font.mono }}>{formatTime(item.created_at, locale)}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
               <ActionPill icon="copy" label={copied ? t.mobile.ask.copied : t.mobile.ask.copy} onPress={() => Clipboard.setStringAsync(item.answer).then(() => setCopied(true))} />

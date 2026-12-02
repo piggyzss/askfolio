@@ -15,7 +15,7 @@
  * 一轮做完 / 退出时重新取总览: 各节的掌握程度, Continue 都跟着变.
  *
  * 这个文件只管 "现在显示哪一层"; 状态和动作 (取总览, 开一轮, 接着做...) 在 hooks/use-learn-session.ts,
- * 练习范围怎么拼在 utils/scope.ts, 出题时的等待画面在 preparing.tsx.
+ * 练习范围怎么拼在 @askfolio/core/learn/scope (手机也用), 出题时的等待画面在 preparing.tsx.
  */
 
 import { StarCostProvider } from "./star-cost";
@@ -30,11 +30,11 @@ import { buttonClasses } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toast, type ToastTone } from "@/components/ui/toast";
 import { routes } from "@/lib/routes";
-import type { DocumentSummary } from "@/types/documents";
+import { type DocumentSummary, libraryBlocker } from "@askfolio/core/documents";
 import { limitNotice, limitOf } from "@askfolio/core/api";
 import type { ActionError } from "@/lib/action-result";
 import { type Place, useLearnSession } from "../hooks/use-learn-session";
-import { nextAfter, resumeScope, whereOf } from "../utils/scope";
+import { nextAfter, resumeScope, whereOf } from "@askfolio/core/learn/scope";
 import { DocView } from "./home/doc-view";
 import { LearnHome } from "./home/home";
 import { Preparing } from "./round/preparing";
@@ -86,8 +86,9 @@ function LearnViews({
   const askAbout = (text: string) => routes.knowledgeBaseTab(kbId, "ask", { ask: text });
 
   // 章节从文档里来: 还没有就绪的文档时没东西可学, 先说清楚为什么, 给一个去 Documents 的入口
-  if (summary.ready === 0) {
-    return <NothingToLearn kbId={kbId} waiting={summary.total > 0} />;
+  const blocker = libraryBlocker(summary); // 空的 / 处理中 / 都失败 (规则在 core, 和提问页、手机一样)
+  if (blocker) {
+    return <NothingToLearn kbId={kbId} waiting={blocker === "indexing"} />;
   }
 
   if (locked) return <LearnLocked redirectTo={routes.knowledgeBaseTab(kbId, "learn")} />;

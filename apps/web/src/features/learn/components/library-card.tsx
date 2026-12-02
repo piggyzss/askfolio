@@ -11,9 +11,9 @@
 
 import Link from "next/link";
 import type { KnowledgeBase, LearnOverview } from "@askfolio/core/api";
-import { documentState, fromOverview, nextUp, type Section, type SectionState } from "@askfolio/core/learn";
+import { fromOverview, libraryMood, libraryStatus, type Section, type SectionState } from "@askfolio/core/learn";
 import { FolioFaceArt } from "@/components/illustrations/scenes";
-import type { ArtColor, Mood } from "@/components/illustrations/parts";
+import type { ArtColor } from "@/components/illustrations/parts";
 import { useT } from "@/components/layout/locale-provider";
 import { Tag } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -39,10 +39,6 @@ function colorOf(name: string): CardColor {
   return COLORS[Math.abs(h) % COLORS.length];
 }
 
-function moodOf(sections: Section[]): Mood {
-  if (sections.length && sections.every((s) => s.state === "star")) return "wow";
-  return sections.some((s) => s.state !== "new") ? "happy" : "calm";
-}
 
 const MAX_FILES = 2;
 const MAX_HIDDEN = 8;
@@ -79,17 +75,10 @@ export function LibraryProgressCard({
   const sections = model?.documents.flatMap((d) => d.sections) ?? [];
   const allStars = sections.length > 0 && sections.every((s) => s.state === "star");
 
-  // 下一步: 没做完的一轮 → 接着做; 否则第一个还没学会的节; 都会了 → 都学会了
-  let status: string | null = null;
-  if (model && sections.length) {
-    // 和 Learn 首页同一条规则: 有没做完的一轮, 主角就是接着做
-    const u = model.unfinished;
-    const next = nextUp(model.documents, u);
-    if (u) status = t.resume(u.answered, u.total);
-    else if (sections.every((s) => s.state === "new")) status = t.notStarted;
-    else if (next) status = t.nextUp(next.section.title);
-    else if (model.documents.every((d) => ["familiar", "star"].includes(documentState(d)))) status = t.caughtUp;
-  }
+  // 下一步 (规则 @askfolio/core/learn 的 libraryStatus, 和 Learn 首页的主角卡片同一条): 接着做 / 还没开始 / 下一节 / 都学会了
+  const st = model ? libraryStatus(model.documents, model.unfinished) : null;
+  let status: string | null =
+    st?.kind === "resume" ? t.resume(st.at, st.total) : st?.kind === "notStarted" ? t.notStarted : st?.kind === "next" ? t.nextUp(st.section.title) : st ? t.caughtUp : null;
   // 状态胶囊一直有 (2026-12-02 方案 A: 卡片不显得空): 还没有学习数据时, 有文档写「还没开始」, 空的写「还没有文档」
   status ??= kb.document_count > 0 ? t.notStarted : t.empty;
 
@@ -112,7 +101,7 @@ export function LibraryProgressCard({
       <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-2xl">
         <span className={`absolute -top-3 -right-4 size-36 -rotate-[14deg] rounded-3xl ${BLOB[color]}`} />
         <span className="absolute top-4 right-6 rotate-[8deg] transition-transform duration-300 group-hover:-translate-y-1">
-          <FolioFaceArt mood={moodOf(sections)} color={color} pale className="w-16" />
+          <FolioFaceArt mood={libraryMood(sections)} color={color} pale className="w-16" />
         </span>
         {allStars && <Medal className="absolute top-3 right-4 size-5" />}
       </span>

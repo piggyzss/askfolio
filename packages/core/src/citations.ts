@@ -39,3 +39,20 @@ export const plainQuote = (text: string) =>
     .replace(/^#{1,6}[ \t]+/gm, "")
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ");
+
+/**
+ * 回答下面列哪些出处 (网页和手机一样). numbers: 回答里引用到的编号, 按第一次出现的顺序
+ * (各端从自己渲染用的 Markdown 解析里取: 代码里的 [1] 不算引用).
+ *   cited    只列被引用的, 按引用顺序
+ *   related  一个都没引用: 列检索到的文档, 每份文档一次 (链接到它的第一段), 前面写「相关文档」
+ *   null     什么都没有
+ */
+export function citedSources<S extends { n: number; doc_id: string }>(
+  numbers: Iterable<number>,
+  sources: S[],
+): { kind: "cited" | "related"; sources: S[] } | null {
+  const cited = [...numbers].map((n) => sources.find((s) => s.n === n)).filter((s): s is S => s !== undefined);
+  if (cited.length) return { kind: "cited", sources: cited };
+  const related = sources.filter((s, i) => sources.findIndex((o) => o.doc_id === s.doc_id) === i);
+  return related.length ? { kind: "related", sources: related } : null;
+}

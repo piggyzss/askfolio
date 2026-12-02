@@ -10,7 +10,7 @@
 import { StarGlyph } from "@/components/illustrations/star";
 import Link from "next/link";
 import { useState } from "react";
-import { isPerfectRound, pickCelebration, type Celebration } from "@askfolio/core/learn";
+import { type Celebration, goalsResult, isPerfectRound, milestoneText, pickCelebration } from "@askfolio/core/learn";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
@@ -20,7 +20,7 @@ import { SourceChip } from "@/components/markdown/source-chip";
 import type { LearnMilestone, LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 import { ResultMark, StatePill } from "../parts";
-import type { Scope } from "../../utils/scope";
+import type { Scope } from "@askfolio/core/learn/scope";
 
 export function Summary({
   scope,
@@ -154,20 +154,7 @@ function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | n
   const dict = useT();
   const t = dict.learn.milestone;
   const shown = milestone;
-  const title = !shown
-    ? ""
-    : shown.kind === "answers"
-      ? t.title.answers(shown.count)
-      : shown.kind === "days"
-        ? t.title.days(shown.count)
-        : t.title.document(shown.document_title ?? null);
-  const line = !shown
-    ? ""
-    : shown.kind === "answers"
-      ? t.line.answers(shown.stats.sections_mastered)
-      : shown.kind === "days"
-        ? t.line.days
-        : t.line.document(shown.count);
+  const { title, line } = shown ? milestoneText(shown, t) : { title: "", line: "" };
   const url = shown?.share_url ?? null;
   // 能用系统分享 (手机浏览器) 就分享链接, 不能 (大多数电脑) 就下载图片
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -215,12 +202,12 @@ function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | n
 /** 自适应的一轮: 目标练熟了几个, 哪些下次再看 (新报告的入口是下面的主按钮) */
 function GoalsResult({ round }: { round: LearnRound }) {
   const t = useT().learn.summary;
-  const known = round.goals.filter((g) => g.status === "known").length;
-  const later = round.goals.filter((g) => g.status !== "known").map((g) => g.title);
+  const goals = goalsResult(round.goals);
+  if (!goals) return null; // 没有目标时不显示这一行 (和手机一样)
   return (
     <p className="mt-2 text-sm text-graphite">
-      <span className="text-ink">{t.goals(known, round.goals.length)}</span>
-      {later.length > 0 && t.goalsLater(later.join(" · "))}
+      <span className="text-ink">{t.goals(goals.known, goals.total)}</span>
+      {goals.later.length > 0 && t.goalsLater(goals.later.join(" · "))}
     </p>
   );
 }

@@ -21,7 +21,7 @@
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
 import { ErrorCode, isApiError, limitMessage, limitOf, toErrorBody } from "@askfolio/core/api";
 import { type RoundStage, watchRound } from "@askfolio/core/sse";
-import { type Celebration, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
+import { type Celebration, goalsResult, isLastQuestion, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -278,8 +278,7 @@ function Step({ round, send, setRound }: { round: LearnRound; send: Send; setRou
   const mode = modeOfKind[q.kind];
   const eyebrow = `${t.round.question(round.index + 1)} · ${t.modes[mode].label}`;
   const adaptive = round.mode === "adaptive";
-  // 自适应的一轮题数不固定: 没有「最后一题」, 做完由后端决定
-  const last = !adaptive && round.index === round.total - 1;
+  const last = isLastQuestion(round); // 自适应的一轮没有「最后一题」
   // 看完批改去下一题 (做完了就是收获: status 变成 finished, 页面自己换)
   const advance = (next: LearnRound) => setRound(next);
   const note = adaptive ? <TutorNote note={round.note} /> : null;
@@ -350,6 +349,7 @@ function Failed({ message, onRetry }: { message: string; onRetry?: () => void })
 function Summary({ round, title }: { round: LearnRound; title: string }) {
   const t = useT().learn;
   const s = round.summary ?? { right: 0, total: 0, understood: [], review: [], section_state: null };
+  const goals = round.mode === "adaptive" ? goalsResult(round.goals) : null;
   return (
     <View style={{ marginTop: space[3] }}>
       <View style={{ alignItems: "center" }}>
@@ -358,12 +358,10 @@ function Summary({ round, title }: { round: LearnRound; title: string }) {
       <T variant="eyebrow" style={{ marginTop: space[4] }}>{t.summary.roundDone(title)}</T>
       <T variant="display" style={{ marginTop: space[2] }}>{t.summary.title}</T>
       {/* 自适应的一轮: 目标练熟了几个, 哪些下次再看 */}
-      {round.mode === "adaptive" && round.goals.length > 0 && (
+      {goals && (
         <T variant="small" style={{ marginTop: space[2], ...typo[15] }}>
-          <T variant="small" color={ui.ink} style={{ ...typo[15] }}>{t.summary.goals(round.goals.filter((g) => g.status === "known").length, round.goals.length)}</T>
-          {round.goals.some((g) => g.status !== "known")
-            ? t.summary.goalsLater(round.goals.filter((g) => g.status !== "known").map((g) => g.title).join(" · "))
-            : null}
+          <T variant="small" color={ui.ink} style={{ ...typo[15] }}>{t.summary.goals(goals.known, goals.total)}</T>
+          {goals.later.length > 0 ? t.summary.goalsLater(goals.later.join(" · ")) : null}
         </T>
       )}
 

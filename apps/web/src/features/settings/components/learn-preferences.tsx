@@ -9,6 +9,7 @@
  *   追问      开 / 关, 默认开: 「用自己的话讲」漏了要点时先追问一次; 关了直接给出讲解 (说明跟着变)
  */
 
+import { ROUND_LENGTHS as ROUND_LENGTHS_ALL } from "@askfolio/core/settings";
 import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { BoltIcon, CardsIcon, EditIcon, SparkleIcon } from "@/components/ui/icons";
@@ -29,7 +30,7 @@ const TYPES: { value: TypePreference; tile: string; Icon: (p: { className?: stri
   { value: "cards", tile: "bg-art-sky/35 text-ink", Icon: CardsIcon },
 ];
 
-const ROUND_LENGTHS: LearnSettings["round_length"][] = [5, 10, 15, 20];
+const ROUND_LENGTHS: readonly LearnSettings["round_length"][] = ROUND_LENGTHS_ALL; // 几档在 @askfolio/core/settings (手机一样)
 
 export function LearnPreferences({ initial }: { initial: LearnSettings }) {
   const { value, change, status } = useAutoSave(initial, saveLearnSettingsAction);

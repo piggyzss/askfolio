@@ -4,10 +4,11 @@
  *   SourceChips  气泡下面的出处小胶囊 (淡紫小圆里的编号 + 文件图标 + 文件名, 不带扩展名): 点了看原文 (那一段标亮);
  *                文档被删了变灰、划掉、点不开
  *   ActionPill   气泡下面一排操作的小胶囊 (复制 / 考考我 / 换一个 / 收起): 白底细框, 考考我是淡紫底品牌色
- *   citedSources 回答里真正引用到的来源 (按编号)
+ *   answerSources 回答下面列哪些出处 (规则在 core 的 citedSources)
  */
 
 import type { AnswerSource } from "@askfolio/core/api";
+import { citedSources } from "@askfolio/core/citations";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -67,21 +68,23 @@ export function AnswerText({ text }: { text: string }) {
   );
 }
 
-/** 回答里真正引用到的来源 (按编号), 一份文档的同一个编号只列一次 */
-export function citedSources(text: string, sources: AnswerSource[]) {
-  const used = citedNumbers(text);
-  return sources.filter((s) => used.has(s.n));
+/** 回答下面列哪些出处: 规则在 @askfolio/core/citations 的 citedSources (和网页一样: 按引用顺序; 一个都没引用时列检索到的文档) */
+export function answerSources(text: string, sources: AnswerSource[]) {
+  return citedSources(citedNumbers(text), sources);
 }
 
 /** onOpen: 跳去看原文之前先做的事 (在抽屉里时先关抽屉, 不然抽屉会盖在原文页上面) */
-export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOpen?: () => void }) {
+export function SourceChips({ shown, onOpen }: { shown: ReturnType<typeof answerSources>; onOpen?: () => void }) {
   const t = useT();
-  if (!sources.length) return null;
+  if (!shown) return null;
+  // 没引用任何一段时列的是「相关文档」: 前面一行小字, 胶囊不带编号 (和网页一样)
+  const related = shown.kind === "related";
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1.5] }}>
-      {sources.map((src) => (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[1.5] }}>
+      {related && <Text style={{ ...typo[12], color: ui.graphite }}>{t.ask.citations.related}</Text>}
+      {shown.sources.map((src) => (
         <Pressable
-          key={src.n}
+          key={related ? src.doc_id : src.n}
           accessibilityRole="button"
           accessibilityLabel={t.ask.citations.sourceLabel(src.n, src.filename)}
           disabled={src.deleted}
@@ -91,9 +94,11 @@ export function SourceChips({ sources, onOpen }: { sources: AnswerSource[]; onOp
           }}
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space[1.5], height: 28, borderRadius: radius.pill, borderWidth: border.hair, borderColor: ui.line, backgroundColor: ui.card, paddingLeft: space[1], paddingRight: space[3], opacity: src.deleted ? 0.5 : pressed ? 0.6 : 1 })}
         >
-          <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, alphas[12]), alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ ...typo[11], fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
-          </View>
+          {!related && (
+            <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: alpha(ui.brand, alphas[12]), alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ ...typo[11], fontFamily: font.mono, color: ui.brand }}>{src.n}</Text>
+            </View>
+          )}
           <Feather name="file-text" size={iconSize[12]} color={ui.graphite} />
           <Text numberOfLines={1} style={{ maxWidth: 180, ...typo[13], fontFamily: font.regular, color: src.deleted ? ui.graphite : ui.ink, textDecorationLine: src.deleted ? "line-through" : "none" }}>
             {src.deleted ? t.ask.citations.deleted : src.filename.replace(/\.(md|markdown|txt|pdf|docx)$/i, "")}

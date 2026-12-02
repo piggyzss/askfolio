@@ -9,6 +9,7 @@
  */
 
 import Link from "next/link";
+import { citedSources } from "@askfolio/core/citations";
 import { citedNumbers } from "@/components/markdown/syntax";
 import { SourceChip } from "@/components/markdown/source-chip";
 import { useT } from "@/components/layout/locale-provider";
@@ -49,13 +50,12 @@ export function CitationMark({ n, sources, kbId }: { n: number; sources: AnswerS
 /** 回答下面的来源文档: 只列被引用的, 按引用顺序; 一个都没引用时列检索到的文档 (每份文档一次) */
 export function CitedSources({ text, sources, kbId }: { text: string; sources: AnswerSource[]; kbId: string }) {
   const t = useT().ask.citations;
-  const cited = citedNumbers(text)
-    .map((n) => sources.find((s) => s.n === n))
-    .filter((s): s is AnswerSource => s !== undefined);
-  if (cited.length === 0) {
-    // 同一份文档可能有好几段, 只列一次; 链接到它的第一段
-    const related = sources.filter((s, i) => sources.findIndex((o) => o.doc_id === s.doc_id) === i);
-    if (related.length === 0) return null;
+  // 列哪些: 规则在 @askfolio/core/citations 的 citedSources (手机一样)
+  const shown = citedSources(citedNumbers(text), sources);
+  if (!shown) return null;
+  const cited = shown.sources;
+  if (shown.kind === "related") {
+    const related = cited;
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-graphite">{t.related}</span>

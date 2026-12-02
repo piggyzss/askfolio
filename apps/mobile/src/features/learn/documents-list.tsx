@@ -7,12 +7,12 @@
  *            熟了薄荷绿开心 / 已掌握黄色惊喜); 圆环不用品牌深紫 (作者觉得太深), 用状态色
  *     中间   标题; 下面状态胶囊 (没开始的不显示) +「下一节 · 某某」(都熟了写「都练熟了」)
  *     右边   等宽大数字「2/6」(掌握了几节 / 一共几节)
- *   顺序: 最该练的在前 (@askfolio/core/learn 的 practiceOrder: 在学 → 没开始 → 熟了 → 已掌握)
+ *   顺序: 最该练的在前, 没有节的不列 (@askfolio/core/learn 的 learnDocumentList, 和网页一样: 在学 → 没开始 → 熟了 → 已掌握)
  *   超过 5 份: 先显示前 5 份, 下面灰字「显示全部 n 份」, 点了原地展开, 展开后是「收起」
  * 知识库标签里点文档是看资料 (文档详情), 这里点是练习: 知识库管资料, 学习管练习.
  */
 
-import { documentState, isKnown, type LearnDocument, practiceOrder, type SectionState } from "@askfolio/core/learn";
+import { documentState, isKnown, type LearnDocument, learnDocumentList, type SectionState } from "@askfolio/core/learn";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -68,7 +68,7 @@ function Ring({ pct, color, children }: { pct: number; color: string; children: 
 export function LearnDocuments({ docs, kbId }: { docs: LearnDocument[]; kbId: string }) {
   const t = useT().mobile.learnDocs;
   const [all, setAll] = useState(false);
-  const ordered = practiceOrder(docs.filter((d) => d.sections.length > 0));
+  const ordered = learnDocumentList(docs);
   if (!ordered.length) return null;
   const shown = all ? ordered : ordered.slice(0, FIRST);
   return (

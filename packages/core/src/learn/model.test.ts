@@ -2,7 +2,21 @@ import { describe, expect, it } from "vitest";
 import type { LearnSectionDetail } from "../api";
 import { learn } from "../locales/en/learn";
 import {
+  accuracyPercent,
+  againLabel,
   CELEBRATIONS,
+  continueLabel,
+  goalsResult,
+  hasDueReviews,
+  isLastQuestion,
+  learnDocumentList,
+  learnHero,
+  libraryMood,
+  libraryStatus,
+  milestoneText,
+  reportFigures,
+  sectionNumber,
+  type Unfinished,
   documentState,
   isPerfectRound,
   pickCelebration,
@@ -134,5 +148,107 @@ describe("学习报告的大字结论", () => {
   });
   it("一节都没掌握: 从第一节开始", () => {
     expect(reportHeadline({ known: 0, sections_total: 20 }, h).text).toBe(h.start);
+  });
+});
+
+describe("学习首页的主角大卡片", () => {
+  const u = (over: Partial<NonNullable<Unfinished>>): Unfinished => ({
+    roundId: "r",
+    level: "section",
+    docId: "a",
+    sectionId: "1",
+    answered: 2,
+    total: 10,
+    when: "2026-12-01T00:00:00Z",
+    ...over,
+  });
+  const docs = [doc("a", ["star", "learning"]), doc("b", ["new"])];
+
+  it("没做完的一节还在: 接着做", () => {
+    expect(learnHero(docs, u({}))).toMatchObject({ kind: "resume", doc: { id: "a" }, section: { id: "1" } });
+  });
+  it("没做完的那一节已经删了: 当没有, 去下一节", () => {
+    expect(learnHero(docs, u({ docId: "gone" }))).toMatchObject({ kind: "next", doc: { id: "a" }, section: { id: "1" } });
+  });
+  it("混合 / 按报告的一轮没有「哪一节」: 直接回到那一轮", () => {
+    expect(learnHero(docs, u({ level: "report", docId: null, sectionId: null }))).toMatchObject({ kind: "resume", doc: undefined });
+  });
+  it("下一节做完过一轮: again", () => {
+    expect(learnHero([doc("a", ["star", "review"])], null)).toMatchObject({ kind: "next", again: true });
+    expect(learnHero([doc("a", ["new"])], null)).toMatchObject({ kind: "next", again: false });
+  });
+  it("都熟了是混合练习; 一节都没有就不放", () => {
+    expect(learnHero([doc("a", ["star", "familiar"])], null)).toEqual({ kind: "caughtUp" });
+    expect(learnHero([doc("a", [])], null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("Learn 的文字规则", () => {
+  it("章节编号两位数, 从 01 开始", () => {
+    expect(sectionNumber(0)).toBe("01");
+    expect(sectionNumber(11)).toBe("12");
+  });
+  it("做完过一轮才写「再练一次」, 只练了几题 (learning) 不算", () => {
+    expect(againLabel(learn, "review", "Start")).toBe(learn.tryAgain);
+    expect(againLabel(learn, "learning", "Start")).toBe("Start");
+    expect(continueLabel(learn, { answered: 2, total: 10 })).toBe(learn.continueAt(3, 10));
+  });
+});
+
+describe("学习报告里程序算的数", () => {
+  const counts = { star: 2, familiar: 1, learning: 0, review: 1, new: 1 };
+  it("答对率、和上次比、分段进度条", () => {
+    const f = reportFigures({ right: 7, answers: 9, practiced: 4, known: 3, sections_total: 5, counts, previous: { practiced: 2, known: 1 } });
+    expect(f.percent).toBe(78);
+    expect(f.delta).toEqual({ practiced: 2, known: 2 });
+    expect(f.nothingYet).toBe(false);
+    expect(f.segments).toEqual(["star", "star", "familiar", "review", "new"]);
+  });
+  it("一道都没答: 答对率 0, 指一下下一步", () => {
+    expect(accuracyPercent(0, 0)).toBe(0);
+    expect(reportFigures({ right: 0, answers: 0, practiced: 0, known: 0, sections_total: 5, counts, previous: null })).toMatchObject({ delta: null, nothingYet: true });
+  });
+});
+
+describe("知识库卡片上的一句「学到哪了」", () => {
+  it("和主角卡片同一条规则", () => {
+    expect(libraryStatus([doc("a", ["new", "new"])], null)).toEqual({ kind: "notStarted" });
+    expect(libraryStatus([doc("a", ["star", "new"])], null)).toMatchObject({ kind: "next", section: { id: "1" } });
+    expect(libraryStatus([doc("a", ["star", "familiar"])], null)).toEqual({ kind: "caughtUp" });
+    expect(libraryStatus([doc("a", [])], null)).toBeNull();
+    const u = { roundId: "r", level: "mixed", docId: null, sectionId: null, answered: 3, total: 10, when: "" } as const;
+    expect(libraryStatus([doc("a", ["new"])], u)).toEqual({ kind: "resume", at: 4, total: 10 });
+  });
+  it("Folio 的表情", () => {
+    expect(libraryMood(doc("a", ["star", "star"]).sections)).toBe("wow");
+    expect(libraryMood(doc("a", ["new", "review"]).sections)).toBe("happy");
+    expect(libraryMood(doc("a", ["new"]).sections)).toBe("calm");
+  });
+});
+
+describe("学习页的文档列表", () => {
+  it("去掉没有节的, 最该练的在前", () => {
+    const docs = [doc("star", ["star"]), doc("empty", []), doc("learning", ["familiar", "new"])];
+    expect(learnDocumentList(docs).map((d) => d.id)).toEqual(["learning", "star"]);
+  });
+});
+
+describe("一轮里的小规则", () => {
+  it("今天要复习: 有到期的才显示", () => {
+    expect(hasDueReviews({ due_total: 3 })).toBe(true);
+    expect(hasDueReviews({ due_total: 0 })).toBe(false);
+    expect(hasDueReviews(null)).toBe(false);
+  });
+  it("最后一题: 自适应的一轮没有", () => {
+    expect(isLastQuestion({ mode: "fixed", index: 9, total: 10 })).toBe(true);
+    expect(isLastQuestion({ mode: "adaptive", index: 9, total: 10 })).toBe(false);
+  });
+  it("自适应一轮的目标结果", () => {
+    expect(goalsResult([])).toBeNull();
+    expect(goalsResult([{ status: "known", title: "A" }, { status: "practicing", title: "B" }])).toEqual({ known: 1, total: 2, later: ["B"] });
+  });
+  it("里程碑的标题和说明", () => {
+    const m = { kind: "days", count: 30, stats: { sections_mastered: 4 } } as never;
+    expect(milestoneText(m, learn.milestone)).toEqual({ title: learn.milestone.title.days(30), line: learn.milestone.line.days });
   });
 });

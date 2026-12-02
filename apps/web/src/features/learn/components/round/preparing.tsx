@@ -7,7 +7,7 @@ import { CheckIcon } from "@/components/ui/icons";
 import { TypingDots } from "@/components/ui/typing-dots";
 import { usePolling } from "@/lib/use-polling";
 import type { TypePreference } from "@askfolio/core/learn";
-import type { Scope } from "../../utils/scope";
+import type { Scope } from "@askfolio/core/learn/scope";
 
 /**
  * 开一轮时插画演哪一场, 跟着题型设置: 闪卡 → 发牌, 快速检查 → 想题 (? → A → 对勾), 用自己的话讲 → 写题.

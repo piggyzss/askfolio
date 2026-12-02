@@ -20,10 +20,9 @@ import { Button, mutedLinkClasses } from "@/components/ui/button";
 import { Medal } from "@/components/illustrations/star";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import type { Dictionary } from "@askfolio/core/locales";
-import { documentState, type LearnDocument, nextUp, type SectionState, type Unfinished, progressText } from "@askfolio/core/learn";
+import { againLabel, documentState, type LearnDocument, learnDocumentList, learnHero, progressText, type SectionState, type Unfinished } from "@askfolio/core/learn";
 import { StartLabel, StatePill, StateProgress } from "../parts";
-import { mixedScope, type Scope } from "../../utils/scope";
-import { againLabel } from "../../utils/text";
+import { mixedScope, type Scope } from "@askfolio/core/learn/scope";
 import { MoreTools } from "./more-tools";
 import { QuestionTypes } from "./question-types";
 
@@ -93,7 +92,7 @@ export function LearnHome({
         <QuestionTypes />
       </div>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-        {documents.map((doc, i) => (
+        {learnDocumentList(documents).map((doc, i) => (
           <li key={doc.id}>
             <DocumentCard doc={doc} color={CARD_COLORS[i % CARD_COLORS.length]} onOpen={() => onOpen(doc.id)} />
           </li>
@@ -105,47 +104,48 @@ export function LearnHome({
 }
 
 /**
- * 首页主角那一块写什么: 没做完的一轮 → Continue; 否则整个知识库的 Next up → Start; 都熟了 → 混合练习.
+ * 首页主角那一块写什么 (规则在 @askfolio/core/learn 的 learnHero, 和手机的紫色大方块同一条; 这里只把它换成文字):
+ * 没做完的一轮 → Continue; 否则整个知识库的 Next up → Start; 都熟了 → 混合练习.
  * practice: 点按钮练哪一节 (没有 = 混合练习)
  */
 function heroOf(documents: LearnDocument[], unfinished: Unfinished, t: Dictionary["learn"], when: (iso: string) => string) {
-  const resumeDoc = unfinished && documents.find((d) => d.id === unfinished.docId);
-  const resumeSection = resumeDoc && resumeDoc.sections.find((s) => s.id === unfinished.sectionId);
-  if (unfinished && resumeDoc && resumeSection) {
+  const hero = learnHero(documents, unfinished);
+  if (hero.kind === "resume" && hero.section && hero.doc) {
+    const u = hero.unfinished;
     return {
-      eyebrow: t.home.unfinished(when(unfinished.when)),
-      title: resumeSection.title,
-      detail: t.home.unfinishedDetail(resumeDoc.title, unfinished.answered + 1, unfinished.total),
+      eyebrow: t.home.unfinished(when(u.when)),
+      title: hero.section.title,
+      detail: t.home.unfinishedDetail(hero.doc.title, u.answered + 1, u.total),
       action: t.home.continue,
-      practice: { doc: resumeDoc, sectionId: resumeSection.id },
+      practice: { doc: hero.doc, sectionId: hero.section.id },
       resume: false,
     };
   }
   // 没做完的一轮练的是整份文档 / 混合 / 一问: 没有 "哪一节", 直接回到那一轮
-  if (unfinished && unfinished.level !== "section") {
-    const report = unfinished.level === "report";
-    const title = resumeDoc ? resumeDoc.title : unfinished.level === "question" ? t.scope.fromQuestion : report ? t.scope.fromReport : t.scope.mixed;
+  if (hero.kind === "resume") {
+    const u = hero.unfinished;
+    const report = u.level === "report";
+    const title = hero.doc ? hero.doc.title : u.level === "question" ? t.scope.fromQuestion : report ? t.scope.fromReport : t.scope.mixed;
     return {
-      eyebrow: t.home.unfinished(when(unfinished.when)),
+      eyebrow: t.home.unfinished(when(u.when)),
       title,
       // 从报告开的一轮题数不固定, 不说 "共几题"
       detail: report
-        ? t.home.unfinishedReportDetail(unfinished.answered + 1)
-        : t.home.unfinishedDetail(resumeDoc ? t.scope.wholeDocument : t.scope.mixedDetail, unfinished.answered + 1, unfinished.total),
+        ? t.home.unfinishedReportDetail(u.answered + 1)
+        : t.home.unfinishedDetail(hero.doc ? t.scope.wholeDocument : t.scope.mixedDetail, u.answered + 1, u.total),
       action: t.home.continue,
       practice: undefined,
       resume: true,
     };
   }
-  const next = nextUp(documents, unfinished);
-  if (next) {
+  if (hero.kind === "next") {
     return {
       eyebrow: t.home.nextUp,
-      title: next.section.title,
-      detail: t.home.nextUpDetail(next.doc.title),
+      title: hero.section.title,
+      detail: t.home.nextUpDetail(hero.doc.title),
       // 做完过但待巩固的节: 再练一次
-      action: againLabel(t, next.section.state, t.home.start),
-      practice: { doc: next.doc, sectionId: next.section.id },
+      action: againLabel(t, hero.section.state, t.home.start),
+      practice: { doc: hero.doc, sectionId: hero.section.id },
       resume: false,
     };
   }

@@ -18,15 +18,13 @@ import { Card, panelClasses } from "@/components/ui/card";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import type { LearnReport } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
+import { reportFigures, STATE_ORDER } from "@askfolio/core/learn";
 import { SourceQuote, StatePill } from "../parts";
 import { StarCostMark, StarCostProvider } from "../star-cost";
 
-const STATES = ["star", "familiar", "learning", "review", "new"] as const;
-
 export function ReportView({ report, starCost }: { report: LearnReport; starCost: number | null }) {
   const t = useT().learn.report;
-  const percent = report.answers ? Math.round((report.right / report.answers) * 100) : 0;
-  const prev = report.previous;
+  const { percent, delta, nothingYet } = reportFigures(report);
 
   return (
     <div className="space-y-6">
@@ -60,7 +58,7 @@ export function ReportView({ report, starCost }: { report: LearnReport; starCost
             <LearnArt className="pointer-events-none absolute top-6 -right-3 w-40 sm:top-3 sm:right-6 md:w-52" />
           </Link>
         )}
-        {prev && <p className="mt-3 text-sm text-graphite">{t.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</p>}
+        {delta && <p className="mt-3 text-sm text-graphite">{t.sinceLast(delta.practiced, delta.known)}</p>}
       </div>
 
       {/* 点评: Folio 说 (和提问页的回答气泡一样) */}
@@ -74,11 +72,11 @@ export function ReportView({ report, starCost }: { report: LearnReport; starCost
       )}
 
       {/* 有节、但一道题都还没做: 指一下下面的「下一步」(还没有任何一节时不说, 下面也没东西可指) */}
-      {report.answers === 0 && report.sections_total > 0 && <p className="text-base text-graphite">{t.nothingYet}</p>}
+      {nothingYet && <p className="text-base text-graphite">{t.nothingYet}</p>}
 
       <Section title={t.mastery}>
         <div className="flex flex-wrap gap-2">
-          {STATES.map((s) => (
+          {STATE_ORDER.map((s) => (
             <span key={s} className="inline-flex items-center gap-2">
               <StatePill state={s} />
               <span className="font-mono text-sm text-ink">{report.counts[s]}</span>

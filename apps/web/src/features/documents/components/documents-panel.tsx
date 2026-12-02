@@ -8,7 +8,7 @@
 
 import type { Document } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
-import type { DocumentSummary } from "@/types/documents";
+import type { DocumentSummary } from "@askfolio/core/documents";
 import { AskNudge } from "./ask-nudge";
 import { DocumentList } from "./document-list";
 import { PanelDrop } from "./panel-drop";

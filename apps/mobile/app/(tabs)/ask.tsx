@@ -24,9 +24,11 @@ import { useAsk } from "@/features/ask/use-ask";
 import { useTypewriter } from "@/features/ask/use-typewriter";
 import { keyboardTaps } from "@/ui/screen";
 import { TypingDots } from "@/ui/typing-dots";
-import { ActionPill, AnswerText, citedSources, SourceChips } from "@/features/ask/answer";
+import { ActionPill, AnswerText, answerSources, SourceChips } from "@/features/ask/answer";
 import { HistorySheet } from "@/features/ask/history";
-import { isProcessing, useCurrentLibrary, useProcessingPoll, useSuggestions } from "@/features/libraries/use-current";
+import { suggestionGroup, suggestionGroups } from "@askfolio/core/ask";
+import { libraryBlocker, summarizeDocuments } from "@askfolio/core/documents";
+import { useCurrentLibrary, useProcessingPoll, useSuggestions } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
 import { border, column, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { useSession } from "@/auth/session";
@@ -89,11 +91,13 @@ export default function Ask() {
   // 能不能提问看「有没有已就绪的文档」, 不看文档数: 有文档但都还在处理 / 都失败了, 也问不了.
   // 问不了时提问框照样在 (页面结构不变, 作者要求), 只是禁用: 变淡、不能输入、没有麦克风, 提示字说为什么
   const docs = current?.documents ?? [];
-  const empty = kb ? !docs.some((d) => d.status === "ready") : false;
-  const processing = empty && isProcessing(docs);
+  const blocker = kb ? libraryBlocker(summarizeDocuments(docs)) : null; // 空的 / 处理中 / 都失败 (规则在 core, 和网页一样)
+  const empty = blocker !== null;
+  const processing = blocker === "indexing";
   // 还在处理时每 2 秒看一次, 好了提问框自己出来
   useProcessingPoll(kb?.id, docs);
-  const ideas = suggestions.length ? suggestions : t.ask.suggestions[0];
+  // 三个一组 (规则 @askfolio/core/ask, 和网页一样); 手机先只放第一组
+  const ideas = suggestionGroup(suggestionGroups(suggestions, t.ask.suggestions), 0);
 
   function send(text: string) {
     const q = text.trim();
@@ -104,7 +108,7 @@ export default function Ask() {
     ask(q);
   }
 
-  const cited = citedSources(answer, sources);
+  const cited = answerSources(answer, sources);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ui.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -128,7 +132,7 @@ export default function Ask() {
         />
         {kb && <HistorySheet kbId={kb.id} kbName={kb.name} open={historyOpen} onClose={() => setHistoryOpen(false)} />}
 
-        {/* 上手阶段 (还没有任何文档) 才出引导, 见 features/onboarding.ts */}
+        {/* 上手阶段 (还没有任何文档) 才出引导, 见 @askfolio/core/documents 的 onboardingStep */}
         {step === 0 && (
           <EmptyState art="ask" title={t.mobile.empty.ask.title} body={t.mobile.empty.ask.body} action={t.mobile.home.createFirst} onAction={() => router.push("/new-library")} step={0} />
         )}
@@ -190,7 +194,7 @@ export default function Ask() {
               footer={
                 <View style={{ gap: space[3] }}>
                   <Reveal show={!streaming && shown === answer}>
-                    <SourceChips sources={cited} />
+                    <SourceChips shown={cited} />
                   </Reveal>
                   <Reveal show={phase === "done" && !!answer}>
                     <View style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>

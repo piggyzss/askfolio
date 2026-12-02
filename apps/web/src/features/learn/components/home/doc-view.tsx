@@ -21,10 +21,9 @@ import { formatRelative } from "@askfolio/core/format";
 import { Button, buttonClasses, mutedLinkClasses } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/input";
-import { isKnown, type LearnDocument, nextSection, type Unfinished, unfinishedAt, progressText } from "@askfolio/core/learn";
-import { documentScope, type Scope } from "../../utils/scope";
+import { againLabel, continueLabel, isKnown, type LearnDocument, nextSection, progressText, sectionNumber, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
+import { documentScope, type Scope } from "@askfolio/core/learn/scope";
 import { Highlight, ScopeTile, StartLabel, StatePill, StateProgress } from "../parts";
-import { againLabel, continueLabel, sectionNumber } from "../../utils/text";
 
 export function DocView({
   doc,

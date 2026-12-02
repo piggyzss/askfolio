@@ -23,9 +23,8 @@ import type { LearnSectionDetail } from "@/lib/api/client";
 import { errorMessage } from "@askfolio/core/api";
 import { formatMonthDay } from "@askfolio/core/format";
 import { loadSectionAction } from "../../actions";
-import { type LearnDocument, modeOfKind, type Section, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
+import { againLabel, continueLabel, type LearnDocument, modeOfKind, type Section, sectionNumber, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import { CitedText, ResultMark, SourceQuote, StatePill } from "../parts";
-import { againLabel, continueLabel, sectionNumber } from "../../utils/text";
 
 export function SectionDrawer({
   kbId,

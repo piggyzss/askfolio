@@ -8,7 +8,7 @@
  * 平时不显示: 剩下的不够练一轮 (少于 costs.learn 颗) 才出现. 点了打开星星抽屉 (用完时就是「星星在休息」).
  */
 
-import { spendable } from "@askfolio/core/stars";
+import { starsChip } from "@askfolio/core/stars";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -23,23 +23,24 @@ export function StarsTopChip() {
   const balance = useStars();
   const [open, setOpen] = useState(false);
   if (!balance) return null;
-  const left = spendable(balance);
-  const show = left < balance.costs.learn;
+  const chip = starsChip(balance);
+  const show = chip.show;
+  const text = chip.out ? s.chip.out : s.chip.left(chip.left);
   return (
     <>
       {show && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={left > 0 ? s.chip.left(left) : s.chip.out}
+          accessibilityLabel={text}
           onPress={() => setOpen(true)}
           hitSlop={6}
           style={({ pressed }) => ({ marginLeft: space[2], opacity: pressed ? pressedOpacity : 1 })}
         >
           <View style={{ height: 28, justifyContent: "center", paddingLeft: space[8], paddingRight: space[3], borderRadius: radius.pill, backgroundColor: ui.starChip.bg, borderWidth: border.hair, borderColor: ui.starChip.line }}>
-            <Text style={{ ...typo[13], fontFamily: font.medium, color: ui.starChip.text }}>{left > 0 ? s.chip.left(left) : s.chip.out}</Text>
+            <Text style={{ ...typo[13], fontFamily: font.medium, color: ui.starChip.text }}>{text}</Text>
           </View>
           <View pointerEvents="none" style={{ position: "absolute", left: -12, top: -9 }}>
-            <StarArt size={38} mood={left > 0 ? "happy" : "sleep"} tilt={-12} />
+            <StarArt size={38} mood={chip.out ? "sleep" : "happy"} tilt={-12} />
           </View>
         </Pressable>
       )}

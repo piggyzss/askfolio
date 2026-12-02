@@ -21,7 +21,7 @@ import { GraphIcon } from "@/components/ui/icons";
 import { usePolling } from "@/lib/use-polling";
 import { buildGraphAction } from "../../actions";
 import { errorMessage } from "@askfolio/core/api";
-import { type Graph, type MapMode, type MapSelection } from "@askfolio/core/concept-map";
+import { type Graph, graphView, type MapMode, type MapSelection } from "@askfolio/core/concept-map";
 import { areaDot, legacyColor } from "./colors";
 import { KnowledgeMap, PANEL_W } from "./knowledge-map";
 import { LegacyDetails, LegacyDiagram } from "./legacy-diagram";
@@ -53,20 +53,22 @@ export function ConceptMap({ kbId, graph, owner }: { kbId: string; graph: Graph;
     </Button>
   );
 
-  if (graph.status === "none" || (graph.status === "failed" && graph.concepts.length === 0)) {
+  // 显示什么: 规则在 @askfolio/core/concept-map 的 graphView (手机一样)
+  const view = graphView(graph);
+  if (view.kind === "none") {
     return (
       <div className="space-y-4">
         <EmptyState icon={<GraphIcon className="size-5" />} title={t.title} action={buildButton || undefined}>
-          {graph.status === "failed" ? t.failed : owner ? t.none : t.noneReader}
+          {view.failed ? t.failed : owner ? t.none : t.noneReader}
         </EmptyState>
         {error && <Alert>{error}</Alert>}
       </div>
     );
   }
-  if (graph.status === "building") {
+  if (view.kind === "building") {
     return <p className="text-sm text-graphite">{t.building(graph.progress ?? null)}</p>;
   }
-  if (graph.concepts.length === 0) {
+  if (view.kind === "empty") {
     return (
       <div className="space-y-4">
         <p className="text-sm text-graphite">{t.empty}</p>

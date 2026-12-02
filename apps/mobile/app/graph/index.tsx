@@ -8,7 +8,7 @@
  * 参数: kb = 知识库 id, title = 知识库名.
  */
 
-import { areaLinks } from "@askfolio/core/concept-map";
+import { areaLinks, graphView } from "@askfolio/core/concept-map";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Feather } from "@expo/vector-icons";
@@ -37,7 +37,9 @@ export default function GraphOverview() {
   const mapW = Math.min(width, COLUMN_MAX) - space[5] * 2 - space[3] * 2;
 
   const openMap = () => router.push({ pathname: "/graph/map", params: { kb, title: title ?? "" } });
-  const ready = graph?.status === "ready" && graph.communities.length > 0;
+  // 显示什么: 规则在 @askfolio/core/concept-map 的 graphView (和网页一样); 手机画星团还要有主题分组
+  const view = graph ? graphView(graph) : null;
+  const ready = view?.kind === "ready" && graph!.communities.length > 0;
   const counts = new Map<number, number>();
   if (graph) for (const l of areaLinks(graph)) for (const a of [l.a, l.b]) counts.set(a, (counts.get(a) ?? 0) + l.n);
 
@@ -60,7 +62,13 @@ export default function GraphOverview() {
         <View style={{ marginTop: space[10], alignItems: "center" }}>
           <Art name={folio("lilac", "calm")} width={96} />
           <T variant="small" style={{ marginTop: space[4], ...typo[15], textAlign: "center", maxWidth: 290 }}>
-            {graph.status === "building" ? g.building(graph.progress ?? null) : graph.status === "failed" ? g.failed : t.mobile.graph.buildOnWeb}
+            {view?.kind === "building"
+              ? g.building(graph.progress ?? null)
+              : view?.kind === "none" && view.failed
+                ? g.failed
+                : view?.kind === "empty"
+                  ? g.empty
+                  : t.mobile.graph.buildOnWeb}
           </T>
         </View>
       )}

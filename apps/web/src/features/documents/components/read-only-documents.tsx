@@ -11,7 +11,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyBoxArt } from "@/components/illustrations/scenes";
 import type { Document } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
-import type { DocumentSummary } from "@/types/documents";
+import type { DocumentSummary } from "@askfolio/core/documents";
 import { DocumentList } from "./document-list";
 import { IndexingBadge } from "./documents-panel";
 

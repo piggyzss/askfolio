@@ -14,7 +14,7 @@
 
 import type { LearnReport } from "@askfolio/core/api";
 import { formatDate } from "@askfolio/core/format";
-import { reportHeadline } from "@askfolio/core/learn";
+import { reportFigures, reportHeadline, STATE_ORDER } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -39,7 +39,6 @@ import { T } from "@/ui/text";
 import { RoundButton } from "@/ui/round-button";
 import { Divider } from "@/ui/divider";
 
-const ORDER = ["star", "familiar", "learning", "review", "new"] as const;
 const WHITE = "#ffffff";
 
 export default function Report() {
@@ -118,10 +117,7 @@ function Body({ report }: { report: LearnReport }) {
   const t = useT();
   const cost = useStarCost("learn"); // 开一轮花几颗 (练习按钮上标出来)
   const r = t.learn.report;
-  const percent = report.answers ? Math.round((report.right / report.answers) * 100) : 0;
-  const prev = report.previous;
-  // 分段进度条: 每一节一段, 按档排好 (已掌握在前), 颜色和知识库标签上的一样
-  const segments = ORDER.flatMap((s) => Array.from({ length: report.counts[s] }, () => s));
+  const { percent, delta, nothingYet, segments } = reportFigures(report);
 
   return (
     <View>
@@ -159,7 +155,7 @@ function Body({ report }: { report: LearnReport }) {
           </View>
         </Tile>
       )}
-      {prev && <T variant="small" style={{ marginTop: space[3] }}>{r.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</T>}
+      {delta && <T variant="small" style={{ marginTop: space[3] }}>{r.sinceLast(delta.practiced, delta.known)}</T>}
 
       {/* 点评: Folio 说 (和网页的回答气泡一样) */}
       {report.commentary && (
@@ -170,13 +166,13 @@ function Body({ report }: { report: LearnReport }) {
         </View>
       )}
 
-      {report.answers === 0 && report.sections_total > 0 && <T variant="small" style={{ marginTop: space[4], ...typo[15] }}>{r.nothingYet}</T>}
+      {nothingYet && <T variant="small" style={{ marginTop: space[4], ...typo[15] }}>{r.nothingYet}</T>}
 
       {report.sections_total > 0 && (
         <Section title={r.mastery}>
           <Segments states={segments} height={8} />
           <View style={{ marginTop: space[3], flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
-            {ORDER.map((s) => (
+            {STATE_ORDER.map((s) => (
               <View key={s} style={{ flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
                 <View style={{ width: 9, height: 9, borderRadius: radius.xs, backgroundColor: ui.state[s] }} />
                 <T variant="small">{t.learn.states[s]}</T>

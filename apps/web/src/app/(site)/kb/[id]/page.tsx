@@ -43,7 +43,7 @@ import { DocumentDrawer } from "@/features/documents/components/document-drawer"
 import { DocumentsPanel } from "@/features/documents/components/documents-panel";
 import { ReadOnlyDocuments } from "@/features/documents/components/read-only-documents";
 import { DocumentStats } from "@/features/documents/components/document-stats";
-import { statusKey, summarizeDocuments } from "@/features/documents/utils/summary";
+import { statusKey, summarizeDocuments } from "@askfolio/core/documents";
 import { KbWorkspace } from "@/features/knowledge-base/components/kb-workspace";
 import { LearnPanel } from "@/features/learn/components/learn-panel";
 import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";

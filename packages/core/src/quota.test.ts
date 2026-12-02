@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LlmSettings } from "./api";
-import { freeLeft, quotaSummary } from "./quota";
+import { freeLeft, freeLeftShare, quotaSummary } from "./quota";
 
 const free = { available: true, limit: 6, used: 2, model: "m", resets_at: "2026-11-24T00:00:00Z" };
 const settings = (over: Partial<LlmSettings>) => ({ credential: null, prefer_own_key: false, free_turns: free, ...over }) as unknown as LlmSettings;
@@ -16,5 +16,11 @@ describe("quotaSummary (same order as the backend's acquire)", () => {
 
   it("left is never negative", () => {
     expect(freeLeft({ limit: 3, used: 5 })).toBe(0);
+  });
+
+  it("left share for the bar stays within 0–1", () => {
+    expect(freeLeftShare({ limit: 4, used: 1 })).toBe(0.75);
+    expect(freeLeftShare({ limit: 3, used: 5 })).toBe(0);
+    expect(freeLeftShare({ limit: 0, used: 0 })).toBe(0);
   });
 });

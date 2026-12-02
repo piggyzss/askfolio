@@ -22,3 +22,19 @@ export function nicknameToSave(value: string, profile: NicknameProfile | null): 
   const v = value.trim();
   return v && v !== profile?.provider_name ? v : null;
 }
+
+/** 登录方式 (设置页「登录方式」, 账号绑定) */
+export type SignInProvider = "phone" | "github" | "google" | "apple";
+
+/**
+ * 「登录方式」列表里显示哪几行, 按固定顺序 (手机号 → GitHub → Google → Apple):
+ * 已经绑定的一定显示 (能解绑); 没绑的只在这一端能绑时显示 (bindable: 网页是手机号 (开着手机号登录时) + GitHub + Google;
+ * Apple 只能在 iPhone 上绑).
+ */
+export function signInRows(bound: readonly SignInProvider[], bindable: readonly SignInProvider[]): SignInProvider[] {
+  const order: SignInProvider[] = ["phone", "github", "google", "apple"];
+  return order.filter((p) => bound.includes(p) || bindable.includes(p));
+}
+
+/** 只剩一种登录方式时不能解绑 (不然就登不进来了; 后端也会拦) */
+export const canUnlink = (bound: readonly unknown[]) => bound.length > 1;

@@ -78,6 +78,10 @@ export const documents: Dictionary["documents"] = {
     openSource: (host: string) => `在 ${host} 打开原网页`,
     retrieved: (date: string) => `抓取于 ${date}`,
   },
+  failure: {
+    noText: "里面没有能读的文字，可能是扫描版",
+    missing: "原文件找不到了，重新上传一次吧",
+  },
   detail: {
     indexingFailed: (error: string) => `建索引失败：${error}`,
     truncated: (shown: number, total: number) =>

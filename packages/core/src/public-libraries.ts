@@ -65,3 +65,17 @@ export function rankLibraries<T extends Item>(items: readonly T[], preferred: re
     .sort((a, b) => Number(b.item.added) - Number(a.item.added) || score(a.item) - score(b.item) || a.i - b.i)
     .map((x) => x.item);
 }
+
+/**
+ * 公共资源库的浏览页 (网页和手机一样): 标签和资源库都按「关于你」排序 (相关的在前), 再按搜索词和选中的标签筛选.
+ * 没填「关于你」(profile 为空) 就是后端给的原顺序.
+ */
+export function browseLibraries<T extends Item & Pick<PublicLibrary, "name" | "description" | "catalog">>(
+  list: { items: readonly T[]; tags: readonly string[] },
+  profile: Pick<LearnerProfile, "role" | "detail"> | null | undefined,
+  query: string,
+  tag: string | null,
+): { tags: string[]; items: T[] } {
+  const preferred = preferredTags(profile);
+  return { tags: rankTags(list.tags, preferred), items: filterLibraries(rankLibraries(list.items, preferred), query, tag) };
+}

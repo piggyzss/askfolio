@@ -12,19 +12,14 @@ import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { textLinkClasses } from "@/components/ui/button";
+import { OUTPUT_TOKEN_LIMITS, tokenLabel } from "@askfolio/core/settings";
 import type { LlmSettings } from "@/lib/api/client";
 import { saveGenerationAction } from "../actions";
 import { useAutoSave } from "../hooks/auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
 
-// null = 用模型默认值, 文字在 settings.parameters.defaultLength
-const LENGTHS: { value: number | null; label: string }[] = [
-  { value: 1000, label: "1K" },
-  { value: 2000, label: "2K" },
-  { value: 4000, label: "4K" },
-  { value: 8000, label: "8K" },
-  { value: 16000, label: "16K" },
-];
+// 几档在 @askfolio/core/settings (手机一样); null = 用模型默认值, 文字在 settings.parameters.defaultLength
+const LENGTHS: { value: number | null; label: string }[] = OUTPUT_TOKEN_LIMITS.map((value) => ({ value, label: tokenLabel(value) }));
 
 // 滑块没动过 (用模型默认值) 时, 滑块停在哪: 只是一个起点, 不代表模型真实的默认值
 const SLIDER_START = 0.7;

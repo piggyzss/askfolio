@@ -4,7 +4,7 @@
  */
 
 import { hoursUntil } from "@askfolio/core/format";
-import { freeLeft } from "@askfolio/core/quota";
+import { freeLeft, freeLeftShare } from "@askfolio/core/quota";
 import { Card } from "@/components/ui/card";
 import type { LlmSettings } from "@/lib/api/client";
 import { Rich } from "@/components/ui/rich";
@@ -23,8 +23,7 @@ export async function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] })
   }
 
   const left = freeLeft(turns);
-  // 夹在 0-100%: 每日次数配成 0, 或调低次数后已用数超过上限时, 条也不会越界
-  const usedPercent = turns.limit > 0 ? Math.min(100, (turns.used / turns.limit) * 100) : 100;
+  const leftPercent = freeLeftShare(turns) * 100; // 条画「还剩」(和星星卡、手机一样)
   // 页面每次请求都在服务端重新渲染, 所以这里取的就是 "现在"
   const hours = hoursUntil(turns.resets_at);
   const remaining = t.remaining(turns.limit);
@@ -39,7 +38,7 @@ export async function FreeTurns({ turns }: { turns: LlmSettings["free_turns"] })
         <p className="font-mono text-xs text-graphite">{t.resetsIn(hours)}</p>
       </div>
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas" role="presentation">
-        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${usedPercent}%` }} />
+        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${leftPercent}%` }} />
       </div>
       <p className="mt-3 text-xs text-graphite">
         {t.answeredBy}

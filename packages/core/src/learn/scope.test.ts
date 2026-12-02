@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LearnDocument } from "@askfolio/core/learn";
-import { DICTIONARIES } from "@askfolio/core/locales";
+import type { LearnDocument } from "./model";
+import { DICTIONARIES } from "../locales";
 import { documentScope, mixedScope, nextAfter, reportScope, resumeScope, sectionScope, whereOf } from "./scope";
 
 const t = DICTIONARIES.en.learn;

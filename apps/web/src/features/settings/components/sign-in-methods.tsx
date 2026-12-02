@@ -23,6 +23,7 @@ import type { SignInMethod } from "@/lib/api/client";
 import { BIND_RESULT_COOKIE, type BindResult } from "@/lib/auth/bind";
 import { desktopBridge } from "@/lib/desktop";
 import { useFeatures } from "@/components/layout/features-provider";
+import { canUnlink, signInRows } from "@askfolio/core/user";
 import { bindPhoneAction, sendBindCodeAction, startBindAction, unbindAction } from "../actions";
 
 type Provider = SignInMethod["provider"];
@@ -40,10 +41,10 @@ export function SignInMethods({ methods, result }: { methods: SignInMethod[]; re
 
   const phoneSignIn = useFeatures().phone_sign_in;
   const bound = new Map(methods.map((m) => [m.provider, m]));
-  const order: Provider[] = ["phone", "github", "google", "apple"];
-  const rows = order.filter((p) => bound.has(p) || (p === "phone" ? phoneSignIn : p !== "apple"));
+  // 显示哪几行、能不能解绑: 规则在 @askfolio/core/user (手机一样; 网页能绑手机号 (开着时) / GitHub / Google, Apple 只能在 iPhone 上绑)
+  const rows = signInRows([...bound.keys()], phoneSignIn ? ["phone", "github", "google"] : ["github", "google"]);
   const name = (p: Provider) => (p === "phone" ? (bound.get(p) ? t.phone(bound.get(p)!.label) : t.phoneUnlinked) : t[p]);
-  const only = methods.length <= 1;
+  const only = !canUnlink(methods);
 
   return (
     <div>

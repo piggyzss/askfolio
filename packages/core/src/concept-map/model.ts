@@ -48,3 +48,19 @@ export function linksOfArea(graph: Graph, id: number) {
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => drawn(r, area) && (area.get(r.source) === id || area.get(r.target) === id));
 }
+
+/**
+ * 图谱页现在显示什么 (网页和手机一样):
+ *   none      还没生成过; 或生成失败、一个概念都没留下 (failed = 是失败的那种)
+ *   building  正在生成
+ *   empty     生成完了但没找到概念 (资料太少)
+ *   ready     有概念, 可以画 (手机画星团还要有主题分组, 见 graph/index.tsx)
+ */
+export type GraphView = { kind: "none"; failed: boolean } | { kind: "building" } | { kind: "empty" } | { kind: "ready" };
+
+export function graphView(graph: Pick<Graph, "status" | "concepts">): GraphView {
+  if (graph.status === "none" || (graph.status === "failed" && graph.concepts.length === 0)) return { kind: "none", failed: graph.status === "failed" };
+  if (graph.status === "building") return { kind: "building" };
+  if (graph.concepts.length === 0) return { kind: "empty" };
+  return { kind: "ready" };
+}

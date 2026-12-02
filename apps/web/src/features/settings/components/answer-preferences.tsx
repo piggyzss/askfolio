@@ -6,6 +6,7 @@
  * 后端把它们追加在系统提示词的最后 (services/api/app/modules/ask/services/ask.py 的 build_system_prompt).
  */
 
+import { ANSWER_LANGUAGES, ANSWER_LENGTHS } from "@askfolio/core/settings";
 import { useT } from "@/components/layout/locale-provider";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
@@ -16,8 +17,9 @@ import { useAutoSave } from "../hooks/auto-save";
 import { SaveNote, SettingRow } from "./setting-row";
 
 // 选项的顺序; 文字在 settings.answerPrefs 里
-const LANGUAGES: Prefs["language"][] = ["auto", "en", "zh"];
-const LENGTHS: Prefs["length"][] = ["concise", "balanced", "detailed"];
+// 几组选项在 @askfolio/core/settings (手机一样)
+const LANGUAGES: readonly Prefs["language"][] = ANSWER_LANGUAGES;
+const LENGTHS: readonly Prefs["length"][] = ANSWER_LENGTHS;
 
 export function AnswerPreferences({ initial }: { initial: Prefs }) {
   const { value, change, status } = useAutoSave(initial, saveAnswerAction);

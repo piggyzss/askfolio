@@ -6,7 +6,7 @@
  */
 
 import Link from "next/link";
-import { spendable } from "@askfolio/core/stars";
+import { starsChip } from "@askfolio/core/stars";
 import { StarArt } from "@/components/illustrations/star";
 import { getStars } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
@@ -15,17 +15,17 @@ import { routes } from "@/lib/routes";
 export async function StarsChip() {
   const balance = await getStars().catch(() => null);
   if (!balance) return null;
-  const left = spendable(balance);
-  if (left >= balance.costs.learn) return null;
+  const chip = starsChip(balance);
+  if (!chip.show) return null;
   const s = (await getT()).stars;
-  const text = left > 0 ? s.chip.left(left) : s.chip.out;
+  const text = chip.out ? s.chip.out : s.chip.left(chip.left);
   return (
     <Link
       href={routes.settingsModel}
       aria-label={text}
       className="relative ml-3 inline-flex h-7 shrink-0 items-center rounded-full border border-state-mastered-line bg-star-chip pr-3 pl-8 text-[13px] font-medium whitespace-nowrap text-star-chip-text transition hover:brightness-[0.98] focus-ring"
     >
-      <StarArt mood={left > 0 ? "happy" : "sleep"} className="pointer-events-none absolute -top-2.5 -left-3 size-[38px] -rotate-12" />
+      <StarArt mood={chip.out ? "sleep" : "happy"} className="pointer-events-none absolute -top-2.5 -left-3 size-[38px] -rotate-12" />
       {text}
     </Link>
   );

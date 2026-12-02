@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from "react";
 import type { LearnerProfile, PublicLibraryList } from "@askfolio/core/api";
-import { filterLibraries, preferredTags, rankLibraries, rankTags } from "@askfolio/core/public-libraries";
+import { browseLibraries } from "@askfolio/core/public-libraries";
 import { useT } from "@/components/layout/locale-provider";
 import { SearchField } from "@/components/ui/input";
 import { AddButton } from "./add-button";
@@ -20,9 +20,8 @@ export function CatalogBrowser({ list, profile }: { list: PublicLibraryList; pro
   const t = useT().publicLibraries;
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
-  const preferred = useMemo(() => preferredTags(profile), [profile]);
-  const tags = useMemo(() => rankTags(list.tags, preferred), [list.tags, preferred]);
-  const items = useMemo(() => filterLibraries(rankLibraries(list.items, preferred), query, tag), [list.items, preferred, query, tag]);
+  // 按「关于你」排序 + 搜索 / 标签筛选: 规则在 @askfolio/core/public-libraries (手机一样)
+  const { tags, items } = useMemo(() => browseLibraries(list, profile, query, tag), [list, profile, query, tag]);
 
   return (
     <>

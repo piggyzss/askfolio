@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLibraries, preferredTags, rankLibraries, rankTags } from "./public-libraries";
+import { browseLibraries, filterLibraries, preferredTags, rankLibraries, rankTags } from "./public-libraries";
 
 const lib = (name: string, description: string, tags: string[], added = false) => ({ name, description, catalog: { tags }, added }) as never;
 const names = (xs: { name: string }[]) => xs.map((x) => x.name);
@@ -36,5 +36,14 @@ describe("ranking by About you", () => {
   it("keeps added libraries first, then the ones that fit", () => {
     const items = [lib("Next.js", "", ["frontend"]), lib("VOA", "", ["english"]), lib("Python", "", ["python"], true)];
     expect(names(rankLibraries(items, preferredTags({ role: "explorer", detail: "languages" })))).toEqual(["Python", "VOA", "Next.js"]);
+  });
+});
+
+describe("browseLibraries", () => {
+  it("ranks by the learner profile, then filters", () => {
+    const list = { items: [{ id: "a", name: "Alpha", description: "", catalog: { tags: ["x"] } }], tags: ["x", "y"] } as never;
+    const out = browseLibraries(list, null, "zzz", null);
+    expect(out.items).toEqual([]);
+    expect(out.tags).toEqual(["x", "y"]);
   });
 });

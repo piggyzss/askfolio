@@ -27,14 +27,14 @@ import { LoadState } from "@/ui/load-state";
 import { Appear } from "@/ui/motion";
 import { RoundButton } from "@/ui/round-button";
 import { Screen } from "@/ui/screen";
+import { ANSWER_LENGTHS, ROUND_LENGTHS, type RoundLength } from "@askfolio/core/settings";
 import { Segmented } from "@/ui/segmented";
 import { SettingCard, SettingItem } from "@/ui/setting-card";
 import { T } from "@/ui/text";
 
 type Length = LlmSettings["answer"]["length"];
-type RoundLength = 5 | 10 | 15 | 20;
-const LENGTHS: Length[] = ["concise", "balanced", "detailed"];
-const ROUND_LENGTHS: RoundLength[] = [5, 10, 15, 20];
+// 几组选项在 @askfolio/core/settings (和网页一样)
+const LENGTHS: readonly Length[] = ANSWER_LENGTHS;
 
 export default function Preferences() {
   const t = useT();

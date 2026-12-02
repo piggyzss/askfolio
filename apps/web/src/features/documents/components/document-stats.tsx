@@ -6,7 +6,7 @@
 import { MetaFigure } from "@/components/ui/meta-figure";
 import type { Document } from "@/lib/api/client";
 import { getT } from "@/lib/i18n-server";
-import { documentCounts } from "../utils/summary";
+import { documentCounts } from "@askfolio/core/documents";
 
 export async function DocumentStats({ documents, indexing }: { documents: Document[]; indexing: boolean }) {
   const { total, ready, chunks } = documentCounts(documents);

@@ -6,21 +6,13 @@
  * 和后端 KB_HAS_NO_DOCUMENTS / KB_NOT_READY 是同一个判断.
  */
 
-import type { DocumentSummary } from "@/types/documents";
+import { type DocumentSummary, libraryBlocker } from "@askfolio/core/documents";
 import type { Dictionary } from "@askfolio/core/locales";
-
-type Blocker = "empty" | "indexing" | "failed";
-
-function blockerOf({ total, ready, inFlight }: DocumentSummary): Blocker | null {
-  if (ready > 0) return null;
-  if (total === 0) return "empty";
-  return inFlight ? "indexing" : "failed";
-}
 
 type AskCopy = { placeholder: string; note: string };
 
 /** blocked: 现在不能提问; 文案按能不能问 (不能的话, 为什么) 选. ready 时的说明: 回答只依据这个知识库的文档, 每句话标着出处 */
 export function askCopy(documents: DocumentSummary, t: Dictionary["ask"]["blockers"]): AskCopy & { blocked: boolean } {
-  const blocker = blockerOf(documents);
+  const blocker = libraryBlocker(documents); // 空的 / 处理中 / 都失败 (规则在 core, 手机一样)
   return { blocked: blocker !== null, ...t[blocker ?? "ready"] };
 }

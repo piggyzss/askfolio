@@ -18,6 +18,7 @@
  */
 
 import { Alert } from "@/components/ui/alert";
+import { hasDueReviews } from "@askfolio/core/learn";
 import { getT } from "@/lib/i18n-server";
 import { type PublicLibrary, getLearnOverview, getToday, listAddedLibraries, listKnowledgeBases, recentFiles, listSharedKnowledgeBases } from "@/lib/api/client";
 import { LibraryProgressCard } from "@/features/learn/components/library-card";
@@ -128,7 +129,7 @@ export default async function HomePage({
       {signedIn && (
         <section className="mt-16 border-t border-line pt-10 md:mt-24 md:pt-14">
           {/* 今天到期的复习 + 后台 Agent 写的一句提醒 (没有到期的就不显示) */}
-          {today && today.due_total > 0 && (
+          {hasDueReviews(today) && today && (
             <div className="mb-10">
               <TodayCard today={today} />
             </div>

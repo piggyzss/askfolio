@@ -21,9 +21,9 @@ import type { LearnRound } from "@/lib/api/client";
 import { ErrorCode, errorMessage, toErrorBody } from "@askfolio/core/api";
 import { type RoundStage, watchRound } from "@askfolio/core/sse";
 import { answerAction, fixDictationAction, loadRoundAction } from "../../actions";
-import { modeOfKind, type TypePreference } from "@askfolio/core/learn";
+import { isLastQuestion, modeOfKind, type TypePreference } from "@askfolio/core/learn";
 import { ScopeTile } from "../parts";
-import type { Scope } from "../../utils/scope";
+import type { Scope } from "@askfolio/core/learn/scope";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "./adaptive-parts";
 import { CardStep } from "./card-step";
 import { ChoiceStep } from "./choice-step";
@@ -164,7 +164,7 @@ export function Round({
   const mode = modeOfKind[question.kind];
   const number = round.index + 1;
   // 自适应的一轮题数不固定: 没有 "最后一题", 做完由后端决定
-  const last = !adaptive && round.index === round.total - 1;
+  const last = isLastQuestion(round);
   // 每道题上标出处: 混合练习标 "文档 · 章节", 练整份文档标章节; 练一节时不标 (头部已经写了)
   const at = where(question.section_id);
   const from = at && (scope.level === "section" ? undefined : scope.level === "document" ? at.section : `${at.doc} · ${at.section}`);

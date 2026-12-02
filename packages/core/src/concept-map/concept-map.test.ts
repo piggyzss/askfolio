@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boundsOf, fitInto, zoomAround } from "./camera";
 import { along, elbow, overlaps, type Rect, textWidth, wrap } from "./geometry";
 import { firstFree, labelBox, sideSpots, truncate } from "./labels";
-import { areaOf, drawn } from "./model";
+import { areaOf, drawn, graphView } from "./model";
 import { SAMPLE_GRAPH as GRAPH } from "./sample";
 import { starLayout } from "./stars";
 
@@ -83,5 +83,16 @@ describe("镜头", () => {
     const z = zoomAround(v, 2, 110, 120, 0.5, 3);
     expect((110 - z.x) / z.k).toBeCloseTo((110 - v.x) / v.k);
     expect(zoomAround(v, 10, 0, 0, 0.5, 3).k).toBe(3);
+  });
+});
+
+describe("graphView", () => {
+  const g = (status: string, concepts = 0) => ({ status, concepts: Array.from({ length: concepts }, () => ({})) }) as never;
+  it("none / building / empty / ready", () => {
+    expect(graphView(g("none"))).toEqual({ kind: "none", failed: false });
+    expect(graphView(g("failed"))).toEqual({ kind: "none", failed: true });
+    expect(graphView(g("failed", 3))).toEqual({ kind: "ready" }); // 失败但留下了概念: 照样画
+    expect(graphView(g("building", 3))).toEqual({ kind: "building" });
+    expect(graphView(g("ready"))).toEqual({ kind: "empty" });
   });
 });

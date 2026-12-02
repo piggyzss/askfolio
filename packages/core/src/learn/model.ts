@@ -5,7 +5,7 @@
  * 软状态本身由后端从作答记录算出来 (services/api/app/modules/learn/graph/progress.py), 这里只用它.
  */
 
-import type { LearnOverview, LearnSectionDetail, LearnSource } from "../api";
+import type { LearnMilestone, LearnOverview, LearnSectionDetail, LearnSource } from "../api";
 
 /**
  * 章节的软状态, 五档, 只看这一节最近的一轮 (后端 app/modules/learn/graph/progress.py 算, 这里只用):
@@ -16,6 +16,14 @@ import type { LearnOverview, LearnSectionDetail, LearnSource } from "../api";
  *   star      做完了, 全对而且至少 5 道 - "Mastered"                金色 + 小星星
  */
 export type SectionState = LearnOverview["documents"][number]["sections"][number]["state"];
+
+/** 五档从好到差的顺序: 报告里「每一节在哪一档」的图例、分段进度条都按它排 */
+export const STATE_ORDER = ["star", "familiar", "learning", "review", "new"] as const satisfies readonly SectionState[];
+
+/** 答对率 (整数百分比); 一道都没答过是 0 */
+export function accuracyPercent(right: number, answers: number): number {
+  return answers > 0 ? Math.round((right / answers) * 100) : 0;
+}
 
 /** 算 "熟了" 的两档: Next up 和混合练习都跳过它们 */
 export const isKnown = (state: SectionState) => state === "familiar" || state === "star";
@@ -234,4 +242,128 @@ export function reportHeadline(
   const gained = report.previous ? report.known - report.previous.known : 0;
   const text = gained > 0 ? copy.more(gained) : report.known > 0 ? copy.known(report.known, report.sections_total) : copy.start;
   return { text, gained };
+}
+
+/**
+ * 学习报告里程序算的几样 (网页和手机的报告页一样):
+ *   percent    答对率
+ *   delta      和上一份比多练了 / 多掌握了几节 (没有上一份是 null)
+ *   nothingYet 有节、但一道题都还没做: 指一下下面的「下一步」(还没有任何一节时不说, 下面也没东西可指)
+ *   segments   分段进度条: 每一节一段, 按 STATE_ORDER 排好
+ */
+export function reportFigures(report: {
+  right: number;
+  answers: number;
+  practiced: number;
+  known: number;
+  sections_total: number;
+  counts: Record<SectionState, number>;
+  previous?: { practiced: number; known: number } | null;
+}): { percent: number; delta: { practiced: number; known: number } | null; nothingYet: boolean; segments: SectionState[] } {
+  const prev = report.previous;
+  return {
+    percent: accuracyPercent(report.right, report.answers),
+    delta: prev ? { practiced: report.practiced - prev.practiced, known: report.known - prev.known } : null,
+    nothingYet: report.answers === 0 && report.sections_total > 0,
+    segments: STATE_ORDER.flatMap((s) => Array.from({ length: report.counts[s] }, () => s)),
+  };
+}
+
+/** 章节编号: 01, 02... 目录、下一节、抽屉里都用它, 才对得上是哪一节 */
+export const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
+
+/** 回到没做完的那一轮的按钮文字: 继续 · 2/10 (answered 是答完了几题, 接着做的是下一题) */
+export const continueLabel = (t: { continueAt: (n: number, total: number) => string }, u: { answered: number; total: number }) =>
+  t.continueAt(u.answered + 1, u.total);
+
+/** 练一节的按钮文字: 做完过一轮的节 (待巩固 / 熟悉 / 已掌握) 是「再练一次」, 没做完过的用调用处给的 (开始 / 练习这一节) */
+export const againLabel = (t: { tryAgain: string }, state: SectionState, otherwise: string) => (isDone(state) ? t.tryAgain : otherwise);
+
+/**
+ * 学习首页的主角大卡片 (网页 Learn 首页、手机学习页的紫色大方块) 写什么:
+ *   resume    有没做完的一轮: 接着做. 练的是某一节的, 那份文档和那一节还在才算 (删了就当没有);
+ *             练整份文档 / 混合 / 一问 / 按报告的: 没有「哪一节」, 直接回到那一轮 (doc 是整份文档那一种才有)
+ *   next      否则整个知识库的下一节 (nextUp); again = 这一节做完过一轮 (按钮写「再练一次」)
+ *   caughtUp  每一节都熟了: 混在一起再练一轮
+ *   none      还没有任何一节 (文档还在处理, 或都太短没切出节): 不放大卡片
+ */
+export type LearnHero =
+  | { kind: "resume"; unfinished: NonNullable<Unfinished>; doc?: LearnDocument; section?: Section }
+  | { kind: "next"; doc: LearnDocument; section: Section; again: boolean }
+  | { kind: "caughtUp" }
+  | { kind: "none" };
+
+export function learnHero(documents: LearnDocument[], unfinished: Unfinished): LearnHero {
+  if (unfinished) {
+    const doc = documents.find((d) => d.id === unfinished.docId);
+    if (unfinished.level === "section") {
+      const section = doc?.sections.find((s) => s.id === unfinished.sectionId);
+      if (doc && section) return { kind: "resume", unfinished, doc, section };
+    } else {
+      return { kind: "resume", unfinished, doc };
+    }
+  }
+  const next = nextUp(documents, unfinished);
+  if (next) return { kind: "next", ...next, again: isDone(next.section.state) };
+  return documents.some((d) => d.sections.length > 0) ? { kind: "caughtUp" } : { kind: "none" };
+}
+
+/**
+ * 知识库卡片上一句「学到哪了」(网页首页的知识库卡片; 规则和主角大卡片同一条 learnHero):
+ *   resume      接着做 · 第几题 / 共几题
+ *   notStarted  一节都还没练
+ *   next        下一节: 节名
+ *   caughtUp    都学会了
+ * 还没有任何一节是 null (调用处按有没有文档写「还没开始 / 还没有文档」).
+ * mood: 卡片上 Folio 的表情: 全部已掌握是惊喜, 练过一些是开心, 一节都没练是平静
+ */
+export function libraryStatus(
+  documents: LearnDocument[],
+  unfinished: Unfinished,
+): { kind: "resume"; at: number; total: number } | { kind: "notStarted" } | { kind: "next"; section: Section } | { kind: "caughtUp" } | null {
+  const hero = learnHero(documents, unfinished);
+  const sections = documents.flatMap((d) => d.sections);
+  if (hero.kind === "none") return null;
+  if (hero.kind === "resume") return { kind: "resume", at: hero.unfinished.answered + 1, total: hero.unfinished.total };
+  if (sections.every((s) => s.state === "new")) return { kind: "notStarted" };
+  if (hero.kind === "next") return { kind: "next", section: hero.section };
+  return { kind: "caughtUp" };
+}
+
+export function libraryMood(sections: Section[]): "wow" | "happy" | "calm" {
+  if (sections.length && sections.every((s) => s.state === "star")) return "wow";
+  return sections.some((s) => s.state !== "new") ? "happy" : "calm";
+}
+
+/** 学习页的文档列表 (网页 Learn 首页、手机学习页): 去掉还没有节的 (还在处理 / 太短), 按练习顺序排 (practiceOrder) */
+export function learnDocumentList(documents: LearnDocument[]): LearnDocument[] {
+  return practiceOrder(documents.filter((d) => d.sections.length > 0));
+}
+
+/** 首页的「今天要复习」只在有到期的复习卡片时出现 (页面上不放一块空的); 取不到「今天」也不放 */
+export function hasDueReviews(today: { due_total: number } | null | undefined): boolean {
+  return !!today && today.due_total > 0;
+}
+
+/** 这一题是不是最后一题 (按钮写「看结果」而不是「下一题」). 自适应的一轮题数不固定: 没有最后一题, 做完由后端决定 */
+export function isLastQuestion(round: { mode?: string | null; index: number; total: number }): boolean {
+  return round.mode !== "adaptive" && round.index === round.total - 1;
+}
+
+/** 自适应的一轮结束: 目标练熟了几个 (known / total), 哪些下次再看 (later 的节名). 没有目标时不显示这一行 */
+export function goalsResult(goals: { status: string; title: string }[]): { known: number; total: number; later: string[] } | null {
+  if (!goals.length) return null;
+  return { known: goals.filter((g) => g.status === "known").length, total: goals.length, later: goals.filter((g) => g.status !== "known").map((g) => g.title) };
+}
+
+type MilestoneCopy = {
+  title: { answers: (n: number) => string; days: (n: number) => string; document: (name: string | null) => string };
+  line: { answers: (sections: number) => string; days: string; document: (n: number) => string };
+};
+
+/** 里程碑的大标题和一行说明 (答满几题 / 练满几天 / 练熟一份资料), 网页弹窗和手机整屏一样 */
+export function milestoneText(m: LearnMilestone, t: MilestoneCopy): { title: string; line: string } {
+  if (m.kind === "answers") return { title: t.title.answers(m.count), line: t.line.answers(m.stats.sections_mastered) };
+  if (m.kind === "days") return { title: t.title.days(m.count), line: t.line.days };
+  return { title: t.title.document(m.document_title ?? null), line: t.line.document(m.count) };
 }

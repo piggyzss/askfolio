@@ -20,6 +20,14 @@ export function freeLeft(free: { limit: number; used: number }): number {
   return Math.max(free.limit - free.used, 0);
 }
 
+/**
+ * 免费回答今天还剩几成 (0–1): 进度条画「还剩」, 和星星方块的条同一个方向 (用掉一次短一截).
+ * 夹在 0–1: 每日次数配成 0, 或调低次数后已用数超过上限时, 条也不会越界
+ */
+export function freeLeftShare(free: { limit: number; used: number }): number {
+  return free.limit > 0 ? Math.min(1, freeLeft(free) / free.limit) : 0;
+}
+
 export function quotaSummary({ credential, prefer_own_key, free_turns: free }: LlmSettings): Quota {
   if (credential && (prefer_own_key || !free.available)) return { kind: "own", model: credential.model };
   if (!free.available) return { kind: "unavailable" };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayName, nicknameToSave, shownName } from "./user";
+import { canUnlink, displayName, nicknameToSave, shownName, signInRows } from "./user";
 
 const phoneUser = (last4: string) => `用户 ${last4}`;
 
@@ -24,5 +24,16 @@ describe("昵称", () => {
     expect(nicknameToSave("Ada", profile)).toBeNull();
     expect(nicknameToSave("   ", profile)).toBeNull();
     expect(nicknameToSave("x", null)).toBe("x");
+  });
+});
+
+describe("sign-in methods", () => {
+  it("shows bound rows plus bindable ones, in a fixed order", () => {
+    expect(signInRows(["apple"], ["github", "google"])).toEqual(["github", "google", "apple"]);
+    expect(signInRows([], ["phone", "github", "google", "apple"])).toEqual(["phone", "github", "google", "apple"]);
+  });
+  it("the last method can't be unlinked", () => {
+    expect(canUnlink([1])).toBe(false);
+    expect(canUnlink([1, 2])).toBe(true);
   });
 });

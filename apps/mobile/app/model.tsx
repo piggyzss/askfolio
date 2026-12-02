@@ -11,7 +11,8 @@
 
 import type { LlmSettings, UsageSummary } from "@askfolio/core/api";
 import { formatCompact, hoursUntil } from "@askfolio/core/format";
-import { freeLeft } from "@askfolio/core/quota";
+import { freeLeft, freeLeftShare } from "@askfolio/core/quota";
+import { OUTPUT_TOKEN_LIMITS } from "@askfolio/core/settings";
 import { ErrorCode, isApiError } from "@askfolio/core/api";
 import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
@@ -106,7 +107,7 @@ export default function ModelSettings() {
               <>
                 <TileStat label={m.today} value={left} unit={m.ofLimit(free.limit)} />
                 <View style={{ marginTop: space[3], height: 9, borderRadius: radius.pill, backgroundColor: alpha(onTile.ink, alphas[8]) }}>
-                  <View style={{ width: `${free.limit > 0 ? (left / free.limit) * 100 : 0}%`, height: 9, borderRadius: radius.pill, backgroundColor: onTile.fill }} />
+                  <View style={{ width: `${freeLeftShare(free) * 100}%`, height: 9, borderRadius: radius.pill, backgroundColor: onTile.fill }} />
                 </View>
                 <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space[2] }}>
                   <View style={{ paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.pill, backgroundColor: alpha(onTile.card, alphas[75]) }}>
@@ -298,7 +299,7 @@ function CredentialForm({ settings, onSaved }: { settings: LlmSettings; onSaved:
 const TEMPERATURES = [null, 0, 0.3, 0.5, 0.7, 1] as const;
 /** 分段按钮的键要是字符串: null (模型默认) 记成 "default" */
 const tempKey = (v: number | null) => (v === null ? "default" : String(v));
-const LENGTHS = [null, 1000, 2000, 4000, 8000, 16000] as const;
+const LENGTHS = [null, ...OUTPUT_TOKEN_LIMITS] as const; // 几档在 @askfolio/core/settings (和网页一样)
 const lengthKey = (v: number | null) => (v === null ? "default" : String(v));
 
 /** 网页上 temperature 能调到 0.1 一格: 不在这几个位置时, 滑块显示最近的那一个 (不自动存, 动了才存) */

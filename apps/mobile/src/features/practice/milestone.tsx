@@ -13,6 +13,7 @@
  */
 
 import type { LearnMilestone } from "@askfolio/core/api";
+import { milestoneText } from "@askfolio/core/learn";
 import { Directory, File, Paths } from "expo-file-system";
 import { useRef, useState } from "react";
 import { Animated, Image, Modal, Platform, Share, useWindowDimensions, View } from "react-native";
@@ -77,8 +78,7 @@ export function MilestoneCelebration({ milestone, onDone }: { milestone: LearnMi
   const light = !mastery; // 品牌紫底上用白字
   const ink = light ? "#ffffff" : onTile.ink;
   const sub = light ? "rgba(255,255,255,0.75)" : onTile.sub;
-  const title = m.kind === "answers" ? t.title.answers(m.count) : m.kind === "days" ? t.title.days(m.count) : t.title.document(m.document_title ?? null);
-  const line = m.kind === "answers" ? t.line.answers(m.stats.sections_mastered) : m.kind === "days" ? t.line.days : t.line.document(m.count);
+  const { title, line } = milestoneText(m, t);
   const cardW = Math.min(width * 0.68, 300);
   const cardTop = insets.top + height * 0.2;
 

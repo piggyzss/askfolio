@@ -6,7 +6,7 @@
 
 import { listDocuments } from "@/lib/api/client";
 import { isApiError } from "@askfolio/core/api";
-import { statusKey } from "@/features/documents/utils/summary";
+import { statusKey } from "@askfolio/core/documents";
 
 export const dynamic = "force-dynamic";
 

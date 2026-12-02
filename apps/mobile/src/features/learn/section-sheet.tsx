@@ -9,7 +9,7 @@
 
 import type { LearnSectionDetail } from "@askfolio/core/api";
 import { formatMonthDay } from "@askfolio/core/format";
-import { type LearnDocument, modeOfKind, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
+import { againLabel, continueLabel, type LearnDocument, modeOfKind, sectionNumber, stateReason, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -66,7 +66,6 @@ export function SectionSheet({
 
   if (!section) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const open = unfinishedAt(unfinished, doc.id, section.id);
-  const number = (n: number) => String(n).padStart(2, "0");
 
   function practice() {
     onClose();
@@ -80,7 +79,7 @@ export function SectionSheet({
         <Tile color="lilac" padding={18} style={{ marginTop: space[3] }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
             <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.mono, ...typo[13], color: alpha(onTile.ink, alphas[60]) }}>
-              {`${number(index + 1)} / ${number(doc.sections.length)} · ${doc.title}`}
+              {`${sectionNumber(index)} / ${sectionNumber(doc.sections.length - 1)} · ${doc.title}`}
             </Text>
             {section.state !== "new" && <StatePill state={section.state} />}
           </View>
@@ -137,9 +136,9 @@ export function SectionSheet({
         )}
       </ScrollView>
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: space[2], backgroundColor: ui.paper, borderRadius: radius.md }}>
-        {/* 没做完的一轮:「继续 · 2/10」; 这一节练过 (不是「没开始」):「再练一次」; 还没练过:「练习这一节」 */}
+        {/* 没做完的一轮:「继续 · 2/10」; 这一节做完过一轮:「再练一次」; 否则「练习这一节」(规则同网页, @askfolio/core/learn) */}
         <Button
-          label={open ? t.learn.continueAt(open.answered + 1, open.total) : section.state !== "new" ? t.learn.tryAgain : t.learn.drawer.practice}
+          label={open ? continueLabel(t.learn, open) : againLabel(t.learn, section.state, t.learn.drawer.practice)}
           height={52}
           icon={!open && cost !== null ? <StarCost n={cost} color={ui.onFill} /> : undefined}
           onPress={practice}

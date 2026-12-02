@@ -8,7 +8,7 @@
  * 学习数据来自学习模块 (features/learn/store.ts, 和学习标签共用一份); 文件名来自知识库模块的数据.
  */
 
-import { nextSection, progressText } from "@askfolio/core/learn";
+import { againLabel, continueLabel, nextSection, progressText, sectionNumber } from "@askfolio/core/learn";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -58,7 +58,6 @@ export default function DocumentPage() {
   }
   const unfinished = library.unfinished;
   const next = nextSection(doc, unfinished);
-  const number = (i: number) => String(i + 1).padStart(2, "0");
 
   function practiceNext() {
     if (!next) return;
@@ -90,7 +89,7 @@ export default function DocumentPage() {
         {next ? (
           <>
             <T variant="eyebrow" color={alpha(onTile.ink, alphas[60])} style={{ textTransform: "none" }}>
-              {`${next.resume ? v.unfinished : v.nextUp} · ${number(doc.sections.indexOf(next.section))}`}
+              {`${next.resume ? v.unfinished : v.nextUp} · ${sectionNumber(doc.sections.indexOf(next.section))}`}
             </T>
             <T variant="body" numberOfLines={2} style={{ marginTop: space[1.5], marginRight: 70, ...typo[18], fontFamily: font.medium }}>{next.section.title}</T>
           </>
@@ -103,7 +102,7 @@ export default function DocumentPage() {
         <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", gap: space[4] }}>
           {next ? (
             <Button
-              label={next.resume && unfinished ? t.learn.continueAt(unfinished.answered + 1, unfinished.total) : v.start}
+              label={next.resume && unfinished ? continueLabel(t.learn, unfinished) : againLabel(t.learn, next.section.state, v.start)}
               height={40}
               icon={!(next.resume && unfinished) && cost !== null ? <StarCost n={cost} color={onTile.onFill} /> : <Feather name="arrow-right" size={iconSize[14]} color={onTile.onFill} />}
               onPress={practiceNext}
@@ -135,7 +134,7 @@ export default function DocumentPage() {
             {i > 0 && <Divider inset={space[3]} />}
             {/* 编号方块: 状态色混进浅色的纸里 (两种模式一样的粉彩, 字用浅色模式的墨色, 见 ui/on-tile.tsx); 没开始是页面的纸色 */}
             <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: s.state === "new" ? ui.paper : mix(ui.state[s.state], onTile.paper, 0.45), alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.mono, ...typo[12], color: s.state === "new" ? ui.soft : onTile.ink }}>{number(i)}</Text>
+              <Text style={{ fontFamily: font.mono, ...typo[12], color: s.state === "new" ? ui.soft : onTile.ink }}>{sectionNumber(i)}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="body" numberOfLines={1} style={{ fontFamily: font.medium, ...typo[15] }}>{s.title}</T>

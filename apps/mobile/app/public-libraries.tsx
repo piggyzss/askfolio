@@ -10,11 +10,11 @@
 import type { PublicLibrary, PublicLibraryList } from "@askfolio/core/api";
 import { mailto } from "@askfolio/core/contact";
 import { urlHost } from "@askfolio/core/format";
-import { filterLibraries } from "@askfolio/core/public-libraries";
+import { browseLibraries } from "@askfolio/core/public-libraries";
 import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { addPublicLibrary, listPublicLibraries } from "@/api/client";
+import { addPublicLibrary, getLearnerProfile, listPublicLibraries } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLoad } from "@/api/use-load";
 import { setCurrentLibrary } from "@/features/libraries/current";
@@ -39,6 +39,8 @@ export default function PublicLibraries() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list: PublicLibraryList | undefined = load.data;
+  // 「关于你」: 资源库和标签按它排序 (和网页一样); 取不到就是原顺序
+  const profile = useLoad(() => getLearnerProfile().catch(() => null), []).data ?? null;
 
   async function add(item: PublicLibrary) {
     setBusy(item.id);
@@ -54,7 +56,8 @@ export default function PublicLibraries() {
     }
   }
 
-  const items = list ? filterLibraries(list.items, query, tag) : [];
+  // 按「关于你」排序 + 搜索 / 标签筛选: 规则在 @askfolio/core/public-libraries (和网页一样)
+  const { tags, items } = list ? browseLibraries(list, profile, query, tag) : { tags: [], items: [] };
   return (
     <Screen keyboard onRefresh={() => void load.reload()}>
       <RoundButton icon="chevron-left" label={t.ui.back} />
@@ -77,7 +80,7 @@ export default function PublicLibraries() {
 
       {list && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: space[3], flexGrow: 0 }} contentContainerStyle={{ gap: space[1.5] }}>
-          {[null, ...list.tags].map((key) => {
+          {[null, ...tags].map((key) => {
             const on = key === tag;
             return (
               <Pressable

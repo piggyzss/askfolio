@@ -3,8 +3,8 @@
  * 纯数据, 不碰界面: 首页、文档页、一轮、收获页都用它.
  */
 
-import type { Dictionary } from "@askfolio/core/locales";
-import { isKnown, type LearnDocument, type SectionState, type Unfinished } from "@askfolio/core/learn";
+import type { Dictionary } from "../locales";
+import { isKnown, type LearnDocument, type SectionState, type Unfinished } from "./model";
 
 /**
  * 这一轮练的是什么: 一节, 一份文档, 整个知识库混合, 或者 Ask 带过来的一问.

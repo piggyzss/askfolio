@@ -13,7 +13,7 @@
  * 点方块上半截打开星星抽屉; 点「加油包 ›」直接去加油包.
  */
 
-import { type StarBalance, untilRefill } from "@askfolio/core/stars";
+import { dailyShare, type StarBalance, untilRefill } from "@askfolio/core/stars";
 import { Feather } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "@/i18n";
@@ -25,7 +25,7 @@ import { StarArt, StarGlyph } from "@/ui/star";
 
 export function StarTile({ balance, onOpen, onPacks }: { balance: StarBalance; onOpen: () => void; onPacks: () => void }) {
   const s = useT().stars;
-  const share = balance.daily_limit > 0 ? balance.daily_left / balance.daily_limit : 0;
+  const share = dailyShare(balance);
   const { hours } = untilRefill(balance.resets_at);
   return (
     <View>

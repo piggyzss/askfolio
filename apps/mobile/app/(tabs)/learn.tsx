@@ -6,7 +6,7 @@
  *   下面的紫色大方块、学习报告方块、学习进度, 都只看当前知识库; 蓝色方块是「更多练法」(现在里面只有知识点图谱)
  *   紫色大方块: 没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
  *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 更多练法 (点了进 app/more.tsx)
- *   还没有任何文档 (上手阶段, features/onboarding.ts): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
+ *   还没有任何文档 (上手阶段, @askfolio/core/documents 的 onboardingStep): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
  * 数据分两份: 有哪些知识库、当前是哪个, 来自几个标签页共用的知识库数据 (features/libraries/use-current.ts);
  * 学习总览 (下一节、掌握几节、每份文档的进度) 是学习模块自己取的 (features/learn/store.ts). 规则和网页同一套 (@askfolio/core/learn, features/home/home-model.ts 的 heroFor).
  */
@@ -15,6 +15,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { Art } from "@/art/art";
+import { againLabel } from "@askfolio/core/learn";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
 import { QuestionTypesButton } from "@/features/learn/question-types";
 import { useLearnLibrary } from "@/features/learn/store";
@@ -38,36 +39,49 @@ import { onTile } from "@/ui/on-tile";
 /** 紫色大方块里的大字 (和 TileText big 同一档) */
 const BIG = { ...typo[26], fontFamily: font.regular, letterSpacing: -0.6 } as const;
 
-/** 紫色大方块: 没做完的那一轮, 或者下一节 */
-function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
+/** 紫色大方块: 没做完的那一轮 / 下一节 / 都熟了就混合练习 (规则 @askfolio/core/learn 的 learnHero, 和网页一样) */
+function Hero({ hero: { library, hero } }: { hero: NonNullable<HomeHero> }) {
   const t = useT();
   const h = t.mobile.home;
-  const u = hero.kind === "continue" ? hero : null;
-  const n = hero.kind === "next" ? hero : null;
+  const u = hero.kind === "resume" ? hero : null;
   // 从报告开的自适应的一轮: 标题写「按报告练习」, 题数不固定, 不写「第几 / 10」
   const fromReport = u?.unfinished.level === "report";
-  // 大字两行: 文档名 + 章节名 (一眼看出接着做的是哪份文档的哪一节); 从报告开的一轮没有单一的文档, 写「按报告练习」
-  const docTitle = u ? (fromReport ? t.learn.scope.fromReport : (u.doc?.title ?? u.library.kb.name)) : n!.doc.title;
-  const sectionTitle = u ? (fromReport ? null : (u.section?.title ?? null)) : n!.section.title;
-  const title = sectionTitle ?? docTitle;
+  // 大字两行: 文档名 + 章节名 (一眼看出接着做的是哪份文档的哪一节); 从报告开的一轮没有单一的文档, 写「按报告练习」;
+  // 都熟了: 大字「你的文档都已经很熟了」(两行), 方块高度固定, 不再放说明
+  const docTitle =
+    hero.kind === "resume"
+      ? fromReport
+        ? t.learn.scope.fromReport
+        : (hero.doc?.title ?? library.kb.name)
+      : hero.kind === "next"
+        ? hero.doc.title
+        : t.learn.home.caughtUpTitle;
+  const sectionTitle =
+    hero.kind === "resume" ? (fromReport ? null : (hero.section?.title ?? null)) : hero.kind === "next" ? hero.section.title : null;
+  const title = hero.kind === "caughtUp" ? t.learn.scope.mixed : (sectionTitle ?? docTitle);
   // 开新的一轮要花星星: 按钮上标「4 ★」(接着做不花, 照旧是箭头)
   const cost = useStarCost("learn");
   const go = () =>
-    u
-      ? router.push({ pathname: "/practice", params: { round: u.unfinished.roundId, title } })
-      : router.push({ pathname: "/practice", params: { kb: n!.library.kb.id, level: "section", doc: n!.doc.id, section: n!.section.id, title } });
+    hero.kind === "resume"
+      ? router.push({ pathname: "/practice", params: { round: hero.unfinished.roundId, title } })
+      : hero.kind === "next"
+        ? router.push({ pathname: "/practice", params: { kb: library.kb.id, level: "section", doc: hero.doc.id, section: hero.section.id, title } })
+        : router.push({ pathname: "/practice", params: { kb: library.kb.id, level: "mixed", title } });
   const eyebrow = u
     ? fromReport
-      ? `${h.continueEyebrow} · ${u.library.kb.name}`
+      ? `${h.continueEyebrow} · ${library.kb.name}`
       : `${h.continueEyebrow} · ${u.unfinished.answered + 1} / ${u.unfinished.total}`
-    : h.nextEyebrow;
+    : hero.kind === "next"
+      ? h.nextEyebrow
+      : t.learn.home.caughtUp;
+  const label = u ? h.continue : hero.kind === "next" ? againLabel(t.learn, hero.section.state, h.start) : t.learn.home.practice;
   return (
     <Tile color="lilac" height={196} padding={20}>
       <T variant="eyebrow" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
         {eyebrow}
       </T>
       <View style={{ marginTop: space[2], paddingRight: 120 }}>
-        <T variant="body" color={onTile.ink} numberOfLines={1} style={BIG}>{docTitle}</T>
+        <T variant="body" color={onTile.ink} numberOfLines={hero.kind === "caughtUp" ? 2 : 1} style={BIG}>{docTitle}</T>
         {/* 章节名小一档 (字号用 text.tsx 的 section 档, 常规字重), 淡一点: 文档名是主角 */}
         {sectionTitle && <T variant="section" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ fontFamily: font.regular, marginTop: space[0.5] }}>{sectionTitle}</T>}
       </View>
@@ -76,7 +90,7 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
       </View>
       <View style={{ position: "absolute", left: 20, bottom: 20 }}>
         <Button
-          label={u ? h.continue : h.start}
+          label={label}
           height={40}
           icon={!u && cost !== null ? <StarCost n={cost} color={onTile.onFill} /> : <Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />}
           onPress={go}

@@ -99,6 +99,11 @@ export const documents = {
     openSource: (host: string) => `Open the original page on ${host}`,
     retrieved: (date: string) => `Retrieved ${date}`,
   },
+  /** 没读成功的常见原因 (core documents.ts 的 failureReason), 不带文件名: 列表那一行已经写着是哪一份 */
+  failure: {
+    noText: "No text we can read. It may be a scanned copy.",
+    missing: "The original file is missing. Upload it again.",
+  },
   /** 文档抽屉 */
   detail: {
     indexingFailed: (error: string) => `Indexing failed: ${error}`,

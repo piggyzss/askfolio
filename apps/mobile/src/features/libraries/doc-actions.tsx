@@ -7,7 +7,8 @@
  * 失败原因: 后端存的是一句英文 (worker 的 PermanentJobError), 常见的两种翻成人话, 其他的原样附在文件名后面.
  */
 
-import { type Document, documentFailure, limitMessage } from "@askfolio/core/api";
+import { type Document, limitMessage } from "@askfolio/core/api";
+import { failureReason } from "@askfolio/core/documents";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { deleteDocument, retryDocument } from "@/api/client";
@@ -75,15 +76,14 @@ export function useDocActions(kbId: string, kbName: string) {
   return { askRemove: setTarget, retry, retrying, sheet };
 }
 
-/** 后端的失败原因 → 一句人话. 后端记了给用户看的错误码 (比如字数超了) 就用它的本地化说明 (core 的 documentFailure) */
+/** 后端的失败原因 → 一句人话 (怎么归类在 core documents.ts 的 failureReason, 和网页一样); 卡片上没有文件名, 句子里带 */
 function reason(doc: Document, t: ReturnType<typeof useT>): string {
   const f = t.mobile.library.failed;
-  const failure = documentFailure(doc);
-  if (failure) return `${doc.filename}: ${limitMessage(failure, t)}`;
-  const error = doc.error ?? "";
-  if (/no text/i.test(error)) return f.reason.noText(doc.filename);
-  if (/file is missing/i.test(error)) return f.reason.missing(doc.filename);
-  return f.reason.other(doc.filename, error);
+  const r = failureReason(doc);
+  if (r.kind === "limit") return `${doc.filename}: ${limitMessage(r.failure, t)}`;
+  if (r.kind === "noText") return f.reason.noText(doc.filename);
+  if (r.kind === "missing") return f.reason.missing(doc.filename);
+  return f.reason.other(doc.filename, r.error);
 }
 
 export function FailedCard({ doc, retrying, onRetry, onRemove }: { doc: Document; retrying: boolean; onRetry: () => void; onRemove: () => void }) {

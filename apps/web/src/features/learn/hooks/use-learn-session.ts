@@ -15,7 +15,7 @@ import { ErrorCode, errorMessage } from "@askfolio/core/api";
 import { fromOverview, type LearnDocument, type TypePreference, type Unfinished, unfinishedAt } from "@askfolio/core/learn";
 import type { ActionError } from "@/lib/action-result";
 import { loadOverviewAction, loadRoundAction, startRoundAction } from "../actions";
-import { reportScope, type Scope, sectionScope } from "../utils/scope";
+import { reportScope, type Scope, sectionScope } from "@askfolio/core/learn/scope";
 
 /** 首页 / 文档页 (section = 文档页上开着章节抽屉): 一轮结束或退出时回到这里 */
 export type Place = { at: "home" } | { at: "doc"; docId: string } | { at: "section"; docId: string; sectionId: string };

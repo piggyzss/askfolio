@@ -14,12 +14,13 @@ import { panelClasses } from "@/components/ui/card";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import type { Today } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
+import { hasDueReviews } from "@askfolio/core/learn";
 import { refreshTodayAction } from "../../actions";
 
 export function TodayCard({ today }: { today: Today }) {
   const t = useT().learn.today;
   const [busy, setBusy] = useState(false);
-  if (today.due_total === 0) return null;
+  if (!hasDueReviews(today)) return null;
 
   return (
     <div className={`${panelClasses} p-5 md:p-6`}>

@@ -1,5 +1,5 @@
 /**
- * 上手引导 (规则见 src/features/onboarding.ts):
+ * 上手引导 (规则见 @askfolio/core/documents 的 onboardingStep):
  *   EmptyState  只在「还没有任何文档」时出现: 淡紫大方块里放网页的插画 + 一句标题 + 一句说明,
  *               下面三步 (新建知识库 → 上传文件 → 提问或练习), 最下面这一步的黑色按钮
  *   Steps       三步进度: 三张贴纸卡 (奶油黄 / 天蓝 / 淡紫, 当前这一步深一档), 卡上是网页的小插画
