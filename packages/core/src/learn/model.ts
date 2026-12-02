@@ -13,7 +13,7 @@ import type { LearnOverview, LearnSectionDetail, LearnSource } from "../api";
  *   learning  最近一轮还没做完 (正在学, 可以 Continue)               天蓝
  *   review    最近一轮做完了, 正确率不到 60% - "Needs review"        橙
  *   familiar  做完了, 60% 及以上但没全对; 或全对但题少于 5 道         绿
- *   star      做完了, 全对而且至少 5 道 - "Gold star"                金色 + 小星星
+ *   star      做完了, 全对而且至少 5 道 - "Mastered"                金色 + 小星星
  */
 export type SectionState = LearnOverview["documents"][number]["sections"][number]["state"];
 
@@ -44,7 +44,7 @@ export type LearnDocument = {
   sections: Section[];
 };
 
-/** 一份文档的软状态: 每节都是金星 → 金星; 都熟了 → 很熟了; 有练过的 → 还在学 (文档这一层不细分); 一节都没练过 → 没看过 */
+/** 一份文档的软状态: 每节都是已掌握 → 已掌握; 都熟了 → 很熟了; 有练过的 → 还在学 (文档这一层不细分); 一节都没练过 → 没看过 */
 export function documentState(doc: LearnDocument): SectionState {
   if (doc.sections.every((s) => s.state === "star")) return "star";
   if (doc.sections.every((s) => isKnown(s.state))) return "familiar";
@@ -53,7 +53,7 @@ export function documentState(doc: LearnDocument): SectionState {
 }
 
 /**
- * 学习页「你的文档」的顺序: 最该练的在前 —— 还在学的 → 还没开始的 → 熟了的 → 金星. 同一档里保持原来的顺序 (上传顺序).
+ * 学习页「你的文档」的顺序: 最该练的在前 —— 还在学的 → 还没开始的 → 熟了的 → 已掌握. 同一档里保持原来的顺序 (上传顺序).
  * 文档多的时候只先显示前几份, 这样露出来的基本就是接下来要练的.
  */
 const PRACTICE_ORDER: Record<SectionState, number> = { learning: 0, review: 0, new: 1, familiar: 2, star: 3 };
@@ -180,7 +180,7 @@ export type ReasonCopy = {
   learning: (right: number, total: number) => string;
   /** 做完了没全对 (Needs review / Familiar) */
   scored: (right: number, total: number, date: string) => string;
-  /** 做完了全对 (Familiar 题少 / Gold star) */
+  /** 做完了全对 (Familiar 题少 / Mastered) */
   allRight: (total: number, date: string) => string;
 };
 

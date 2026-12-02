@@ -593,6 +593,46 @@ export interface paths {
         patch: operations["update_llm_preference_me_llm_settings_patch"];
         trace?: never;
     };
+    "/me/stars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stars
+         * @description 星星余额 (「我的」最上面那块、快用完时的小胶囊). 开关关着时也能调, 前端按 features.stars 决定显不显示.
+         */
+        get: operations["get_stars_me_stars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/stars/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redeem Star Purchase
+         * @description 买完加油包: 验过苹果的签名后把星星加进「购买」. 同一笔交易重复交只加一次 (照样返回成功).
+         */
+        post: operations["redeem_star_purchase_me_stars_purchases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/llm-settings/credential": {
         parameters: {
             query?: never;
@@ -1001,6 +1041,26 @@ export interface paths {
          * @description 交代码: 在沙箱里跑全部测试. 前两条给看输入和结果, 其余只说过没过; 没全过附一句提示.
          */
         post: operations["submit_coding_coding__exercise_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/learn/milestones/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Next Milestones
+         * @description 星星抽屉的「怎么多拿」: 答满下一档题数、练满下一档天数, 现在到哪了、到了送几颗.
+         */
+        get: operations["get_next_milestones_me_learn_milestones_next_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2412,6 +2472,8 @@ export interface components {
             upgrade_offer: boolean;
             /** Milestones */
             milestones: boolean;
+            /** Stars */
+            stars: boolean;
         };
         /**
          * FreeTurns
@@ -2830,6 +2892,23 @@ export interface components {
             reward: number;
         };
         /**
+         * LearnMilestoneNext
+         * @description 下一个数量类里程碑还差多少 (星星抽屉的「怎么多拿」: 小圆环 + 奖励几颗).
+         */
+        LearnMilestoneNext: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answers" | "days";
+            /** Current */
+            current: number;
+            /** Target */
+            target: number | null;
+            /** Reward */
+            reward: number;
+        };
+        /**
          * LearnMilestoneStats
          * @description 达成那一刻的累计数 (分享卡上印的就是它)
          */
@@ -2924,7 +3003,7 @@ export interface components {
          * LearnReport
          * @description 一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.
          *
-         *     known = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个).
+         *     known = 熟悉 + 已掌握的节数. weak 是待巩固的节 (最多 5 个), strong 是已掌握的节, next 是下一步建议练的 (最多 3 个).
          */
         LearnReport: {
             /** Id */
@@ -4230,6 +4309,36 @@ export interface components {
             message: string;
             data: components["schemas"]["SignedInUser"];
         };
+        /** Resp[StarBalance] */
+        Resp_StarBalance_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["StarBalance"];
+        };
+        /** Resp[StarPurchaseResult] */
+        Resp_StarPurchaseResult_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["StarPurchaseResult"];
+        };
         /** Resp[Today] */
         Resp_Today_: {
             /**
@@ -4355,6 +4464,22 @@ export interface components {
             message: string;
             /** Data */
             data: components["schemas"]["ExamSummary"][];
+        };
+        /** Resp[list[LearnMilestoneNext]] */
+        Resp_list_LearnMilestoneNext__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["LearnMilestoneNext"][];
         };
         /** Resp[list[Memory]] */
         Resp_list_Memory__: {
@@ -4535,6 +4660,72 @@ export interface components {
             phone_last4?: string | null;
         };
         /**
+         * StarBalance
+         * @description 星星余额 (docs/ideas/platform/stars.md). 花的顺序: 今天赠送的 → 奖励的 → 购买的.
+         */
+        StarBalance: {
+            /** Daily Limit */
+            daily_limit: number;
+            /** Daily Left */
+            daily_left: number;
+            /** Rewarded */
+            rewarded: number;
+            /** Bought */
+            bought: number;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            costs: components["schemas"]["StarCosts"];
+            rewards: components["schemas"]["StarRewards"];
+        };
+        /**
+         * StarCosts
+         * @description 每个动作花几颗.
+         */
+        StarCosts: {
+            /** Ask */
+            ask: number;
+            /** Learn */
+            learn: number;
+            /** Photo */
+            photo: number;
+        };
+        /**
+         * StarPurchase
+         * @description App 买完加油包后交上来的: StoreKit 2 交易的 JWS (苹果签过名, 后端验).
+         */
+        StarPurchase: {
+            /** Signed Transaction */
+            signed_transaction: string;
+        };
+        /** StarPurchaseResult */
+        StarPurchaseResult: {
+            /** Stars */
+            stars: number;
+            balance: components["schemas"]["StarBalance"];
+        };
+        /**
+         * StarRewards
+         * @description 达成里程碑送几颗 (记进「奖励」, 不过期). 越往后的档送得越多.
+         */
+        StarRewards: {
+            /** Document */
+            document: number;
+            /** Answers */
+            answers: components["schemas"]["StarStep"][];
+            /** Days */
+            days: components["schemas"]["StarStep"][];
+        };
+        /** StarStep */
+        StarStep: {
+            /** At */
+            at: number;
+            /** Stars */
+            stars: number;
+        };
+        /**
          * Today
          * @description 首页「今天」: 每个知识库今天到期多少张, 大约几分钟, 以及后台 Agent 写的一句提醒 (没有就是 null).
          */
@@ -4628,7 +4819,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040102 | 4030101 | 4290101 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4130202 | 4220204 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 4030201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4290302 | 4290303 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701 | 4040801;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040102 | 4030101 | 4290101 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4130202 | 4220204 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 4030201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4290302 | 4290303 | 4220301 | 5030401 | 4220401 | 4220402 | 4090401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701 | 4040801;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -6977,6 +7168,121 @@ export interface operations {
             };
         };
     };
+    get_stars_me_stars_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_StarBalance_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    redeem_star_purchase_me_stars_purchases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StarPurchase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_StarPurchaseResult_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这笔交易已经算给了另一个账号 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description App Store 的交易验不过 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     save_llm_credential_me_llm_settings_credential_put: {
         parameters: {
             query?: never;
@@ -8815,6 +9121,66 @@ export interface operations {
             };
             /** @description 服务器不能运行代码 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_next_milestones_me_learn_milestones_next_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_LearnMilestoneNext__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 网页版的 Learn 只给在手机 App 里登录过的用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

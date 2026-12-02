@@ -18,6 +18,7 @@
  * 练习范围怎么拼在 utils/scope.ts, 出题时的等待画面在 preparing.tsx.
  */
 
+import { StarCostProvider } from "./star-cost";
 import { useCallback, useState } from "react";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { LearnLocked } from "./learn-locked";
@@ -46,7 +47,7 @@ import { Summary } from "./round/summary";
  * 免费轮次用完是 "警告" (黄色: 不是出错, 明天就恢复), 其他是 "出错" (红色).
  * 通知挂在最外层: 换页 (首页 → 文档页) 时不会因为重新挂载又弹一次
  */
-export function LearnPanel(props: { kbId: string; documents: DocumentSummary }) {
+export function LearnPanel(props: { kbId: string; documents: DocumentSummary; starCost?: number | null }) {
   const dict = useT();
   const { upgrade_offer } = useFeatures();
   const [notice, setNotice] = useState<{ id: number; message: string; tone: ToastTone; upgrade: boolean } | null>(null);
@@ -58,7 +59,7 @@ export function LearnPanel(props: { kbId: string; documents: DocumentSummary }) 
     [dict, upgrade_offer],
   );
   return (
-    <>
+    <StarCostProvider value={props.starCost ?? null}>
       <LearnViews {...props} notify={notify} />
       <Toast
         id={notice?.id}
@@ -66,7 +67,7 @@ export function LearnPanel(props: { kbId: string; documents: DocumentSummary }) 
         tone={notice?.tone}
         action={notice?.upgrade ? { label: dict.errors.limits.upgrade, href: routes.upgrade } : null}
       />
-    </>
+    </StarCostProvider>
   );
 }
 

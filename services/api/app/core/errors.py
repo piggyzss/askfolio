@@ -74,6 +74,9 @@ class ErrorCode(IntEnum):
     # 04 设置
     CREDENTIALS_NOT_CONFIGURED = 5030401
     API_KEY_REQUIRED = 4220401
+    # 加油包 (App 内购买): 交易验不过 (签名不对、不是这个 App、不认识的商品) / 这笔交易已经算给了别的账号
+    PURCHASE_INVALID = 4220402
+    PURCHASE_TAKEN = 4090401
     # 05 登录 (手机号验证码)
     PHONE_CODE_INVALID = 4010501
     PHONE_CODE_TOO_FREQUENT = 4290501
@@ -132,6 +135,7 @@ QuotaKind = Literal[
     "ask",  # 每天的免费提问
     "learn",  # 每天的免费练习轮数
     "photo_pages",  # 每天识别的照片页数
+    "stars",  # 星星 (开着 stars 时问答、练习、拍照都扣它; limit / used 是每天送的那部分)
     "web_imports",  # 每天导入的网页个数
     "access_tokens",  # 个人访问令牌个数 (不按天)
     "file_size",  # 一个文件的大小 (字节)
@@ -355,6 +359,18 @@ class FreeTurnsExhaustedError(DomainError):
     """
 
     code = ErrorCode.FREE_TURNS_EXHAUSTED
+
+
+class PurchaseInvalidError(DomainError):
+    """App Store 的交易验不过: 签名不对、不是这个 App 的、不认识的商品、已经退款. 不 retryable."""
+
+    code = ErrorCode.PURCHASE_INVALID
+
+
+class PurchaseTakenError(DomainError):
+    """这笔 App Store 交易已经把星星加给了另一个账号 (同一笔交易只能用一次)."""
+
+    code = ErrorCode.PURCHASE_TAKEN
 
 
 class PlatformBudgetExhaustedError(DomainError):

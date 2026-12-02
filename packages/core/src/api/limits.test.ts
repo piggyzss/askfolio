@@ -93,3 +93,20 @@ describe("leftToday", () => {
     expect(leftToday({ limit: 10, used: 12 }, zh)).toBe("今天还剩 0 / 10");
   });
 });
+
+describe("stars", () => {
+  it("says the stars are resting, what this needs and when they're back", () => {
+    const error = {
+      code: ErrorCode.FREE_TURNS_EXHAUSTED,
+      details: {
+        needed: 4,
+        extra: 1,
+        quota: { kind: "stars", limit: 20, used: 19, resets_at: "2026-12-03T00:00:00Z" },
+      },
+    };
+    const hit = limitOf(error);
+    expect(hit).toMatchObject({ kind: "stars", needed: 4, extra: 1 });
+    expect(limitMessage(error, en)).toMatch(/^Your stars are resting\. This needs 4 and you have 2\. Resets at /);
+    expect(limitNotice(error, en, true).upgrade).toBe(false); // 星星靠加油包, 不是订阅
+  });
+});

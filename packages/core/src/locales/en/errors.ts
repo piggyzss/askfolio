@@ -63,6 +63,8 @@ export const errors = {
     userLlmRejected: "Your model provider rejected the request. Check your API key, balance and model name in Settings.",
     credentialsNotConfigured: "Saving API keys isn't set up on this server yet.",
     apiKeyRequired: "Enter an API key for this provider.",
+    purchaseInvalid: "We couldn't confirm this purchase with the App Store yet. We'll check again next time you open the app.",
+    purchaseTaken: "This purchase was already added to another account.",
     phoneCodeInvalid: "That code is wrong or has expired. Check the latest text message, or get a new code.",
     phoneCodeTooFrequent: "Too many tries. Please wait a bit and try again.",
     phoneCodeTooFrequentIn: (seconds: number) =>

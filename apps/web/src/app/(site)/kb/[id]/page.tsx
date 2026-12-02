@@ -27,7 +27,8 @@ import { Suspense } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { getKnowledgeBase, getLlmSettings, getPublicLibrary, listDocuments, listSuggestions } from "@/lib/api/client";
+import { getKnowledgeBase, getLlmSettings, getPublicLibrary, getStars, listDocuments, listSuggestions } from "@/lib/api/client";
+import { getFeatures } from "@/lib/features";
 import { loadPage } from "@/lib/api/load-page";
 import { isOwner } from "@/lib/auth/session";
 import { formatCalendarDate } from "@askfolio/core/format";
@@ -82,6 +83,8 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
   // 不是主人又能看到私有知识库: 是通过分享链接加入的读者 (公开的另算访客)
   const reader = !owner && kb.visibility === "private";
   const [t, locale, desktop] = await Promise.all([getT(), getLocale(), desktopPlatform()]);
+  // 星星 (features.stars): 开练的按钮上标「练一轮几颗」; 没开或取不到就不标
+  const starCost = (await getFeatures()).stars ? ((await getStars().catch(() => null))?.costs.learn ?? null) : null;
   const summary = summarizeDocuments(docs.items);
   const empty = summary.total === 0;
   // 要打开的文档直接从列表里找: 不用再请求一次; 找不到 (已删除, 别的知识库的 id) 就当没打开
@@ -170,7 +173,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
                 quota={llm ? quotaSummary(llm) : undefined}
                 suggestions={suggestions.map((s) => s.question)}
               />,
-            learn: <LearnPanel kbId={id} documents={summary} />,
+            learn: <LearnPanel kbId={id} documents={summary} starCost={starCost} />,
           }}
         />
       ) : (

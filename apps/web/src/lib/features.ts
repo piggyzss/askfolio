@@ -27,6 +27,7 @@ const ALL_OFF: Features = {
   public_libraries: false,
   upgrade_offer: false,
   milestones: false,
+  stars: false,
 };
 
 // cache: 同一次请求里多处调用只问一次; revalidate: 跨请求最多 60 秒问一次

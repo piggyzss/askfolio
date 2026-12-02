@@ -7,6 +7,7 @@
  * 这一轮达成了里程碑 (round.milestone): 彩蛋之后再弹一张, 头图就是分享卡本身 (docs/ideas/learn/milestone-share.md).
  */
 
+import { StarGlyph } from "@/components/illustrations/star";
 import Link from "next/link";
 import { useState } from "react";
 import { isPerfectRound, pickCelebration, type Celebration } from "@askfolio/core/learn";
@@ -150,7 +151,8 @@ function CelebrationArt({ scene, eyebrow, alt }: { scene: Celebration; eyebrow: 
 
 /** 里程碑: 头图是分享卡 (网页画的 PNG, 微微歪着), 下面分享 / 下载 + 继续 */
 function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | null; onClose: () => void }) {
-  const t = useT().learn.milestone;
+  const dict = useT();
+  const t = dict.learn.milestone;
   const shown = milestone;
   const title = !shown
     ? ""
@@ -187,6 +189,13 @@ function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | n
       }
     >
       <div className="flex flex-col items-center gap-2">
+        {/* 开着星星: 达成送的星星 (只在这里说, 分享卡上不印: 星星是额度, 不是成绩) */}
+        {shown && shown.reward > 0 && (
+          <p className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1 text-sm font-medium text-state-mastered">
+            <StarGlyph className="size-4" />
+            {dict.stars.reward(shown.reward)}
+          </p>
+        )}
         {url &&
           (canShare ? (
             <Button onClick={() => void navigator.share({ url }).catch(() => undefined)}>{t.share}</Button>

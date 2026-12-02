@@ -26,6 +26,8 @@ os.environ["ASKFOLIO_ANSWER_CACHE_SECONDS"] = "0"
 os.environ["ASKFOLIO_GRAPH_EXTRACT_CACHE_SECONDS"] = "0"
 # 配置默认按线上处理 (缺服务间密钥会拒绝启动), 测试是开发环境
 os.environ["ASKFOLIO_ENVIRONMENT"] = "development"
+# 星星默认只在开发环境开; 已有的额度测试测的是原来的三个计数. 测星星的测试自己打开 (test_stars.py)
+os.environ["ASKFOLIO_STARS_ENABLED"] = "false"
 
 from app.core import db as database
 from app.core import kv

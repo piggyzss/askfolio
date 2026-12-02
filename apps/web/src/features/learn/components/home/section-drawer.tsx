@@ -11,6 +11,7 @@
  * 不放原文: 要读原文从出处点进文档
  */
 
+import { StarCostMark } from "../star-cost";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -68,6 +69,7 @@ export function SectionDrawer({
       footer={
         <Button className="w-full" onClick={() => onPractice(section.id)}>
           {resume ? continueLabel(t, resume) : againLabel(t, section.state, t.drawer.practice)}
+          {!resume && <StarCostMark />}
         </Button>
       }
     >

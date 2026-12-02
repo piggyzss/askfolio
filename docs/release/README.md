@@ -20,6 +20,7 @@
 | [`checklist.md`](checklist.md) | 上线清单：账号、签名、打包、审核、真机测试、手机 App 以后的更新，办完一项打勾 |
 | [`app-store-listing.md`](app-store-listing.md) | 商店页的文案、关键词、截图说明 |
 | [`pricing.md`](pricing.md) | 定价怎么操作（首发价、1/12 涨价） |
+| [`stars-policy.md`](stars-policy.md) | 星星策略：什么花星星、每天送多少、里程碑奖励、加油包；按用户量和成本随时调，改了记一行 |
 | [`domain.md`](domain.md) | 域名 askfolio.net、`hello@` 邮箱转发、各处换成新域名 |
 | [`eu.md`](eu.md) | 以后补上欧盟（交易商信息） |
 

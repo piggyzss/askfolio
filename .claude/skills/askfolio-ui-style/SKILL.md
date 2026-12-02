@@ -38,8 +38,8 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `brand` | 品牌紫：强调词、Eyebrow、链接悬停、焦点、选中态 |
 | `primary` | 主按钮、发送按钮的填充。浅色是带一丝冷调的黑（和 Folio 眼睛 `art-ink` 同色），**不跟 ink 用同一个蓝紫墨**：大面积实心色会把色相放大，按钮发闷。手机端叫 `ui.fill`，黑色胶囊、开关、进度条、翻页圆点这些实心黑都用它 |
 | `flashcard` | 闪卡正面（比品牌紫浅一档的薰衣草紫），上面的字用 `on-fill` |
-| `state-learning` / `state-review` / `state-star` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
-| `state-star-wash` / `state-star-line` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
+| `state-learning` / `state-review` / `state-mastered` | Learn 章节软状态 Learning（天蓝）、Needs review（橙）和 Gold star（金）的文字色；进度条里用 `art-sky` / `art-peach` / `art-butter` |
+| `state-mastered-wash` / `state-mastered-line` | Gold star 胶囊的底色和描边：很浅的柠檬黄底 + 明黄描边，金色感在边框和字上（比其他三档的浅色胶囊更亮） |
 | `on-fill` | **任何实色填充**（primary / brand / danger）上的文字。不写 `text-white` |
 | `ok` / `warn` / `danger` | 只表达状态 |
 | `notice-error` / `-success` / `-info` / `-warning` | 只给通知（`Toast`）用：比状态色亮，在页面角落一眼看到；蓝色不用品牌紫（紫色在全站是「能点 / 被选中」） |
@@ -47,7 +47,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 | `cream` | **所有当底色 / 色块用的黄**（黄色图块、答错的小图块、金星胶囊底、手机的黄色方块）；插画里的黄用 `art-butter`，不用它 |
 | `soft` / `off` / `track` | 更浅的提示字（输入框提示、次要小字）/ 没选中的图标（手机标签栏）/ 进度条和滑块没走到的那一段 |
 | `remove` | 删除这类「要小心」的操作：白底 + 这个颜色的细框（比 `danger` 柔和，删除不是报错） |
-| `progress-star` / `-familiar` / `-learning` / `-review` / `-new` | 掌握程度的进度条、分段条上每一档的颜色（金星 → 熟悉 → 在学 → 待巩固 → 没开始），网页和手机同一套 |
+| `progress-mastered` / `-familiar` / `-learning` / `-review` / `-new` | 掌握程度的进度条、分段条上每一档的颜色（金星 → 熟悉 → 在学 → 待巩固 → 没开始），网页和手机同一套 |
 
 - 半透明叠加用 token + 透明度：悬停 `hover:bg-ink/5`（两种模式下都是「稍微变深 / 变亮」）。
 - 遮罩层（弹窗背后）用 `backdrop:bg-black/40`，这是唯一允许的 `black`。
@@ -167,7 +167,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 卡片：`Card` 原语（`panelClasses` + `p-5 md:p-6`），静态白色容器。
 - 可点击卡片（知识库卡片，外壳写在 `components/cards/library-card.tsx`；首页带学习进度的卡片 `features/learn/components/library-card.tsx` 同一种悬停）悬停：边框变成半透明品牌紫、底色铺一层很淡的紫（`hover:border-brand/50 hover:bg-brand-wash`），**不上浮、不加阴影**，和上传行同一种反馈。
 - 知识库卡片（`src/components/cards/library-card.tsx`，知识库和公共知识库两个功能共用所以放在 components）：示例想法、首页「公共知识库」一组（`PublicLibraryCard`：书本图块 + 来源网站，底部页数和许可证，传 `art` 换掉文件夹插画）、拿不到学习数据的自己的知识库共用 `KnowledgeBaseCard`：传 `title`、`badges`、`description`、`footer`（底部左边）、`meta`（底部右边的日期）、`docs`（文档数）、可选 `art`，再传 `href` 或 `onClick`；外壳样式在组件内部。
-- **首页「你的知识库」**（2026-12-02 作者选定：方案 A + 方案 B 的文件名标签 + 方案 C 的统计行）用 `LibraryProgressCard`（`features/learn/components/library-card.tsx`，首页在服务端取每个知识库的 Learn 总览和 `GET /recent-files` 的文件名后做好卡片传给网格）：和 Learn 文档卡同一种手法，右上角斜着的淡色色块上站着同色淡 Folio（表情跟着整个知识库：没开始平静、学着微笑、全金星惊喜；色块只在自己那一层裁掉，卡片本身不 `overflow-hidden`，悬停提示才能伸出卡片），从上到下：名字 + 描述 → 一个中性胶囊说下一步，一直有（接着做 · 2/10 / 下一节：某某 / 都学会了 / 还没开始 / 还没有文档）→ 前两个文件名的 `Tag`（一行，太长截断；多的写 +N，悬停 +N 用 `Tooltip` 列出其余的，最多 8 个，再多写「还有 N 份」；放在胶囊下面是因为那里已经过了右上角的色块，能用整张卡的宽度）→ 贴底一行（数字墨色 + 灰色 docs · 几节在学 `text-state-learning` · 几节待巩固 `text-state-review` · ✦ 金星只写数字 `text-state-star`，读屏念完整的「N 颗金星」，0 的不写）→ Learn 的分段进度条 `StateProgress`。没有日期、没有悬停箭头（放不下，悬停靠边框和底色变化）。网页上的 Learn 只给 App 用户：拿不到总览时胶囊按有没有文档写「还没开始 / 还没有文档」，底部只有文档数，进度条空着。「浏览公共知识库」在公共库卡片下面单独一整行（淡天蓝底 + 白色「去看看」胶囊）尽量矮，从上到下：
+- **首页「你的知识库」**（2026-12-02 作者选定：方案 A + 方案 B 的文件名标签 + 方案 C 的统计行）用 `LibraryProgressCard`（`features/learn/components/library-card.tsx`，首页在服务端取每个知识库的 Learn 总览和 `GET /recent-files` 的文件名后做好卡片传给网格）：和 Learn 文档卡同一种手法，右上角斜着的淡色色块上站着同色淡 Folio（表情跟着整个知识库：没开始平静、学着微笑、全金星惊喜；色块只在自己那一层裁掉，卡片本身不 `overflow-hidden`，悬停提示才能伸出卡片），从上到下：名字 + 描述 → 一个中性胶囊说下一步，一直有（接着做 · 2/10 / 下一节：某某 / 都学会了 / 还没开始 / 还没有文档）→ 前两个文件名的 `Tag`（一行，太长截断；多的写 +N，悬停 +N 用 `Tooltip` 列出其余的，最多 8 个，再多写「还有 N 份」；放在胶囊下面是因为那里已经过了右上角的色块，能用整张卡的宽度）→ 贴底一行（数字墨色 + 灰色 docs · 几节在学 `text-state-learning` · 几节待巩固 `text-state-review` · ✦ 金星只写数字 `text-state-mastered`，读屏念完整的「N 颗金星」，0 的不写）→ Learn 的分段进度条 `StateProgress`。没有日期、没有悬停箭头（放不下，悬停靠边框和底色变化）。网页上的 Learn 只给 App 用户：拿不到总览时胶囊按有没有文档写「还没开始 / 还没有文档」，底部只有文档数，进度条空着。「浏览公共知识库」在公共库卡片下面单独一整行（淡天蓝底 + 白色「去看看」胶囊）尽量矮，从上到下：
   - 顶部：左边 `size-14 rounded-2xl` 的浅色图块（底色 = 文件夹的颜色）+ `FolderArt`（文件夹插着几张纸，张数 = 文档数，最多 3；0 张时是探头的 Folio）；图块右侧名称 `text-lg font-medium` + 描述最多两行（没有描述时名称和图块垂直居中）
   - 图块下面一排小标签 `badges`（可见性 / Idea；以后的 tags 也放这里）
   - 底部：一条横贯整张卡片的分隔线（上半段 `-mx-5 -mt-5` 撑满卡片宽度，用它的 `border-b`）分开，左边 footer（文档数：数字 `text-xl font-medium text-ink/70` + 灰色小字 documents；示例想法是示例文件名 `Tag`），右边日期 `font-mono text-xs`；底部永远贴着卡片底边，同一行卡片对齐

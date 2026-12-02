@@ -8,7 +8,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, type ViewStyle } from "react-native";
-import { iconSize, pressedOpacity, radius, shadow, ui } from "@/theme";
+import { alpha, alphas, iconSize, pressedOpacity, radius, shadow, ui } from "@/theme";
 
 export function RoundButton({
   icon,
@@ -20,7 +20,8 @@ export function RoundButton({
   icon: "chevron-left" | "chevron-down" | "x";
   label: string;
   onPress?: () => void;
-  tone?: "card" | "paper";
+  /** glass: 放在彩色底上 (加油包的品牌紫头部): 白色半透明底 + 白色图标 */
+  tone?: "card" | "paper" | "glass";
   style?: ViewStyle;
 }) {
   return (
@@ -31,11 +32,11 @@ export function RoundButton({
       hitSlop={6}
       style={({ pressed }) => [
         { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", opacity: pressed ? pressedOpacity : 1 },
-        tone === "card" ? { backgroundColor: ui.card, boxShadow: shadow.button } : { backgroundColor: ui.paper },
+        tone === "card" ? { backgroundColor: ui.card, boxShadow: shadow.button } : tone === "glass" ? { backgroundColor: alpha("#ffffff", alphas[20]) } : { backgroundColor: ui.paper },
         style,
       ]}
     >
-      <Feather name={icon} size={iconSize[20]} color={ui.ink} />
+      <Feather name={icon} size={iconSize[20]} color={tone === "glass" ? "#ffffff" : ui.ink} />
     </Pressable>
   );
 }

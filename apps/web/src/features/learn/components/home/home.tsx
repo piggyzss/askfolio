@@ -11,12 +11,14 @@
  *   齿轮       题型设置弹窗 (自动 / 总是某一种). 开始之前不用选题型: 系统按掌握程度安排; 一轮开始后不能换 (题目一次出好)
  */
 
+import { StarCostMark } from "../star-cost";
 import { FolioFaceArt, LearnArt } from "@/components/illustrations/scenes";
 import type { ArtColor, Mood } from "@/components/illustrations/parts";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { formatRelative } from "@askfolio/core/format";
 import { Button, mutedLinkClasses } from "@/components/ui/button";
-import { ChevronRightIcon, SparkleIcon } from "@/components/ui/icons";
+import { Medal } from "@/components/illustrations/star";
+import { ChevronRightIcon } from "@/components/ui/icons";
 import type { Dictionary } from "@askfolio/core/locales";
 import { documentState, type LearnDocument, nextUp, type SectionState, type Unfinished, progressText } from "@askfolio/core/learn";
 import { StartLabel, StatePill, StateProgress } from "../parts";
@@ -72,7 +74,10 @@ export function LearnHome({
             hero.resume ? onResume() : hero.practice ? onPractice(hero.practice.doc, hero.practice.sectionId) : onStart(mixed)
           }
         >
-          <StartLabel>{hero.action}</StartLabel>
+          <StartLabel>
+            {hero.action}
+            {!hero.resume && <StarCostMark />}
+          </StartLabel>
         </Button>
       </section>
 
@@ -164,7 +169,7 @@ const BLOB: Record<CardColor, string> = {
   butter: "bg-cream/60",
   mint: "bg-art-mint/12",
 };
-// Folio 的表情跟着这份文档的状态: 没开始 → 平静, 在学 / 熟了 → 微笑, 金星 → 惊喜 (旁边一颗小金星)
+// Folio 的表情跟着这份文档的状态: 没开始 → 平静, 在学 / 熟了 → 微笑, 已掌握 → 惊喜 (旁边一颗小奖章)
 const MOODS: Record<SectionState, Mood> = { new: "calm", learning: "happy", review: "happy", familiar: "happy", star: "wow" };
 
 /**
@@ -185,7 +190,7 @@ function DocumentCard({ doc, color, onOpen }: { doc: LearnDocument; color: CardC
       <span aria-hidden="true" className="absolute top-3 right-5 rotate-[8deg] transition-transform duration-300 group-hover:-translate-y-1">
         <FolioFaceArt mood={MOODS[state]} color={color} pale className="w-14" />
       </span>
-      {state === "star" && <SparkleIcon className="absolute top-2.5 right-3 size-4 text-state-star" />}
+      {state === "star" && <Medal className="absolute top-2.5 right-3 size-5" />}
       <span className="relative block">
         <span className="block max-w-[62%] text-base font-medium text-ink">{doc.title}</span>
         <span className="mt-1.5 block">

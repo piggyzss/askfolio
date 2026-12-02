@@ -9,6 +9,8 @@
 
 平台模型的每日花费熔断 (platform_budget.py) 插在第 2 条前面: 全平台今天的预算用完了, 就当作免费额度没有了 -
 填了 key 的走第 3 条 (换成自己的 key), 没填的报 PlatformBudgetExhaustedError (不是 "你的次数用完了").
+开着星星 (config.stars_enabled, stars.py) 时第 2 条换成「花星星」: 提问 1 颗, 开一轮练习 4 颗, 先花每天送的再花不过期的;
+下面「学习单独算」的两个计数不再用. 不够时报的错误码不变 (旧版 App 认得), details.quota.kind 是 stars.
 已经开始的一轮练习 (lease_for_round) 不拦: 一轮有调用次数上限, 半路掐断比多花这一点更糟.
 
 额度按 "用户 + UTC 日期" 计, 不按会话: 按会话的话, 开一个新会话就绕过去了.
@@ -57,7 +59,7 @@ from app.modules.settings.repositories import llm_usage as usage_repo
 from app.modules.settings.repositories import quota as quota_repo
 from app.modules.settings.repositories.llm_usage import Source
 from app.modules.settings.repositories.user_settings import UserSettings
-from app.modules.settings.services import platform_budget
+from app.modules.settings.services import app_users, platform_budget, stars
 
 Purpose = Literal["ask", "learn"]
 
@@ -83,6 +85,8 @@ class Lease:
     model: str
     # 扣过的额度计数器: 请求在拿到第一块内容之前失败时, 按这些 key 退回
     charged: tuple[str, ...] = ()
+    # 开着星星时花掉的星星 (退的时候按原样退回两本账)
+    stars: stars.StarCharge | None = None
 
 
 def next_reset(now: datetime) -> datetime:
@@ -118,17 +122,6 @@ def user_gateway(
     return _UserKeyGateway(factory(provider, model, api_key))
 
 
-# 「这个人在手机 App 里登录过没有」由 auth 模块判断; auth 又要用 settings, 所以由入口 (main.py) 交过来, 不在这里 import.
-# 没交过来 (单独测这个文件时) 一律当作 App 用户
-AppUserCheck = Callable[[Database, str], Awaitable[bool]]
-_is_app_user: AppUserCheck | None = None
-
-
-def use_app_user_check(check: AppUserCheck) -> None:
-    global _is_app_user
-    _is_app_user = check
-
-
 async def free_turn_limit(db: Database, user_id: str) -> tuple[int, int | None]:
     """这个人今天能有几次免费问答; 第二个值: 在手机 App 里登录过以后能有几次 (已经是 App 用户时是 None).
 
@@ -138,7 +131,7 @@ async def free_turn_limit(db: Database, user_id: str) -> tuple[int, int | None]:
     s = get_settings()
     if s.free_turns_per_day_web >= s.free_turns_per_day:
         return s.free_turns_per_day, None
-    if _is_app_user is None or s.is_demo_user(user_id) or await _is_app_user(db, user_id):
+    if await app_users.is_app_user(db, user_id):
         return s.free_turns_per_day, None
     return s.free_turns_per_day_web, s.free_turns_per_day
 
@@ -197,10 +190,15 @@ async def acquire(
         return _user_lease(factory, own)
 
     quota = _QUOTAS[purpose]
-    limit, app_limit = await quota.per_user(db, user_id)
+    on_stars = get_settings().stars_on
     # 熔断在扣次数之前查: 预算没了, 不该先扣掉用户的一次免费额度
     budget_left = platform is not None and await platform_budget.left(db, now)
-    if platform is not None and budget_left:
+    if on_stars and platform is not None and budget_left:
+        lease = await _spend_stars(db, platform, user_id, purpose, quota.platform_cap(), now)
+        if lease is not None:
+            return lease
+    limit, app_limit = (0, None) if on_stars else await quota.per_user(db, user_id)
+    if not on_stars and platform is not None and budget_left:
         charged = await _charge(
             db,
             quota_key(user_id, now, purpose),
@@ -223,6 +221,13 @@ async def acquire(
             "the platform model's daily budget is used up; free answers resume at 00:00 UTC",
             details={"resets_at": next_reset(now).isoformat()},
         )
+    if on_stars:
+        # 错误码还是原来的两个 (已经装在手机上的旧版 App 认得), details.quota.kind 是 stars, 新版据此说「星星在休息」
+        needed = stars.cost(_STAR_SPEND[purpose])
+        raise quota.exhausted(
+            f"not enough stars for {quota.what} ({needed} needed)",
+            details=await stars.exhausted_details(db, user_id, needed, now),
+        )
     # app_limit: 只用网页的人用完了 3 次 → 前端说清楚「在 App 里登录一次就是每天 6 次」, 不只说「用完了」
     extra: dict[str, object] = {"app_limit": app_limit} if app_limit is not None else {}
     details = quota_details(purpose, limit=limit, used=limit, resets_at=next_reset(now), **extra)
@@ -232,6 +237,28 @@ async def acquire(
 async def refund(db: Database, lease: Lease) -> None:
     for key in lease.charged:
         await quota_repo.refund(db, key)
+    if lease.stars is not None:
+        await stars.refund(db, lease.stars, datetime.now(UTC))
+
+
+_STAR_SPEND: dict[Purpose, stars.Spend] = {"ask": "ask", "learn": "learn"}
+
+
+async def _spend_stars(
+    db: Database, platform: LLMGateway, user_id: str, purpose: Purpose, cap: int | None, now: datetime
+) -> Lease | None:
+    """开着星星时的第 2 条: 花星星 (先每天送的, 再不过期的), 再扣全平台的次数; 全平台满了就把星星退回去."""
+    charge = await stars.spend(db, user_id, stars.cost(_STAR_SPEND[purpose]), now)
+    if charge is None:
+        return None
+    everyone = quota_key("*", now, purpose)
+    if cap is not None and not await quota_repo.try_consume(
+        db, everyone, cap, next_reset(now) + timedelta(days=1)
+    ):
+        await stars.refund(db, charge, now)
+        return None
+    lease = _platform_lease(platform, (everyone,) if cap is not None else ())
+    return Lease(lease.gateway, lease.source, lease.provider, lease.model, lease.charged, charge)
 
 
 def lease_for_round(

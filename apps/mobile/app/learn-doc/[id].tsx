@@ -20,6 +20,8 @@ import { useLibraryData } from "@/features/libraries/store";
 import { useT } from "@/i18n";
 import { alpha, alphas, font, iconSize, mix, radius, space, typo, ui } from "@/theme";
 import { FileTile, listCard, Tile } from "@/ui/blocks";
+import { useStarCost } from "@/features/stars/store";
+import { StarCost } from "@/ui/star";
 import { Button } from "@/ui/button";
 import { Segments } from "@/ui/marks";
 import { RoundButton } from "@/ui/round-button";
@@ -45,6 +47,7 @@ export default function DocumentPage() {
     await Promise.all([libs.refresh(), learn.refresh()]);
   };
   const [openSection, setOpenSection] = useState<string | null>(null);
+  const cost = useStarCost("learn"); // 开新的一轮花几颗 (按钮上标出来)
 
   if (!library || !doc) {
     return (
@@ -102,11 +105,11 @@ export default function DocumentPage() {
             <Button
               label={next.resume && unfinished ? t.learn.continueAt(unfinished.answered + 1, unfinished.total) : v.start}
               height={40}
-              icon={<Feather name="arrow-right" size={iconSize[14]} color={onTile.onFill} />}
+              icon={!(next.resume && unfinished) && cost !== null ? <StarCost n={cost} color={onTile.onFill} /> : <Feather name="arrow-right" size={iconSize[14]} color={onTile.onFill} />}
               onPress={practiceNext}
             />
           ) : (
-            <Button label={v.practiceWhole} height={40} onPress={practiceWhole} />
+            <Button label={v.practiceWhole} height={40} icon={cost !== null ? <StarCost n={cost} color={onTile.onFill} /> : undefined} onPress={practiceWhole} />
           )}
           {next && (
             <Pressable accessibilityRole="button" onPress={practiceWhole} hitSlop={8}>

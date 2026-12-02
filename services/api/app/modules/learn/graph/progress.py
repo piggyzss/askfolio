@@ -7,10 +7,10 @@
     learning  最近一轮还没做完 (正在学: 首页 / 目录上是 Continue)
     review    最近一轮做完了, 这一节的正确率不到 60% (不及格: Needs review)
     familiar  最近一轮做完了, 正确率 60% 及以上但没全对; 或者全对但题太少 (不到 5 道)
-    star      最近一轮做完了, 这一节全对, 而且至少 5 道题 ("Gold star")
+    star      最近一轮做完了, 这一节全对, 而且至少 5 道题 ("Mastered")
 
 "一轮" 按 round_id 分. 正确率按这一轮里这一节的题算: 练一节时一轮 10 道都出自它;
-混合练习里每节只有一两道, 答对 1 道就是 100%, 所以金星要求至少 5 道 (混合练习里最多到 familiar).
+混合练习里每节只有一两道, 答对 1 道就是 100%, 所以已掌握要求至少 5 道 (混合练习里最多到 familiar).
 "做完" 看这一轮的索引卡 (learn_rounds.status); 索引卡过期删掉了的老轮次当作做完了.
 以后要改规则, 只改这里, 不用动数据.
 """
@@ -24,7 +24,7 @@ SectionState = Literal["new", "learning", "review", "familiar", "star"]
 Graded = Literal["review", "familiar", "star"]  # 做完一轮之后的三档
 
 PASS_RATE = 0.6  # 及格线: 低于它是 review
-STAR_MIN_QUESTIONS = 5  # 金星至少要这么多道题都对
+STAR_MIN_QUESTIONS = 5  # 已掌握至少要这么多道题都对
 
 
 class Answer(TypedDict):

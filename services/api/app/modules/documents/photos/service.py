@@ -83,6 +83,22 @@ async def _check_daily_limit(db: Database, owner_id: str) -> None:
         )
 
 
+async def _pay_for_page(db: Database, owner_id: str) -> llm_access.StarCharge | None:
+    """识别一页之前: 开着星星时花 1 颗 (不够报 PHOTO_PAGES_EXHAUSTED, details.quota.kind = stars); 关着时查每天的页数."""
+    if not get_settings().stars_on:
+        await _check_daily_limit(db, owner_id)
+        return None
+    now = datetime.now(UTC)
+    needed = llm_access.star_cost("photo")
+    charge = await llm_access.spend_stars(db, owner_id, needed, now)
+    if charge is None:
+        raise PhotoPagesExhaustedError(
+            "not enough stars to read a photo",
+            details=await llm_access.stars_exhausted_details(db, owner_id, needed, now),
+        )
+    return charge
+
+
 async def add_page(db: Database, owner_id: str, kb_id: str, data: bytes, *, max_bytes: int) -> PhotoPage:
     """识别一页照片, 存成草稿. 同一张照片再传一次 (网络重试) 直接返回已经识别好的, 不再花钱."""
     transcriber = _require_enabled()
@@ -107,9 +123,14 @@ async def add_page(db: Database, owner_id: str, kb_id: str, data: bytes, *, max_
             "photo is too blurry to read",
             details={"sharpness": prepared.sharpness, "min_sharpness": s.photo_min_sharpness},
         )
-    await _check_daily_limit(db, owner_id)
-
-    transcript = await transcriber.transcribe(prepared.jpeg, "image/jpeg")
+    charge = await _pay_for_page(db, owner_id)
+    try:
+        transcript = await transcriber.transcribe(prepared.jpeg, "image/jpeg")
+    except BaseException:
+        # 没拿到识别结果 (服务商出错、超时): 这一页不算钱. 拿到了但内容不能用的 (下面 check) 照样扣
+        if charge is not None:
+            await llm_access.refund_stars(db, charge, datetime.now(UTC))
+        raise
     # 先记账再判断能不能用: 输出不可信的那一次, 钱也花了
     await llm_access.platform_usage(db, owner_id, kb_id)(replace(transcript.completion, step="photo"))
     text = vision.check(transcript.raw, transcript.finish_reason)

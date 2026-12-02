@@ -7,7 +7,7 @@ export const learn = {
     cards: { label: "Flashcards" },
   },
   /** 软状态胶囊 */
-  states: { new: "New", learning: "Learning", review: "Needs review", familiar: "Familiar", star: "Gold star" },
+  states: { new: "New", learning: "Learning", review: "Needs review", familiar: "Familiar", star: "Mastered" },
   /** Learn 标签最下面「更多练法」: 学习报告 / 知识点图谱 / 编程练习 / 模拟卷 (整个 Learn 只给 App 用户, 不另外标) */
   tools: {
     title: "More ways to learn",
@@ -34,7 +34,7 @@ export const learn = {
     moreFiles: (n: number) => `and ${n} more`,
     learning: (n: number) => `${n} learning`,
     review: (n: number) => `${n} review`,
-    stars: (n: number) => `${n} gold ${n === 1 ? "star" : "stars"}`,
+    stars: (n: number) => `${n} mastered`,
   },
   progress: {
     all: (n: number) => `All ${n} sections known`,
@@ -297,7 +297,7 @@ export const learn = {
     mastery: "Where each section stands",
     weak: "Worth another look",
     lastMissed: "Last missed: ",
-    strong: "Gold stars",
+    strong: "Mastered",
     next: "Up next",
     practice: "Practice",
     practiceRound: "Practice with this report",

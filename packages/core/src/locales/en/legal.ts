@@ -22,6 +22,7 @@ const privacy: { title: string; intro: string; sections: Section[] } = {
         "Your own API key, if you add one. It is stored encrypted and is only used to call the model provider you chose.",
         "Notes about your learning. To tailor answers and practice, Askfolio keeps short notes about you, such as your study goals, how you like things explained and the topics you keep getting wrong. They are written from your questions and practice answers. You can see, change or delete each note, or turn this off, in the app (Me → Preferences) or on the website (Settings → Memory).",
         "Usage records. How many answers and how many tokens you used each day, so we can apply the daily free limit and keep track of costs.",
+        "Purchases. If you buy a star pack in the iPhone app, Apple handles the payment; we receive the App Store transaction (its ID, which pack and when) to add the stars to your account and to make sure each purchase is added only once. We never see your payment details.",
         "Error reports. When something fails on our servers, or the iPhone app crashes, we record technical details (time, what failed, device and app version, your user ID) to fix it.",
         "Voice input. If you choose to answer by voice in the iPhone app, speech is turned into text by Apple's speech recognition. We never receive the audio, only the text you submit.",
       ],
@@ -85,6 +86,7 @@ const terms: { title: string; intro: string; sections: Section[] } = {
       title: "The service",
       body: [
         "Askfolio lets you build libraries from your own documents, ask questions about them and practice. A daily allowance of answers and practice is included; when it runs out, you can add your own API key from a supported model provider. In the iPhone app, the price you pay is a one-time purchase handled by Apple, including refunds.",
+        "Stars and star packs. Asking, practicing and reading photos use stars. You get free stars every day (they refill at midnight UTC and don't carry over), and reaching milestones can reward extra stars. Star packs are one-time purchases in the iPhone app, handled by Apple, including refunds. Purchased and reward stars don't expire, have no cash value, can't be transferred, and are used after the daily free ones. If you delete your account, your remaining stars are deleted with it. We may change how many stars each action uses or how many are given each day; stars you have already bought keep their number.",
         // 每人能存多少: 数字在 @askfolio/core/formats (和后端的配置对齐)
         `Each account has a reasonable storage limit, currently ${MAX_DOCUMENTS_PER_USER} documents (about ${MAX_PAGES_PER_USER.toLocaleString("en-US")} pages) across all libraries. Once you reach it, you can't add new documents, but your existing ones keep working. We may change this limit.`,
       ],

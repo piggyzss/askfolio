@@ -100,6 +100,8 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="learn-doc/[id]" />
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="model" />
+        {/* 加油包 (星星, features.stars): 从底下盖上来 */}
+        <Stack.Screen name="packs" options={transition.cover} />
         <Stack.Screen name="preferences" />
         <Stack.Screen name="about-you" options={transition.cover} />
         <Stack.Screen name="memory" />

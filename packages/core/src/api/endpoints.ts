@@ -125,6 +125,12 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
     resetAvatar: async () => unwrap(await client.DELETE("/me/profile/avatar"), "Resetting avatar"),
     getLlmSettings: async () => unwrap(await client.GET("/me/llm-settings", read), "Loading settings"),
     getUsage: async () => unwrap(await client.GET("/me/usage", read), "Loading usage"),
+    // 星星 (features.stars): 余额, 和「怎么多拿」里下一个里程碑还差多少
+    getStars: async () => unwrap(await client.GET("/me/stars", read), "Loading stars"),
+    // 买完加油包: 交 StoreKit 2 交易的 JWS, 后端验过签名后加进「购买」(同一笔重复交只加一次)
+    redeemStarPurchase: async (signedTransaction: string) =>
+      unwrap(await client.POST("/me/stars/purchases", { body: { signed_transaction: signedTransaction } }), "Redeeming star pack"),
+    getNextMilestones: async () => unwrap(await client.GET("/me/learn/milestones/next", read), "Loading next milestones"),
     deleteAccount: async () => unwrapEmpty(await client.DELETE("/me"), "Deleting account"),
 
     // - 记忆 -

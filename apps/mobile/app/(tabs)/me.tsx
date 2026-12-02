@@ -2,7 +2,8 @@
  * 我的:
  *   「我的」大标题
  *   淡紫方块: 头像 (没上传照片是默认头像, 右下角一个小相机: 点了换照片; 有照片时可以选移除) + 名字 + 手机尾号
- *   两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去知识库标签)
+ *   开着星星 (features.stars) 时最上面是星星方块 (features/stars/tile.tsx, 点了弹星星抽屉), 下面两块小方块不要了;
+ *   关着时: 两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去知识库标签)
  *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
  *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
  *   关于卡: 隐私政策 / 用户协议 / 帮助与支持 (网页上的公开页面, 在 App 里的浏览器打开)
@@ -40,6 +41,10 @@ import { T } from "@/ui/text";
 import { Screen } from "@/ui/screen";
 import { onTile } from "@/ui/on-tile";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
+import { StarSheet } from "@/features/stars/sheet";
+import { useStars } from "@/features/stars/store";
+import { StarTile } from "@/features/stars/tile";
+import { spendable } from "@askfolio/core/stars";
 import { LoadState } from "@/ui/load-state";
 
 const AVATAR_PX = 256;
@@ -188,6 +193,12 @@ export default function Me() {
   }
 
   const free = llm?.free_turns;
+  const stars = useStars();
+  const [starSheet, setStarSheet] = useState(false);
+  const openPacks = () => {
+    setStarSheet(false);
+    router.push("/packs");
+  };
   const legal = t.legal.links;
   const langs = t.settings.answerPrefs.languages;
   const toggle = (key: NonNullable<typeof open>) => setOpen(open === key ? null : key);
@@ -206,8 +217,14 @@ export default function Me() {
           />
         )}
 
+        {stars && (
+          <View style={{ marginTop: space[4] }}>
+            <StarTile balance={stars} onOpen={() => setStarSheet(true)} onPacks={openPacks} />
+          </View>
+        )}
+
         {/* 头像和名字放在淡紫方块里 */}
-        <Tile color="lilac" padding={18} style={{ marginTop: space[4] }}>
+        <Tile color="lilac" padding={18} style={{ marginTop: stars ? space[3] : space[4] }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
             {/* 头像可以点: 右下角一个小相机表示能换; 点了弹出 换照片 / 移除 / 取消 */}
             <Pressable
@@ -246,6 +263,7 @@ export default function Me() {
           </View>
         </Tile>
 
+        {!stars && (
         <View style={{ marginTop: space[3], flexDirection: "row", gap: space[3] }}>
           <Tile color="butter" padding={16} style={{ flex: 1 }} onPress={() => router.push("/model")}>
             <TileFigure value={free?.available ? freeLeft(free) : "–"} unit={free?.available ? ` / ${free.limit}` : undefined} label={m.freeTile} />
@@ -254,6 +272,7 @@ export default function Me() {
             <TileFigure value={libraries ?? "–"} label={m.librariesTile} />
           </Tile>
         </View>
+        )}
 
         <T variant="eyebrow" style={{ marginTop: space[5], marginBottom: space[2], marginLeft: space[1] }}>{t.settings.navGroups.account}</T>
         <View style={listCard}>
@@ -284,7 +303,10 @@ export default function Me() {
                 // 和网页提问框的 ⓘ 同一条规则 (@askfolio/core/quota)
                 if (!llm) return "";
                 const q = quotaSummary(llm);
-                return q.kind === "own" ? `${m.ownKeyShort} · ${q.model}` : q.kind === "free" ? m.freeLeft(q.left, q.limit) : m.freeOff;
+                if (q.kind === "own") return `${m.ownKeyShort} · ${q.model}`;
+                // 开着星星: 免费的部分就是星星, 写还剩几颗
+                if (stars) return t.stars.chip.left(spendable(stars));
+                return q.kind === "free" ? m.freeLeft(q.left, q.limit) : m.freeOff;
               })()}
               onPress={() => router.push("/model")}
               navigate
@@ -357,6 +379,7 @@ export default function Me() {
           error={removing?.error}
           onConfirm={removeAccount}
         />
+        <StarSheet open={starSheet} onClose={() => setStarSheet(false)} balance={stars} onPacks={openPacks} />
       </Screen>
   );
 }

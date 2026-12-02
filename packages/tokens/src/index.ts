@@ -54,15 +54,15 @@ const light = {
   noticeWarning: "#facc15",
 
   // - 学习: 一节的掌握程度 -
-  /** 状态胶囊的字色: 正在学 = 天蓝, 待巩固 = 橙, 金星 = 金色 (熟悉用 ok 的绿, 没开始用 graphite) */
+  /** 状态胶囊的字色: 正在学 = 天蓝, 待巩固 = 橙, 已掌握 = 金色 (熟悉用 ok 的绿, 没开始用 graphite) */
   stateLearning: "#2f6fb3",
   stateReview: "#c4501b",
-  stateStar: "#b37800",
-  /** 金星胶囊: 很浅的柠檬黄底 + 明黄描边 (金色感在边框和字上) */
-  stateStarWash: "#f9e8b2",
-  stateStarLine: "#f5c842",
-  /** 进度条 / 分段条上每一档的颜色 (用插画色, 两端同一套): 金星 → 熟悉 → 在学 → 待巩固 → 没开始 */
-  progressStar: "#ffd966",
+  stateMastered: "#b37800",
+  /** 已掌握胶囊: 很浅的柠檬黄底 + 明黄描边 (金色感在边框和字上) */
+  stateMasteredWash: "#f9e8b2",
+  stateMasteredLine: "#f5c842",
+  /** 进度条 / 分段条上每一档的颜色 (用插画色, 两端同一套): 已掌握 → 熟悉 → 在学 → 待巩固 → 没开始 */
+  progressMastered: "#ffd966",
   progressFamiliar: "#86dcae",
   progressLearning: "#94c3f5",
   progressReview: "#ffb39a",
@@ -71,7 +71,7 @@ const light = {
   // - 光晕和色块 -
   /** 光晕色: 四种柔和的颜色混在一起 (奶油黄, 丁香紫, 蜜桃粉, 天空蓝), 只用于网页的 aura / gradient-soft 装饰 */
   butter: "#f9e8b2",
-  /** 奶油黄: 所有「当底色 / 色块」用的黄 (黄色方块, 黄色图块, 答错的小图块, 金星胶囊底, 光晕里的黄); 插画里的黄 (artButter) 保持鲜亮 */
+  /** 奶油黄: 所有「当底色 / 色块」用的黄 (黄色方块, 黄色图块, 答错的小图块, 已掌握胶囊底, 光晕里的黄); 插画里的黄 (artButter) 保持鲜亮 */
   cream: "#f9e8b2",
   lilac: "#cdbdf9",
   peach: "#fbc4b0",
@@ -85,6 +85,13 @@ const light = {
   artCoral: "#ff8466",
   artMint: "#86dcae",
   artSky: "#94c3f5",
+  /** 星星 (额度, docs/ideas/platform/stars.md) 的插画色: 胖圆角五角星左亮右暗两面 (平涂), 小号外面一圈深黄. 两种模式不变 */
+  artStar: "#ffd966",
+  artStarShade: "#f5c33b",
+  artStarEdge: "#e0a422",
+  /** 星星快用完时右上角的小胶囊 (定稿 N2b): 暖白底 + 淡金边 (stateMasteredLine) + 深金色字 */
+  starChip: "#fffbf0",
+  starChipText: "#8a5a00",
   /** 眼睛, 描线: 画在粉彩色块上, 两种模式都是深色 */
   artInk: "#1d1b26",
   /** 插画里的「纸」和纸上的横线: 跟着主题变, 深色模式下纸是深灰 */
@@ -155,9 +162,11 @@ const darkChanges: Partial<Palette> = {
   noticeWarning: "#fde047",
   stateLearning: "#8cc0f5",
   stateReview: "#f59a6b",
-  stateStar: "#f0c75e",
-  stateStarWash: "#3a3115",
-  stateStarLine: "#8f7224",
+  stateMastered: "#f0c75e",
+  stateMasteredWash: "#3a3115",
+  stateMasteredLine: "#8f7224",
+  starChip: "#3a3115",
+  starChipText: "#f0c75e",
   progressNew: "#34314c",
   // 深色底上光晕要用更深, 更饱和的同色系, 否则会发灰发白
   butter: "#6b5a24",

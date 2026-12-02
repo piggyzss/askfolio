@@ -141,7 +141,7 @@ class LearnReportPrevious(BaseModel):
 class LearnReport(BaseModel):
     """一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.
 
-    known = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个).
+    known = 熟悉 + 已掌握的节数. weak 是待巩固的节 (最多 5 个), strong 是已掌握的节, next 是下一步建议练的 (最多 3 个).
     """
 
     id: str

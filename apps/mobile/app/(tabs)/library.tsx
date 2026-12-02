@@ -6,7 +6,7 @@
  *   下面「文档」小标题 + 文档列表
  *   还在上手阶段 (一份文档都没有, src/features/onboarding.ts): 三步进度
  *   文档: 每份一行 (文件小图块 + 文件名 + 大小 + 右边上传和索引的状态胶囊: 排队中 / 处理中 / 已就绪 / 失败); 刚上传的每 2 秒刷新一次.
- *         不显示学习状态 (在学 / 熟悉 / 金星): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
+ *         不显示学习状态 (在学 / 熟悉 / 已掌握): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
  *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面; 下面两行: 拍照上传, 从网页导入 (点了弹出贴网址的抽屉)
  * 数据来自几个标签页共用的知识库数据 (features/libraries/store.ts): 知识库 + 文档和处理状态, 不含学习数据.
  * 选中的是公共知识库 (kb.catalog, 平台收录的开源文档) 时只读: 卡片下面是来源卡片 (features/libraries/public.tsx),
@@ -35,6 +35,7 @@ import { EmptyState, PhotoEntry, Steps, UploadTile, WebEntry } from "@/ui/empty"
 import { useImportQuotas } from "@/features/libraries/import-quotas";
 import { leftToday } from "@askfolio/core/api";
 import { useFeatures } from "@/features/app-config/app-config";
+import { useStarCost } from "@/features/stars/store";
 import { WebImportSheet } from "@/features/libraries/web-import-sheet";
 import { SourceCard } from "@/features/libraries/public";
 import { Item, Layout, Reveal, Swap } from "@/ui/motion";
@@ -53,6 +54,9 @@ export default function Library() {
   const [note, setNote] = useState<string | null>(null);
   const [webOpen, setWebOpen] = useState(false);
   const photoUpload = useFeatures().photo_upload;
+  // 开着星星: 拍照花星星, 不再有每天几页的上限, 入口上不写「今天还剩 7 / 10」, 写每页花几颗
+  const starsOn = useFeatures().stars;
+  const photoCost = useStarCost("photo"); // 开着星星: 入口写「每页 1 颗星星」
   // 拍照、网页导入今天还剩多少: 入口上显示, 用完之前就知道
   const quotas = useImportQuotas();
   useProcessingPoll(current?.kb.id, current?.documents);
@@ -185,7 +189,7 @@ export default function Library() {
               {/* 线上没开拍照上传 (后端的功能开关) 就不显示入口, 免得点进去才看到「暂时不可用」 */}
               {photoUpload && (
                 <PhotoEntry
-                  left={quotas ? leftToday(quotas.photo_pages, t) : null}
+                  left={photoCost !== null ? t.stars.perPhotoPage(photoCost) : quotas && !starsOn ? leftToday(quotas.photo_pages, t) : null}
                   onPress={() => router.push({ pathname: "/photos", params: { kb: current.kb.id } })}
                 />
               )}

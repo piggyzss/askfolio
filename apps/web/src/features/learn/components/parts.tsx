@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 import { Fragment } from "react";
 import { CITE_BADGE } from "@/components/markdown/cite-badge";
 import { FileTileArt } from "@/components/illustrations/scenes";
+import { Medal } from "@/components/illustrations/star";
 import { ArrowRightIcon, BoltIcon, CardsIcon, CheckIcon, EditIcon, FileIcon, RetryIcon, SparkleIcon } from "@/components/ui/icons";
 import { useT } from "@/components/layout/locale-provider";
 import { Pill } from "@/components/ui/pill";
@@ -72,29 +73,29 @@ export function ScopeTile({ contentType, size = "md" }: { contentType?: string; 
 }
 
 // 软状态胶囊 (样子是通用的 Pill, 和文档的状态胶囊一样).
-// 五档: 灰 (没开始) · 天蓝 (正在学) · 橙 (待巩固) · 绿 (熟悉) · 金色 + 小星星 (Gold star).
+// 五档: 灰 (没开始) · 天蓝 (正在学) · 橙 (待巩固) · 绿 (熟悉) · 金色 + 奖章 (已掌握).
 // 都不用品牌紫: 紫色在全站是 "能点 / 被选中", 用来表示状态会被误读, 也会和悬停的紫色边框混在一起
-// 金星这一档用小星星代替圆点 (和插画里的四角星同一个形状)
+// 已掌握这一档用奖章代替圆点 (不用星星: 星星是额度, docs/ideas/platform/stars.md)
 // 名字在 locales 的 learn.states
 const STATES: Record<SectionState, string> = {
   new: "text-graphite bg-ink/[0.03] border-line",
   learning: "text-state-learning bg-state-learning/8 border-state-learning/20",
   review: "text-state-review bg-state-review/8 border-state-review/25",
   familiar: "text-ok bg-ok/8 border-ok/20",
-  star: "text-state-star bg-state-star-wash border-state-star-line",
+  star: "text-state-mastered bg-state-mastered-wash border-state-mastered-line",
 };
 
 export function StatePill({ state }: { state: SectionState }) {
   const label = useT().learn.states[state];
   return (
-    <Pill className={STATES[state]} mark={state === "star" ? <SparkleIcon className="size-3 shrink-0" /> : undefined}>
+    <Pill className={STATES[state]} mark={state === "star" ? <Medal className="size-3.5" /> : undefined}>
       {label}
     </Pill>
   );
 }
 
 /**
- * 一份文档的进度: 一条细进度条, 从左往右依次是 金星 → 熟悉 → 待巩固 → 正在学 的占比, 剩下的是灰色的没开始.
+ * 一份文档的进度: 一条细进度条, 从左往右依次是 已掌握 → 熟悉 → 待巩固 → 正在学 的占比, 剩下的是灰色的没开始.
  * 进度的意思写在旁边那句话里 (progressText), 进度条只给一个直观的比例
  */
 export function StateProgress({ sections, className = "" }: { sections: Section[]; className?: string }) {
@@ -102,7 +103,7 @@ export function StateProgress({ sections, className = "" }: { sections: Section[
   return (
     // 每一档的颜色是 tokens 的 progress-* (手机端的分段条同一套)
     <span aria-hidden="true" className={`h-1.5 overflow-hidden rounded-full bg-progress-new ${className}`}>
-      <span className="h-full bg-progress-star" style={{ width: `${share("star")}%` }} />
+      <span className="h-full bg-progress-mastered" style={{ width: `${share("star")}%` }} />
       <span className="h-full bg-progress-familiar" style={{ width: `${share("familiar")}%` }} />
       <span className="h-full bg-progress-review" style={{ width: `${share("review")}%` }} />
       <span className="h-full bg-progress-learning" style={{ width: `${share("learning")}%` }} />

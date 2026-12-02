@@ -100,6 +100,7 @@ export const {
   resetAvatar,
   getLlmSettings,
   getUsage,
+  getStars,
   deleteAccount,
   listMemories,
   editMemory,

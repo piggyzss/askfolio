@@ -65,6 +65,8 @@ export const ui = {
   bubble: L.bubble, // Folio 的话 (对话气泡)
   flashcard: L.flashcard, // 紫色题卡
   cream: L.cream, // 奶油黄: 所有当底色 / 色块用的黄 (黄色方块, 答错的小图块)
+  // 星星快用完时右上角的小胶囊 (features/stars/top-chip.tsx): 暖白底 + 淡金边 + 深金色字
+  starChip: { bg: L.starChip, line: L.stateMasteredLine, text: L.starChipText },
   ok: L.ok,
   warn: L.warn,
   danger: L.danger,
@@ -72,11 +74,11 @@ export const ui = {
   remove: L.remove,
   // 插画色 (实心): 方块按透明度叠在纸上用它 (blocks.tsx 的 tint), 黄色方块例外, 用奶油黄
   // paper / rule: 插画里的「纸」和纸上的横线, 跟着主题变 (art.tsx 画的时候换掉)
-  art: { paper: L.artPaper, rule: L.artRule, lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk },
+  art: { paper: L.artPaper, rule: L.artRule, lilac: L.artLilac, butter: L.artButter, peach: L.artPeach, mint: L.artMint, sky: L.artSky, coral: L.artCoral, lilacDeep: L.artLilacDeep, ink: L.artInk, star: L.artStar, starShade: L.artStarShade, starEdge: L.artStarEdge },
   // 每节的掌握度 (网页 Learn 同一套: 进度条用插画色): 金 = 掌握, 绿 = 熟悉, 蓝 = 在学, 橙 = 待巩固, 灰 = 没开始
-  state: { star: L.progressStar, familiar: L.progressFamiliar, learning: L.progressLearning, review: L.progressReview, new: L.progressNew },
+  state: { star: L.progressMastered, familiar: L.progressFamiliar, learning: L.progressLearning, review: L.progressReview, new: L.progressNew },
   // 状态胶囊的字色 (网页 state-*)
-  stateText: { new: L.graphite, learning: L.stateLearning, review: L.stateReview, familiar: L.ok, star: L.stateStar },
+  stateText: { new: L.graphite, learning: L.stateLearning, review: L.stateReview, familiar: L.ok, star: L.stateMastered },
   // 字标的三个彩色字母 (网页 mark-*)
   mark: { lilac: L.markLilac, butter: L.markButter, sky: L.markSky },
   // 代码块的语法高亮 (网页 --color-code-*; 哪些词用哪种颜色见 @askfolio/core/code)

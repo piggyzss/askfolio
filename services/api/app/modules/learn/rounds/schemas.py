@@ -98,9 +98,18 @@ class LearnMilestoneStats(BaseModel):
     """达成那一刻的累计数 (分享卡上印的就是它)"""
 
     answers: int  # 一共答了几道题
-    sections_mastered: int  # 几节到了最高一档 (金星)
+    sections_mastered: int  # 几节到了最高一档 (已掌握)
     documents: int  # 练过几份资料
     days: int  # 练过几天 (按天数, 不要求连续)
+
+
+class LearnMilestoneNext(BaseModel):
+    """下一个数量类里程碑还差多少 (星星抽屉的「怎么多拿」: 小圆环 + 奖励几颗)."""
+
+    kind: Literal["answers", "days"]
+    current: int  # 现在一共答了几道 / 练了几天
+    target: int | None  # 下一档; 全到了是 null
+    reward: int  # 到了送几颗 (星星没开是 0)
 
 
 class LearnMilestone(BaseModel):

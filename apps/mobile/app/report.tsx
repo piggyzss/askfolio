@@ -6,7 +6,7 @@
  *   点评: Folio 说 (和网页的回答气泡一样; 模型写的两三句, 其余数字都是后端程序算的)
  *   每一节在哪一档: 分段进度条 (颜色和知识库标签上的一样) + 各档几节
  *   值得再看看: 待巩固的节, 带最近答错的那道题和原文 (点了看原文)
- *   金星 · 下一步 (去练: 开一轮只练这一节) · 你问过 (点了带着问题去提问页)
+ *   已掌握 · 下一步 (去练: 开一轮只练这一节) · 你问过 (点了带着问题去提问页)
  */
 
 import type { LearnReport } from "@askfolio/core/api";
@@ -22,6 +22,8 @@ import { Art } from "@/art/art";
 import { SourceQuote } from "@/features/practice/parts";
 import { useLocale, useT } from "@/i18n";
 import { border, font, iconSize, radius, space, typo, ui } from "@/theme";
+import { useStarCost } from "@/features/stars/store";
+import { StarCost } from "@/ui/star";
 import { Button } from "@/ui/button";
 import { listCard, Say, SayText, Tile, TileFigure, TileStat } from "@/ui/blocks";
 import { LoadState } from "@/ui/load-state";
@@ -91,11 +93,12 @@ export default function Report() {
 
 function Body({ report }: { report: LearnReport }) {
   const t = useT();
+  const cost = useStarCost("learn"); // 开一轮花几颗 (练习按钮上标出来)
   const r = t.learn.report;
   const locale = useLocale();
   const percent = report.answers ? Math.round((report.right / report.answers) * 100) : 0;
   const prev = report.previous;
-  // 分段进度条: 每一节一段, 按档排好 (金星在前), 颜色和知识库标签上的一样
+  // 分段进度条: 每一节一段, 按档排好 (已掌握在前), 颜色和知识库标签上的一样
   const segments = ORDER.flatMap((s) => Array.from({ length: report.counts[s] }, () => s));
 
   return (
@@ -196,6 +199,7 @@ function Body({ report }: { report: LearnReport }) {
               label={r.practiceRound}
               height={48}
               leading={<Feather name="star" size={iconSize[16]} color={ui.onFill} />}
+              icon={cost !== null ? <StarCost n={cost} color={ui.onFill} /> : undefined}
               onPress={() => router.push({ pathname: "/practice", params: { kb: report.kb_id, level: "report", report: report.id, title: t.learn.scope.fromReport } })}
             />
           </View>
@@ -212,6 +216,7 @@ function Body({ report }: { report: LearnReport }) {
                   variant="outline"
                   label={r.practice}
                   height={36}
+                  icon={cost !== null ? <StarCost n={cost} color={ui.ink} /> : undefined}
                   onPress={() =>
                     router.push({ pathname: "/practice", params: { kb: report.kb_id, level: "section", doc: n.doc_id, section: n.section_id, title: n.title } })
                   }

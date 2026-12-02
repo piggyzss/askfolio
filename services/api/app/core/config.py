@@ -384,6 +384,27 @@ class Settings(BaseSettings):
     share_card_secret: SecretStr | None = None
     share_card_base_url: str = "http://localhost:3001"  # 网页的地址 (线上: https://askfolio.net)
 
+    # 星星 (docs/ideas/platform/stars.md): 问答、练习、拍照三个每天的计数合成一个余额. None = 只在开发环境开.
+    # 关着时还是原来的三个计数; 开着时这三个计数 (free_turns_per_day / learn_free_rounds_per_day / photo_pages_per_day) 不再用
+    stars_enabled: bool | None = None
+    # 每天送几颗 (UTC 零点回满, 不累积). 只用网页 / 桌面端、没在 App 里登录过的人少一半 (和问答 6 / 3 次同一个道理)
+    stars_per_day: int = 20
+    stars_per_day_web: int = 10
+    # 每个动作花几颗: 问一次 / 开一轮练习 (出卷、编程题也按这个) / 识别一页照片. 比例接近真实成本 (pricing.md 第一节)
+    star_cost_ask: int = 1
+    star_cost_learn: int = 4
+    star_cost_photo: int = 1
+    # 达成里程碑送几颗 (记进「奖励」, 不过期; 2026-12-02 定, 理由见 docs/release/stars-policy.md): 越往后的档送得越多
+    star_reward_document: int = 30  # 练熟一份资料
+    star_reward_answers: dict[int, int] = {100: 50, 500: 100, 1000: 150, 2000: 200, 5000: 300, 10000: 500}
+    star_reward_days: dict[int, int] = {30: 100, 100: 200, 365: 500}
+    # 加油包 (App 内购买, 消耗型): 商品 ID → 几颗 (记进「购买」). ID 要和 App Store Connect 里建的、
+    # packages/core/src/stars.ts 的 STAR_PACKS 一致
+    star_packs: dict[str, int] = {"askfolio.stars.100": 100, "askfolio.stars.350": 350, "askfolio.stars.800": 800}
+    # 验证 App Store 交易用: App 的 bundle id 和 Apple ID (App Store Connect → App Information 里的数字; 验正式环境的交易要它)
+    apple_bundle_id: str = "app.askfolio.mobile"
+    apple_app_id: int | None = 6839946554
+
     e2b_api_key: SecretStr | None = None
     chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
     # 子块算向量前, 在前面拼上 "文件名 > 各级标题" (只影响向量, 存的块不变). 见 app/rag/headers.py
@@ -510,6 +531,10 @@ class Settings(BaseSettings):
     @property
     def milestones_on(self) -> bool:
         return self.milestones_enabled if self.milestones_enabled is not None else self.environment == "development"
+
+    @property
+    def stars_on(self) -> bool:
+        return self.stars_enabled if self.stars_enabled is not None else self.environment == "development"
 
     @property
     def share_card_key(self) -> str | None:

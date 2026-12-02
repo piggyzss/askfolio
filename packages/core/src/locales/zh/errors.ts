@@ -53,6 +53,8 @@ export const errors: Dictionary["errors"] = {
     userLlmRejected: "你的模型服务商拒绝了这次请求。请到设置里检查 API key、余额和模型名称。",
     credentialsNotConfigured: "这台服务器还不支持保存 API key。",
     apiKeyRequired: "请填写这个服务商的 API key。",
+    purchaseInvalid: "暂时没能和 App Store 确认这笔购买，下次打开 App 时会再确认一次。",
+    purchaseTaken: "这笔购买已经加到另一个账号上了。",
     phoneCodeInvalid: "验证码不对或已过期。请看最新一条短信，或重新获取。",
     phoneCodeTooFrequent: "操作太频繁，请稍后再试。",
     phoneCodeTooFrequentIn: (seconds: number) =>

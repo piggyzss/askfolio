@@ -19,7 +19,7 @@
  */
 
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
-import { ErrorCode, isApiError, limitMessage, toErrorBody } from "@askfolio/core/api";
+import { ErrorCode, isApiError, limitMessage, limitOf, toErrorBody } from "@askfolio/core/api";
 import { type RoundStage, watchRound } from "@askfolio/core/sse";
 import { type Celebration, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
 import { router, useLocalSearchParams } from "expo-router";
@@ -32,6 +32,8 @@ import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
 import { Celebrate } from "@/features/practice/celebrate";
 import { MilestoneCelebration } from "@/features/practice/milestone";
+import { StarSheet } from "@/features/stars/sheet";
+import { refreshStars, useStars } from "@/features/stars/store";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
 import { noteRoundFinished, requestReview } from "@/features/review/prompt";
@@ -68,6 +70,8 @@ export default function Practice() {
   const [error, setError] = useState<{ message: string; retryable: boolean } | null>(null);
   // 第几次尝试: 出题失败点「再试一次」时加一, 下面的 effect 重新开一轮
   const [attempt, setAttempt] = useState(0);
+  const stars = useStars();
+  const [outOfStars, setOutOfStars] = useState(false);
   const started = useRef(-1);
 
   // 进来就开始: 接着做 = 读这一轮; 否则开一轮 (题型设置用这个知识库存着的那个, 和网页一样)
@@ -89,9 +93,15 @@ export default function Practice() {
             locale,
           }),
         );
+        void refreshStars(); // 开一轮花了 4 颗
       } catch (e) {
         // 网络断了也算能重试; 额度用完这类 (retryable=false) 重试也没用, 不给「再试一次」
         setError({ message: errorText(e, t), retryable: isApiError(e) ? e.retryable : true });
+        // 星星不够: 再盖一层「星星在休息」的抽屉 (能直接去加油包)
+        if (isApiError(e) && limitOf(e)?.kind === "stars") {
+          setOutOfStars(true);
+          void refreshStars();
+        }
       }
     })();
   }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, p.report, t, locale]);
@@ -247,6 +257,15 @@ export default function Practice() {
       </ScrollView>
       <Celebrate scene={scene} total={round?.summary?.total ?? 0} name={title} onDone={closeCelebration} />
       <MilestoneCelebration milestone={milestone} onDone={closeMilestone} />
+      <StarSheet
+        open={outOfStars}
+        onClose={() => setOutOfStars(false)}
+        balance={stars}
+        onPacks={() => {
+          setOutOfStars(false);
+          router.push("/packs");
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

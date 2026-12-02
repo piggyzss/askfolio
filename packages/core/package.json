@@ -30,6 +30,8 @@
     "./playback": "./src/playback.ts",
     "./public-libraries": "./src/public-libraries.ts",
     "./quota": "./src/quota.ts",
+    "./star-art": "./src/star-art.ts",
+    "./stars": "./src/stars.ts",
     "./speech": "./src/speech.ts",
     "./source-blocks": "./src/source-blocks.ts",
     "./sse": "./src/sse.ts",

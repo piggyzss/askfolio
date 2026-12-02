@@ -7,7 +7,7 @@ export const learn: Dictionary["learn"] = {
     explain: { label: "用自己的话讲" },
     cards: { label: "闪卡" },
   },
-  states: { new: "未开始", learning: "在学", review: "待巩固", familiar: "熟悉", star: "金星" },
+  states: { new: "未开始", learning: "在学", review: "待巩固", familiar: "熟悉", star: "已掌握" },
   tools: {
     title: "更多练法",
     report: "学到哪了、哪些要巩固",
@@ -29,7 +29,7 @@ export const learn: Dictionary["learn"] = {
     moreFiles: (n: number) => `还有 ${n} 份`,
     learning: (n: number) => `${n} 节在学`,
     review: (n: number) => `${n} 节待巩固`,
-    stars: (n: number) => `${n} 颗金星`,
+    stars: (n: number) => `${n} 节已掌握`,
   },
   progress: {
     all: (n) => `${n} 个章节都熟悉了`,
@@ -275,7 +275,7 @@ export const learn: Dictionary["learn"] = {
     mastery: "每一节在哪一档",
     weak: "值得再看看",
     lastMissed: "最近答错：",
-    strong: "金星",
+    strong: "已掌握",
     next: "下一步",
     practice: "去练",
     practiceRound: "按这份报告练一轮",

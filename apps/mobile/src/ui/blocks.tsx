@@ -18,6 +18,7 @@ import { Art, type ArtName, type FolioColor } from "@/art/art";
 import { useT } from "@/i18n";
 import { alpha, alphas, border, font, iconSize, mix, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { OnTile, onTile } from "./on-tile";
+import { Medal } from "./star";
 import { T } from "./text";
 
 /** 插画色按透明度叠在纸上 (方块的底色): 和设计稿的 bg-art-lilac/35 一样 */
@@ -207,7 +208,8 @@ export function StatePill({ state }: { state: SectionState }) {
   const fg = STATE_FG[state];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], borderRadius: radius.pill, borderWidth: border.hair, borderColor: alpha(fg, alphas[20]), backgroundColor: alpha(fg, alphas[8]), paddingHorizontal: space[2], paddingVertical: space[0.5] }}>
-      <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />
+      {/* 已掌握: 奖章 (不用星星, 星星是额度); 其余几档: 小圆点 */}
+      {state === "star" ? <Medal size={12} /> : <View style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: fg }} />}
       <Text style={{ ...typo[12], fontFamily: font.medium, color: fg }}>{t[state]}</Text>
     </View>
   );

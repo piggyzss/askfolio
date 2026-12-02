@@ -30,6 +30,7 @@ import { DeleteAccount } from "@/features/settings/components/delete-account";
 import { AboutYou } from "@/features/settings/components/about-you";
 import { AnswerPreferences } from "@/features/settings/components/answer-preferences";
 import { FreeTurns } from "@/features/settings/components/free-turns";
+import { StarBalanceCard } from "@/features/settings/components/star-balance";
 import { LearnPreferences } from "@/features/settings/components/learn-preferences";
 import { ModelParameters } from "@/features/settings/components/model-parameters";
 import { OwnKey } from "@/features/settings/components/own-key";
@@ -42,6 +43,7 @@ import {
   getProfile,
   getMemorySettings,
   getUsage,
+  getStars,
   listAccessTokens,
   listKnowledgeBases,
   listMemories,
@@ -75,7 +77,7 @@ const hrefOf = (id: Tab) => (id === "profile" ? routes.settings : `${routes.sett
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: asked } = await searchParams;
   // 「连接」(MCP) 还没在真的客户端里验证过, 线上先不显示 (后端开关 features.mcp)
-  const { mcp } = await getFeatures();
+  const { mcp, stars: starsOn } = await getFeatures();
   const visible = (id: Tab) => id !== "connect" || mcp;
   const VISIBLE_TABS = GROUPS.flatMap((g) => g.tabs).filter(visible);
   const requested = (asked && MOVED[asked]) ?? asked;
@@ -96,6 +98,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     // 关于你: 取不到就不显示这一节 (不挡着别的设置)
     tab === "preferences" ? getLearnerProfile().catch(() => null) : null,
   ]);
+  // 星星 (features.stars): 「模型和用量」里代替「免费回答」; 取不到就还显示原来那张
+  const stars = tab === "model" && starsOn ? await getStars().catch(() => null) : null;
   // 绑定 GitHub / Google 授权回来的结果 (lib/auth/config.ts 写的, 组件显示一次就删)
   const bindResult = ((await cookies()).get(BIND_RESULT_COOKIE)?.value ?? null) as BindResult | null;
 
@@ -170,9 +174,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {tab === "model" && settings && (
           <>
             <section className="mt-7 md:mt-0">
-              <SectionHeader title={t.sections.free.title} description={t.sections.free.description} />
+              <SectionHeader title={stars ? dict.stars.name : t.sections.free.title} description={stars ? undefined : t.sections.free.description} />
               <div className="mt-5">
-                <FreeTurns turns={settings.free_turns} />
+                {stars ? <StarBalanceCard balance={stars} /> : <FreeTurns turns={settings.free_turns} />}
               </div>
             </section>
 

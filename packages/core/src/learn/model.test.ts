@@ -27,7 +27,7 @@ describe("软状态", () => {
     expect([isKnown("new"), isKnown("learning"), isKnown("familiar"), isKnown("star")]).toEqual([false, false, true, true]);
   });
 
-  it("一份文档的状态: 全金星 → 金星; 全熟 → 熟了; 练过一些 → 在学; 一节没练 → 新", () => {
+  it("一份文档的状态: 全已掌握 → 已掌握; 全熟 → 熟了; 练过一些 → 在学; 一节没练 → 新", () => {
     expect(documentState(doc("a", ["star", "star"]))).toBe("star");
     expect(documentState(doc("a", ["star", "familiar"]))).toBe("familiar");
     expect(documentState(doc("a", ["new", "familiar"]))).toBe("learning");

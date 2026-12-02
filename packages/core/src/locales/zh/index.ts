@@ -20,5 +20,6 @@ import { learnerProfile } from "./learnerProfile";
 import { blog } from "./blog";
 import { docs } from "./docs";
 import { publicLibraries } from "./publicLibraries";
+import { stars } from "./stars";
 
-export const zh: Dictionary = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile, blog, docs, publicLibraries };
+export const zh: Dictionary = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile, blog, docs, publicLibraries, stars };

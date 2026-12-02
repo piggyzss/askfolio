@@ -7,6 +7,7 @@
     PUT  /me/learn-settings                      改学习设置 (只改传了的)
     POST /knowledge-bases/{kb_id}/learn/reports  生成一份学习报告
     GET  /knowledge-bases/{kb_id}/learn/reports/latest   最近一份学习报告
+    GET  /me/learn/milestones/next               下一个数量类里程碑还差多少 (星星抽屉的「怎么多拿」)
 
     一轮练习 rounds/router.py, 按样卷出题 exams/router.py, 复习 review/router.py, 编程题 coding/router.py
 
@@ -24,6 +25,7 @@ from app.modules.learn.coding import router as coding
 from app.modules.learn.exams import router as exams
 from app.modules.learn.review import router as review
 from app.modules.learn.rounds import router as rounds
+from app.modules.learn.rounds.schemas import LearnMilestoneNext
 from app.modules.learn.schemas import (
     LearnOverview,
     LearnPreference,
@@ -33,6 +35,7 @@ from app.modules.learn.schemas import (
     LearnSettings,
     LearnSettingsUpdate,
 )
+from app.modules.learn.services import milestones as learn_milestones
 from app.modules.learn.services import overview as learn_overview
 from app.modules.learn.services import report as learn_report
 
@@ -134,3 +137,9 @@ async def save_learn_settings(
 ) -> Resp[LearnSettings]:
     """改学习设置 (只改传了的), 从下一轮开始生效. 返回改完的全部."""
     return ok(await learn_overview.save_settings(db, user_id, payload))
+
+
+@router.get("/me/learn/milestones/next")
+async def get_next_milestones(db: Db, user_id: CurrentUserId) -> Resp[list[LearnMilestoneNext]]:
+    """星星抽屉的「怎么多拿」: 答满下一档题数、练满下一档天数, 现在到哪了、到了送几颗."""
+    return ok(await learn_milestones.upcoming(db, user_id))

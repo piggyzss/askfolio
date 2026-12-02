@@ -9,12 +9,12 @@ import pytest
 from app.core.config import get_settings
 from app.modules.learn.rounds.schemas import LearnMilestoneStats
 from app.modules.learn.services import milestones
-from tests.conftest import ALICE, make_kb
+from tests.conftest import ALICE, as_user, make_kb
 from tests.test_learn_api import answer, current, learn, start  # noqa: F401  (learn 是 fixture)
 
 
 @pytest.fixture(autouse=True)
-def milestones_on(monkeypatch) -> None:
+def milestones_on(client, monkeypatch) -> None:  # 在 client 之后: client 会重建设置
     monkeypatch.setattr(get_settings(), "milestones_enabled", True)
     monkeypatch.setattr(get_settings(), "environment", "development")  # 开发环境的签名
 
@@ -102,3 +102,19 @@ async def test_no_milestone_when_the_feature_is_off(client, db, learn, monkeypat
     done = await _finish_round(client, kb_id)
     assert done["milestone"] is None
     assert await db.learn_milestones.count_documents({}) == 0
+
+
+async def test_with_stars_on_a_milestone_gives_stars_once(client, db, learn, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setattr(get_settings(), "stars_enabled", True)
+    kb_id = await make_kb(client)
+    await db.learn_answers.insert_many(
+        [{"owner_id": ALICE, "kb_id": kb_id, "doc_id": "old", "section_id": "old:0",
+          "round_id": "old-round", "right": True, "answered_at": datetime.now(UTC)}
+         for _ in range(95)]
+    )
+    done = await _finish_round(client, kb_id)
+    reward = get_settings().star_reward_answers[100]
+    assert done["milestone"]["reward"] == reward
+    assert (await current(client, done["id"]))["milestone"]["reward"] == reward  # 刷新不再加
+    stars = (await client.get("/me/stars", headers=as_user(ALICE))).json()["data"]
+    assert (stars["rewarded"], stars["bought"]) == (reward, 0)

@@ -22,6 +22,8 @@ import { useCurrentLibrary } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
 import { alpha, alphas, font, iconSize, space, typo } from "@/theme";
 import { Tile, TileArrow, TileText } from "@/ui/blocks";
+import { useStarCost } from "@/features/stars/store";
+import { StarCost } from "@/ui/star";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty";
 import { LibraryPicker } from "@/ui/library-picker";
@@ -48,6 +50,8 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
   const docTitle = u ? (fromReport ? t.learn.scope.fromReport : (u.doc?.title ?? u.library.kb.name)) : n!.doc.title;
   const sectionTitle = u ? (fromReport ? null : (u.section?.title ?? null)) : n!.section.title;
   const title = sectionTitle ?? docTitle;
+  // 开新的一轮要花星星: 按钮上标「4 ★」(接着做不花, 照旧是箭头)
+  const cost = useStarCost("learn");
   const go = () =>
     u
       ? router.push({ pathname: "/practice", params: { round: u.unfinished.roundId, title } })
@@ -71,7 +75,12 @@ function Hero({ hero }: { hero: NonNullable<HomeHero> }) {
         <Art name="learn" width={190} />
       </View>
       <View style={{ position: "absolute", left: 20, bottom: 20 }}>
-        <Button label={u ? h.continue : h.start} height={40} icon={<Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />} onPress={go} />
+        <Button
+          label={u ? h.continue : h.start}
+          height={40}
+          icon={!u && cost !== null ? <StarCost n={cost} color={onTile.onFill} /> : <Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />}
+          onPress={go}
+        />
       </View>
       {/* 右上角: 题型设置, 只有图标 (features/learn/question-types.tsx) */}
       <View style={{ position: "absolute", top: 14, right: 14 }}>

@@ -23,6 +23,7 @@ import type { DesktopPlatform } from "@/lib/desktop-server";
 import { getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 import { LocaleToggle } from "./locale-toggle";
+import { StarsChip } from "./stars-chip";
 import { ThemeToggle } from "./theme-toggle";
 import { userDisplayName } from "./user-name";
 import { Wordmark } from "./wordmark";
@@ -54,6 +55,12 @@ export async function DesktopChrome({
         </span>
         <div className="flex-1" />
         <div className={`flex items-center gap-0.5 ${NO_DRAG}`}>
+          {/* 星星快用完时的小胶囊 (暖白底在紫色顶栏上也看得清; 平时不显示) */}
+          {user && features.stars && (
+            <span className="mr-2 flex">
+              <StarsChip />
+            </span>
+          )}
           {features.locale_switch && <LocaleToggle tone="inverse" />}
           <ThemeToggle tone="inverse" />
           {user && (

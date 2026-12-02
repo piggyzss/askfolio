@@ -9,7 +9,7 @@
  * 分享: 先把 PNG 下载到本机, 再交给系统的分享面板 (面板里就有存储图像、X、Instagram).
  * 定稿里是四个圆钮 (存到相册 / X / Instagram / 更多), 要原生模块、得打新包, 1.0.1 再换 (见 milestone-share.md).
  * 安卓的系统分享只能发文字: 发卡片的链接.
- * 「+20 颗星星」的胶囊等星星上线 (reward > 0) 才显示.
+ * 「+20 颗星星」的胶囊: 开着星星 (后端给了 reward > 0) 才显示, 在标题上面. 只在 App 里, 分享卡上不印 (星星是额度, 不是成绩).
  */
 
 import type { LearnMilestone } from "@askfolio/core/api";
@@ -19,10 +19,11 @@ import { Animated, Image, Modal, Platform, Share, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polygon } from "react-native-svg";
 import { useT } from "@/i18n";
-import { radius, space, typo, ui } from "@/theme";
+import { font, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Appear, usePresence } from "@/ui/motion";
 import { OnTile, onTile } from "@/ui/on-tile";
+import { StarGlyph } from "@/ui/star";
 import { T } from "@/ui/text";
 
 const RAYS = 16;
@@ -60,6 +61,7 @@ async function shareCard(url: string): Promise<boolean> {
 
 export function MilestoneCelebration({ milestone, onDone }: { milestone: LearnMilestone | null; onDone: () => void }) {
   const t = useT().learn.milestone;
+  const starsT = useT().stars;
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { mounted, progress } = usePresence(milestone !== null);
@@ -94,7 +96,13 @@ export function MilestoneCelebration({ milestone, onDone }: { milestone: LearnMi
         <Animated.View style={{ flex: 1, backgroundColor: mastery ? ui.art.lilac : ui.brand, opacity: progress }}>
           <Rays width={width} height={height} cy={cardTop + (cardW * 5) / 8} color="#ffffff" opacity={mastery ? 0.4 : 0.07} />
 
-          <Appear delay={120} style={{ position: "absolute", top: insets.top + space[10], left: space[6], right: space[6], alignItems: "center" }}>
+          <Appear delay={120} style={{ position: "absolute", top: insets.top + (m.reward > 0 ? space[4] : space[10]), left: space[6], right: space[6], alignItems: "center" }}>
+            {m.reward > 0 && (
+              <View style={{ marginBottom: space[3], flexDirection: "row", alignItems: "center", gap: space[1.5], paddingHorizontal: space[3], paddingVertical: space[1.5], borderRadius: radius.pill, backgroundColor: "#ffffff" }}>
+                <StarGlyph size={16} />
+                <T variant="small" color={onTile.ink} style={{ ...typo[13], fontFamily: font.medium }}>{starsT.reward(m.reward)}</T>
+              </View>
+            )}
             <T variant="display" color={ink} style={{ textAlign: "center" }}>{title}</T>
             <T variant="body" color={sub} style={{ marginTop: space[1], textAlign: "center" }}>{line}</T>
           </Appear>

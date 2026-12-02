@@ -2,9 +2,9 @@
 
 /**
  * 首页「你的知识库」的卡片 (2026-12-02 作者选定: 方案 A + 方案 B 的文件名标签 + 方案 C 的统计行). 和 Learn 文档卡同一种手法:
- *   右上角一块斜着的淡色色块, 上面站着同色的 Folio (表情跟着整个知识库学到哪了: 没开始平静, 学着微笑, 全是金星惊喜)
+ *   右上角一块斜着的淡色色块, 上面站着同色的 Folio (表情跟着整个知识库学到哪了: 没开始平静, 学着微笑, 全部已掌握惊喜)
  *   名字 + 描述 → 一个胶囊说下一步 (接着做 · 2/10 / 下一节：某某 / 都学会了 / 还没开始 / 还没有文档, 一直有)
- *   → 前两个文件名的小标签 (多的写 +N; 在胶囊下面, 那里已经过了右上角的色块, 能用整张卡的宽度) → 贴底一行: 几份文档 · 几节在学 · 几节待巩固 · 几颗金星 (0 的不写) → 分段进度条
+ *   → 前两个文件名的小标签 (多的写 +N; 在胶囊下面, 那里已经过了右上角的色块, 能用整张卡的宽度) → 贴底一行: 几份文档 · 几节在学 · 几节待巩固 · 几节已掌握 (0 的不写) → 分段进度条
  * learn 是这个知识库的 Learn 总览 (GET /knowledge-bases/{id}/learn); 拿不到时 (网页上的 Learn 只给 App 用户) 是 null:
  * 胶囊按有没有文档写「还没开始 / 还没有文档」, 底部只有文档数, 进度条是空的. files 是文件名 (新的在前).
  */
@@ -17,7 +17,7 @@ import type { ArtColor, Mood } from "@/components/illustrations/parts";
 import { useT } from "@/components/layout/locale-provider";
 import { Tag } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
-import { SparkleIcon } from "@/components/ui/icons";
+import { Medal } from "@/components/illustrations/star";
 import { Pill } from "@/components/ui/pill";
 import { routes } from "@/lib/routes";
 import { StateProgress } from "./parts";
@@ -96,8 +96,8 @@ export function LibraryProgressCard({
   const stats = [
     { key: "learning", n: count(sections, "learning"), text: t.learning, cls: "text-state-learning", mark: <span className="size-1.5 rounded-full bg-current" /> },
     { key: "review", n: count(sections, "review"), text: t.review, cls: "text-state-review", mark: <span className="size-1.5 rounded-full bg-current" /> },
-    // 金星只写数字 (★ 2), 读屏念完整的「2 颗金星」
-    { key: "star", n: count(sections, "star"), text: (n: number) => <><span aria-hidden="true">{n}</span><span className="sr-only">{t.stars(n)}</span></>, cls: "text-state-star", mark: <SparkleIcon className="size-3" /> },
+    // 已掌握只写数字 (★ 2), 读屏念完整的「2 节已掌握」
+    { key: "star", n: count(sections, "star"), text: (n: number) => <><span aria-hidden="true">{n}</span><span className="sr-only">{t.stars(n)}</span></>, cls: "text-state-mastered", mark: <Medal className="size-3.5" /> },
   ].filter((s) => s.n > 0);
   const shown = files.slice(0, MAX_FILES);
   const more = kb.document_count - shown.length;
@@ -114,7 +114,7 @@ export function LibraryProgressCard({
         <span className="absolute top-4 right-6 rotate-[8deg] transition-transform duration-300 group-hover:-translate-y-1">
           <FolioFaceArt mood={moodOf(sections)} color={color} pale className="w-16" />
         </span>
-        {allStars && <SparkleIcon className="absolute top-3 right-4 size-4 text-state-star" />}
+        {allStars && <Medal className="absolute top-3 right-4 size-5" />}
       </span>
 
       <span className="relative block max-w-[64%]">

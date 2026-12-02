@@ -40,7 +40,7 @@ from app.modules.learn.review.repositories import cards as review_cards
 from app.modules.learn.review.repositories import logs as review_logs
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
-from app.modules.settings.repositories import answer_slots, llm_usage, quota
+from app.modules.settings.repositories import answer_slots, llm_usage, quota, star_purchases, star_wallets
 
 
 async def ensure_all_indexes(db: Database) -> None:
@@ -56,6 +56,8 @@ async def ensure_all_indexes(db: Database) -> None:
         kv_mongo,
         quota,
         answer_slots,
+        star_wallets,
+        star_purchases,
         llm_usage,
         ask_history,
         accounts,

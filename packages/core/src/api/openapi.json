@@ -4468,6 +4468,230 @@
         }
       }
     },
+    "/me/stars": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Stars",
+        "description": "星星余额 (「我的」最上面那块、快用完时的小胶囊). 开关关着时也能调, 前端按 features.stars 决定显不显示.",
+        "operationId": "get_stars_me_stars_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_StarBalance_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/stars/purchases": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Redeem Star Purchase",
+        "description": "买完加油包: 验过苹果的签名后把星星加进「购买」. 同一笔交易重复交只加一次 (照样返回成功).",
+        "operationId": "redeem_star_purchase_me_stars_purchases_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarPurchase"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_StarPurchaseResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "App Store 的交易验不过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "这笔交易已经算给了另一个账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/llm-settings/credential": {
       "put": {
         "tags": [
@@ -7751,6 +7975,118 @@
           },
           "503": {
             "description": "服务器不能运行代码",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/learn/milestones/next": {
+      "get": {
+        "tags": [
+          "learn"
+        ],
+        "summary": "Get Next Milestones",
+        "description": "星星抽屉的「怎么多拿」: 答满下一档题数、练满下一档天数, 现在到哪了、到了送几颗.",
+        "operationId": "get_next_milestones_me_learn_milestones_next_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_list_LearnMilestoneNext__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "网页版的 Learn 只给在手机 App 里登录过的用户",
             "content": {
               "application/json": {
                 "schema": {
@@ -14301,6 +14637,10 @@
           "milestones": {
             "type": "boolean",
             "title": "Milestones"
+          },
+          "stars": {
+            "type": "boolean",
+            "title": "Stars"
           }
         },
         "type": "object",
@@ -14314,7 +14654,8 @@
           "mcp",
           "public_libraries",
           "upgrade_offer",
-          "milestones"
+          "milestones",
+          "stars"
         ],
         "title": "Features",
         "description": "界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,\n改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."
@@ -15328,6 +15669,46 @@
         "title": "LearnMilestone",
         "description": "这一轮练完时达成的里程碑 (docs/ideas/learn/milestone-share.md). 一轮最多一个.\nanswers   答满 count 道题        (分享卡 S1)\ndays      练满 count 天, 不要求连续 (分享卡 S1)\ndocument  一份资料的 count 节全部到了最高一档 (分享卡 S2)"
       },
+      "LearnMilestoneNext": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "answers",
+              "days"
+            ],
+            "title": "Kind"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "reward": {
+            "type": "integer",
+            "title": "Reward"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "current",
+          "target",
+          "reward"
+        ],
+        "title": "LearnMilestoneNext",
+        "description": "下一个数量类里程碑还差多少 (星星抽屉的「怎么多拿」: 小圆环 + 奖励几颗)."
+      },
       "LearnMilestoneStats": {
         "properties": {
           "answers": {
@@ -15679,7 +16060,7 @@
           "commentary"
         ],
         "title": "LearnReport",
-        "description": "一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.\n\nknown = 熟悉 + 金星的节数. weak 是待巩固的节 (最多 5 个), strong 是金星的节, next 是下一步建议练的 (最多 3 个)."
+        "description": "一个知识库的学习报告 (手动生成, 每次存一份快照). 数字都是程序算的, 只有 commentary 是模型写的.\n\nknown = 熟悉 + 已掌握的节数. weak 是待巩固的节 (最多 5 个), strong 是已掌握的节, next 是下一步建议练的 (最多 3 个)."
       },
       "LearnReportCounts": {
         "properties": {
@@ -18333,6 +18714,52 @@
         ],
         "title": "Resp[SignedInUser]"
       },
+      "Resp_StarBalance_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StarBalance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[StarBalance]"
+      },
+      "Resp_StarPurchaseResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StarPurchaseResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[StarPurchaseResult]"
+      },
       "Resp_Today_": {
         "properties": {
           "code": {
@@ -18542,6 +18969,33 @@
           "data"
         ],
         "title": "Resp[list[ExamSummary]]"
+      },
+      "Resp_list_LearnMilestoneNext__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/LearnMilestoneNext"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[list[LearnMilestoneNext]]"
       },
       "Resp_list_Memory__": {
         "properties": {
@@ -18919,6 +19373,154 @@
         "title": "SignedInUser",
         "description": "登录换回来的用户: id 写进登录会话, 之后每个请求的 X-User-Id 都是它.\nname / avatar 是 \"有效\" 的: 自己设过昵称 / 头像就是自己设的, 没设过是登录方式带来的."
       },
+      "StarBalance": {
+        "properties": {
+          "daily_limit": {
+            "type": "integer",
+            "title": "Daily Limit"
+          },
+          "daily_left": {
+            "type": "integer",
+            "title": "Daily Left"
+          },
+          "rewarded": {
+            "type": "integer",
+            "title": "Rewarded"
+          },
+          "bought": {
+            "type": "integer",
+            "title": "Bought"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/StarCosts"
+          },
+          "rewards": {
+            "$ref": "#/components/schemas/StarRewards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily_limit",
+          "daily_left",
+          "rewarded",
+          "bought",
+          "resets_at",
+          "costs",
+          "rewards"
+        ],
+        "title": "StarBalance",
+        "description": "星星余额 (docs/ideas/platform/stars.md). 花的顺序: 今天赠送的 → 奖励的 → 购买的."
+      },
+      "StarCosts": {
+        "properties": {
+          "ask": {
+            "type": "integer",
+            "title": "Ask"
+          },
+          "learn": {
+            "type": "integer",
+            "title": "Learn"
+          },
+          "photo": {
+            "type": "integer",
+            "title": "Photo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ask",
+          "learn",
+          "photo"
+        ],
+        "title": "StarCosts",
+        "description": "每个动作花几颗."
+      },
+      "StarPurchase": {
+        "properties": {
+          "signed_transaction": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Signed Transaction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "signed_transaction"
+        ],
+        "title": "StarPurchase",
+        "description": "App 买完加油包后交上来的: StoreKit 2 交易的 JWS (苹果签过名, 后端验)."
+      },
+      "StarPurchaseResult": {
+        "properties": {
+          "stars": {
+            "type": "integer",
+            "title": "Stars"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/StarBalance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stars",
+          "balance"
+        ],
+        "title": "StarPurchaseResult"
+      },
+      "StarRewards": {
+        "properties": {
+          "document": {
+            "type": "integer",
+            "title": "Document"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/StarStep"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/StarStep"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "answers",
+          "days"
+        ],
+        "title": "StarRewards",
+        "description": "达成里程碑送几颗 (记进「奖励」, 不过期). 越往后的档送得越多."
+      },
+      "StarStep": {
+        "properties": {
+          "at": {
+            "type": "integer",
+            "title": "At"
+          },
+          "stars": {
+            "type": "integer",
+            "title": "Stars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "stars"
+        ],
+        "title": "StarStep"
+      },
       "Today": {
         "properties": {
           "date": {
@@ -19160,6 +19762,8 @@
           4220301,
           5030401,
           4220401,
+          4220402,
+          4090401,
           4010501,
           4290501,
           4220501,

@@ -30,6 +30,7 @@ const BEFORE_KNOWN: Features = {
   // 手机上先不显示「升级 Pro」(iPhone App 里不能链到网页付款, 要等 App 内购买), 这一项手机不读; 写在这里是因为类型要求每项都有
   upgrade_offer: false,
   milestones: false,
+  stars: false,
 };
 
 const REFRESH_MS = 30 * 60 * 1000;

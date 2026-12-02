@@ -4,6 +4,8 @@ key 只进不出: 保存时传明文 (经过 Next.js 服务端转发, 浏览器 
 之后任何接口都只返回最后 4 位.
 """
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter
 
 from app.core.config import get_settings
@@ -16,9 +18,13 @@ from app.modules.settings.schemas import (
     LlmCredentialSave,
     LlmPreferenceUpdate,
     LlmSettings,
+    StarBalance,
+    StarPurchase,
+    StarPurchaseResult,
     UsageSummary,
 )
 from app.modules.settings.services import settings as service
+from app.modules.settings.services import stars
 
 router = APIRouter(prefix="/me", tags=["settings"])
 # 不用登录的: App 一打开 (还没登录) 就要问
@@ -30,6 +36,24 @@ async def get_llm_settings(
     db: Db, user_id: CurrentUserId, platform: PlatformLlm
 ) -> Resp[LlmSettings]:
     return ok(await service.get(db, platform, user_id))
+
+
+@router.get("/stars")
+async def get_stars(db: Db, user_id: CurrentUserId) -> Resp[StarBalance]:
+    """星星余额 (「我的」最上面那块、快用完时的小胶囊). 开关关着时也能调, 前端按 features.stars 决定显不显示."""
+    return ok(await stars.balance(db, user_id, datetime.now(UTC)))
+
+
+@router.post(
+    "/stars/purchases",
+    responses={
+        422: error_response_doc("App Store 的交易验不过"),
+        409: error_response_doc("这笔交易已经算给了另一个账号"),
+    },
+)
+async def redeem_star_purchase(payload: StarPurchase, db: Db, user_id: CurrentUserId) -> Resp[StarPurchaseResult]:
+    """买完加油包: 验过苹果的签名后把星星加进「购买」. 同一笔交易重复交只加一次 (照样返回成功)."""
+    return ok(await stars.redeem_purchase(db, user_id, payload.signed_transaction, datetime.now(UTC)))
 
 
 @router.put(
@@ -88,5 +112,6 @@ async def app_config() -> Resp[AppConfig]:
         public_libraries=s.public_libraries_on,
         upgrade_offer=s.upgrade_offer_enabled,
         milestones=s.milestones_on,
+        stars=s.stars_on,
     )
     return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled, features=features))

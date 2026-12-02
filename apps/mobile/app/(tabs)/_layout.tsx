@@ -10,12 +10,25 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/i18n";
 import { border, column, font, space, typo, ui } from "@/theme";
 import { TabIcon, type TabName } from "@/ui/tab-icons";
+import { StarsIntro } from "@/features/stars/intro";
+import { StarsTopChip } from "@/features/stars/top-chip";
+import { HeaderSlotProvider } from "@/ui/header-slot";
+import { startPurchases } from "@/features/stars/iap";
+import { useFeatures } from "@/features/app-config/app-config";
+import { useEffect } from "react";
 
 export default function TabsLayout() {
   const t = useT().mobile.tabs;
   const insets = useSafeAreaInsets();
+  // 开着星星: 登录后连上 App Store, 听加油包的交易 (上次没处理完的会在这时重放, 补上星星)
+  const starsOn = useFeatures().stars;
+  useEffect(() => {
+    if (starsOn) void startPurchases();
+  }, [starsOn]);
   const labels: Record<TabName, string> = { learn: t.learn, ask: t.ask, library: t.library, me: t.me };
   return (
+    // 星星快用完时的小胶囊: 放进每个标签页头部右边的位置 (ui/header-slot.tsx)
+    <HeaderSlotProvider value={<StarsTopChip />}>
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: ui.paper }, animation: "none" }}
       tabBar={({ state, navigateToTab }) => (
@@ -57,5 +70,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="library" />
       <Tabs.Screen name="me" />
     </Tabs>
+    {/* 开着星星、这台手机还没看过: 介绍一次 */}
+    <StarsIntro />
+    </HeaderSlotProvider>
   );
 }

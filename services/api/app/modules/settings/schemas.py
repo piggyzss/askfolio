@@ -101,6 +101,50 @@ class LlmPreferenceUpdate(BaseModel):
     generation: GenerationSettings | None = None
 
 
+class StarCosts(BaseModel):
+    """每个动作花几颗."""
+
+    ask: int  # 问一次
+    learn: int  # 开一轮练习 (出卷、编程题也是)
+    photo: int  # 识别一页照片
+
+
+class StarStep(BaseModel):
+    at: int  # 到这一档 (答满几题 / 练满几天)
+    stars: int  # 送几颗
+
+
+class StarRewards(BaseModel):
+    """达成里程碑送几颗 (记进「奖励」, 不过期). 越往后的档送得越多."""
+
+    document: int  # 练熟一份资料
+    answers: list[StarStep]  # 答满 100 / 500 / … 题
+    days: list[StarStep]  # 练满 30 / 100 / 365 天 (不用连着)
+
+
+class StarBalance(BaseModel):
+    """星星余额 (docs/ideas/platform/stars.md). 花的顺序: 今天赠送的 → 奖励的 → 购买的."""
+
+    daily_limit: int  # 每天赠送几颗
+    daily_left: int  # 今天赠送的还剩几颗
+    rewarded: int  # 奖励的 (达成里程碑), 不过期
+    bought: int  # 购买的 (加油包), 不过期
+    resets_at: datetime  # 赠送的什么时候回满 (下一个 UTC 零点)
+    costs: StarCosts
+    rewards: StarRewards
+
+
+class StarPurchase(BaseModel):
+    """App 买完加油包后交上来的: StoreKit 2 交易的 JWS (苹果签过名, 后端验)."""
+
+    signed_transaction: str = Field(min_length=1, max_length=20000)
+
+
+class StarPurchaseResult(BaseModel):
+    stars: int  # 这一包加了几颗
+    balance: StarBalance
+
+
 class Features(BaseModel):
     """界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,
     改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."""
@@ -115,6 +159,7 @@ class Features(BaseModel):
     public_libraries: bool  # 公共知识库的入口 (ASKFOLIO_PUBLIC_LIBRARIES_ENABLED; 默认开发环境开、线上关)
     upgrade_offer: bool  # 额度提示里的「升级 Pro」按钮 (ASKFOLIO_UPGRADE_OFFER_ENABLED; 订阅上线前关着)
     milestones: bool  # 一轮练完的里程碑庆祝和分享卡 (ASKFOLIO_MILESTONES_ENABLED)
+    stars: bool  # 星星: 问答、练习、拍照共用一个余额 (ASKFOLIO_STARS_ENABLED); 关着时是原来的三个每天的计数
 
 
 class AppConfig(BaseModel):

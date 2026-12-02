@@ -33,15 +33,20 @@ from app.core.db import Database
 COLLECTION = "quota"
 
 
-async def try_consume(db: Database, key: str, limit: int, expires_at: datetime) -> bool:
-    """扣一次. 还有额度返回 True; 已经到 limit 返回 False (这次没有扣)."""
-    if limit <= 0:
+async def try_consume(
+    db: Database, key: str, limit: int, expires_at: datetime, amount: int = 1
+) -> bool:
+    """扣 amount 次 (默认一次; 星星一次扣好几颗). 扣完不超过 limit 返回 True; 不够返回 False (这次没有扣).
+
+    条件写成 count <= limit - amount: amount = 1 时就是 count < limit.
+    """
+    if amount <= 0 or limit < amount:
         return False
     for _ in range(2):
         try:
             await db[COLLECTION].update_one(
-                {"_id": key, "count": {"$lt": limit}},
-                {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": expires_at}},
+                {"_id": key, "count": {"$lte": limit - amount}},
+                {"$inc": {"count": amount}, "$setOnInsert": {"expires_at": expires_at}},
                 upsert=True,
             )
         except DuplicateKeyError:
@@ -56,9 +61,11 @@ async def count(db: Database, key: str) -> int:
     return int(doc["count"]) if doc else 0
 
 
-async def refund(db: Database, key: str) -> None:
-    """把扣掉的一次还回去: 请求在用户拿到任何内容之前就失败了, 这次不该算."""
-    await db[COLLECTION].update_one({"_id": key, "count": {"$gt": 0}}, {"$inc": {"count": -1}})
+async def refund(db: Database, key: str, amount: int = 1) -> None:
+    """把扣掉的 amount 次还回去: 请求在用户拿到任何内容之前就失败了, 这次不该算."""
+    await db[COLLECTION].update_one(
+        {"_id": key, "count": {"$gte": amount}}, {"$inc": {"count": -amount}}
+    )
 
 
 async def add(db: Database, key: str, amount: int, expires_at: datetime) -> int:

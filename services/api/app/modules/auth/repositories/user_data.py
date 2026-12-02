@@ -67,7 +67,7 @@ from app.modules.learn.review.repositories import logs as review_logs
 from app.modules.learner_profile import repository as learner_profiles
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
-from app.modules.settings.repositories import answer_slots, llm_usage, quota
+from app.modules.settings.repositories import answer_slots, llm_usage, quota, star_purchases, star_wallets
 
 # 账本里被抹掉身份的用户: 统计成本时还在, 但看不出是谁
 DELETED_USER = "deleted"
@@ -93,6 +93,9 @@ OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (photo_pages.COLLECTION, "owner_id"),  # 拍照上传的照片 (草稿和已经放进文档的)
     (avatars.COLLECTION, "_id"),
     (answer_slots.COLLECTION, "_id"),  # 同时在出的回答占着的名额 (几分钟就过期, 顺手删掉)
+    (star_wallets.COLLECTION, "_id"),  # 不过期的星星 (买的、里程碑奖励的): 注销就作废
+    (star_wallets.GRANTS, "owner_id"),  # 每一笔星星的来源
+    (star_purchases.COLLECTION, "owner_id"),  # App Store 买的加油包 (交易号)
     (access_token_usage.COLLECTION, "user_id"),  # 令牌的用量 (每天每个工具几次, 30 天过期)
     (access_tokens.COLLECTION, "user_id"),  # 给 MCP 用的个人访问令牌
     (knowledge_bases.MEMBERS, "user_id"),  # 添加了哪些公共知识库

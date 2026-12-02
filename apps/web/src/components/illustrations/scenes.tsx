@@ -324,7 +324,7 @@ function ThinkingScene() {
 
 /**
  * 单独一个 Folio: 闪卡自评的三个按钮 (还在学 sad / 差不多 happy / 记得 wow);
- * Learn 首页的文档卡片 (表情跟着这份文档的状态: 没开始 calm / 在学 happy / 金星 wow), 颜色跟着卡片的色块
+ * Learn 首页的文档卡片 (表情跟着这份文档的状态: 没开始 calm / 在学 happy / 已掌握 wow), 颜色跟着卡片的色块
  */
 export function FolioFaceArt({
   mood,

@@ -168,6 +168,8 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
 
   [ErrorCode.CREDENTIALS_NOT_CONFIGURED]: (_, m) => m.credentialsNotConfigured,
   [ErrorCode.API_KEY_REQUIRED]: (_, m) => m.apiKeyRequired,
+  [ErrorCode.PURCHASE_INVALID]: (_, m) => m.purchaseInvalid,
+  [ErrorCode.PURCHASE_TAKEN]: (_, m) => m.purchaseTaken,
 
   [ErrorCode.PHONE_CODE_INVALID]: (_, m) => m.phoneCodeInvalid,
   [ErrorCode.PHONE_CODE_TOO_FREQUENT]: (d, m) =>

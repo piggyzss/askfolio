@@ -3,11 +3,11 @@
 三种, 都是只涨不降的累计数 (不做连续天数):
     answers   一共答满 100 / 500 / 1,000 … 道题
     days      一共练满 30 / 100 / 365 天 (哪天答过题就算一天, 不要求连续)
-    document  一份资料的每一节都到了最高一档 (金星, 规则在 graph/progress.py)
+    document  一份资料的每一节都到了最高一档 (已掌握, 规则在 graph/progress.py)
 
 一轮最多给一个, 先给最难得的 (document > answers > days); 其余的还在, 下一轮练完再给.
 数量类只给到过的最高一档: 功能上线前已经答了 600 道的人, 第一次只庆祝 500, 不会连着弹 100 和 500.
-同一个里程碑只给一次 (learn_milestones 上的唯一索引).
+同一个里程碑只给一次 (learn_milestones 上的唯一索引). 开着星星时达成送星星 (reward(), 数在 config 里).
 
 分享卡的图片由网页画 (apps/web/src/app/api/milestone-card/), 这里只给签了名的网址:
 数字都在网址里, 网页验过签名再画, 别人改不了数字, 网页也不用读数据库.
@@ -27,8 +27,9 @@ from app.modules.learn.graph.progress import Answer, SectionState, section_state
 from app.modules.learn.repositories import answers as learn_answers
 from app.modules.learn.repositories import milestones as repo
 from app.modules.learn.repositories import rounds as learn_rounds
-from app.modules.learn.rounds.schemas import LearnMilestone, LearnMilestoneStats
+from app.modules.learn.rounds.schemas import LearnMilestone, LearnMilestoneNext, LearnMilestoneStats
 from app.modules.learn.services.passages import DocumentPassages
+from app.modules.settings import api as settings_api
 
 ANSWER_STEPS = (100, 500, 1000, 2000, 5000, 10000)
 DAY_STEPS = (30, 100, 365)
@@ -102,7 +103,7 @@ async def reached(db: Database, owner_id: str, kb_id: str, round_id: str) -> Lea
     claimed = await repo.claimed_keys(db, owner_id)
 
     candidates: list[dict[str, Any]] = []
-    # 一份资料全部金星: 只看这一轮练到的资料
+    # 一份资料全部已掌握: 只看这一轮练到的资料
     this_round = {str(r["doc_id"]) for r in rows if r["round_id"] == round_id}
     sections = await DocumentPassages(db, owner_id).sections(kb_id)
     for doc_id in sorted(this_round):
@@ -125,12 +126,45 @@ async def reached(db: Database, owner_id: str, kb_id: str, round_id: str) -> Lea
             "kb_id": kb_id,
             "round_id": round_id,
             "stats": stats.model_dump(),
-            "reward": 0,
+            "reward": reward(c["kind"], c["count"]),
             "reached_at": now,
         }
         if await repo.claim(db, row):
+            # 奖励的星星: 先占住里程碑再加, 同一个里程碑的 key 在 star_grants 上也唯一, 不会加两次
+            if row["reward"]:
+                await settings_api.grant_stars(
+                    db, owner_id, f"milestone:{c['key']}", "rewarded", row["reward"], "milestone", now
+                )
             return await _view(db, row)
     return None
+
+
+def reward(kind: str, count: int) -> int:
+    """达成时送几颗星星 (记进「奖励」); 星星没开时是 0 (庆祝页不显示「+50 颗」)."""
+    s = get_settings()
+    if not s.stars_on:
+        return 0
+    if kind == "document":
+        return s.star_reward_document
+    table = s.star_reward_answers if kind == "answers" else s.star_reward_days
+    return table.get(count, 0)
+
+
+async def upcoming(db: Database, owner_id: str) -> list[LearnMilestoneNext]:
+    """数量类的下一档 (答题数、天数) 和现在到哪了. 掌握类不列: 每份资料各有一个, 在学习页看."""
+    stats = stats_of(await learn_answers.for_owner(db, owner_id), {})
+    next_answers = _next(ANSWER_STEPS, stats.answers)
+    next_days = _next(DAY_STEPS, stats.days)
+    return [
+        LearnMilestoneNext(
+            kind="answers", current=stats.answers, target=next_answers, reward=reward("answers", next_answers or 0)
+        ),
+        LearnMilestoneNext(kind="days", current=stats.days, target=next_days, reward=reward("days", next_days or 0)),
+    ]
+
+
+def _next(steps: tuple[int, ...], value: int) -> int | None:
+    return next((s for s in steps if s > value), None)
 
 
 async def for_round(db: Database, owner_id: str, round_id: str) -> LearnMilestone | None:

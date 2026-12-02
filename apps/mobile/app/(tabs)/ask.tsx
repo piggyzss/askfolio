@@ -40,6 +40,8 @@ import { Appear, Item, Reveal, Swap } from "@/ui/motion";
 import { MicButton } from "@/ui/mic";
 import { TabHeader } from "@/ui/tab-header";
 import { T } from "@/ui/text";
+import { StarSheet } from "@/features/stars/sheet";
+import { useStars } from "@/features/stars/store";
 
 // 提问框上面渐隐的高度; 建议卡左边小图块的颜色 (轮流)
 const FADE = 24;
@@ -55,7 +57,9 @@ export default function Ask() {
   // 三页共用的当前知识库 (features/libraries/use-current.ts)
   const { items, current, step } = useCurrentLibrary();
   const kb = current?.kb ?? null;
-  const { question, answer, sources, phase, note, ask, stop, reset } = useAsk(kb?.id ?? null);
+  const { question, answer, sources, phase, note, ask, stop, reset, outOfStars, closeOutOfStars } = useAsk(kb?.id ?? null);
+  // 星星 (features.stars 开着才有): 不够时「星星在休息」的抽屉 (快用完的提醒在右上角, features/stars/top-chip.tsx)
+  const stars = useStars();
   const [input, setInput] = useState("");
   const suggestions = useSuggestions(kb?.id);
   const [copied, setCopied] = useState(false);
@@ -287,6 +291,15 @@ export default function Ask() {
           </View>
         </View>
       )}
+      <StarSheet
+        open={outOfStars}
+        onClose={closeOutOfStars}
+        balance={stars}
+        onPacks={() => {
+          closeOutOfStars();
+          router.push("/packs");
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

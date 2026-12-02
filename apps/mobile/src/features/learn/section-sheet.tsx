@@ -19,6 +19,8 @@ import { errorText } from "@/api/error-text";
 import { useLocale, useT } from "@/i18n";
 import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { listCard, ResultMark, StatePill, Tile } from "@/ui/blocks";
+import { useStarCost } from "@/features/stars/store";
+import { StarCost } from "@/ui/star";
 import { Button } from "@/ui/button";
 import { Item, Reveal, Swap } from "@/ui/motion";
 import { CitedText, SourceQuote } from "@/features/practice/parts";
@@ -41,6 +43,7 @@ export function SectionSheet({
   onClose: () => void;
 }) {
   const t = useT();
+  const cost = useStarCost("learn"); // 开新的一轮花几颗 (按钮上标出来)
   const locale = useLocale();
   const [detail, setDetail] = useState<LearnSectionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +138,12 @@ export function SectionSheet({
       </ScrollView>
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: space[2], backgroundColor: ui.paper, borderRadius: radius.md }}>
         {/* 没做完的一轮:「继续 · 2/10」; 这一节练过 (不是「没开始」):「再练一次」; 还没练过:「练习这一节」 */}
-        <Button label={open ? t.learn.continueAt(open.answered + 1, open.total) : section.state !== "new" ? t.learn.tryAgain : t.learn.drawer.practice} height={52} onPress={practice} />
+        <Button
+          label={open ? t.learn.continueAt(open.answered + 1, open.total) : section.state !== "new" ? t.learn.tryAgain : t.learn.drawer.practice}
+          height={52}
+          icon={!open && cost !== null ? <StarCost n={cost} color={ui.onFill} /> : undefined}
+          onPress={practice}
+        />
       </View>
     </Sheet>
   );

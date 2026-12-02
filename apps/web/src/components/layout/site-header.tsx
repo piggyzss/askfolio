@@ -8,6 +8,7 @@ import { DocsIcon, SettingsIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { getT } from "@/lib/i18n-server";
 import { LocaleToggle } from "./locale-toggle";
+import { StarsChip } from "./stars-chip";
 import { ThemeToggle } from "./theme-toggle";
 import { userDisplayName } from "./user-name";
 import { Wordmark } from "./wordmark";
@@ -30,6 +31,8 @@ export async function SiteHeader({ search }: { search?: React.ReactNode }) {
         <div className="flex items-center gap-3">
           {/* 顶栏搜索 (知识库、文档标题、使用说明): 登录了才有前两样; 没登录、文档站也关着时没东西可搜, 不显示 */}
           {(user || docsSiteOpen(features)) && search}
+          {/* 星星快用完时的小胶囊 (平时不显示) */}
+          {user && features.stars && <StarsChip />}
           <div className="flex items-center gap-1">
             {/* 文档站: 登录没登录都显示 (跟着 MCP 一起上线, 见 lib/features.ts 的 docsSiteOpen) */}
             {docsSiteOpen(features) && (

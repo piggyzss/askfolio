@@ -14,6 +14,7 @@
  *              (没做完的那一节 "Continue · 2/10") 把状态往左挤, 点它开练. 手机上没有悬停, 开练在抽屉底部
  */
 
+import { StarCostMark } from "../star-cost";
 import { useState } from "react";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import { formatRelative } from "@askfolio/core/format";
@@ -96,6 +97,7 @@ export function DocView({
             <Button size="sm" className="group/start relative self-start sm:self-auto" onClick={() => onPractice(next.section.id)}>
               <StartLabel>
                 {next.resume && unfinished ? continueLabel(t, unfinished) : againLabel(t, next.section.state, t.docView.start)}
+                {!(next.resume && unfinished) && <StarCostMark />}
               </StartLabel>
             </Button>
           </>
