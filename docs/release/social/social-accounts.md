@@ -1,8 +1,10 @@
 # 社交媒体账号：注册哪些、怎么养号、怎么避免被限流
 
 > 照着做的清单。2026-11-29 写；平台规则常改，下面是写的时候的经验判断，**发之前以各平台当时的规定为准**。
-> 发什么视频、什么时候发见 [`video-catalog.md`](video-catalog.md) 和 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；整体营销步骤见 [`marketing.md`](marketing.md)。
-> **现在就要注册？照着 [`account-signup.md`](account-signup.md) 一步步做**（按顺序、带勾选框）。
+> **进度（2026-12-01）**：✅ `hello@askfolio.net` 转发测通；✅ 个人 handle 统一用 **`doudou_look`**（X 上的老号就是这个名字，其他平台跟着它；Hacker News 查过是空的；LinkedIn 网址不能带下划线，用 `doudoulook`；GitHub 用现有账号）；🟡 开发者 Gmail 已注册、两步验证已开，但被 Google 临时锁住（见第五节），等解锁；✅ 个人 X 用 2026 年 1 月注册的老号 `@doudou_look`（老号比新号更受信任；X 显示所在地香港，登录固定用香港节点），简介、网址已填；要关注的人按天排在 [`x-follow-list.md`](x-follow-list.md)；✅ 个人 Reddit 用老号 `u/Natural-Lion-9281`（2025 年注册，用户名是 Reddit 自动生成的、改不了，显示名设成 `doudou_look`；账号年龄能过很多版块的门槛，从 2026-12-01 开始评论攒 karma，每天的做法见 [`reddit-daily.md`](reddit-daily.md)）；✅ 个人 LinkedIn `linkedin.com/in/doudoulook`（老号，实名；Headline、About、精选卡片 `social-card-hero.png`、5 段经历、教育、两步验证都已完成；背景横幅还是默认图）；✅ Hacker News `doudou_look`；✅ Indie Hackers `doudou_look`（Google 登录，没有密码；免费版不能放网站链接，只挂了 X 和 LinkedIn，上架前建 Askfolio 产品页时再放 askfolio.net）；✅ Product Hunt `@doudou_look`（用 X 登录，名字 Shanshan Zhao；上架前一两周再建 Askfolio 产品页，平时每周逛当天的新产品、留一两条评论）；⬜ 手机长期用的翻墙客户端（需要外区 Apple 账号，见第五节）
+> **每天要做什么**（各平台怎么互动、看什么）见 [`daily-social.md`](daily-social.md)。
+> 发什么视频、什么时候发见 [`video-catalog.md`](../video-catalog.md) 和 [`../ideas/platform/launch-media.md`](../../ideas/platform/launch-media.md)；整体营销步骤见 [`marketing.md`](../marketing.md)。
+> **现在就要注册？照着 [`account-signup.md`](../account-signup.md) 一步步做**（按顺序、带勾选框）。
 
 ## 一、两种账号，分工不同
 
@@ -27,7 +29,7 @@
 
 **名字和资料**
 - 品牌号：handle 统一 `@askfolio`（被占了用 `@askfolio.app`，再不行 `@askfolioapp`），名字 Askfolio，头像 App 图标，简介用 `launch-media.md` 第四节「品牌通用」那句，链接 `https://askfolio.net`
-- 个人号：所有平台用同一个 handle（你的名字或固定昵称 + 例如 `builds`），简介写「Indie developer. Building Askfolio (link)」，以后换成作品列表
+- 个人号：所有平台统一用 **`doudou_look`**（X 上的老号就是这个名字）。LinkedIn 的个人网址不能带下划线，用 `doudoulook`；某个平台被占了，优先试 `doudoulook`，简介写「Indie developer. Building Askfolio (link)」，以后换成作品列表
 - **每个平台都先把 `@askfolio` 注册下来**，暂时不用的也注册，免得被抢注
 - 邮箱：品牌号用 `hello@askfolio.net`（收件转到你的 Gmail，见 `domain.md`）；个人号用一个单独的开发者邮箱，**不用私人邮箱**
 - 每个账号都开两步验证；密码放进密码管理器
@@ -104,3 +106,38 @@ TikTok 会按 IP、手机卡、系统语言和地区判断你在哪。**在中�
 - [ ] 各账号在固定的网络环境里养号一周
 - [ ] 注册好的主页链接填进网站页脚：`apps/web/src/lib/marketing.ts` 的 `SOCIAL`（填一个显示一个），然后部署
 - [ ] 每个平台的追踪链接（`marketing.md` 第一节）放进简介
+
+## 五、注册时踩过的坑（2026-11-30 起）
+
+**Gmail 新号被锁，要求「从手机给 Google 发短信」**
+- 新号刚注册就连着改安全设置、又去别的网站用 Google 登录，Google 会临时锁住，页面是「验证您的信息后才能继续」+ 二维码，扫码后要你**给一个号码发短信**
+- 号码是 `244444` 这类**短号码**时，大陆手机号发不出去；长号码（带国家区号）一般能发，要确认 iPhone 用的是普通短信（绿色气泡）而不是 iMessage
+- 处理：不要反复刷新、不要换节点，**固定一个美国节点等 24–48 小时**再登录；还不行就换海外手机卡（自己名下的实体卡，比如英国 giffgaff、香港卡）或改用 Outlook。**不要用接码平台**
+- 预防：新 Gmail 注册完先正常用一两天，再开两步验证、加通行密钥、去别的网站授权登录
+
+**手机临时翻墙：借电脑的代理**
+- 不用装 App：Mac 上的 Clash Verge 默认就对局域网开放（端口 `7897`）；iPhone 连同一个 Wi-Fi → 无线局域网 → ⓘ → 配置代理 → 手动，填 Mac 的局域网 IP 和端口。用完改回「关闭」
+- Mac 的局域网 IP 路由器重启后可能会变：系统设置 → Wi-Fi → 详细信息
+
+**手机长期用的翻墙客户端**
+- 国区 App Store 没有任何正规的翻墙客户端（Shadowrocket、Karing、sing-box 都只在外区上架）。**App Store 的地区看 Apple 账号的「国家或地区」，跟连没连 VPN 无关**
+- 国区搜出来的同名或相似 App（「获取」免费、蓝色大圆按钮、自带「香港高速节点」，或者 App Store 里的「ClashX Pro」）都是山寨，不要装；装过的话删掉，查一下 设置 → Apple 账号 → 订阅 有没有被扣费
+- 正版：Shadowrocket（付费 $2.99，开发者 Shadow Launch Technology Limited）；免费的 Karing（开发者 Supernova Nebula LLC）。外区账号在 account.apple.com 网页注册（地区选美国，不用绑卡），只在 App Store 里登录，**不要在 iCloud 登录**；付费 App 用美区礼品卡充值，大陆的银行卡绑不上
+- 登录 Apple 账号要**直连**（关掉代理和 VPN），走代理时登录常常静默失败
+
+## 六、三个开发者社区分别是做什么的
+
+Hacker News、Indie Hackers、Product Hunt 都是开发者和创业者扎堆的地方，但用法不一样。三个都用个人号 `doudou_look`。
+
+| | 是什么 | 观众 | Askfolio 在那里做什么 |
+|---|---|---|---|
+| **Hacker News（HN）** | 创业孵化器 Y Combinator 办的科技新闻社区：投稿文章、新闻、开源项目，靠投票排上首页；评论以技术深度和不留情面出名 | 工程师、创业者、投资人 | 上架那天发「Show HN」，讲技术（RAG、LangGraph）。上了首页一天能带来几千到几万的访问，但很不可控，也很反感营销味 |
+| **Indie Hackers（IH）** | 独立开发者社区（Stripe 旗下）：讨论怎么找用户、定价、推广，很多人公开分享收入和做产品的过程 | 一个人或几个人做产品的开发者 | 平时分享「做 Askfolio 的过程和教训」，学别人的推广经验。流量不如另外两个，但气氛友好，适合长期混 |
+| **Product Hunt（PH）** | 新产品发布平台：每天几十个产品「上架」，用户投票，当天票数最高的排在首页；做产品的人叫 maker，在评论区回答问题 | 爱尝鲜的科技爱好者、早期用户 | **上架当天的主战场之一**：选一天发布，集中回评论。当日前几名有徽章，可以挂在官网上 |
+
+**为什么现在就注册**：HN 新号的用户名会显示成绿色大约两周（提醒别人是新人）；PH 新号最好在发布前就有一些正常活动（点赞、评论别人的产品），否则发布当天容易被当成刷票的小号。所以账号越早开，上架那天越顺利。
+
+**几条要注意的**（第三节表格里也有）：
+- HN：标题以「Show HN:」开头，平实描述，不加感叹号和营销词；不要叫朋友去点赞（同一网络的投票会被识别）
+- PH：不要发消息求点赞（会被判作弊），可以告诉朋友「今天上线了，想听意见」；当天回复每条评论
+- IH：发帖口气是「分享过程、求建议」，不是打广告

@@ -4,7 +4,7 @@
 > 花费：只有域名本身，每年约 10–20 美元；邮件转发、网站绑定域名都免费。
 > 第一节用 `askfolio.app` 举例（当时还没买）；实际买的是 `askfolio.net`，后面都按它写。
 >
-> **进度（2026-11-28）**：✅ 在 Cloudflare 买了 **`askfolio.net`**（`.com`、`.app` 都已被注册）；✅ 邮件转发 `hello@askfolio.net` → 作者的 Gmail，网页的联系邮箱已换成它（`apps/web/src/lib/contact.ts`）；⬜ 用别的邮箱发一封测试信确认能收到；⬜ 第二节「发信」（可选）；✅ 第三节：Vercel 绑定 `askfolio.net`；✅ 第四节 1–3（Google、旧地址跳转已上线、GitHub 回调切到新域名）；✅ 第四节 4–6（三种登录都测过、App Store Connect、EAS 变量，2026-11-29）；⬜ 第七步对外链接（各平台主页建好后都用新域名）
+> **进度（2026-11-28）**：✅ 在 Cloudflare 买了 **`askfolio.net`**（`.com`、`.app` 都已被注册）；✅ 邮件转发 `hello@askfolio.net` → 作者的 Gmail，网页的联系邮箱已换成它（`apps/web/src/lib/contact.ts`）；✅ 测试信能收到（2026-11-30：转发正常，但无主题的测试信被 Gmail 判成垃圾邮件；已建过滤器让发给 `hello@` 的信不进垃圾邮件，见第一节）；⬜ 第二节「发信」（可选）；✅ 第三节：Vercel 绑定 `askfolio.net`；✅ 第四节 1–3（Google、旧地址跳转已上线、GitHub 回调切到新域名）；✅ 第四节 4–6（三种登录都测过、App Store Connect、EAS 变量，2026-11-29）；⬜ 第七步对外链接（各平台主页建好后都用新域名）
 
 **先后顺序**：一、买域名 → 二、设邮箱（收信 + 发信）→ 三、网站绑定新域名 → 四、改登录和各处配置 → 五、告诉我改代码里的邮箱
 
@@ -34,7 +34,8 @@
 2. **Custom address** 填 `hello`，**Destination** 填你的 Gmail → **Create and continue**
 3. 你的 Gmail 会收到一封 Cloudflare 的验证邮件，点里面的链接
 4. 回到 Cloudflare，页面会提示要加几条 DNS 记录（MX、TXT）→ 点 **Add records and enable**（自动加好）
-5. 测试：用另一个邮箱给 `hello@askfolio.net` 发一封信，几秒后应该出现在你的 Gmail 里
+5. 测试：用另一个邮箱给 `hello@askfolio.net` 发一封信，几秒后应该出现在你的 Gmail 里。**收件箱里没有就先搜 `in:anywhere from:发件域名`**（QQ 邮箱的发件域名常常是 `foxmail.com`）：转发来的信，尤其是没写主题的，容易被 Gmail 分进垃圾邮件。Cloudflare 那边是否转出去了，看 Email Routing → 域名 → **Activity log**，结果是 `Forwarded` 就说明已经交给 Gmail
+6. 在 Gmail 建一个过滤器，免得以后的验证码和用户来信进垃圾邮件：搜索框右边的筛选图标 → **To** 填 `hello@askfolio.net` → **Create filter** → 勾 **Never send it to Spam**（可以再勾 **Apply the label** 新建一个 `Askfolio` 标签）→ **Create filter**。以后加了 `support@`、`press@`，把 To 改成 `@askfolio.net` 就能一起管
 
 可以再加几个地址，都转进同一个 Gmail：`support@`（App Store 的支持邮箱）、`press@`（媒体资料包里写这个）。
 
