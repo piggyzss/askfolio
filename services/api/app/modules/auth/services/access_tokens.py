@@ -10,16 +10,24 @@ from datetime import UTC, datetime
 from app.core.db import Database
 from app.core.errors import AccessTokenLimitError
 from app.core.logs import LogEvent, log_event
+from app.modules.auth.repositories import access_token_usage
 from app.modules.auth.repositories import access_tokens as repo
-from app.modules.auth.schemas import AccessToken, AccessTokenCreated
-from app.modules.auth.services import tokens
+from app.modules.auth.schemas import (
+    AccessToken,
+    AccessTokenCreated,
+    AccessTokenUsage,
+    TokenCaller,
+)
+from app.modules.auth.services import token_calls, tokens
 
 PREFIX = "afp_"
 MAX_PER_USER = 10  # 一个人最多几个: 每个工具一个就够, 多了说明在随手生成, 应该先撤销旧的
 
 
-def _view(doc: dict[str, object]) -> AccessToken:
-    return AccessToken.model_validate({**doc, "id": doc["_id"]})
+def _view(doc: dict[str, object], by_tool: dict[str, int] | None = None) -> AccessToken:
+    by_tool = dict(sorted((by_tool or {}).items(), key=lambda kv: (-kv[1], kv[0])))
+    usage = AccessTokenUsage(total=sum(by_tool.values()), by_tool=by_tool)
+    return AccessToken.model_validate({**doc, "id": doc["_id"], "usage_7d": usage})
 
 
 async def create(db: Database, user_id: str, name: str) -> AccessTokenCreated:
@@ -42,17 +50,21 @@ async def create(db: Database, user_id: str, name: str) -> AccessTokenCreated:
 
 
 async def list_tokens(db: Database, user_id: str) -> list[AccessToken]:
-    return [_view(doc) for doc in await repo.list_for_user(db, user_id)]
+    docs = await repo.list_for_user(db, user_id)
+    usage = await token_calls.usage_by_token(db, [str(d["_id"]) for d in docs])
+    return [_view(doc, usage.get(str(doc["_id"]))) for doc in docs]
 
 
 async def revoke(db: Database, user_id: str, token_id: str) -> None:
-    """撤销: 删掉这条. 不是自己的 / 不存在的: 什么都不做 (结果一样: 这个令牌不能用了)."""
+    """撤销: 删掉这条和它的用量. 不是自己的 / 不存在的: 什么都不做 (结果一样: 这个令牌不能用了)."""
     if await repo.delete(db, user_id, token_id):
+        await access_token_usage.delete_for_token(db, token_id)
         log_event(LogEvent.ACCESS_TOKEN_REVOKED, user=user_id, token=token_id)
 
 
-async def resolve(db: Database, token: str) -> str | None:
-    """请求里带来的令牌 → 用户 id. 不是我们的格式、不存在、已撤销 → None."""
+async def resolve(db: Database, token: str) -> TokenCaller | None:
+    """请求里带来的令牌 → 哪个令牌、谁的. 不是我们的格式、不存在、已撤销 → None."""
     if not token.startswith(PREFIX):
         return None
-    return await repo.resolve(db, tokens.token_hash(token), datetime.now(UTC))
+    found = await repo.resolve(db, tokens.token_hash(token), datetime.now(UTC))
+    return TokenCaller(token_id=found[0], user_id=found[1]) if found else None

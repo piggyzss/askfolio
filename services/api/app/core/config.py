@@ -352,6 +352,11 @@ class Settings(BaseSettings):
     more_ways_enabled: bool | None = None
     # 设置页「连接」(Claude Code / Cursor 通过 MCP 查知识库): None = 只在开发环境显示
     mcp_enabled: bool | None = None
+    # MCP 的限流 (2026-12-01, docs/ideas/agent/mcp.md 九.1): 只数真正的工具调用, 握手和「有哪些工具」不算.
+    # 三道闸都过了才放行; 天按 UTC 算 (和其他每日额度一样). 防的是客户端的模型陷进循环, 或者令牌泄露后被人刷
+    mcp_calls_per_minute_per_token: int = 30
+    mcp_calls_per_day_per_token: int = 500
+    mcp_calls_per_day_per_user: int = 1000  # 一个人所有令牌加起来 (多生成几个令牌绕不过去)
     # 学习偏好里的「讲漏了要点时追问一次」开关: 第一版不显示 (2026-11-28 定). 追问是「学扎实」的关键,
     # 让人随手关掉反而学得不扎实; 后端照常默认追问一次, 设置和接口都在
     follow_up_switch_enabled: bool = False

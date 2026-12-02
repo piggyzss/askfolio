@@ -171,6 +171,11 @@ class LogEvent(Enum):
         "until the window resets. Usually someone is pumping SMS",
     )
     SMS_LIMIT_HIT = ("L0511", INFO, "an SMS send was refused by a per-number / per-IP / per-prefix limit")
+    ACCESS_TOKEN_RATE_LIMITED = (
+        "L0512",
+        INFO,
+        "an MCP tool call was refused by a per-token (minute / day) or per-user (day) limit",
+    )
 
     # 06 学习
     DICTATION_FIX_FAILED = (

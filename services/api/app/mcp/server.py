@@ -5,10 +5,11 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
 所以这里不需要我们自己的模型, 也不花我们的钱: 检索 (search) 只用到嵌入, 和上传文档时一样.
 
     Claude Code ──POST /mcp (Authorization: Bearer afp_...)──▶ handle()
-                                                              │ 1. 令牌 → 用户 (auth.api.resolve_access_token)
+                                                              │ 1. 令牌 → 哪个令牌、谁的 (auth.api.resolve_access_token)
                                                               │ 2. 交给 SDK 的会话管理器, 它解析 JSON-RPC, 调下面的工具函数
                                                               ▼
-                                         工具函数 ── tools.api.REGISTRY (和问答智能体同一份)
+                                         工具函数 ── 3. 限流 + 记用量 (_admit → auth.api.admit_token_call)
+                                                  ── 4. tools.api.REGISTRY (和问答智能体同一份)
 
 几个决定:
 - **无状态** (stateless_http): 每个请求独立, 不在内存里记会话. 这样部署几个实例、重启都不受影响;
@@ -18,6 +19,10 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
   令牌只能查, 不能改 (工具里没有写操作). OAuth 留到以后做 (见文档「先不做」).
 - **每个工具都要传 kb_id**: 一个人有好几个知识库, 先 list_knowledge_bases 看有哪些.
   权限和问答一样只给主人 (tools.api.open_context 里的 require_owned).
+- **限流只数工具调用**: 每个令牌每分钟 30 次、每天 500 次, 每个人 (所有令牌加起来) 每天 1000 次 (config.py 的 mcp_calls_*).
+  握手 (initialize) 和「有哪些工具」(tools/list) 不算: 它们不碰知识库, 客户端每次连上都要发.
+  超了不回 HTTP 429, 而是作为工具的错误 (isError) 返回一句话: 客户端的模型读得到, 会告诉用户等多久;
+  429 在有些客户端里只会变成一个看不懂的连接错误.
 """
 
 from collections.abc import AsyncIterator
@@ -35,14 +40,14 @@ from starlette.types import Receive, Scope, Send
 
 from app.core import db as database
 from app.core.errors import DomainError
-from app.modules.auth.api import resolve_access_token
+from app.modules.auth.api import CallRefused, TokenCaller, admit_token_call, resolve_access_token
 from app.modules.knowledge_bases.api import list_owned
 from app.modules.tools.api import REGISTRY, ToolError, ToolOutput, open_context
 
 PATH = "/mcp"
 
-# 这次请求是谁 (handle 里认证后设置). SDK 在同一个请求里调工具函数, ContextVar 会跟着传过去
-_user: ContextVar[str] = ContextVar("mcp_user")
+# 这次请求是哪个令牌、谁的 (handle 里认证后设置). SDK 在同一个请求里调工具函数, ContextVar 会跟着传过去
+_caller: ContextVar[TokenCaller] = ContextVar("mcp_caller")
 
 server = MCPServer(
     name="askfolio",
@@ -67,10 +72,43 @@ def _render(out: ToolOutput) -> str:
     return "\n\n".join(parts)
 
 
+def _wait(seconds: int) -> str:
+    if seconds < 120:
+        return f"{seconds} seconds"
+    if seconds < 2 * 3600:
+        return f"{round(seconds / 60)} minutes"
+    return f"about {round(seconds / 3600)} hours"
+
+
+def _refusal(r: CallRefused) -> str:
+    """被限流时给客户端模型看的话: 撞了哪道闸、上限多少、等多久."""
+    match r.limit:
+        case "token_minute":
+            what = f"Rate limit reached for this access token ({r.max_calls} calls per minute)"
+        case "token_day":
+            what = f"Daily limit reached for this access token ({r.max_calls} calls per day, UTC)"
+        case "user_day":
+            what = (
+                "Daily limit reached for this Askfolio account across all its access tokens "
+                f"({r.max_calls} calls per day, UTC)"
+            )
+    return f"{what}. Retry in {_wait(r.retry_after_seconds)}. Do not retry before then."
+
+
+async def _admit(tool: str) -> TokenCaller:
+    """每个工具函数第一件事: 过限流, 记一笔用量. 被挡下 → 工具错误 (isError), 工具本身不执行."""
+    caller = _caller.get()
+    refused = await admit_token_call(database.get_db(), caller, tool)
+    if refused is not None:
+        raise McpToolError(_refusal(refused))
+    return caller
+
+
 async def _run(name: str, kb_id: str, args: dict[str, object]) -> str:
+    caller = await _admit(name)
     db = database.get_db()
     try:
-        ctx = await open_context(db, _user.get(), kb_id)
+        ctx = await open_context(db, caller.user_id, kb_id)
         return _render(await REGISTRY[name].call(ctx, args))
     except ToolError as e:
         raise McpToolError(str(e)) from e
@@ -83,7 +121,8 @@ async def _run(name: str, kb_id: str, args: dict[str, object]) -> str:
     description="List the user's knowledge bases (id, name, description, document count).",
 )
 async def list_knowledge_bases() -> str:
-    kbs = await list_owned(database.get_db(), _user.get())
+    caller = await _admit("list_knowledge_bases")
+    kbs = await list_owned(database.get_db(), caller.user_id)
     if not kbs:
         return "No knowledge bases yet. The user can create one at askfolio."
     return "Knowledge bases (id: name — description, documents):\n" + "\n".join(
@@ -200,8 +239,8 @@ async def _handle(scope: Scope, receive: Receive, send: Send) -> None:
     headers = dict(scope["headers"])
     auth = headers.get(b"authorization", b"").decode()
     token = auth.removeprefix("Bearer ").strip() if auth.startswith("Bearer ") else ""
-    user_id = await resolve_access_token(database.get_db(), token) if token else None
-    if user_id is None:
+    caller = await resolve_access_token(database.get_db(), token) if token else None
+    if caller is None:
         message = (
             "Create a personal access token in Askfolio settings and send it as a Bearer token."
         )
@@ -210,8 +249,8 @@ async def _handle(scope: Scope, receive: Receive, send: Send) -> None:
     if _manager is None:  # lifespan 没起 (不该发生)
         await JSONResponse({"error": "starting"}, status_code=503)(scope, receive, send)
         return
-    reset = _user.set(user_id)
+    reset = _caller.set(caller)
     try:
         await _manager.handle_request(scope, receive, send)
     finally:
-        _user.reset(reset)
+        _caller.reset(reset)

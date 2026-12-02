@@ -4,7 +4,8 @@
  * 设置页「连接」: 个人访问令牌, 给 Claude Code / Cursor 通过 MCP 查知识库 (后端 services/api/app/mcp/server.py).
  *
  *   生成   起个名字 → 「生成令牌」→ 原文只显示这一次, 连同两段现成的配置 (Claude Code 的命令 / Cursor 的 mcp.json)
- *   列表   名字 + 开头几位 + 生成日期 + 最近一次使用; 每行可以撤销 (确认弹窗)
+ *   列表   名字 + 开头几位 + 生成日期 + 最近一次使用; 下面一行最近 7 天的调用次数 (最多的三个工具, 其余合成「其他」);
+ *          每行可以撤销 (确认弹窗)
  *
  * 原文不进列表、刷新就没了 (后端只存哈希): 丢了就撤销再生成一个.
  */
@@ -78,6 +79,9 @@ export function AccessTokens({ tokens, mcpUrl }: { tokens: AccessToken[]; mcpUrl
                   {tok.prefix}… · {t.createdOn(formatDate(tok.created_at, locale))} ·{" "}
                   {tok.last_used_at ? t.lastUsed(formatRelative(tok.last_used_at, locale)) : t.neverUsed}
                 </span>
+                <span className="block font-mono text-xs text-graphite">
+                  <UsageLine usage={tok.usage_7d} />
+                </span>
               </span>
               <Button variant="ghost-danger" size="sm" onClick={() => setRevoking(tok)}>
                 {t.revoke}
@@ -101,6 +105,18 @@ export function AccessTokens({ tokens, mcpUrl }: { tokens: AccessToken[]; mcpUrl
       />
     </div>
   );
+}
+
+/** 最近 7 天: "Last 7 days: 128 calls · search 90 · read_section 30 · get_outline 5 · others 3". 后端已按次数从多到少排好 */
+function UsageLine({ usage }: { usage: AccessToken["usage_7d"] }) {
+  const t = useT().settings.connect;
+  if (usage.total === 0) return <>{t.noUsage7d}</>;
+  const tools = Object.entries(usage.by_tool);
+  const top = tools.slice(0, 3);
+  const others = tools.slice(3).reduce((sum, [, n]) => sum + n, 0);
+  const parts = [t.usage7d(usage.total), ...top.map(([name, n]) => `${name} ${n}`)];
+  if (others > 0) parts.push(t.usageOthers(others));
+  return <>{parts.join(" · ")}</>;
 }
 
 /** 刚生成的令牌: 原文 + 两段配置, 都能一键复制 */

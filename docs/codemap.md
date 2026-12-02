@@ -179,7 +179,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 ├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker 和每日 Agent（ASKFOLIO_ROLE=api 时不启动，只接请求；2026-11-29）；登记删除时的连带清理（谁跟着删）
 ├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db；client_ip（X-Forwarded-For 从右往左数第 ASKFOLIO_CLIENT_IP_HOPS 个：最左边那个客户端能随便填，按 IP 限制时不能信）
 ├── indexes.py                    ✅      启动时建所有集合的索引（ensure_all_indexes，各 repository 的 ensure_indexes）
-├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）
+├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）；每个工具函数先过 _admit（限流 + 记用量，2026-12-01），超了作为工具错误返回
 ├── core/                         ✅      基础设施，不依赖任何业务模块
 │   ├── config.py / db.py / errors.py / logs.py   配置、数据库连接、错误码、运行日志
 │   ├── schemas.py                ✅      响应外壳 Resp / ok()、分页 Page、错误响应体 ErrorResponse
@@ -223,7 +223,8 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── services/sessions.py  ✅ D15 四种登录换成同一种结果（一对令牌）；刷新令牌轮换，旧令牌再出现 = 整串作废；发令牌时记下「App 用户」（users.app_since）
     │   ├── services/qr.py        ✅      扫码登录网页：二维码绑 PKCE 的 code_challenge，App 确认后发一次性登录码，网页拿 verifier 兑换（流程和防骗说明在文件开头）
     │   ├── services/methods.py   ✅      账号绑定（2026-11-25）：列出 / 绑定（手机号、GitHub / Google）/ 解绑登录方式；属于空账号的并过来，属于有数据的拒绝；至少留一种
-    │   ├── services/access_tokens.py ✅  个人访问令牌（afp_ 开头，给 MCP 用）：生成（原文只返回一次）、列出、撤销、令牌 → 用户；每人最多 10 个
+    │   ├── services/access_tokens.py ✅  个人访问令牌（afp_ 开头，给 MCP 用）：生成（原文只返回一次）、列出（带最近 7 天用量 usage_7d）、撤销（连用量一起删）、令牌 → TokenCaller（令牌 id + 用户 id）；每人最多 10 个
+    │   ├── services/token_calls.py ✅    MCP 工具调用的限流和用量（2026-12-01）：每个令牌每分钟 / 每天、每人每天三道闸（settings.api.try_consume_quota，没过就还回前面扣的），放行的记一笔用量；被挡下记 L0512
     │   ├── services/account.py   ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
     │   ├── services/identity.py  ✅      登录身份：数据库里的用户资料 → 接口返回的「当前用户」；登录、/me、设置页都用它，一个口径
     │   ├── services/tokens.py    ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
@@ -237,6 +238,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       ├── accounts.py       ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
     │       ├── refresh_tokens.py ✅ D15 refresh_tokens：刷新令牌的哈希、family（同一次登录续出来的一串）、used_at（用过不马上删，才认得出被偷）
     │       ├── access_tokens.py  ✅      access_tokens：个人访问令牌的哈希、名字、开头几位、最近一次使用（5 分钟内用过不再写）
+    │       ├── access_token_usage.py ✅  access_token_usage：每个令牌每个 UTC 日每个工具调了几次（$inc upsert，只存次数），30 天过期
     │       ├── sign_in_codes.py  ✅ D15 sign_in_codes：网页交给手机 App 的一次性登录码（哈希 + code_challenge，60 秒，取出即删）
     │       └── user_data.py      ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
     │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外
@@ -369,7 +371,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │                                    头像在浏览器里先裁成 256px 再上传，改完写回登录会话）；免费额度、自己的 key 和模型、先用谁；
 │                                    这个月的用量（components/usage.tsx）；回答长度（components/answer-preferences.tsx，回答语言先隐藏）；
 │                                    temperature / 回答长度上限（components/model-parameters.tsx，Ask 段里收起来的「高级」）；题型、每轮题数、追问开关（components/learn-preferences.tsx）；改了就存（hooks/auto-save.ts）；
-│                                    连接 Claude Code / Cursor：个人访问令牌和现成的配置命令（components/access-tokens.tsx）
+│                                    连接 Claude Code / Cursor：个人访问令牌和现成的配置命令，每个令牌下面一行最近 7 天的调用次数（components/access-tokens.tsx）
 ├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）；从网页导入（components/web-import.tsx：「上传文件」左边的白色「添加网页」按钮 + 小窗，2026-11-27；文档抽屉头部显示「来自 xxx · 抓取于某天 · 许可证」）
 │   ├── actions.ts            ✅      上传、重试、删除的 Server Action
 │   ├── components/

@@ -956,8 +956,9 @@ START
 - **认证**：个人访问令牌。用户在设置页生成（`afp_` 开头，每人最多 10 个），客户端每次请求带 `Authorization: Bearer <令牌>`。后端只存令牌的哈希。没带或不对返回 401
 - **工具（7 个）**：`list_knowledge_bases`（列出自己的知识库）+ 第一部分第 2 节的 6 个工具，每个多一个 `kb_id` 参数。权限检查和问答里完全一样（必须是自己的知识库）
 - **给外部模型的说明**：先列知识库；回答时引用文件名；文档可能过时，以代码为准
+- **限流**（`modules/auth/services/token_calls.py`，`server.py` 的 `_admit` 在每个工具函数一开头调）：只数工具调用，握手和 `tools/list` 不算。三道闸：每个令牌每分钟 30 次、每天 500 次，每个人所有令牌加起来每天 1000 次（`config.py` 的 `mcp_calls_*`，按 UTC 的整分钟、UTC 的一天算）。计数器用 `settings.api.try_consume_quota`（原子操作，多实例也不超）；后面的闸没过就把前面扣的还回去。超了不回 HTTP 429，而是工具错误（`isError`）：`Rate limit reached for this access token (30 calls per minute). Retry in 42 seconds. Do not retry before then.`，记日志 L0512
+- **用量**：放行的每次调用在 `access_token_usage` 里按「令牌 + UTC 日期 + 工具名」加一（只存次数，留 30 天）。`GET /me/access-tokens` 每项带 `usage_7d: {total, by_tool}`（最近 7 天），设置页每个令牌下面显示一行；撤销令牌时一起删
 - **没开放的**：问答（会花我们的模型钱）、任何写操作、别人分享的知识库、学习功能
-- **现在的不足**：没有限流（搜索只调向量接口，不调模型，花费小，但仍然应该限）
 
 ---
 
@@ -1008,7 +1009,6 @@ START
 **后台和成本**
 
 - 每日 Agent 多实例同时跑没有锁；手动刷新没有限频
-- MCP 没有限流
 - 所有步骤用同一个模型，没有按任务选便宜的
 - 重排、拍照识别、验证用户 key 这三处模型调用没有追踪
 

@@ -28,6 +28,7 @@ from app.core.db import Database
 from app.modules.agenda import repository as daily_plans
 from app.modules.ask import repository as ask_history
 from app.modules.auth.repositories import (
+    access_token_usage,
     access_tokens,
     accounts,
     qr_logins,
@@ -88,6 +89,7 @@ OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (photo_pages.COLLECTION, "owner_id"),  # 拍照上传的照片 (草稿和已经放进文档的)
     (avatars.COLLECTION, "_id"),
     (answer_slots.COLLECTION, "_id"),  # 同时在出的回答占着的名额 (几分钟就过期, 顺手删掉)
+    (access_token_usage.COLLECTION, "user_id"),  # 令牌的用量 (每天每个工具几次, 30 天过期)
     (access_tokens.COLLECTION, "user_id"),  # 给 MCP 用的个人访问令牌
     (refresh_tokens.COLLECTION, "user_id"),  # 手机 App 的登录状态: 删掉后 App 续不上令牌, 自动退出
     (sign_in_codes.COLLECTION, "user_id"),

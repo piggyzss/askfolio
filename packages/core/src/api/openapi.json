@@ -11837,6 +11837,9 @@
               }
             ],
             "title": "Last Used At"
+          },
+          "usage_7d": {
+            "$ref": "#/components/schemas/AccessTokenUsage"
           }
         },
         "type": "object",
@@ -11845,7 +11848,8 @@
           "name",
           "prefix",
           "created_at",
-          "last_used_at"
+          "last_used_at",
+          "usage_7d"
         ],
         "title": "AccessToken",
         "description": "一个个人访问令牌 (列表里显示的). 令牌原文只在生成时给一次, 这里没有."
@@ -11882,6 +11886,28 @@
         ],
         "title": "AccessTokenCreated",
         "description": "刚生成: token 是原文, 只这一次能看到."
+      },
+      "AccessTokenUsage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "by_tool": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Tool"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "by_tool"
+        ],
+        "title": "AccessTokenUsage",
+        "description": "一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现."
       },
       "AnswerPreferences": {
         "properties": {

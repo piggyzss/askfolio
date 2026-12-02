@@ -1603,6 +1603,7 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at: string | null;
+            usage_7d: components["schemas"]["AccessTokenUsage"];
         };
         /** AccessTokenCreate */
         AccessTokenCreate: {
@@ -1617,6 +1618,18 @@ export interface components {
             /** Token */
             token: string;
             item: components["schemas"]["AccessToken"];
+        };
+        /**
+         * AccessTokenUsage
+         * @description 一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现.
+         */
+        AccessTokenUsage: {
+            /** Total */
+            total: number;
+            /** By Tool */
+            by_tool: {
+                [key: string]: number;
+            };
         };
         /** AnswerPreferences */
         AnswerPreferences: {

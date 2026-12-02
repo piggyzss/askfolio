@@ -1,10 +1,18 @@
 /**
- * 设置页「连接」: 生成个人访问令牌 → 拿到 Claude Code 的配置命令 → 用这个令牌真的调一次 /mcp → 撤销后调不通.
+ * 设置页「连接」: 生成个人访问令牌 → 拿到 Claude Code 的配置命令 → 用这个令牌真的调一次 /mcp
+ * (列表里看得到最近一次使用和最近 7 天的调用次数) → 撤销后调不通.
  * (/mcp 的工具本身在后端 tests/test_mcp.py 里测)
  */
 
 import { expect, test } from "@playwright/test";
 import { API_URL, E2E_USER, resetUser } from "./helpers";
+
+async function callTool(request: import("@playwright/test").APIRequestContext, token: string, name: string) {
+  return request.post(`${API_URL}/mcp`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } },
+  });
+}
 
 async function listTools(request: import("@playwright/test").APIRequestContext, token: string) {
   return request.post(`${API_URL}/mcp`, {
@@ -43,8 +51,11 @@ test("create a token, use it over MCP, then revoke it", async ({ page, request }
 
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("My laptop")).toBeVisible();
-  await page.reload(); // 「最近一次使用」是刚才那次调用写进去的
+  await expect(page.getByText("No calls in the last 7 days")).toBeVisible(); // 「有哪些工具」不算调用
+  expect((await callTool(request, token, "list_knowledge_bases")).status()).toBe(200);
+  await page.reload(); // 「最近一次使用」和用量是刚才那几次请求写进去的
   await expect(page.getByText(/last used/)).toBeVisible();
+  await expect(page.getByText("Last 7 days: 1 call · list_knowledge_bases 1")).toBeVisible();
   await page.getByRole("button", { name: "Revoke" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No tokens yet.")).toBeVisible();
