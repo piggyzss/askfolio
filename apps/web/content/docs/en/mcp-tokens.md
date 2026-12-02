@@ -22,6 +22,10 @@ feature: mcp
 
 The token is missing, mistyped or revoked. Check the header is exactly `Authorization: Bearer afp_…` with one space after `Bearer`. If in doubt, create a new token.
 
+**It returns 403, "app_required"**
+
+The token belongs to an account that hasn't signed in to the Askfolio iPhone app. Sign in to the app once with that account; the same token then works.
+
 **It connects but says there are no knowledge bases**
 
 You don't have a library yet, or you created the token on a different account (for example on a local copy instead of the live site). The token only sees libraries of the account that created it.

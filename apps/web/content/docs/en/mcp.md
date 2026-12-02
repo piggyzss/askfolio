@@ -51,6 +51,7 @@ Askfolio gives your assistant passages and sources, not finished answers. Your a
 - **Read-only.** Your assistant can't add, change or delete anything.
 - **Your own libraries only.** Public libraries and libraries shared with you aren't searchable yet.
 - **Text only.** Diagrams and screenshots inside PDFs aren't read. If a key flow lives in a diagram, write it out in text before uploading.
+- **Comes with the Askfolio app.** Connecting AI tools is part of the Askfolio iPhone app: sign in to the app once with your account, and **Settings → Connect** opens on the web too.
 - **Coding assistants first.** Claude Code, Cursor, VS Code and other apps that let you add a server with a header work today. Claude and ChatGPT's own apps need a sign-in flow that's still being built.
 
 Next: [set it up](/docs/mcp-setup).

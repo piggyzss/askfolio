@@ -9,7 +9,7 @@ feature: mcp
 
 ## 1. Create a token
 
-1. Open **Settings → Connect**.
+1. Open **Settings → Connect**. (If it asks you to get the app first: connecting comes with the Askfolio iPhone app. Sign in to the app once with this account, then come back.)
 2. Give the token a name you'll recognize later, like *Claude Code on my laptop*, and choose **Create token**.
 3. Copy the token. It starts with `afp_` and **is shown only once**.
 
