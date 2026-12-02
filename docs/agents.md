@@ -948,12 +948,13 @@ START
 
 ## 九 · MCP：把工具开放给外部的智能体
 
-代码 `mcp/server.py`，通用知识见 [`learning/agent/mcp.md`](learning/agent/mcp.md)，设计见 `docs/ideas/agent/mcp.md`。现在网页设置页的「连接」只在开发环境显示（开关 `ASKFOLIO_MCP_ENABLED`）。
+代码 `mcp/server.py`，通用知识见 [`learning/agent/mcp.md`](learning/agent/mcp.md)，设计见 `docs/ideas/agent/mcp.md`。现在网页设置页的「连接」只在开发环境显示（开关 `ASKFOLIO_MCP_ENABLED`，线上等作者自己试过再开），而且只给 App 用户。
 
 **做什么**：让用户在 Claude Code、Cursor 这类工具里，让**它们的**智能体直接查自己 Askfolio 知识库里的文档。我们只提供工具，不调模型。
 
 - **传输**：Streamable HTTP，地址 `/mcp`，无状态，回 JSON（不用 SSE）
 - **认证**：个人访问令牌。用户在设置页生成（`afp_` 开头，每人最多 10 个），客户端每次请求带 `Authorization: Bearer <令牌>`。后端只存令牌的哈希。没带或不对返回 401
+- **只给 App 用户**（2026-12-01）：在手机 App 里登录过的人（和网页版 Learn 同一个口径，`auth.api.app_unlocked`；开发环境的 e2e 用户也放行）。不是的话，看 / 生成令牌回 403（4030503），`/mcp` 认完令牌后回 403 `{"error": "app_required", ...}`，不交给 SDK，记日志 L0513；撤销令牌不受限
 - **工具（7 个）**：`list_knowledge_bases`（列出自己的知识库）+ 第一部分第 2 节的 6 个工具，每个多一个 `kb_id` 参数。权限检查和问答里完全一样（必须是自己的知识库）
 - **给外部模型的说明**：先列知识库；回答时引用文件名；文档可能过时，以代码为准
 - **限流**（`modules/auth/services/token_calls.py`，`server.py` 的 `_admit` 在每个工具函数一开头调）：只数工具调用，握手和 `tools/list` 不算。三道闸：每个令牌每分钟 30 次、每天 500 次，每个人所有令牌加起来每天 1000 次（`config.py` 的 `mcp_calls_*`，按 UTC 的整分钟、UTC 的一天算）。计数器用 `settings.api.try_consume_quota`（原子操作，多实例也不超）；后面的闸没过就把前面扣的还回去。超了不回 HTTP 429，而是工具错误（`isError`）：`Rate limit reached for this access token (30 calls per minute). Retry in 42 seconds. Do not retry before then.`，记日志 L0512

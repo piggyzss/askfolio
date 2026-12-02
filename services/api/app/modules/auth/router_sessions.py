@@ -18,8 +18,8 @@
     POST   /me/sign-in-methods/oauth           绑定 GitHub / Google: 网页授权完, 网页服务端来挂 (只给 Next.js)
     DELETE /me/sign-in-methods/{provider}      解绑 (至少留一种)
     GET    /me/access-tokens                   个人访问令牌 (给 Claude Code / Cursor 通过 MCP 连接用)
-    POST   /me/access-tokens                   生成一个 (原文只在这次返回)
-    DELETE /me/access-tokens/{id}              撤销
+    POST   /me/access-tokens                   生成一个 (原文只在这次返回). 看和生成只给 App 用户
+    DELETE /me/access-tokens/{id}              撤销 (谁都能撤销)
                                三个都只能由 App 调 (带访问令牌), 流程见 auth/services/qr.py
 
 和网页登录用的 /auth/* (app/modules/auth/router_auth.py) 分开: 那几个接口相信调用方说的
@@ -32,7 +32,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, status
 
 from app.core.config import get_settings
-from app.core.errors import AppleSignInUnavailableError, AppRequiredError, WebOnlyError
+from app.core.errors import (
+    AccessTokenRequiresAppError,
+    AppleSignInUnavailableError,
+    AppRequiredError,
+    WebOnlyError,
+)
 from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import ClientIp, CurrentUserId, Db, FromApp, Sms
 from app.modules.auth.clients.apple import AppleVerifier, JwksAppleVerifier
@@ -56,6 +61,7 @@ from app.modules.auth.schemas import (
 )
 from app.modules.auth.services import access_tokens, account, auth, methods, qr
 from app.modules.auth.services import sessions as service
+from app.modules.auth.services.app_access import app_unlocked
 
 router = APIRouter(prefix="/session", tags=["session"])
 me = APIRouter(tags=["session"])
@@ -251,7 +257,28 @@ async def unbind(
 # ----------------------------------------------------------------------------- 个人访问令牌 (MCP)
 
 
-@me.get("/me/access-tokens")
+async def require_app_user_for_tokens(db: Db, user_id: CurrentUserId, from_app: FromApp) -> None:
+    """连接 AI 工具只给 App 用户 (买过 App), 口径和网页版的 Learn 一样 (services/app_access.py).
+
+    只管看和生成; 撤销不加这道门: 不管什么情况, 用户都要能把令牌收回来.
+    /mcp 那边也会再查一次 (app/mcp/server.py): 门加上之前生成的令牌, 光靠这里挡不住.
+    """
+    if not await app_unlocked(db, user_id, from_app=from_app):
+        raise AccessTokenRequiresAppError(
+            "Connecting AI tools is for Askfolio app users; sign in once in the app"
+        )
+
+
+_TOKENS_LOCKED: dict[int | str, dict[str, Any]] = {
+    403: error_response_doc("连接 AI 工具只给在手机 App 里登录过的用户"),
+}
+
+
+@me.get(
+    "/me/access-tokens",
+    dependencies=[Depends(require_app_user_for_tokens)],
+    responses=_TOKENS_LOCKED,
+)
 async def list_access_tokens(db: Db, user_id: CurrentUserId) -> Resp[list[AccessToken]]:
     return ok(await access_tokens.list_tokens(db, user_id))
 
@@ -259,7 +286,8 @@ async def list_access_tokens(db: Db, user_id: CurrentUserId) -> Resp[list[Access
 @me.post(
     "/me/access-tokens",
     status_code=status.HTTP_201_CREATED,
-    responses={429: error_response_doc("令牌太多了, 先撤销旧的")},
+    dependencies=[Depends(require_app_user_for_tokens)],
+    responses={**_TOKENS_LOCKED, 429: error_response_doc("令牌太多了, 先撤销旧的")},
 )
 async def create_access_token(
     payload: AccessTokenCreate, db: Db, user_id: CurrentUserId

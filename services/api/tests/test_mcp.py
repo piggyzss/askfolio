@@ -4,12 +4,27 @@
 测的是线上客户端真的会发的东西.
 """
 
+from datetime import UTC, datetime
+
+import pytest
 from app.core.config import get_settings
 from app.core.errors import ErrorCode
 from app.mcp import server as mcp_server
 from tests.conftest import ALICE, BOB, FakeEmbedder, as_user, make_kb, run_worker, upload
+from tests.test_sessions import bearer, phone_sign_in, sms  # noqa: F401 (sms 是 fixture)
+
+CAROL = "github:3"  # 只用过网页, 没在 App 里登录过
+DEMO = "github:e2e-user"  # 开发环境的 e2e 测试用户 (config.learn_demo_users)
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+
+@pytest.fixture(autouse=True)
+async def app_users(db) -> None:
+    """连接 AI 工具只给 App 用户: 这里的 Alice 和 Bob 都在 App 里登录过. Carol 没有."""
+    await db["users"].insert_many(
+        [{"_id": u, "app_since": datetime.now(UTC)} for u in (ALICE, BOB)]
+    )
 
 
 async def new_token(client, user: str = ALICE, name: str = "Claude Code") -> str:
@@ -69,10 +84,63 @@ async def test_token_limit(client, monkeypatch) -> None:
 
 async def test_deleting_the_account_deletes_its_tokens(client, db) -> None:
     token = await new_token(client)
-    await db["users"].insert_one({"_id": ALICE})
     assert (await client.delete("/me", headers=as_user(ALICE))).status_code == 204
     assert await db["access_tokens"].count_documents({}) == 0
     assert (await rpc(client, token, "tools/list")).status_code == 401
+
+
+# ----------------------------------------------------------------------------- 只给 App 用户
+
+
+async def test_only_app_users_can_list_and_create_tokens(client) -> None:
+    for r in (
+        await client.get("/me/access-tokens", headers=as_user(CAROL)),
+        await client.post("/me/access-tokens", json={"name": "x"}, headers=as_user(CAROL)),
+    ):
+        assert r.status_code == 403
+        assert r.json()["code"] == ErrorCode.ACCESS_TOKEN_REQUIRES_APP
+    # App 用户 (Alice) 和开发环境的 e2e 用户放行
+    assert (await client.get("/me/access-tokens", headers=as_user(ALICE))).status_code == 200
+    await new_token(client, DEMO)
+    assert len((await client.get("/me/access-tokens", headers=as_user(DEMO))).json()["data"]) == 1
+
+
+async def test_requests_from_the_app_are_not_locked(client, db, sms) -> None:  # noqa: F811
+    """请求本身来自 App (带访问令牌) 就放行, 和 Learn 一样: App 上线这道门之前登录的人还没打标记."""
+    pair = await phone_sign_in(client)
+    me = pair["user"]["id"]
+    await db["users"].update_one({"_id": me}, {"$unset": {"app_since": ""}})
+    assert (await client.get("/me/access-tokens", headers=as_user(me))).status_code == 403
+    r = await client.get("/me/access-tokens", headers=bearer(pair["access_token"]))
+    assert r.status_code == 200
+
+
+async def test_mcp_refuses_tokens_whose_owner_is_not_an_app_user(client, db) -> None:
+    """门加上之前生成的令牌还在: /mcp 每个请求都再查一次主人, 不交给 SDK."""
+    token = await new_token(client)
+    await db["users"].update_one({"_id": ALICE}, {"$unset": {"app_since": ""}})
+
+    r = await rpc(client, token, "tools/list")
+    assert r.status_code == 403
+    assert r.json()["error"] == "app_required"
+    assert "Askfolio iPhone app" in r.json()["message"]
+    r = await rpc(client, token, "tools/call", {"name": "list_knowledge_bases", "arguments": {}})
+    assert r.status_code == 403
+    assert await db["access_token_usage"].count_documents({}) == 0  # 没走到工具, 不记用量
+
+    # 不是 App 用户也能撤销
+    [item] = (await db["access_tokens"].find({}).to_list(None))
+    r = await client.delete(f"/me/access-tokens/{item['_id']}", headers=as_user(ALICE))
+    assert r.status_code == 204
+    assert (await rpc(client, token, "tools/list")).status_code == 401
+
+
+async def test_mcp_works_again_after_signing_in_in_the_app(client, db) -> None:
+    token = await new_token(client)
+    await db["users"].update_one({"_id": ALICE}, {"$unset": {"app_since": ""}})
+    assert (await rpc(client, token, "tools/list")).status_code == 403
+    await db["users"].update_one({"_id": ALICE}, {"$set": {"app_since": datetime.now(UTC)}})
+    assert (await rpc(client, token, "tools/list")).status_code == 200
 
 
 # ----------------------------------------------------------------------------- /mcp

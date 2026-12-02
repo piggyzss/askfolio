@@ -95,6 +95,7 @@ export const errors = {
     signInMethodExists: "You already have one of these linked. Remove it first to link a different one.",
     webOnly: "This can only be done on the Askfolio website.",
     accessTokenLimit: "You have too many access tokens. Revoke one you no longer use first.",
+    accessTokenRequiresApp: "Connecting AI tools is for Askfolio app users. Sign in once in the app to unlock it.",
     shareLinksUnavailable: "Sharing links isn't available right now.",
     platformBudgetExhausted: "Free answers are paused for today because of high demand. They're back after midnight UTC, or add your own API key in Settings to keep going.",
     tooManyAnswers: "You already have answers in progress. Wait for one to finish, then try again.",

@@ -28,6 +28,8 @@ export const routes = {
   settingsModel: "/settings?tab=model",
   // 偏好页的 Learn 段 (题型, 每轮题数): Learn 首页的齿轮跳过来
   settingsLearn: "/settings?tab=preferences#learn",
+  /** 设置页的「连接」: 个人访问令牌 (MCP); 不是 App 用户时扫码登录后回到这里 */
+  settingsConnect: "/settings?tab=connect",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
   /**
    * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),

@@ -10,6 +10,7 @@
 > **一个用户只要在手机 App 里登录过一次，就是「App 用户」，永久有效。网页版（包括桌面端，它加载的就是网页）只看这个标记，决定能不能用 Learn。**
 
 - 没有标记：网页上的 Learn 标签和学习报告锁住，显示解锁说明；问答、文档照常用。
+- 同一个标记也管「连接 AI 工具」（个人访问令牌 + MCP，2026-12-01 加，见 [`../agent/mcp.md`](../agent/mcp.md) 第十节）：没有标记看不到、生成不了令牌，旧令牌调 `/mcp` 回 403；撤销令牌不受限。
 - 判断的是「在 App 里**登录过**」，不是「在 App 里**注册**」：这样「先在网页注册、后来买了 App」不用任何特殊处理。
 - App 付费下载，所以「能在 App 里登录」就等于「买过 App」。以后安卓上架也是付费下载，规则不变。
 - 已经在网页上用过 Learn 的老用户：一视同仁，没有标记也锁住（现在基本只有作者自己在用）。
@@ -36,7 +37,7 @@
 
 - 续期也走 `_issue`：功能上线前就登录过 App 的人，下次 App 续期时自动补上标记，不用迁移数据。
 
-**检查**：Learn 的路由组加一个依赖 `require_app_user`，没有标记就返回一个新的错误码（403，「Learn 需要 App」）。
+**检查**：Learn 的路由组加一个依赖 `require_app_user`，没有标记就返回一个新的错误码（403，「Learn 需要 App」）。放行的规则（有标记 / 请求来自 App / 开发环境的 e2e 用户）写在 `auth/services/app_access.py` 的 `app_unlocked`，连接 AI 工具的门（令牌接口、`/mcp`）用的是同一个函数。
 
 - 手机 App 调 Learn 的接口天然有标记（调接口前已经登录过），不受影响。
 - 注销账号时标记随用户文档一起删掉。重新用 App 登录会重新打上。
@@ -78,12 +79,12 @@ code_verifier 由 Next.js 服务端生成，放在 httpOnly cookie 里，浏览�
 
 - **网页 / 桌面端**：
   - 登录页宽屏两栏，一屏放得下：**左边一块淡紫面板是扫码登录**（小插画 + 「手机上已经登录了？」+ 二维码 + 状态：等待扫码 / 已扫码，请在手机上确认 / 已取消 / 已过期 + 刷新），右边标题和原来的登录方式。手机浏览器上只有右栏，也不去要二维码（在手机上扫自己屏幕上的码没有意义）。登录弹窗太窄，不放二维码。二维码两种模式都是白底黑块（深色模式反色的码很多扫码器认不出）。布局试过两轮共六种，过程见 `docs/product/design-log.md`。
-  - Learn 标签和学习报告页收到「Learn 需要 App」这个错误码时，换成解锁说明（`features/learn/components/learn-locked.tsx`）：插画 + 一句话 +（宽屏）「已经有 App 了？」扫码，扫完网页就换成 App 里那个账号。
+  - Learn 标签和学习报告页收到「Learn 需要 App」这个错误码时，换成解锁说明（`features/learn/components/learn-locked.tsx`）：插画 + 一句话 +（宽屏）「已经有 App 了？」扫码，扫完网页就换成 App 里那个账号。设置页「连接」收到 4030503 时也一样（`features/settings/components/connect-locked.tsx`）；两处共用 `components/auth/app-locked.tsx`，只是插画和文案不同。
 - **手机 App**：
   - 「我的」里一行「扫码登录网页」→ 扫码页（`app/scan.tsx`，`expo-camera`）→ 确认页（`app/qr/[id].tsx`）。二维码内容是 `askfolio://qr/<id>`，用 iPhone 自带的相机扫也会直接打开确认页。
   - 要重新打包 App（加了原生的相机模块）；`app.json` 加了相机权限的说明（中英文）。
 
-文案都在 `packages/core/src/locales/`（`auth.qr`、`learn.locked`、`mobile.qr`）。
+文案都在 `packages/core/src/locales/`（`auth.qr`、`learn.locked`、`settings.connect.locked`、`mobile.qr`）。
 
 **测试**：后端 `tests/test_app_unlock.py`（门、标记、扫码的各种情况）；网页 e2e `e2e/qr-sign-in.spec.ts`（用开发密钥给测试用户签一个 App 的访问令牌，模拟手机扫码、确认、取消；只在网页登录过的用户看到解锁说明）。
 

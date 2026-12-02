@@ -1,6 +1,6 @@
 # 想法 · 用 MCP 把知识库开放给 Claude Code / Cursor
 
-> 状态：**第一版已做（2026-11-25）**：个人访问令牌 + `/mcp` 上的只读工具（现在 7 个），见「七、做了什么」。**2026-12-01 加了按令牌限流和用量可见**（见第九节的 1、5）。OAuth、写入工具还没做。
+> 状态：**第一版已做（2026-11-25）**：个人访问令牌 + `/mcp` 上的只读工具（现在 7 个），见「七、做了什么」。**2026-12-01 加了按令牌限流和用量可见**（见第九节的 1、5），**同一天定下只给 App 用户用**（见第十节）。OAuth、写入工具还没做。线上开关 `ASKFOLIO_MCP_ENABLED` 还关着，等作者自己在真的客户端里试过再开。
 > 起因：手头常有一堆产品 PRD、前人留下的开发文档。如果把它们传进 Askfolio 的个人知识库，再让 Claude Code / Cursor 通过 MCP 连上来查，写代码、理产品逻辑时就有了「懂需求的上下文」。
 
 
@@ -9,6 +9,7 @@
 > - `list_documents` 只返回处理好的文档的 `id: 文件名`；`search` 没有 `top_k`，结果里没有跳回原文的链接
 > - 挂载方式是往路由表里加一个 `Route`（不是子应用 mount）；只能查**自己的**知识库
 > - 限流（2026-12-01 做了）：每个令牌每分钟 30 次、每天 500 次，每个人所有令牌加起来每天 1000 次，只数工具调用；设置页每个令牌下面显示最近 7 天调了几次、哪些工具
+> - 只给 App 用户（2026-12-01 定）：没在手机 App 里登录过的人看不到、生成不了令牌，旧令牌调 `/mcp` 回 403（第十节）
 
 ---
 
@@ -253,3 +254,26 @@ MCP（Model Context Protocol）是 Anthropic 2024 年底提出的开放协议，
 **用量**：每次放行的调用在 `access_token_usage` 集合里给「令牌 + UTC 日期 + 工具名」那一条加一（只存次数，不存参数），留 30 天自动过期。令牌列表接口 `GET /me/access-tokens` 的每一项多了 `usage_7d: {total, by_tool}`（最近 7 天，按次数从多到少）。设置页「连接」每个令牌下面一行：`Last 7 days: 11 calls · search 5 · list_knowledge_bases 3 · list_documents 2 · others 1`，没调过显示 `No calls in the last 7 days`。撤销令牌时它的用量一起删；注销账号按用户 id 删。
 
 代码：`services/api/app/modules/auth/services/token_calls.py`（三道闸 + 记用量）、`repositories/access_token_usage.py`、`app/mcp/server.py` 的 `_admit`（每个工具函数第一件事）。测试在 `tests/test_mcp.py` 的「限流和用量」一节和 `apps/web/e2e/connect.spec.ts`。
+
+## 十、只给 App 用户（2026-12-01 定）
+
+**规则**：连接 AI 工具（个人访问令牌 + `/mcp`）和网页版的 Learn 一样，只给「App 用户」：在手机 App 里登录过一次（App 付费下载，能登录就是买过）。口径和 Learn 完全相同，写在一处（`modules/auth/services/app_access.py` 的 `app_unlocked`，通过 `auth/api.py` 对外），三种情况放行：
+
+- 用户文档上有 `app_since`（在 App 里登录过）；
+- 请求本身来自 App（带 App 的访问令牌）：App 在登录 / 续期时才打标记，上线那一刻 App 手上的旧令牌不能被误锁；
+- 开发环境的 e2e 测试用户（`config.learn_demo_users`）：它们只走网页，没法在 App 里登录。
+
+**为什么**：MCP 不花我们的模型钱，但检索要算向量、占数据库，而且是给愿意付费的人的增值功能；免费的网页用户已经有问答。和 Learn 用同一条线，用户只要记一件事：「在 App 里登录一次，网页上的这些都开了」。
+
+**挡在哪两处**：
+
+| 哪里 | 不是 App 用户时 | 为什么要这一处 |
+|---|---|---|
+| `GET /me/access-tokens`、`POST /me/access-tokens` | 403，错误码 4030503（`ACCESS_TOKEN_REQUIRES_APP`） | 看不到也生成不了令牌；设置页「连接」认出这个错误码，整块换成解锁说明 |
+| `/mcp` 每个请求（认完令牌之后） | 403，`{"error": "app_required", "message": "...Sign in once in the Askfolio iPhone app..."}`，请求不交给 MCP 的 SDK；记日志 L0513（只记令牌 id、用户 id） | 门加上之前生成的令牌还在，光挡生成不够。多一次按 `_id` 计数的查询，很便宜 |
+
+**撤销不挡**（`DELETE /me/access-tokens/{id}`）：不管什么情况，用户都要能把令牌收回来。
+
+**网页**：设置页「连接」标签的显示仍由后端开关 `features.mcp` 决定；标签里的内容按上面的 403 决定：是 App 用户就是令牌列表，不是就换成解锁说明（`features/settings/components/connect-locked.tsx`：提问的插画 + 「连接 AI 工具随 Askfolio App 提供」+ 宽屏扫码登录，扫完回到「连接」）。解锁说明的样子和 Learn 共用一个组件 `components/auth/app-locked.tsx`。
+
+**测试**：`tests/test_mcp.py` 的「只给 App 用户」一节（不是 App 用户看不到、生成不了；App 用户、e2e 用户、来自 App 的请求放行；旧令牌调 `/mcp` 回 403 且不记用量；撤销不受限；在 App 里登录后又能用）；网页 e2e `e2e/connect.spec.ts` 用的是 e2e 测试用户，照常通过。

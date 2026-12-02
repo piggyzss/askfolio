@@ -10370,6 +10370,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "连接 AI 工具只给在手机 App 里登录过的用户",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -10472,6 +10482,16 @@
           },
           "500": {
             "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "连接 AI 工具只给在手机 App 里登录过的用户",
             "content": {
               "application/json": {
                 "schema": {
@@ -17735,6 +17755,7 @@
           4090503,
           4030502,
           4290503,
+          4030503,
           4030601,
           4040601,
           4040602,

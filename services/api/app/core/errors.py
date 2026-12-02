@@ -90,6 +90,7 @@ class ErrorCode(IntEnum):
     WEB_ONLY = 4030502
     # 05 登录 (个人访问令牌: Claude Code / Cursor 通过 MCP 连接)
     ACCESS_TOKEN_LIMIT = 4290503
+    ACCESS_TOKEN_REQUIRES_APP = 4030503
     # 06 学习
     LEARN_REQUIRES_APP = 4030601
     ROUND_NOT_FOUND = 4040601
@@ -439,6 +440,12 @@ class AccessTokenLimitError(DomainError):
     """个人访问令牌太多了 (每人 10 个): 先撤销旧的."""
 
     code = ErrorCode.ACCESS_TOKEN_LIMIT
+
+
+class AccessTokenRequiresAppError(DomainError):
+    """连接 AI 工具 (个人访问令牌 + MCP) 只开给在手机 App 里登录过的用户 (买过 App). 撤销不受限."""
+
+    code = ErrorCode.ACCESS_TOKEN_REQUIRES_APP
 
 
 class LearnRequiresAppError(DomainError):

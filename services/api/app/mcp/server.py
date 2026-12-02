@@ -6,6 +6,7 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
 
     Claude Code ──POST /mcp (Authorization: Bearer afp_...)──▶ handle()
                                                               │ 1. 令牌 → 哪个令牌、谁的 (auth.api.resolve_access_token)
+                                                              │    令牌的主人不是 App 用户 → 403 (auth.api.app_unlocked)
                                                               │ 2. 交给 SDK 的会话管理器, 它解析 JSON-RPC, 调下面的工具函数
                                                               ▼
                                          工具函数 ── 3. 限流 + 记用量 (_admit → auth.api.admit_token_call)
@@ -17,6 +18,9 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
 - **只回 JSON** (json_response): 工具都是一问一答, 不需要流式.
 - **认证用个人访问令牌**, 不用 OAuth: 用户在网页设置页生成一个 afp_ 开头的令牌, 填进客户端的配置.
   令牌只能查, 不能改 (工具里没有写操作). OAuth 留到以后做 (见文档「先不做」).
+- **只给 App 用户** (在手机 App 里登录过 = 买过 App, 和网页版的 Learn 同一个口径): 生成令牌的接口已经挡了,
+  这里每个请求还要再查一次, 因为门加上之前生成的令牌还在. 不是 App 用户就回 403 和一句英文说明,
+  请求不交给 SDK. 代价是每个请求多一次按 _id 计数的查询, 很便宜.
 - **每个工具都要传 kb_id**: 一个人有好几个知识库, 先 list_knowledge_bases 看有哪些.
   权限和问答一样只给主人 (tools.api.open_context 里的 require_owned).
 - **限流只数工具调用**: 每个令牌每分钟 30 次、每天 500 次, 每个人 (所有令牌加起来) 每天 1000 次 (config.py 的 mcp_calls_*).
@@ -40,7 +44,14 @@ from starlette.types import Receive, Scope, Send
 
 from app.core import db as database
 from app.core.errors import DomainError
-from app.modules.auth.api import CallRefused, TokenCaller, admit_token_call, resolve_access_token
+from app.core.logs import LogEvent, log_event
+from app.modules.auth.api import (
+    CallRefused,
+    TokenCaller,
+    admit_token_call,
+    app_unlocked,
+    resolve_access_token,
+)
 from app.modules.knowledge_bases.api import list_owned
 from app.modules.tools.api import REGISTRY, ToolError, ToolOutput, open_context
 
@@ -219,6 +230,13 @@ def _unauthorized(message: str) -> JSONResponse:
     )
 
 
+# 令牌对, 但主人没在 App 里登录过: 说清楚怎么解锁. 客户端多半把它原样显示给用户, 所以写给人看
+APP_REQUIRED_MESSAGE = (
+    "Connecting AI tools to Askfolio is for Askfolio app users. "
+    "Sign in once in the Askfolio iPhone app with the same account, then try again."
+)
+
+
 class _Endpoint:
     """/mcp 的 ASGI 入口: 先认令牌, 再交给会话管理器.
 
@@ -239,12 +257,20 @@ async def _handle(scope: Scope, receive: Receive, send: Send) -> None:
     headers = dict(scope["headers"])
     auth = headers.get(b"authorization", b"").decode()
     token = auth.removeprefix("Bearer ").strip() if auth.startswith("Bearer ") else ""
-    caller = await resolve_access_token(database.get_db(), token) if token else None
+    db = database.get_db()
+    caller = await resolve_access_token(db, token) if token else None
     if caller is None:
         message = (
             "Create a personal access token in Askfolio settings and send it as a Bearer token."
         )
         await _unauthorized(message)(scope, receive, send)
+        return
+    if not await app_unlocked(db, caller.user_id):
+        log_event(LogEvent.MCP_REQUIRES_APP, user=caller.user_id, token=caller.token_id)
+        response = JSONResponse(
+            {"error": "app_required", "message": APP_REQUIRED_MESSAGE}, status_code=403
+        )
+        await response(scope, receive, send)
         return
     if _manager is None:  # lifespan 没起 (不该发生)
         await JSONResponse({"error": "starting"}, status_code=503)(scope, receive, send)

@@ -91,6 +91,7 @@ export const errors: Dictionary["errors"] = {
     signInMethodExists: "这一种已经绑过一个了，先解绑再换。",
     webOnly: "这个操作只能在 Askfolio 网页上完成。",
     accessTokenLimit: "令牌太多了，先撤销一个不用的。",
+    accessTokenRequiresApp: "连接 AI 工具只对 Askfolio App 用户开放，在 App 里登录一次即可解锁。",
     shareLinksUnavailable: "分享链接暂时不可用。",
     platformBudgetExhausted: "今天使用的人太多，免费回答先暂停了。UTC 零点后恢复；也可以在设置里填自己的 API key 继续用。",
     tooManyAnswers: "你已经有回答正在生成，等其中一个写完再试。",

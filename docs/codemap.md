@@ -126,7 +126,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `packages/core/src/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败）；`autoRetryDelay`：模型那边人多、后端说了几秒后再试时，问答自动重试一次（网页和手机共用） |
 | `apps/web/src/components/about-you/` | 关于你（2026-11-28）：`parts.tsx` 身份贴纸卡 / 细分 / 用途胶囊（和手机端同一套样子），`about-you-dialog.tsx`「先认识一下你」对话框（首次 / 修改），`first-visit.tsx` 登录后还没回答时由 `app/(site)/layout.tsx` 放上去；保存动作从调用方传进来（`features/settings/actions.ts` 的 `saveLearnerProfileAction`），设置页「偏好」最上面的卡在 `features/settings/components/about-you.tsx`，知识库表单的「用来做什么」也用 `PurposeChips` |
-| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码 / 扫码登录的 Server Action，`qr.ts` 是扫码登录的纯函数（PKCE、cookie、设备描述），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮；`QrSignIn` = 扫码登录，登录页宽屏左栏和 Learn 的解锁说明里用） |
+| `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码 / 扫码登录的 Server Action，`qr.ts` 是扫码登录的纯函数（PKCE、cookie、设备描述），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮；`QrSignIn` = 扫码登录，登录页宽屏左栏和解锁说明里用；`AppLocked` = 「这个功能随 App 提供」的解锁说明（插画 + 说明 + 宽屏扫码），Learn 和设置页「连接」共用） |
 | `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
 | `.claude/skills/askfolio-ui-style/SKILL.md` | 界面规范：颜色 token、字号、圆角、**有哪些基础组件**（改界面前必读） |
 
@@ -179,7 +179,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 ├── main.py                       ✅      应用入口：挂路由、异常处理器、启动 worker 和每日 Agent（ASKFOLIO_ROLE=api 时不启动，只接请求；2026-11-29）；登记删除时的连带清理（谁跟着删）
 ├── deps.py                       ✅      依赖注入：身份（authenticate）、密钥、db；client_ip（X-Forwarded-For 从右往左数第 ASKFOLIO_CLIENT_IP_HOPS 个：最左边那个客户端能随便填，按 IP 限制时不能信）
 ├── indexes.py                    ✅      启动时建所有集合的索引（ensure_all_indexes，各 repository 的 ensure_indexes）
-├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）；每个工具函数先过 _admit（限流 + 记用量，2026-12-01），超了作为工具错误返回
+├── mcp/server.py                 ✅      MCP 服务端（2026-11-25）：/mcp 上七个只读工具给 Claude Code / Cursor，认个人访问令牌：list_knowledge_bases + modules/tools 的六个（四个查文档、两个查知识点图谱），每个多一个 kb_id（设计见 docs/ideas/agent/mcp.md）；认完令牌先看主人是不是 App 用户（不是回 403 app_required，记 L0513，2026-12-01）；每个工具函数先过 _admit（限流 + 记用量，2026-12-01），超了作为工具错误返回
 ├── core/                         ✅      基础设施，不依赖任何业务模块
 │   ├── config.py / db.py / errors.py / logs.py   配置、数据库连接、错误码、运行日志
 │   ├── schemas.py                ✅      响应外壳 Resp / ok()、分页 Page、错误响应体 ErrorResponse
@@ -216,14 +216,15 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   └── composer.py               ✅ D5  命中的子块 → 带引用编号的上下文段落；D6 已接上检索
 └── modules/
     ├── auth/                     ✅ D11 登录和账号；users 集合归它（profile、settings 各自读写自己那几个字段，是登记过的例外）
-    │   ├── api.py                ✅      对外：signed_in（给界面看的当前用户）、is_app_user（在手机 App 里登录过没有：网页版的 Learn 只给 App 用户）
+    │   ├── api.py                ✅      对外：signed_in（给界面看的当前用户）、is_app_user（在手机 App 里登录过没有）、app_unlocked（App 用户才有的功能开不开：网页版的 Learn、连接 AI 工具）
     │   ├── router_auth.py        ✅ D11 /auth/*：登录那一刻 Next.js 来问「这个账号 / 手机号是哪个用户」（不带 X-User-Id）；D15 + /auth/app-codes（网页替手机 App 要一次性登录码）；/auth/qr（扫码登录：网页要二维码、问状态）
-    │   ├── router_sessions.py    ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me；DELETE /me 注销账号（网页和手机都走它）；/me/access-tokens（个人访问令牌）；/qr/{id}/scan|approve|reject（App 扫码、确认、取消，只认 App 的令牌）
+    │   ├── router_sessions.py    ✅ D15 /session/*：手机 App 的登录（手机号 / 登录码 + PKCE / Apple → 令牌）、续期、退出，不要服务间密钥；GET /me；DELETE /me 注销账号（网页和手机都走它）；/me/access-tokens（个人访问令牌：看和生成只给 App 用户，require_app_user_for_tokens；撤销谁都能做）；/qr/{id}/scan|approve|reject（App 扫码、确认、取消，只认 App 的令牌）
     │   ├── services/auth.py      ✅ D11 第三方账号 / 手机号 → 用户（找不到就建）；发验证码和核对的次数限制
     │   ├── services/sessions.py  ✅ D15 四种登录换成同一种结果（一对令牌）；刷新令牌轮换，旧令牌再出现 = 整串作废；发令牌时记下「App 用户」（users.app_since）
     │   ├── services/qr.py        ✅      扫码登录网页：二维码绑 PKCE 的 code_challenge，App 确认后发一次性登录码，网页拿 verifier 兑换（流程和防骗说明在文件开头）
     │   ├── services/methods.py   ✅      账号绑定（2026-11-25）：列出 / 绑定（手机号、GitHub / Google）/ 解绑登录方式；属于空账号的并过来，属于有数据的拒绝；至少留一种
     │   ├── services/access_tokens.py ✅  个人访问令牌（afp_ 开头，给 MCP 用）：生成（原文只返回一次）、列出（带最近 7 天用量 usage_7d）、撤销（连用量一起删）、令牌 → TokenCaller（令牌 id + 用户 id）；每人最多 10 个
+    │   ├── services/app_access.py ✅     app_unlocked：App 用户 / 请求来自 App / 开发环境的 e2e 用户 → 放行。网页版 Learn 和连接 AI 工具（令牌接口 + /mcp）的门都用它（2026-12-01）
     │   ├── services/token_calls.py ✅    MCP 工具调用的限流和用量（2026-12-01）：每个令牌每分钟 / 每天、每人每天三道闸（settings.api.try_consume_quota，没过就还回前面扣的），放行的记一笔用量；被挡下记 L0512
     │   ├── services/account.py   ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
     │   ├── services/identity.py  ✅      登录身份：数据库里的用户资料 → 接口返回的「当前用户」；登录、/me、设置页都用它，一个口径
@@ -310,7 +311,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   └── api.py                ✅      对外：最近的问题（学习报告用）、按知识库删除
     ├── tools/                    ✅      工具层（2026-11-25）：一次定义，问答的智能体和 MCP 服务端共用。base.py（ToolSpec、Evidence…）、documents.py（search / list_documents / get_outline / read_section，只用 documents、knowledge_bases 的公开函数）、knowledge_graph.py（list_topics / concept_relations：查知识点图谱，没生成过图谱时让模型改用 search）、api.py（REGISTRY + open_context 先过权限）
     └── learn/                    ✅ D11 学习链路（讲解见 docs/learn-loop.md）
-        ├── router.py             ✅ D11 学习接口的总入口：总览、章节、题型偏好、学习报告；把下面四个子目录的 router 挂进来，整组先过 require_app_user（网页那条路只给 App 用户）
+        ├── router.py             ✅ D11 学习接口的总入口：总览、章节、题型偏好、学习报告；把下面四个子目录的 router 挂进来，整组先过 require_app_user（网页那条路只给 App 用户，规则在 auth.api.app_unlocked）
         ├── api.py                ✅      对外：按知识库 / 按文档删除学习数据
         ├── schemas.py            ✅      总览、章节、报告的接口模型，以及几个子目录共用的出处 LearnSource
         ├── services/overview.py  ✅ D13 Learn 的总览 (文档 → 节 → 软状态, 没做完的一轮) 和章节详情 (原文 + 答过的题)
@@ -367,7 +368,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   └── use-follow-scroll.ts ✅   回答生成时整页跟着新字往下滚，用户往上翻了就不打扰
 │   └── utils/
 │       └── stream-pace.ts    ✅      开发环境在控制台打出收字节奏（首字、块数、最长停顿），和后端日志 "ask pace" 对照
-├── settings/                 ✅      设置页（左侧分组导航 components/ui/side-nav.tsx，窄屏换成一排标签：Account = profile / model，Study = preferences / memory / connect（connect 只在本地开发显示）；?tab= 记在地址里，旧的 answers / parameters 跳到 preferences；preferences 分 Ask、Learn 两段；memory 是「Folio 记得的事」components/memories.tsx）：个人资料（components/profile-form.tsx：
+├── settings/                 ✅      设置页（左侧分组导航 components/ui/side-nav.tsx，窄屏换成一排标签：Account = profile / model，Study = preferences / memory / connect（connect 由后端开关 features.mcp 决定显不显示，只给 App 用户：不是的话换成 components/connect-locked.tsx 的解锁说明）；?tab= 记在地址里，旧的 answers / parameters 跳到 preferences；preferences 分 Ask、Learn 两段；memory 是「Folio 记得的事」components/memories.tsx）：个人资料（components/profile-form.tsx：
 │                                    头像在浏览器里先裁成 256px 再上传，改完写回登录会话）；免费额度、自己的 key 和模型、先用谁；
 │                                    这个月的用量（components/usage.tsx）；回答长度（components/answer-preferences.tsx，回答语言先隐藏）；
 │                                    temperature / 回答长度上限（components/model-parameters.tsx，Ask 段里收起来的「高级」）；题型、每轮题数、追问开关（components/learn-preferences.tsx）；改了就存（hooks/auto-save.ts）；
@@ -404,7 +405,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层
     │   ├── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用（各子目录共用）
-    │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（插画 + 说明 + 扫码登录）
+    │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（共用的 components/auth/app-locked.tsx + Learn 的插画和文案）
     │   ├── home/             Learn 标签的首页和文档页
     │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落去题型设置的齿轮
     │   │   ├── question-types.tsx ✅ 「Your documents」旁的齿轮：跳到设置页的 Learn 段（题型、每轮题数在那里改）

@@ -208,6 +208,13 @@ export const settings = {
     revoke: "Revoke",
     revokeTitle: (name: string) => `Revoke ${name}?`,
     revokeBody: "Tools using it will stop working right away. Your libraries aren’t affected.",
+    // 不是 App 用户时, 这个标签整块换成解锁说明 (AppLocked; 后端回 4030503)
+    locked: {
+      title: "Connecting AI tools comes with the Askfolio app",
+      body: "Letting Claude Code or Cursor search your libraries is part of the *Askfolio iPhone app*. Sign in to the app once with this account and it opens here too.",
+      scanTitle: "Already have the app?",
+      scanBody: "Signed in on the app with a different account? Scan this code with the app to switch the web to that account.",
+    },
   },
   memory: {
     switchLabel: "Memory",

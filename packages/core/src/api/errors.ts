@@ -174,6 +174,8 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.WEB_ONLY]: (_, m) => m.webOnly,
   // 个人访问令牌 (设置页「连接」: Claude Code / Cursor 通过 MCP 查知识库)
   [ErrorCode.ACCESS_TOKEN_LIMIT]: (_, m) => m.accessTokenLimit,
+  // 网页上一般不弹这条: 设置页的「连接」认出这个错误码, 直接换成解锁说明
+  [ErrorCode.ACCESS_TOKEN_REQUIRES_APP]: (_, m) => m.accessTokenRequiresApp,
 
   // 网页上一般不弹这条: Learn 标签和报告页认出这个错误码, 直接换成解锁说明
   [ErrorCode.LEARN_REQUIRES_APP]: (_, m) => m.learnRequiresApp,
