@@ -408,6 +408,7 @@
 | 学习偏好里的追问开关 | `ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED` | 关 |
 | 网页「更多练法」（图谱、模拟卷、编程练习） | `ASKFOLIO_MORE_WAYS_ENABLED` | 只在开发环境开 |
 | 设置页「连接」（MCP） | `ASKFOLIO_MCP_ENABLED` | 只在开发环境开 |
+| 公共知识库（首页一组、目录页、手机切换抽屉的浏览卡） | `ASKFOLIO_PUBLIC_LIBRARIES_ENABLED` | 只在开发环境开（先在线上用 `scripts/public_libraries/first_batch.sh` 建库，再开） |
 | 额度提示里的「升级 Pro」 | `ASKFOLIO_UPGRADE_OFFER_ENABLED` | 关（订阅和 `/upgrade` 页上线后再开，见 `docs/ideas/platform/quota-notice.md`） |
 
 Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
