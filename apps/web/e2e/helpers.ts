@@ -71,8 +71,6 @@ export async function resetUser(request: APIRequestContext): Promise<void> {
   await request.put(`${API_URL}/me/learner-profile`, { headers: headers(), data: {} });
   // 学习设置 (每个人一份, 所有知识库通用) 改回默认: 自动题型, 一轮 10 道
   await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { preference: "auto", round_length: 10, follow_up: true } });
-  // 跳过「关于你」引导: 新库里测试用户还没答过, 弹窗会挡住页面上的点击
-  await request.put(`${API_URL}/me/learner-profile`, { headers: headers(), data: {} });
 }
 
 export async function createKnowledgeBase(request: APIRequestContext, name: string): Promise<string> {
