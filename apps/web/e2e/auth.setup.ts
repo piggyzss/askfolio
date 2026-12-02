@@ -8,14 +8,15 @@
 
 import { test as setup } from "@playwright/test";
 import { encode } from "next-auth/jwt";
-import { E2E_USER } from "./helpers";
+import { E2E_USER, ensureE2eUser } from "./helpers";
 
 const COOKIE = "authjs.session-token";
 
-setup("sign in as the e2e user", async ({ context }) => {
+setup("sign in as the e2e user", async ({ context, request }) => {
   process.loadEnvFile(".env.local");
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET is missing from apps/web/.env.local");
+  await ensureE2eUser(request);
 
   const value = await encode({
     token: { uid: E2E_USER.id, name: E2E_USER.name, email: E2E_USER.email, sub: E2E_USER.id },

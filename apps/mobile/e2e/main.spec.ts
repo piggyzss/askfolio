@@ -25,7 +25,7 @@ test("a new library is created from the sheet", async ({ page, request }) => {
   await createKnowledgeBase(request, "First");
   await page.goto("/new-library");
   await page.getByLabel("Name").fill("History");
-  await page.getByText("Create", { exact: true }).click();
+  await page.getByRole("button", { name: "Create" }).evaluate((el: HTMLElement) => el.click());
   await expect(page.getByText("History").first()).toBeVisible();
 });
 

@@ -46,8 +46,17 @@ export function headers(): Record<string, string> {
   return { "X-User-Id": E2E_USER.id, ...(internalKey ? { "X-Internal-Key": internalKey } : {}) };
 }
 
+/** 在后端建出 e2e 用户 (Auth.js 只签了 cookie, 不会走 /auth/oauth). 设置页、扫码、桌面交接都要这份用户文档. */
+export async function ensureE2eUser(request: APIRequestContext): Promise<void> {
+  const res = await request.post(`${API_URL}/auth/oauth`, {
+    data: { provider: "github", provider_account_id: "e2e-user", name: E2E_USER.name, image: null },
+  });
+  if (!res.ok()) throw new Error(`ensureE2eUser failed: ${res.status()} ${await res.text()}`);
+}
+
 /** 删掉测试用户的全部知识库, 让每个测试都从 "还没有知识库" 开始. */
 export async function resetUser(request: APIRequestContext): Promise<void> {
+  await ensureE2eUser(request);
   const res = await request.get(`${API_URL}/knowledge-bases`, { headers: headers() });
   // 成功响应都包在 {code, message, data} 外壳里
   const { items } = ((await res.json()) as { data: { items: { id: string }[] } }).data;
@@ -62,6 +71,8 @@ export async function resetUser(request: APIRequestContext): Promise<void> {
   await request.put(`${API_URL}/me/learner-profile`, { headers: headers(), data: {} });
   // 学习设置 (每个人一份, 所有知识库通用) 改回默认: 自动题型, 一轮 10 道
   await request.put(`${API_URL}/me/learn-settings`, { headers: headers(), data: { preference: "auto", round_length: 10, follow_up: true } });
+  // 跳过「关于你」引导: 新库里测试用户还没答过, 弹窗会挡住页面上的点击
+  await request.put(`${API_URL}/me/learner-profile`, { headers: headers(), data: {} });
 }
 
 export async function createKnowledgeBase(request: APIRequestContext, name: string): Promise<string> {
