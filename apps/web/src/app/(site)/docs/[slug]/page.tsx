@@ -14,6 +14,8 @@ import { MCP_URL } from "@/lib/api/client";
 import { getLocale, getT } from "@/lib/i18n-server";
 import { routes } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
+import { panelClasses } from "@/components/ui/card";
+import { Eyebrow } from "@/components/ui/eyebrow";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -46,19 +48,22 @@ export default async function Page({ params }: Props) {
           <DocsNav pages={pages} current={page.slug} t={t} />
         </div>
       </div>
-      <article className="max-w-2xl min-w-0 animate-rise">
+      <article className="max-w-3xl min-w-0 animate-rise">
         <div className="md:hidden">
           <BackLink href={routes.docs}>{t.all}</BackLink>
         </div>
-        <header className="mt-5 md:mt-0">
-          <p className="font-mono text-xs tracking-[0.08em] text-graphite/80 uppercase">{t.groups[page.group]}</p>
-          <h1 className="mt-3 text-3xl leading-tight font-normal tracking-[-0.025em] text-balance text-ink md:text-4xl">
-            {page.title}
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed font-light text-graphite">{page.description}</p>
-        </header>
-        <div className="mt-10 space-y-5 text-[17px] leading-[1.75] text-graphite">
-          <Markdown text={fillPlaceholders(page.body, { MCP_URL })} variant="article" />
+        {/* 正文放在一张白色卡片里 (2026-12-02 作者: 灰底上读长文太累), 上一页 / 下一页留在卡片下面 */}
+        <div className={`${panelClasses} mt-5 px-6 py-8 md:mt-0 md:px-12 md:py-11`}>
+          <header>
+            <Eyebrow>{t.groups[page.group]}</Eyebrow>
+            <h1 className="mt-3 text-3xl leading-tight font-normal tracking-[-0.025em] text-balance text-ink md:text-4xl">
+              {page.title}
+            </h1>
+            <p className="mt-4 text-lg leading-relaxed font-light text-graphite">{page.description}</p>
+          </header>
+          <div className="mt-10 space-y-5 text-[17px] leading-[1.75] text-graphite">
+            <Markdown text={fillPlaceholders(page.body, { MCP_URL })} variant="article" />
+          </div>
         </div>
         {(prev || next) && (
           <nav aria-label={t.navLabel} className="mt-14 grid gap-3 sm:grid-cols-2">
