@@ -16,7 +16,7 @@ import { routes } from "@/lib/routes";
 const TEXT_LINK = "rounded-full text-sm text-graphite transition hover:text-ink focus-ring";
 
 // 顶栏要显示当前用户: 它是 Server Component, 直接在服务端取会话
-export async function SiteHeader() {
+export async function SiteHeader({ search }: { search?: React.ReactNode }) {
   const [user, features] = await Promise.all([getCurrentUser(), getFeatures()]);
   const t = (await getT()).common.header;
   // 手机号登录的用户没有名字和邮箱: 显示 "用户 8000" (尾号)
@@ -28,6 +28,8 @@ export async function SiteHeader() {
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-6 md:h-16 md:px-10">
         <Wordmark />
         <div className="flex items-center gap-3">
+          {/* 顶栏搜索 (知识库、文档标题、使用说明): 登录了才有前两样; 没登录、文档站也关着时没东西可搜, 不显示 */}
+          {(user || docsSiteOpen(features)) && search}
           <div className="flex items-center gap-1">
             {/* 文档站: 登录没登录都显示 (跟着 MCP 一起上线, 见 lib/features.ts 的 docsSiteOpen) */}
             {docsSiteOpen(features) && (

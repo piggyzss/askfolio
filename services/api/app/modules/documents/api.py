@@ -1,7 +1,7 @@
 """文档模块对外公开的函数. 别的模块只从这里取, 不直接用本模块的 repository (docs/ideas/engineering/backend-modules.md 第四节).
 
     检索            retrieve, Context        问答, 建议问题: 在块里找和问题最相关的原文
-    文档            filenames, count_by_status, list_by_kb
+    文档            filenames, count_by_status, list_by_kb, search_titles (顶栏搜索: 只按文件名)
     章节, 原文      list_sections, make_section_id, split_section_id, get_text
                     section_texts / ready_sections / read_section_texts   (按节取文字: 出题、图谱、学习一轮)
     建议问题        list_suggestions
@@ -24,7 +24,12 @@ from app.modules.documents.index.services.suggestions import list_for_kb as list
 from app.modules.documents.jobs import repository as _jobs
 from app.modules.documents.repositories import blobs
 from app.modules.documents.repositories import documents as _documents
-from app.modules.documents.repositories.documents import count_by_status, filenames, list_by_kb
+from app.modules.documents.repositories.documents import (
+    count_by_status,
+    filenames,
+    list_by_kb,
+    search_titles,
+)
 from app.modules.documents.services.documents import delete_document
 from app.modules.documents.services.retrieval import Context, retrieve
 from app.modules.documents.services.web_import import save_page
@@ -43,6 +48,7 @@ __all__ = [
     "purge_blobs",
     "read_section_texts",
     "save_page",
+    "search_titles",
     "ready_sections",
     "retrieve",
     "section_texts",

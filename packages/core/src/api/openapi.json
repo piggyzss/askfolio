@@ -3499,6 +3499,118 @@
         }
       }
     },
+    "/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Titles",
+        "operationId": "search_titles_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_SearchResults_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/import-quotas": {
       "get": {
         "tags": [
@@ -13550,6 +13662,34 @@
         "title": "DocumentContent",
         "description": "文档的文本内容 (文档抽屉用).\n\n只返回解码后的文本, 不提供原始文件下载. 很大的文件只返回前 max_chars 个字符,\ntruncated 告诉前端 \"后面还有\" - 页面渲染几 MB 的文本会卡, 而查看通常只需要看个大概."
       },
+      "DocumentHit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "title": "Kb Id"
+          },
+          "kb_name": {
+            "type": "string",
+            "title": "Kb Name"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kb_id",
+          "kb_name",
+          "filename"
+        ],
+        "title": "DocumentHit"
+      },
       "Exam": {
         "properties": {
           "id": {
@@ -16195,6 +16335,29 @@
         "title": "LearnerProfileUpdate",
         "description": "整份替换. 全空 = 跳过 (以后不再弹, 设置里随时能改)."
       },
+      "LibraryHit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "public": {
+            "type": "boolean",
+            "title": "Public"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "public"
+        ],
+        "title": "LibraryHit"
+      },
       "LlmCredential": {
         "properties": {
           "provider": {
@@ -17899,6 +18062,29 @@
         ],
         "title": "Resp[ReviewOutcome]"
       },
+      "Resp_SearchResults_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResults"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[SearchResults]"
+      },
       "Resp_SignInCode_": {
         "properties": {
           "code": {
@@ -18369,6 +18555,31 @@
           "next_due"
         ],
         "title": "ReviewOutcome"
+      },
+      "SearchResults": {
+        "properties": {
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryHit"
+            },
+            "type": "array",
+            "title": "Libraries"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentHit"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libraries",
+          "documents"
+        ],
+        "title": "SearchResults",
+        "description": "说明文档 (/docs 的页面) 不在这里: 它们是网站自己的文件, 网页那边自己搜, 和这里的结果合在一起显示."
       },
       "SignInCode": {
         "properties": {

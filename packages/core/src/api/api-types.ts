@@ -454,6 +454,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Titles */
+        get: operations["search_titles_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-quotas": {
         parameters: {
             query?: never;
@@ -2145,6 +2162,17 @@ export interface components {
             /** Pages */
             pages?: number[] | null;
         };
+        /** DocumentHit */
+        DocumentHit: {
+            /** Id */
+            id: string;
+            /** Kb Id */
+            kb_id: string;
+            /** Kb Name */
+            kb_name: string;
+            /** Filename */
+            filename: string;
+        };
         /** Exam */
         Exam: {
             /** Id */
@@ -3206,6 +3234,15 @@ export interface components {
             /** Uses */
             uses?: ("exam" | "interview" | "learn" | "work")[];
         };
+        /** LibraryHit */
+        LibraryHit: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Public */
+            public: boolean;
+        };
         /**
          * LlmCredential
          * @description 存着的 key 的 "名片": 不含 key 本身, 只有最后 4 位, 用来认出是哪一把.
@@ -4085,6 +4122,21 @@ export interface components {
             message: string;
             data: components["schemas"]["ReviewOutcome"];
         };
+        /** Resp[SearchResults] */
+        Resp_SearchResults_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["SearchResults"];
+        };
         /** Resp[SignInCode] */
         Resp_SignInCode_: {
             /**
@@ -4345,6 +4397,16 @@ export interface components {
              * Format: date-time
              */
             next_due: string;
+        };
+        /**
+         * SearchResults
+         * @description 说明文档 (/docs 的页面) 不在这里: 它们是网站自己的文件, 网页那边自己搜, 和这里的结果合在一起显示.
+         */
+        SearchResults: {
+            /** Libraries */
+            libraries: components["schemas"]["LibraryHit"][];
+            /** Documents */
+            documents: components["schemas"]["DocumentHit"][];
         };
         /** SignInCode */
         SignInCode: {
@@ -6313,6 +6375,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_titles_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_SearchResults_"];
+                };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */
             401: {

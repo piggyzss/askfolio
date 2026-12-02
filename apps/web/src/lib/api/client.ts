@@ -76,6 +76,7 @@ export const {
   importWebPage,
   listPublicLibraries,
   listAddedLibraries,
+  searchTitles,
   getPublicLibrary,
   addPublicLibrary,
   removePublicLibrary,

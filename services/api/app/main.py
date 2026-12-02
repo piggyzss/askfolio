@@ -58,6 +58,7 @@ from app.modules.memory import api as memory_api
 from app.modules.memory import router as memory
 from app.modules.profile import router as profile
 from app.modules.public_libraries import router as public_libraries
+from app.modules.search import router as search
 from app.modules.settings import api as settings_api
 from app.modules.settings import router as settings
 from app.rag.web import fetch as web_fetch
@@ -245,6 +246,7 @@ for router in (
     documents.kb_photo_pages,
     documents.documents,
     public_libraries.router,
+    search.router,
     documents.import_quotas,
     ask.router,
     settings.router,

@@ -45,4 +45,5 @@ export type LearnerProfile = components["schemas"]["LearnerProfile"];
 export type LearnerProfileUpdate = components["schemas"]["LearnerProfileUpdate"];
 export type PublicLibrary = components["schemas"]["PublicLibrary"];
 export type PublicLibraryList = components["schemas"]["PublicLibraryList"];
+export type SearchResults = components["schemas"]["SearchResults"];
 export type CatalogInfo = components["schemas"]["CatalogInfo"];

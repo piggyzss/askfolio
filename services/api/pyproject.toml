@@ -114,6 +114,7 @@ modules = [
     "app.modules.agenda",
     "app.modules.knowledge_graph",
     "app.modules.public_libraries",
+    "app.modules.search",
 ]
 ignore_imports = [
     "app.modules.** -> app.modules.*.api",
@@ -150,6 +151,7 @@ containers = [
     "app.modules.knowledge_graph",
     "app.modules.knowledge_bases",
     "app.modules.public_libraries",
+    "app.modules.search",
     "app.modules.learn",
     "app.modules.learn.coding",
     "app.modules.learn.exams",

@@ -266,6 +266,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       ├── answer_slots.py   ✅      answer_slots 集合：每人一条，正在出的回答名额和到期时间（TTL 索引自动清理）
     │       └── llm_usage.py      ✅      用量流水：每调一次模型一条——谁、用谁的 key、哪个模型、哪一步（step）、多少 token、首字和总耗时（D19）
     ├── knowledge_bases/          ✅      知识库的增删改查（也存公共知识库：catalog 字段 + library_members 谁添加了哪个）
+    ├── search/                   ✅      顶栏搜索（2026-12-02）：GET /search?q= 按名字找知识库（自己的 + 添加着的公共库）、按文件名找文档（documents.api.search_titles），不搜正文；见 docs/ideas/platform/global-search.md
     ├── public_libraries/         ✅      公共知识库（平台收录的开源文档，2026-12-01）：目录 / 添加 / 移除（GET /public-libraries、PUT|DELETE …/membership），services/build.py 建库和更新（许可证闸、按抓取设置 FetchPlan 找页、按原网址认同一页），给 scripts/public_library.py 用（精选清单等参数在 scripts/public_libraries/）；公共库的数据和添加记录都经过 knowledge_bases 的 service；见 docs/ideas/rag/web-docs-source.md
     │   ├── api.py                ✅      对外：权限入口 require_readable / require_owned、文档计数
     │   ├── service.py            ✅      权限入口 + 修改设置；删除时先发「知识库要删了」的通知，各模块删掉自己的数据，最后软删知识库；分享链接（2026-11-27 起由 ASKFOLIO_SHARE_LINKS_ENABLED 关掉，默认关：接口 404 SHARE_LINKS_UNAVAILABLE；2026-11-25：share_token + readers 存在知识库记录上，读者只读）
@@ -405,6 +406,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   ├── kb-tabs.tsx       ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
 │   │   └── kb-workspace.tsx  ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
 │   └── utils/form-schema.ts  ✅      表单字段的校验规则
+├── search/                   ✅      顶栏搜索（components/global-search.tsx：⌘K 弹窗，知识库 / 文档 / 使用说明三组，不搜正文；actions.ts 问后端 /search）；入口由 app/(site)/layout.tsx 作为 slot 交给 SiteChrome
 ├── home/components/          ✅      首页的演示卡片、「怎么用」；landing/ 没登录时的落地页（首屏手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题）
 └── learn/                    ✅ D13 学习链路的 Learn 标签，接着真接口（actions.ts → 后端 /knowledge-bases/{id}/learn…）；一轮由后端驱动，见 docs/learn-loop.md 第十二节
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面

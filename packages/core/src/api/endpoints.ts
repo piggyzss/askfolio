@@ -59,6 +59,8 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
     // - 公共知识库 (平台收录的开源文档): 目录、添加、移除. 提问、练习走普通的知识库接口 -
     listPublicLibraries: async () => unwrap(await client.GET("/public-libraries", read), "Loading public libraries"),
     listAddedLibraries: async () => unwrap(await client.GET("/public-libraries/added", read), "Loading public libraries"),
+    /** 顶栏搜索: 名字里有这个词的知识库、文件名里有这个词的文档 (不搜正文) */
+    searchTitles: async (q: string) => unwrap(await client.GET("/search", { ...read, params: { query: { q } } }), "Searching"),
     getPublicLibrary: async (kbId: string) =>
       unwrap(await client.GET("/public-libraries/{kb_id}", { ...read, params: kb(kbId) }), "Loading public library"),
     addPublicLibrary: async (kbId: string) =>

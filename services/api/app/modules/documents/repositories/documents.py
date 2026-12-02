@@ -26,6 +26,7 @@
 "能不能写" 用 get_owned, 并且写操作的查询本身也带 owner_id, 双保险.
 """
 
+import re
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -129,6 +130,20 @@ async def list_by_kb(db: Database, kb_id: str) -> list[Document]:
         db[COLLECTION]
         .find({"kb_id": kb_id, **ALIVE})
         .sort([("created_at", -1), ("_id", -1)])
+    )
+    return [_to_model(doc) async for doc in cursor]
+
+
+async def search_titles(db: Database, kb_ids: list[str], query: str, limit: int) -> list[Document]:
+    """顶栏搜索: 在这几个知识库里按文件名找 (不分大小写, 包含就算), 新的在前. **只看文件名, 不搜正文**:
+    正文用「提问」来查 (docs/ideas/platform/global-search.md). 一个人的文档不多 (存储上限 + 添加的公共库), 不建索引."""
+    if not kb_ids or not query.strip():
+        return []
+    cursor = (
+        db[COLLECTION]
+        .find({"kb_id": {"$in": kb_ids}, "filename": {"$regex": re.escape(query.strip()), "$options": "i"}, **ALIVE})
+        .sort([("created_at", -1), ("_id", -1)])
+        .limit(limit)
     )
     return [_to_model(doc) async for doc in cursor]
 
