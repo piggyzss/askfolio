@@ -1,6 +1,6 @@
 # 视频清单：每条视频是什么、什么时候发、发在哪、配什么文案
 
-> 2026-11-29 整理。**每条视频的信息以这里为准**；发布策略（为什么这样排、几点发、D 日逐小时）见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)，账号怎么分工、怎么避免限流见 [`social-accounts.md`](social-accounts.md)。
+> 2026-11-29 整理。**每条视频的信息以这里为准**；发布策略（为什么这样排、几点发、D 日逐小时）见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)，账号怎么分工、怎么避免限流见 [`social/social-accounts.md`](social/social-accounts.md)。
 > 上架日 **D = 2026-12-08（周二）**，首发价到 **2027-01-12** 涨到 2.99（[`pricing.md`](pricing.md)）。时间都是**美国东部时间（ET）**：工作日 19:00、周末 11:00；北京时间加 13 小时（ET 19:00 = 北京第二天 8:00）。
 
 文件都在 `apps/mobile/store/video/`，封面都在同目录的 `covers/`（竖屏 1080×1920，横屏完整版 1920×1080），**视频和封面名字一一对应**。
@@ -67,7 +67,7 @@
 - **发布**：12/8 周二 12:00 ET，TikTok、Reels、Shorts（品牌号）；**1/12 涨价那天起在 TikTok、Instagram 主页置顶**（之前置顶的是 K1）；Reddit（个人号，D 日或之后一两天，见 `launch-media.md`「Reddit」）
 - **文案（TikTok / Reels）**：Read it three times and still forget it? 😵‍💫 Let your notes quiz you instead. Askfolio turns PDFs, docs and photos of your textbook into a tutor 📚✨ #studytok #studytips #AIstudy
 - **标题（Shorts）**：Read it three times and still forget it? Meet Askfolio
-- 声明：有 AI 旁白，TikTok 打开「AI-generated content」，推广自己的产品打开「Content disclosure → Your brand」（见 `social-accounts.md`）
+- 声明：有 AI 旁白，TikTok 打开「AI-generated content」，推广自己的产品打开「Content disclosure → Your brand」（见 `social/social-accounts.md`）
 
 ### M1–M4 模块视频（YouTube 播放列表「Askfolio features」，品牌号）
 

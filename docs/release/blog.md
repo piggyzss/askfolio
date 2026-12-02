@@ -14,7 +14,7 @@
 | Medium | 一周后转发：用 Medium 的「Import a story」导入原文链接，它会自动标上「原文发表在 askfolio.net」（canonical） | 面向普通读者，有站内推荐流量 |
 | dev.to / Hashnode | 只转技术文章（比如「我怎么让 AI 的回答带出处」）；发文设置里的 `canonical_url` 填原文地址 | 程序员读者；也是个人开发者账号的作品集 |
 | LinkedIn 文章 | 技术文章和「我怎么做出来的」用个人账号发；开头一段 + 原文链接 | 看的人在意技术和思路 |
-| Reddit | 不贴链接：把文章缩成一个文字帖（讲方法，不讲产品），评论里有人问再给链接 | Reddit 对外链很敏感，见 [`social-accounts.md`](social-accounts.md) |
+| Reddit | 不贴链接：把文章缩成一个文字帖（讲方法，不讲产品），评论里有人问再给链接 | Reddit 对外链很敏感，见 [`social/social-accounts.md`](social/social-accounts.md) |
 
 **canonical 是什么**：告诉搜索引擎「这篇文章的正本在哪」。转发时标上它，Google 就把排名算给 askfolio.net，不会把转发的那份当成正本、和我们抢位置。网站自己的每篇文章已经带上了（指向 `https://askfolio.net/blog/<网址名>`）。
 

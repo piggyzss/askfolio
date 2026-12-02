@@ -2,7 +2,8 @@ import Link from "next/link";
 import { iconButtonClasses } from "@/components/ui/icon-button";
 import { MailIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL } from "@askfolio/core/contact";
+import { docsSiteOpen, getFeatures } from "@/lib/features";
 import { getT } from "@/lib/i18n-server";
 import { APP_STORE_URL, SOCIAL_LINKS } from "@/lib/marketing";
 import { routes } from "@/lib/routes";
@@ -13,14 +14,15 @@ const STACK = ["Next.js", "FastAPI", "MongoDB", "Claude"];
 
 /**
  * 页脚: 品牌 · 联系 · 关注 (社交媒体, 填了链接的才显示) · 技术栈;
- * 最下面一行是版权、「下载 iPhone App」(上架后才有)、博客和三个公开页面 (隐私政策, 用户协议, 帮助与支持).
+ * 最下面一行是版权、「下载 iPhone App」(上架后才有)、文档 (跟着 MCP 上线)、博客和三个公开页面 (隐私政策, 用户协议, 帮助与支持).
  * 只放真实存在的东西: 没有对应页面的链接不放, 不做 "看起来很满" 的假导航.
  * App Store 链接和社交媒体链接都在 lib/marketing.ts.
  */
 export async function SiteFooter() {
-  const d = await getT();
+  const [d, features] = await Promise.all([getT(), getFeatures()]);
   const t = d.ui.footer;
   const links = [
+    ...(docsSiteOpen(features) ? [{ href: routes.docs, label: d.docs.title }] : []),
     { href: routes.blog, label: d.blog.title },
     { href: routes.privacy, label: d.legal.links.privacy },
     { href: routes.terms, label: d.legal.links.terms },

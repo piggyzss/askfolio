@@ -1,7 +1,14 @@
 import type { Dictionary } from "..";
+import { formatTime } from "../../format";
 
 export const errors: Dictionary["errors"] = {
   backHome: "回到首页",
+  limits: {
+    resetsAt: (iso: string) => `${formatTime(iso, "zh")} 重置。`,
+    leftToday: (left: number, limit: number) => `今天还剩 ${left} / ${limit}`,
+    chars: (used: number) => `这份有 ${used.toLocaleString("en-US")} 字。`,
+    upgrade: "升级 Pro",
+  },
   page: {
     eyebrow: "出错了",
     title: "页面出了点问题",
@@ -31,6 +38,11 @@ export const errors: Dictionary["errors"] = {
     fileTooLarge: "文件太大了。",
     documentNotRetryable: "只有处理失败的文档才能重试。",
     documentUnreadable: "这个文件不是 UTF-8 文本，没法在这里显示。",
+    publicLibraryNotAdded: "先把这个公共知识库添加到你的列表。",
+    publicLibraryLimit: "能添加的公共知识库已经满了。先移除一个。",
+    publicLibraryLimitOf: (n: number) => `最多能添加 ${n} 个公共知识库。先移除一个。`,
+    documentTooLong: "这份文档的文字太多了。拆成几个小文件，分别上传。",
+    documentTooLongMax: (max: string) => `一份文档最多 ${max} 字，这份超了。拆成几个小文件，分别上传。`,
     llmNotConfigured: "这台服务器还没有配置问答功能。",
     llmNotConfiguredDevHint: "在 services/api/.env 里设置 ASKFOLIO_LLM_API_KEY，然后重启后端。",
     llmUnavailable: "模型现在有点忙。请稍后再试。",
@@ -91,6 +103,7 @@ export const errors: Dictionary["errors"] = {
     signInMethodExists: "这一种已经绑过一个了，先解绑再换。",
     webOnly: "这个操作只能在 Askfolio 网页上完成。",
     accessTokenLimit: "令牌太多了，先撤销一个不用的。",
+    accessTokenRequiresApp: "连接 AI 工具只对 Askfolio App 用户开放，在 App 里登录一次即可解锁。",
     shareLinksUnavailable: "分享链接暂时不可用。",
     platformBudgetExhausted: "今天使用的人太多，免费回答先暂停了。UTC 零点后恢复；也可以在设置里填自己的 API key 继续用。",
     tooManyAnswers: "你已经有回答正在生成，等其中一个写完再试。",
@@ -100,6 +113,7 @@ export const errors: Dictionary["errors"] = {
       blocked_address: "这不是公开的网址。检查一下链接，应该以 http:// 或 https:// 开头。",
       robots: "这个网站不允许 Askfolio 这类工具保存它的网页，所以没法导入。",
       robots_unavailable: "暂时查不到这个网站是否允许导入，过一会儿再试。",
+      ai_prohibited: "这个网站不允许把内容用于 AI 工具，所以没法导入。",
       tdm_reserved: "这个网站声明不允许收集和分析它的内容，所以没法导入。",
       no_ai: "这个网页注明了不让 AI 工具保存或使用，所以没法导入。",
       login_required: "这个网页要登录才能看，没法导入。可以把文字复制到文件里再上传。",

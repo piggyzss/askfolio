@@ -1,13 +1,14 @@
 """导入一个网页: 先问网站让不让, 再安全地取, 最后抽正文. 任何一步不行就抛 WebImportError(原因), 不存任何东西.
 
   1. 网址合规 (fetch.check_url)、GitHub 文件页换成原始文件
-  2. robots.txt 允许我们 (取不到 robots.txt —— 服务器出错、连不上 —— 按「不允许」处理: 不确定就不抓)
-  3. /.well-known/tdmrep.json 没有保留文本和数据挖掘的权利
-  4. 取页面: 401 / 402 / 403 = 要登录或付费, 停; 不是 200 就停
-  5. 响应头 X-Robots-Tag、tdm-reservation; 网页 <head> 里的 robots / tdm-reservation meta
-  6. 只收 HTML、Markdown、纯文本; 抽出来是空的 (全靠脚本渲染的页面) 就报「没有可读的正文」
-  7. 记下能读到的许可证 (网页的 <link rel="license">; GitHub 仓库的 LICENSE): 只记录, 不影响导入
-跳转到了别的网站, 会对新网站再查一遍 2、3.
+  2. 不在「明文禁止 AI 使用」的名单里 (rules.AI_PROHIBITED_SITES, 人工维护: 有的网站只在文字里写, 程序读不到)
+  3. robots.txt 允许我们 (取不到 robots.txt —— 服务器出错、连不上 —— 按「不允许」处理: 不确定就不抓)
+  4. /.well-known/tdmrep.json 没有保留文本和数据挖掘的权利
+  5. 取页面: 401 / 402 / 403 = 要登录或付费, 停; 不是 200 就停
+  6. 响应头 X-Robots-Tag、tdm-reservation; 网页 <head> 里的 robots / tdm-reservation meta
+  7. 只收 HTML、Markdown、纯文本; 抽出来是空的 (全靠脚本渲染的页面) 就报「没有可读的正文」
+  8. 记下能读到的许可证 (网页的 <link rel="license">; GitHub 仓库的 LICENSE): 只记录, 不影响导入
+跳转到了别的网站, 会对新网站再查一遍 2、3、4.
 """
 
 import json
@@ -112,6 +113,9 @@ def _charset(content_type: str) -> str:
 
 async def fetch_page(url: str, *, user_agent: str, max_bytes: int, timeout: float) -> FetchedPage:
     url = url.strip()
+    # 明文禁止 AI 使用的网站 (rules.AI_PROHIBITED_SITES): 一个请求都不发
+    if evidence := rules.ai_prohibited(url):
+        raise WebImportError("ai_prohibited", evidence)
     source = extract.source_of(url)
     try:
         check_url(source.fetch_url)
@@ -141,6 +145,8 @@ async def fetch_page(url: str, *, user_agent: str, max_bytes: int, timeout: floa
         raise WebImportError(
             "not_found" if page.status in {404, 410} else "unreachable", f"HTTP {page.status}"
         )
+    if evidence := rules.ai_prohibited(page.url):  # 跳转到了禁止 AI 使用的网站
+        raise WebImportError("ai_prohibited", evidence)
     if _origin(page.url) != _origin(source.fetch_url):
         await _site_allows(
             page.url, user_agent=user_agent

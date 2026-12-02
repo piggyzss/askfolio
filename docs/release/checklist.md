@@ -329,7 +329,7 @@
 - [x] `eas build --platform ios --profile production`：（2026-11-29 构建版本 7，从干净的工作区打）打正式包（build 号自动加一）。2026-11-27 已传了**构建版本 2**（TestFlight 里 Ready to Submit），但它是在后端部署那批改动之前打的，只拿来在 TestFlight 里试主流程；**提交审核用构建版本 3**（后端部署、Sentry DSN 配好之后打）。2026-11-28 构建版本 3 已打好并 `eas submit` 上传。注意：EAS 打包用的是工作区里的文件，这个包带进了另一个会话**还没提交**的改动（自己的拍书页相机代替系统文档扫描插件、`expo-updates` 远程更新和 `eas.json` 的更新渠道、「请更新」整屏提示）。提交审核前要确认这些改动已经提交并过了 CI，TestFlight 里重点测拍照扫描；没做完的话等提交后再打一个包
 - [x] `eas submit --platform ios`：把包传到 App Store Connect（构建版本 7，2026-11-29）
 - [x] **TestFlight 内测**：自己先装上用一遍（内部测试员马上能装；外部测试员要先过一次 Beta 审核，通常一两天）
-- [x] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交。2026-11-29 已用**构建版本 7**（main 3893619：关于你、记忆页修复、Ask 输入框、相机 / 麦克风的权限说明）提交
+- [x] **提交审核**：一般 1–3 天出结果；被拒会写明是哪一条，改完回复或重新提交。2026-11-29 已用**构建版本 7**（main 3893619：关于你、记忆页修复、Ask 输入框、相机 / 麦克风的权限说明）提交；**2026-12-01 审核通过**，停在「Pending Developer Release」，12/8 手动点 Release（上架用的就是构建版本 7；之后的改动放进 1.0.1 另外送审）
 - [ ] **审核期间线上后端（Railway）一直在线**，平台模型的 key 和额度要够用
 - [x] 发布方式：**手动发布**（2026-11-29 定）。审核通过后停在「Pending Developer Release」，**12 月 8 日（周二）**再点 Release；为什么是这天、前后要做什么，见 [`marketing.md`](marketing.md)「定下来的时间安排」
 
@@ -408,6 +408,8 @@
 | 学习偏好里的追问开关 | `ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED` | 关 |
 | 网页「更多练法」（图谱、模拟卷、编程练习） | `ASKFOLIO_MORE_WAYS_ENABLED` | 只在开发环境开 |
 | 设置页「连接」（MCP） | `ASKFOLIO_MCP_ENABLED` | 只在开发环境开 |
+| 公共知识库（首页一组、目录页、手机切换抽屉的浏览卡） | `ASKFOLIO_PUBLIC_LIBRARIES_ENABLED` | 只在开发环境开（先在线上用 `scripts/public_libraries/first_batch.sh` 建库，再开） |
+| 额度提示里的「升级 Pro」 | `ASKFOLIO_UPGRADE_OFFER_ENABLED` | 关（订阅和 `/upgrade` 页上线后再开，见 `docs/ideas/platform/quota-notice.md`） |
 
 Vercel 上以前的 `NEXT_PUBLIC_FEATURE_*` 都不再用了，可以删掉。
 

@@ -3,9 +3,13 @@ import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
 
 /** 首页. 不是逐句翻译: 按中文习惯重写, 短句, 重点用 *星号* 标出 */
 export const home: Dictionary["home"] = {
-  eyebrow: "AI 知识库",
-  title: "读文档太慢？\n那就问 {askfolio} 吧",
-  lead: ["建一个知识库，*上传你的文档*。", "*随时提问*，回答句句有出处；*随时练习*，题目都来自你的文档。"],
+  hero: {
+    eyebrow: "AI 学习 App",
+    question: "读文档太慢？",
+    answer: "那就问 {askfolio} 吧",
+    tagline: "它把你的笔记变成*私人导师*",
+    lead: "PDF、Word、*网页*，或者拍一页书都行：*随便问*，回答标出原文出处；再*做题练习*，直到真正记住。",
+  },
   howItWorks: {
     title: "怎么用",
     description: "从一堆文件，到问得出答案、记得住内容。",
@@ -17,14 +21,24 @@ export const home: Dictionary["home"] = {
     ],
   },
   landing: {
-    eyebrow: "AI 学习 App",
-    title: "把你的笔记\n变成*私人导师*",
-    lead: ["上传 PDF、文档，或者拍一页书。", "*随便问*，回答都标出原文出处；再让 AI 导师*出题考你*。"],
     appStore: { small: "在 App Store", big: "下载", soon: "即将登陆 App Store" },
     useWeb: "在网页上用",
     note: (launchPrice: string | null) => (launchPrice ? `iPhone 和 iPad · 首发价 ${launchPrice} · 一次买断` : "iPhone 和 iPad · 一次买断，没有订阅"),
     heroVideo: "iPhone 上的 Askfolio：回答带出处，然后各节一级级升级",
     tour: { title: "一分钟看懂", description: "70 秒的介绍，有声音。", video: "Askfolio 介绍视频" },
+    connect: {
+      eyebrow: "MCP 服务",
+      title: "在 Claude Code 和 Cursor 里用你的知识库",
+      description: "把 Askfolio 添加为 MCP 服务，编程助手写代码时就能自己去查你的需求文档、设计记录和框架文档，并标出用的是哪一页。",
+      clients: ["Claude Code", "Cursor", "VS Code", "任何 MCP 客户端"],
+      cta: "配置 MCP",
+      demo: {
+        prompt: "先在我的 Askfolio 需求文档里查优惠券规则，再按它实现。",
+        call: "askfolio - search (MCP)(query: \"优惠券叠加规则\")",
+        source: "[1] 定价需求.pdf · 4.2 叠加",
+        answer: "同类优惠券不能叠加，店铺券和平台券可以叠加 [1]。下面在 applyCoupons() 里实现……",
+      },
+    },
     features: {
       title: "有什么不一样",
       description: "专为用你自己的资料学习而做。",

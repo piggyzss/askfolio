@@ -1,6 +1,6 @@
 # 注册账号：照着一步步做的清单
 
-> 2026-11-30 写。按顺序来，最要紧的在前面。为什么这样分工、怎么养号、怎么避免被限流，见 [`social-accounts.md`](social-accounts.md)；注册完以后每天发什么，见 [`video-catalog.md`](video-catalog.md) 第九节和发布包（`scripts/publish-kit/build.py`）。
+> 2026-11-30 写。按顺序来，最要紧的在前面。为什么这样分工、怎么养号、怎么避免被限流，见 [`social/social-accounts.md`](social/social-accounts.md)；注册完以后每天发什么，见 [`video-catalog.md`](video-catalog.md) 第九节和发布包（`scripts/publish-kit/build.py`）。
 > 平台的菜单名常改，下面是写的时候的叫法，找不到就在设置里搜关键词。
 
 ## 零、开始之前（5 分钟）

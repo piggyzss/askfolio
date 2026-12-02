@@ -2963,6 +2963,858 @@
         }
       }
     },
+    "/public-libraries": {
+      "get": {
+        "tags": [
+          "public-libraries"
+        ],
+        "summary": "List Public Libraries",
+        "operationId": "list_public_libraries_public_libraries_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_PublicLibraryList_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public-libraries/added": {
+      "get": {
+        "tags": [
+          "public-libraries"
+        ],
+        "summary": "List Added Libraries",
+        "operationId": "list_added_libraries_public_libraries_added_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_list_PublicLibrary__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public-libraries/{kb_id}": {
+      "get": {
+        "tags": [
+          "public-libraries"
+        ],
+        "summary": "Get Public Library",
+        "operationId": "get_public_library_public_libraries__kb_id__get",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_PublicLibrary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public-libraries/{kb_id}/membership": {
+      "put": {
+        "tags": [
+          "public-libraries"
+        ],
+        "summary": "Add Public Library",
+        "operationId": "add_public_library_public_libraries__kb_id__membership_put",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_PublicLibrary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "public-libraries"
+        ],
+        "summary": "Remove Public Library",
+        "description": "移除: 默认只从列表里拿掉, 记录保留 (重新添加就回来).",
+        "operationId": "remove_public_library_public_libraries__kb_id__membership_delete",
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "erase_records",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "同时硬删我在这个库里的提问、练习、复习卡",
+              "default": false,
+              "title": "Erase Records"
+            },
+            "description": "同时硬删我在这个库里的提问、练习、复习卡"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Titles",
+        "operationId": "search_titles_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_SearchResults_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/import-quotas": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Import Quotas",
+        "description": "今天识别了几页照片、导入了几个网页, 上限多少, 什么时候重置 (UTC 零点). 只读, 不扣额度.",
+        "operationId": "get_import_quotas_import_quotas_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_ImportQuotas_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recent-files": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Recent Files",
+        "description": "自己每个知识库最新的几个文件名 (新的在前, 每个最多 10 个): {知识库 id: [文件名]}. 没有文档的知识库不出现.",
+        "operationId": "get_recent_files_recent_files_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-internal-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resp_dict_str__list_str___"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少用户身份，或服务间密钥不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败，details.fields 列出出错的字段",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/knowledge-bases/{kb_id}/ask": {
       "post": {
         "tags": [
@@ -10370,6 +11222,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "连接 AI 工具只给在手机 App 里登录过的用户",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -10472,6 +11334,16 @@
           },
           "500": {
             "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "连接 AI 工具只给在手机 App 里登录过的用户",
             "content": {
               "application/json": {
                 "schema": {
@@ -11837,6 +12709,9 @@
               }
             ],
             "title": "Last Used At"
+          },
+          "usage_7d": {
+            "$ref": "#/components/schemas/AccessTokenUsage"
           }
         },
         "type": "object",
@@ -11845,7 +12720,8 @@
           "name",
           "prefix",
           "created_at",
-          "last_used_at"
+          "last_used_at",
+          "usage_7d"
         ],
         "title": "AccessToken",
         "description": "一个个人访问令牌 (列表里显示的). 令牌原文只在生成时给一次, 这里没有."
@@ -11882,6 +12758,28 @@
         ],
         "title": "AccessTokenCreated",
         "description": "刚生成: token 是原文, 只这一次能看到."
+      },
+      "AccessTokenUsage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "by_tool": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Tool"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "by_tool"
+        ],
+        "title": "AccessTokenUsage",
+        "description": "一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现."
       },
       "AnswerPreferences": {
         "properties": {
@@ -12280,6 +13178,90 @@
         ],
         "title": "Body_upload_document_knowledge_bases__kb_id__documents_post"
       },
+      "CatalogInfo": {
+        "properties": {
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "license_url": {
+            "type": "string",
+            "title": "License Url"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "tags": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "frontend",
+                "backend",
+                "python",
+                "javascript",
+                "database",
+                "ai",
+                "devops",
+                "mobile",
+                "language",
+                "writing",
+                "product",
+                "english",
+                "knowledge"
+              ]
+            },
+            "type": "array",
+            "title": "Tags",
+            "default": []
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution",
+            "default": ""
+          },
+          "share_alike": {
+            "type": "boolean",
+            "title": "Share Alike",
+            "default": false
+          },
+          "frozen": {
+            "type": "boolean",
+            "title": "Frozen",
+            "default": false
+          },
+          "newer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_url",
+          "version",
+          "license",
+          "license_url",
+          "checked_at"
+        ],
+        "title": "CatalogInfo",
+        "description": "公共知识库 (平台按许可证收录的开源文档) 才有的信息. 用户自己的知识库没有这一项.\n\n公共知识库就是一个普通的知识库: 主人是平台 (config.public_library_owner), visibility = public,\n文档、索引、图谱只存一份; 用户「添加」到自己的列表后能提问、练习 (见 library_members)."
+      },
       "ChunkSpan": {
         "properties": {
           "seq": {
@@ -12651,6 +13633,29 @@
             ],
             "title": "Error"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Details"
+          },
           "stats": {
             "anyOf": [
               {
@@ -12758,6 +13763,34 @@
         ],
         "title": "DocumentContent",
         "description": "文档的文本内容 (文档抽屉用).\n\n只返回解码后的文本, 不提供原始文件下载. 很大的文件只返回前 max_chars 个字符,\ntruncated 告诉前端 \"后面还有\" - 页面渲染几 MB 的文本会卡, 而查看通常只需要看个大概."
+      },
+      "DocumentHit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "title": "Kb Id"
+          },
+          "kb_name": {
+            "type": "string",
+            "title": "Kb Name"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kb_id",
+          "kb_name",
+          "filename"
+        ],
+        "title": "DocumentHit"
       },
       "Exam": {
         "properties": {
@@ -13256,6 +14289,14 @@
           "mcp": {
             "type": "boolean",
             "title": "Mcp"
+          },
+          "public_libraries": {
+            "type": "boolean",
+            "title": "Public Libraries"
+          },
+          "upgrade_offer": {
+            "type": "boolean",
+            "title": "Upgrade Offer"
           }
         },
         "type": "object",
@@ -13266,7 +14307,9 @@
           "locale_switch",
           "follow_up_switch",
           "more_ways",
-          "mcp"
+          "mcp",
+          "public_libraries",
+          "upgrade_offer"
         ],
         "title": "Features",
         "description": "界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,\n改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."
@@ -13611,6 +14654,23 @@
         ],
         "title": "GraphRelation"
       },
+      "ImportQuotas": {
+        "properties": {
+          "photo_pages": {
+            "$ref": "#/components/schemas/QuotaStatus"
+          },
+          "web_imports": {
+            "$ref": "#/components/schemas/QuotaStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo_pages",
+          "web_imports"
+        ],
+        "title": "ImportQuotas",
+        "description": "拍照和网页导入今天的额度 (上传文件不按天限, 只有大小和字数上限)."
+      },
       "IndexStats": {
         "properties": {
           "chars": {
@@ -13687,6 +14747,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "catalog": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -15367,6 +16437,29 @@
         "title": "LearnerProfileUpdate",
         "description": "整份替换. 全空 = 跳过 (以后不再弹, 设置里随时能改)."
       },
+      "LibraryHit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "public": {
+            "type": "boolean",
+            "title": "Public"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "public"
+        ],
+        "title": "LibraryHit"
+      },
       "LlmCredential": {
         "properties": {
           "provider": {
@@ -16044,6 +17137,79 @@
         "title": "ProfileSettings",
         "description": "设置页「个人资料」: 当前的有效资料 + 自己设过什么 (清空昵称 / 恢复默认头像后会变成什么)."
       },
+      "PublicLibrary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "document_count": {
+            "type": "integer",
+            "title": "Document Count"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogInfo"
+          },
+          "added": {
+            "type": "boolean",
+            "title": "Added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "document_count",
+          "catalog",
+          "added"
+        ],
+        "title": "PublicLibrary",
+        "description": "目录里的一项. added: 当前用户添加着没有."
+      },
+      "PublicLibraryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicLibrary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "tags",
+          "added",
+          "limit"
+        ],
+        "title": "PublicLibraryList",
+        "description": "目录页: 公共库 (已添加的排前面) + 固定的标签词表 + 已添加几个 / 最多几个."
+      },
       "QrLogin": {
         "properties": {
           "id": {
@@ -16129,6 +17295,31 @@
         ],
         "title": "QrLoginStatus",
         "description": "pending 等扫码 / scanned 已扫, 等手机上确认 / approved 已确认 (带 code) / rejected 手机上取消了 / expired."
+      },
+      "QuotaStatus": {
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limit",
+          "used",
+          "resets_at"
+        ],
+        "title": "QuotaStatus",
+        "description": "一种每天的额度现在的情况: 入口旁边显示「今天还剩几页 / 几个」."
       },
       "RefreshRequest": {
         "properties": {
@@ -16328,6 +17519,29 @@
           "data"
         ],
         "title": "Resp[Exam]"
+      },
+      "Resp_ImportQuotas_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ImportQuotas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[ImportQuotas]"
       },
       "Resp_KnowledgeBaseShare_": {
         "properties": {
@@ -16789,6 +18003,52 @@
         ],
         "title": "Resp[ProfileSettings]"
       },
+      "Resp_PublicLibraryList_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicLibraryList"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[PublicLibraryList]"
+      },
+      "Resp_PublicLibrary_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicLibrary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[PublicLibrary]"
+      },
       "Resp_QrLoginScan_": {
         "properties": {
           "code": {
@@ -16903,6 +18163,29 @@
           "data"
         ],
         "title": "Resp[ReviewOutcome]"
+      },
+      "Resp_SearchResults_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResults"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[SearchResults]"
       },
       "Resp_SignInCode_": {
         "properties": {
@@ -17049,6 +18332,36 @@
         ],
         "title": "Resp[UsageSummary]"
       },
+      "Resp_dict_str__list_str___": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[dict[str, list[str]]]"
+      },
       "Resp_list_AccessToken__": {
         "properties": {
           "code": {
@@ -17156,6 +18469,33 @@
           "data"
         ],
         "title": "Resp[list[Memory]]"
+      },
+      "Resp_list_PublicLibrary__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 0,
+            "title": "Code",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "ok"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PublicLibrary"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Resp[list[PublicLibrary]]"
       },
       "Resp_list_SignInMethod__": {
         "properties": {
@@ -17347,6 +18687,31 @@
           "next_due"
         ],
         "title": "ReviewOutcome"
+      },
+      "SearchResults": {
+        "properties": {
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryHit"
+            },
+            "type": "array",
+            "title": "Libraries"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentHit"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libraries",
+          "documents"
+        ],
+        "title": "SearchResults",
+        "description": "说明文档 (/docs 的页面) 不在这里: 它们是网站自己的文件, 网页那边自己搜, 和这里的结果合在一起显示."
       },
       "SignInCode": {
         "properties": {
@@ -17670,11 +19035,14 @@
           4090102,
           4090103,
           4040102,
+          4030101,
+          4290101,
           4040201,
           4150201,
           4130201,
           4090201,
           4220201,
+          4130202,
           4220204,
           4040202,
           4150202,
@@ -17709,6 +19077,7 @@
           4090503,
           4030502,
           4290503,
+          4030503,
           4030601,
           4040601,
           4040602,

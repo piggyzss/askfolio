@@ -350,3 +350,56 @@ def test_tidy_drops_button_lines_and_stray_escapes():
         "Precede it with `\\` to escape. Never copy page numbers.\n\n"  # 句子里的 copy page 不动
         "```\nprint('a\\_b')\n```"  # 代码里的反斜杠不动
     )
+
+
+def test_sites_that_ban_ai_use_are_listed_with_evidence():
+    from app.rag.web import rules
+
+    assert rules.ai_prohibited("https://openstax.org/books/psychology-2e/pages/1-introduction")
+    assert rules.ai_prohibited("https://assets.OpenStax.org/x.pdf")  # 子域名、大小写一样算
+    assert rules.ai_prohibited("https://notopenstax.org/a") is None
+    assert rules.ai_prohibited("https://nextjs.org/docs") is None
+    for evidence in rules.AI_PROHIBITED_SITES.values():
+        assert evidence.startswith("https://")
+
+
+async def test_ai_prohibited_site_is_refused_before_any_request(monkeypatch):
+    import pytest
+    from app.rag.web import WebImportError
+    from app.rag.web import page as page_mod
+
+    async def no_network(*a, **k):
+        raise AssertionError("must not fetch")
+
+    monkeypatch.setattr(page_mod, "safe_get", no_network)
+    with pytest.raises(WebImportError) as e:
+        await page_mod.fetch_page("https://openstax.org/books/x", user_agent="t", max_bytes=1000, timeout=1)
+    assert e.value.reason == "ai_prohibited"
+
+
+async def test_fake_ip_range_only_when_trusted_and_only_from_dns(monkeypatch):
+    import pytest
+    from app.core.config import get_settings
+    from app.rag.web import fetch
+
+    async def fake_dns(self, host, port, type=0):
+        return [(0, 0, 0, "", ("198.18.0.60", port))]
+
+    monkeypatch.setattr(type(__import__("asyncio").get_running_loop()), "getaddrinfo", fake_dns)
+    with pytest.raises(fetch.FetchBlocked):  # 默认不放行
+        await fetch.resolve_public("nextjs.org", 443)
+    fetch.trust_fake_ip_dns(True)
+    try:
+        assert await fetch.resolve_public("nextjs.org", 443) == "198.18.0.60"
+        with pytest.raises(fetch.FetchBlocked):  # 网址里直接写的 IP 仍然挡
+            await fetch.resolve_public("198.18.0.60", 443)
+    finally:
+        fetch.trust_fake_ip_dns(False)
+
+    # 什么时候放行由配置定: 只在开发环境、并且显式打开
+    s = get_settings()
+    monkeypatch.setattr(s, "web_fetch_dev_fake_ip", True)
+    monkeypatch.setattr(s, "environment", "production")
+    assert not s.web_fetch_trusts_fake_ip
+    monkeypatch.setattr(s, "environment", "development")
+    assert s.web_fetch_trusts_fake_ip

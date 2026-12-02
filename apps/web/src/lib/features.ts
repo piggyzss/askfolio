@@ -24,6 +24,8 @@ const ALL_OFF: Features = {
   follow_up_switch: false,
   more_ways: false,
   mcp: false,
+  public_libraries: false,
+  upgrade_offer: false,
 };
 
 // cache: 同一次请求里多处调用只问一次; revalidate: 跨请求最多 60 秒问一次
@@ -38,3 +40,11 @@ export const getFeatures = cache(async (): Promise<Features> => {
     return ALL_OFF;
   }
 });
+
+/**
+ * 文档站整个开不开: 跟着 MCP 一起上线 (2026-12-02 作者定: 现在文档主要是 MCP 的配置指南, MCP 关着时只剩一页介绍, 太空).
+ * 关着时顶栏图标、页脚链接、sitemap 都不出现, /docs 下面全是 404. 以后有了不靠 MCP 的内容, 改这一处
+ */
+export function docsSiteOpen(features: Features): boolean {
+  return features.mcp;
+}

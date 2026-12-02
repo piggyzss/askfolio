@@ -17,6 +17,20 @@ export const learn: Dictionary["learn"] = {
   },
   tryAgain: "再练一次",
   continueAt: (n, total) => `继续 · ${n}/${total}`,
+  libraryCard: {
+    nextUp: (section: string) => `下一节：${section}`,
+    resume: (answered: number, total: number) => `接着做 · ${answered}/${total}`,
+    caughtUp: "都学会了",
+    notStarted: "还没开始",
+    empty: "还没有文档",
+    /** 卡片底部数字后面的灰色小字 */
+    docsWord: () => "份文档",
+    more: (n: number) => `+${n}`,
+    moreFiles: (n: number) => `还有 ${n} 份`,
+    learning: (n: number) => `${n} 节在学`,
+    review: (n: number) => `${n} 节待巩固`,
+    stars: (n: number) => `${n} 颗金星`,
+  },
   progress: {
     all: (n) => `${n} 个章节都熟悉了`,
     notStarted: (n) => `还没开始 · 共 ${n} 个章节`,

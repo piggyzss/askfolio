@@ -5,6 +5,7 @@
 - Markdown / 纯文本 (包括 llms.txt、llms-full.txt: 网站专门放出来给 AI 读的版本) 原样用
 - HTML 用 trafilatura 抽正文: 去掉导航栏、页脚、侧栏、广告、脚本, 保留标题层级、列表、表格、代码块; 不要图片
   (只存文字: 图片既可能有版权问题, 也用不上 —— 检索和出题只看文字)
+- MediaWiki 的页面 (维基百科) 先去掉 trafilatura 认不出的零件 (导航表格、[edit]、引用编号、参考文献), 见 mediawiki.py
 """
 
 import html
@@ -13,6 +14,8 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import trafilatura
+
+from app.rag.web import mediawiki
 
 _GITHUB_BLOB = re.compile(r"^/([^/]+)/([^/]+)/blob/(.+)$")
 
@@ -58,8 +61,9 @@ class Extracted:
 
 def from_html(html: str, url: str) -> Extracted:
     """抽正文转成 Markdown. 抽不出正文 (空页面、全是脚本渲染的页面) 时 markdown 是空的, 由调用方报错."""
+    wiki = mediawiki.is_mediawiki(html)
     text = trafilatura.extract(
-        html,
+        mediawiki.clean_html(html) if wiki else html,
         url=url,
         output_format="markdown",
         include_tables=True,
@@ -75,7 +79,10 @@ def from_html(html: str, url: str) -> Extracted:
         or _first_heading(text or "")
         or (urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1] or urlsplit(url).hostname or "page")
     )
-    return Extracted(title=title.strip(), markdown=tidy(text or ""))
+    markdown = tidy(text or "")
+    return Extracted(
+        title=title.strip(), markdown=mediawiki.drop_back_matter(markdown) if wiki else markdown
+    )
 
 
 # 只有按钮文字的一行 (文档站页面上的「复制本页」「编辑本页」这类控件, trafilatura 会当成正文留下).

@@ -2,12 +2,14 @@ import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
 
 /** 首页: 主视觉, How it works. 带 *星号* 的片段是强调 (components/ui/rich.tsx), \n 是换行 */
 export const home = {
-  eyebrow: "AI knowledge base",
-  title: "Too much to read?\nJust ask {askfolio}",
-  lead: [
-    "Create a library and *upload your files*.",
-    "*Ask questions* and get answers with sources, then *learn what's inside* in short rounds of questions.",
-  ],
+  /** 首屏左边的文案, 登录前后共用 (features/home/components/hero-copy.tsx); tagline 里 *星号* 的词放进紫色小标签 */
+  hero: {
+    eyebrow: "AI study app",
+    question: "Too much to read?",
+    answer: "Just ask {askfolio}",
+    tagline: "It turns your notes into a *tutor.*",
+    lead: "From a PDF, a Word doc, *a web page* or a photo of a page: *ask anything* with the exact source, then *practice* until you know it.",
+  },
   howItWorks: {
     title: "How it works",
     description: "From a pile of files to answers, and to knowing what is in them.",
@@ -23,18 +25,25 @@ export const home = {
    * 价格数字不写在这里, 来自 apps/web/src/lib/marketing.ts (涨价那天改一处)
    */
   landing: {
-    eyebrow: "AI study app",
-    title: "Turn your notes\ninto a *tutor.*",
-    lead: [
-      "Upload PDFs, docs or a photo of a page.",
-      "*Ask anything* and see the exact source. Then *practice* with an AI tutor that quizzes you on them.",
-    ],
     appStore: { small: "Download on the", big: "App Store", soon: "Coming soon to the App Store" },
     useWeb: "Use on the web",
     note: (launchPrice: string | null) =>
       launchPrice ? `iPhone & iPad · launch price ${launchPrice} · pay once` : "iPhone & iPad · pay once, no subscription",
     heroVideo: "Askfolio on iPhone: a question answered with sources, then sections leveling up",
     tour: { title: "See it in a minute", description: "The 70-second tour, with sound.", video: "Askfolio tour video" },
+    connect: {
+      eyebrow: "MCP server",
+      title: "Use your libraries in Claude Code and Cursor",
+      description: "Add Askfolio as an MCP server. Your coding assistant can then search your specs, design notes and framework docs while it works, and cite the page it used.",
+      clients: ["Claude Code", "Cursor", "VS Code", "Any MCP client"],
+      cta: "Set up MCP",
+      demo: {
+        prompt: "Look up the coupon rules in my Askfolio specs, then implement them.",
+        call: "askfolio - search (MCP)(query: \"coupon stacking rules\")",
+        source: "[1] pricing-spec.pdf · 4.2 Stacking",
+        answer: "Coupons of the same type don't stack; a store coupon and a platform coupon can [1]. Implementing that in applyCoupons()…",
+      },
+    },
     features: {
       title: "What makes it different",
       description: "Built for studying from your own materials.",

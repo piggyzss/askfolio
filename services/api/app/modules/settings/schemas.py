@@ -112,6 +112,8 @@ class Features(BaseModel):
     follow_up_switch: bool  # 学习偏好里的「答错后追问」开关 (ASKFOLIO_FOLLOW_UP_SWITCH_ENABLED)
     more_ways: bool  # 网页「更多练法」里的图谱、模拟卷、编程练习 (ASKFOLIO_MORE_WAYS_ENABLED)
     mcp: bool  # 设置页「连接」(ASKFOLIO_MCP_ENABLED)
+    public_libraries: bool  # 公共知识库的入口 (ASKFOLIO_PUBLIC_LIBRARIES_ENABLED; 默认开发环境开、线上关)
+    upgrade_offer: bool  # 额度提示里的「升级 Pro」按钮 (ASKFOLIO_UPGRADE_OFFER_ENABLED; 订阅上线前关着)
 
 
 class AppConfig(BaseModel):

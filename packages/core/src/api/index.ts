@@ -11,6 +11,7 @@ import type { components } from "./api-types";
 export type { components, paths } from "./api-types";
 export * from "./envelope";
 export * from "./errors";
+export * from "./limits";
 
 // 对外的类型直接取自生成的 schema, 页面代码不需要知道 api-types.ts 的存在
 export type KnowledgeBase = components["schemas"]["KnowledgeBase"];
@@ -42,3 +43,7 @@ export type SignedInUser = components["schemas"]["SignedInUser"];
 export type TokenPair = components["schemas"]["TokenPair"];
 export type LearnerProfile = components["schemas"]["LearnerProfile"];
 export type LearnerProfileUpdate = components["schemas"]["LearnerProfileUpdate"];
+export type PublicLibrary = components["schemas"]["PublicLibrary"];
+export type PublicLibraryList = components["schemas"]["PublicLibraryList"];
+export type SearchResults = components["schemas"]["SearchResults"];
+export type CatalogInfo = components["schemas"]["CatalogInfo"];

@@ -16,5 +16,7 @@ import { mobile } from "./mobile";
 import { legal } from "./legal";
 import { learnerProfile } from "./learnerProfile";
 import { blog } from "./blog";
+import { docs } from "./docs";
+import { publicLibraries } from "./publicLibraries";
 
-export const en = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile, blog };
+export const en = { common, home, ui, auth, settings, errors, kb, documents, ask, learn, mobile, legal, learnerProfile, blog, docs, publicLibraries };

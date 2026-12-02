@@ -4,7 +4,9 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { CheckIcon } from "@/components/ui/icons";
 import { getT } from "@/lib/i18n-server";
 import { PRICE, launchPriceActive } from "@/lib/marketing";
+import { getFeatures } from "@/lib/features";
 import { AppStoreButton } from "./app-store-button";
+import { LandingConnect } from "./landing-connect";
 
 // 三个卖点的配图 (商店截图裁掉上面的大标题) 和底色; 文字在 locales 的 home.landing.features.items, 顺序一一对应
 const FEATURES = [
@@ -19,6 +21,7 @@ const FEATURES = [
  */
 export async function LandingSections() {
   const t = (await getT()).home.landing;
+  const { mcp } = await getFeatures();
   const launch = launchPriceActive();
   return (
     <>
@@ -65,6 +68,8 @@ export async function LandingSections() {
           ))}
         </ul>
       </section>
+
+      {mcp && <LandingConnect />}
 
       <section className="mt-16 md:mt-24">
         <SectionHeader

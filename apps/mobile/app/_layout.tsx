@@ -111,6 +111,8 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="graph/map" options={{ ...transition.cover, gestureEnabled: false }} />
         <Stack.Screen name="graph/cluster" />
         <Stack.Screen name="share" options={transition.sheet} />
+        {/* 公共知识库目录 (切换抽屉里「浏览公共知识库」) */}
+        <Stack.Screen name="public-libraries" />
         <Stack.Screen name="photos" options={{ ...transition.cover, gestureEnabled: false }} />
         <Stack.Screen name="practice" options={{ ...transition.cover, gestureEnabled: false }} />
         {/* 扫码登录网页: 扫码页 + 确认页 (用 iPhone 相机扫 askfolio://qr/<id> 也直接打开确认页) */}

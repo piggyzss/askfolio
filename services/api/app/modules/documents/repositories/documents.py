@@ -26,6 +26,7 @@
 "能不能写" 用 get_owned, 并且写操作的查询本身也带 owner_id, 双保险.
 """
 
+import re
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -47,6 +48,8 @@ def _to_model(doc: MongoDoc) -> Document:
         size_bytes=doc["size_bytes"],
         status=doc["status"],
         error=doc.get("error"),
+        error_code=doc.get("error_code"),
+        error_details=doc.get("error_details"),
         stats=doc.get("stats"),
         source=doc.get("source"),
         created_at=doc["created_at"],
@@ -131,6 +134,33 @@ async def list_by_kb(db: Database, kb_id: str) -> list[Document]:
     return [_to_model(doc) async for doc in cursor]
 
 
+async def search_titles(db: Database, kb_ids: list[str], query: str, limit: int) -> list[Document]:
+    """顶栏搜索: 在这几个知识库里按文件名找 (不分大小写, 包含就算), 新的在前. **只看文件名, 不搜正文**:
+    正文用「提问」来查 (docs/ideas/platform/global-search.md). 一个人的文档不多 (存储上限 + 添加的公共库), 不建索引."""
+    if not kb_ids or not query.strip():
+        return []
+    cursor = (
+        db[COLLECTION]
+        .find({"kb_id": {"$in": kb_ids}, "filename": {"$regex": re.escape(query.strip()), "$options": "i"}, **ALIVE})
+        .sort([("created_at", -1), ("_id", -1)])
+        .limit(limit)
+    )
+    return [_to_model(doc) async for doc in cursor]
+
+
+async def recent_filenames(db: Database, kb_ids: list[str], per_kb: int) -> dict[str, list[str]]:
+    """每个知识库最新的几个文件名 (首页卡片上的小标签). 一次分组查完, 不按知识库一个个查; 没有文档的知识库不出现."""
+    if not kb_ids:
+        return {}
+    pipeline = [
+        {"$match": {"kb_id": {"$in": kb_ids}, **ALIVE}},
+        {"$sort": {"created_at": -1, "_id": -1}},
+        {"$group": {"_id": "$kb_id", "names": {"$push": "$filename"}}},
+        {"$project": {"names": {"$slice": ["$names", per_kb]}}},
+    ]
+    return {row["_id"]: row["names"] async for row in await db[COLLECTION].aggregate(pipeline)}
+
+
 async def count_by_status(db: Database, kb_id: str) -> dict[DocumentStatus, int]:
     """一个知识库里各状态的文档数, 例如 {"ready": 2, "failed": 1}. 没有的状态不出现.
 
@@ -172,6 +202,8 @@ async def set_status(
     status: DocumentStatus,
     *,
     error: str | None = None,
+    error_code: int | None = None,
+    error_details: dict[str, object] | None = None,
     stats: IndexStats | None = None,
     only_if: DocumentStatus | None = None,
 ) -> bool:
@@ -179,7 +211,13 @@ async def set_status(
 
     only_if: 只有当前状态是它时才改 (条件更新, 原子). 返回是否真的改了.
     """
-    fields: MongoDoc = {"status": status, "error": error, "updated_at": datetime.now(UTC)}
+    fields: MongoDoc = {
+        "status": status,
+        "error": error,
+        "error_code": error_code,
+        "error_details": error_details,
+        "updated_at": datetime.now(UTC),
+    }
     if stats is not None:
         fields["stats"] = stats.model_dump()
     query: MongoDoc = {"_id": ObjectId(doc_id)}

@@ -35,6 +35,8 @@ export function SearchField({
   placeholder,
   label,
   className = "",
+  autoFocus = false,
+  onKeyDown,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -42,6 +44,9 @@ export function SearchField({
   /** 给读屏软件的名字 */
   label: string;
   className?: string;
+  /** 放在弹窗里时打开就聚焦 (Dialog 认 data-autofocus) */
+  autoFocus?: boolean;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <label className={`flex h-9 min-w-0 items-center gap-2 rounded-full px-3.5 text-graphite ${composerFrameClasses()} ${className}`}>
@@ -50,6 +55,8 @@ export function SearchField({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        data-autofocus={autoFocus || undefined}
         placeholder={placeholder}
         aria-label={label}
         className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-graphite/60"

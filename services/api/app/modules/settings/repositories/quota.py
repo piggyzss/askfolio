@@ -50,6 +50,12 @@ async def try_consume(db: Database, key: str, limit: int, expires_at: datetime) 
     return False
 
 
+async def count(db: Database, key: str) -> int:
+    """现在扣到几次了 (只读, 给界面显示「今天还剩几次」). 还没有这个计数器 = 0."""
+    doc = await db[COLLECTION].find_one({"_id": key}, {"count": 1})
+    return int(doc["count"]) if doc else 0
+
+
 async def refund(db: Database, key: str) -> None:
     """把扣掉的一次还回去: 请求在用户拿到任何内容之前就失败了, 这次不该算."""
     await db[COLLECTION].update_one({"_id": key, "count": {"$gt": 0}}, {"$inc": {"count": -1}})

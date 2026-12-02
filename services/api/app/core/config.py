@@ -172,6 +172,9 @@ class Settings(BaseSettings):
     web_fetch_max_bytes: int = 5_000_000
     # 取一个网页最多等多久 (包括跳转)
     web_fetch_timeout_seconds: float = 20.0
+    # 只在开发环境有用: 本机代理软件的「假 IP」模式把外网域名解析成 198.18.x.x, 打开它才能在本机导入网页 / 建公共库.
+    # 线上不生效 (见 web_fetch_trusts_fake_ip、app/rag/web/fetch.py)
+    web_fetch_dev_fake_ip: bool = False
     # 每人每天最多导入几个网页 (UTC 零点重置): 防止有人拿我们的服务器当抓取代理去刷别的网站
     web_imports_per_day: int = 50
 
@@ -352,6 +355,21 @@ class Settings(BaseSettings):
     more_ways_enabled: bool | None = None
     # 设置页「连接」(Claude Code / Cursor 通过 MCP 查知识库): None = 只在开发环境显示
     mcp_enabled: bool | None = None
+    # MCP 的限流 (2026-12-01, docs/ideas/agent/mcp.md 九.1): 只数真正的工具调用, 握手和「有哪些工具」不算.
+    # 三道闸都过了才放行; 天按 UTC 算 (和其他每日额度一样). 防的是客户端的模型陷进循环, 或者令牌泄露后被人刷
+    mcp_calls_per_minute_per_token: int = 30
+    mcp_calls_per_day_per_token: int = 500
+    mcp_calls_per_day_per_user: int = 1000  # 一个人所有令牌加起来 (多生成几个令牌绕不过去)
+    # 额度用完 / 超上限的提示里显示「升级 Pro」按钮 (docs/ideas/platform/quota-notice.md 第 3 条). 订阅上线前一直关着;
+    # 上线后只改这一项, 网页和 App 不用重新发版
+    upgrade_offer_enabled: bool = False
+    # 公共知识库的入口 (首页 / 切换抽屉的「浏览公共知识库」、目录页、添加). None = 开发环境开、线上关 (上线时改成 true)
+    public_libraries_enabled: bool | None = None
+    # 公共知识库 (docs/ideas/rag/web-docs-source.md「公共知识库」): 平台建的库挂在这个「用户」名下 (不是真的账号, 登录不了)
+    public_library_owner: str = "askfolio:public-libraries"
+    # 每人最多添加几个公共库 (2026-12-01 定: 免费 3 个, Pro 25 个; Pro 等订阅上线再接, 现在所有人都是免费的数)
+    public_libraries_free: int = 3
+    public_libraries_pro: int = 25
     # 学习偏好里的「讲漏了要点时追问一次」开关: 第一版不显示 (2026-11-28 定). 追问是「学扎实」的关键,
     # 让人随手关掉反而学得不扎实; 后端照常默认追问一次, 设置和接口都在
     follow_up_switch_enabled: bool = False
@@ -482,6 +500,17 @@ class Settings(BaseSettings):
     @property
     def more_ways_on(self) -> bool:
         return self.more_ways_enabled if self.more_ways_enabled is not None else self.environment == "development"
+
+    @property
+    def web_fetch_trusts_fake_ip(self) -> bool:
+        """本机代理的假 IP 段放不放行: 只在开发环境、并且显式打开时 (线上永远不放)."""
+        return self.environment == "development" and self.web_fetch_dev_fake_ip
+
+    @property
+    def public_libraries_on(self) -> bool:
+        if self.public_libraries_enabled is not None:
+            return self.public_libraries_enabled
+        return self.environment == "development"
 
     @property
     def mcp_on(self) -> bool:

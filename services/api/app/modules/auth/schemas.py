@@ -1,6 +1,7 @@
 """登录和会话的请求 / 响应模型."""
 
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -107,6 +108,13 @@ class CodeExchange(BaseModel):
     code_verifier: CodeVerifier
 
 
+class AccessTokenUsage(BaseModel):
+    """一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现."""
+
+    total: int
+    by_tool: dict[str, int]
+
+
 class AccessToken(BaseModel):
     """一个个人访问令牌 (列表里显示的). 令牌原文只在生成时给一次, 这里没有."""
 
@@ -115,6 +123,27 @@ class AccessToken(BaseModel):
     prefix: str  # 令牌开头几个字符, 认出是哪一个
     created_at: datetime
     last_used_at: datetime | None
+    usage_7d: AccessTokenUsage
+
+
+@dataclass(frozen=True)
+class TokenCaller:
+    """MCP 请求里的令牌是谁的: 令牌 id (限流和用量按它记) + 用户 id (查谁的知识库)."""
+
+    token_id: str
+    user_id: str
+
+
+@dataclass(frozen=True)
+class CallRefused:
+    """一次工具调用被限流挡下: 撞的是哪道闸、上限几次、多少秒后重置 (MCP 那边拼成给客户端模型看的话).
+
+    limit: token_minute = 这个令牌每分钟, token_day = 这个令牌每天, user_day = 这个人所有令牌每天.
+    """
+
+    limit: Literal["token_minute", "token_day", "user_day"]
+    max_calls: int
+    retry_after_seconds: int
 
 
 class AccessTokenCreate(BaseModel):

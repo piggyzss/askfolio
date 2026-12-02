@@ -7,10 +7,7 @@ export const kb = {
   browser: {
     title: "Your libraries",
     emptyHint: "You don't have any yet. Not sure where to start? Pick an idea and we'll fill in the details.",
-    searchPlaceholder: "Search by name or description",
-    searchLabel: "Search your libraries",
     /** 搜索没有结果, query 是输入的字 */
-    noMatch: (query: string) => `No libraries match “${query}”.`,
   },
   /** 卡片底部 "3 documents": 数字单独放大, 这里只是数字后面的词 */
   documentsWord: (n: number) => pluralWord(n, "document"),

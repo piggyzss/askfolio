@@ -1,6 +1,6 @@
 # 营销：上架前后要做的事（操作步骤）
 
-> 照着做的步骤。每条视频的文件、发布日期、文案见 [`video-catalog.md`](video-catalog.md)，发布策略见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；账号怎么注册、怎么避免限流见 [`social-accounts.md`](social-accounts.md)；文章见 [`blog.md`](blog.md)；定价见 [`pricing.md`](pricing.md)；上架流程见 [`checklist.md`](checklist.md)。
+> 照着做的步骤。每条视频的文件、发布日期、文案见 [`video-catalog.md`](video-catalog.md)，发布策略见 [`../ideas/platform/launch-media.md`](../ideas/platform/launch-media.md)；账号怎么注册、怎么避免限流见 [`social/social-accounts.md`](social/social-accounts.md)；文章见 [`blog.md`](blog.md)；定价见 [`pricing.md`](pricing.md)；上架流程见 [`checklist.md`](checklist.md)。
 > 状态：2026-11-28 写好；2026-11-29 定了上架日期（见下面「定下来的时间安排」），已提交审核。苹果的后台常改，下面的菜单路径以当时 App Store Connect 里看到的为准。
 
 ## 定下来的时间安排（2026-11-29）
@@ -194,6 +194,8 @@ YouTube 账号暂时不开（见 `social-accounts.md`），所以视频放网盘
 | Agent 机器人形象（SVG，四种表情） | `apps/mobile/store/brand/agent-robot-*.svg` |
 | 字标 askfolio.（透明背景） | 还没有单独的文件，要导出一份 |
 | 商店截图 6 张 | `apps/mobile/store/screenshots/en-v2/` |
+| 横版分享卡片（1200×627 比例，2400×1254 像素）：大标题 + 一部手机、三屏并排 | `apps/mobile/store/brand/social-card-hero.png`、`social-card-screens.png`（LinkedIn 精选和经历的配图；以后网站的分享预览图也用 hero 这张） |
+| 个人 LinkedIn 背景横幅（1584×396 比例，3168×792 像素）：「Notes in, tutor out. Focus in, insights out.」+ Askfolio 和番茄钟的界面 | `apps/mobile/store/brand/linkedin-banner.png`（左下角留给头像，文字和图都在中间偏右） |
 | 完整版宣传片链接 + 竖屏版文件 | `apps/mobile/store/video/youtube/` |
 | 一句话、一段话、三段话的介绍 | `app-store-listing.md` 的文案 |
 | 作者介绍（2–3 句，带照片可选） | 你来写：谁、为什么做 |

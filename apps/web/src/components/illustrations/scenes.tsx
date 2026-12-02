@@ -5,6 +5,7 @@
  *   PreparingArt                    Learn 开一轮时等出题的动画插画
  *   UploadArt / IndexArt / AskArt / LearnArt   首页 "How it works" 四步 (UploadArt 也用在上传拖放区)
  *                                   LearnArt 也用在知识库的 Learn 标签: 题卡 + Folio + 对勾气泡
+ *                                   AskArt 也用在设置页「连接」的解锁说明 (不是 App 用户时)
  *   SignInArt                       登录页
  *   LostArt                         404
  *   OopsArt                         出错页

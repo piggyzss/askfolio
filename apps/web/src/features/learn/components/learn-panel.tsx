@@ -22,6 +22,7 @@ import { useCallback, useState } from "react";
 import { LearnArt } from "@/components/illustrations/scenes";
 import { LearnLocked } from "./learn-locked";
 import { KbTabLink } from "@/components/layout/kb-nav";
+import { useFeatures } from "@/components/layout/features-provider";
 import { useT } from "@/components/layout/locale-provider";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/button";
@@ -29,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toast, type ToastTone } from "@/components/ui/toast";
 import { routes } from "@/lib/routes";
 import type { DocumentSummary } from "@/types/documents";
-import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { limitNotice, limitOf } from "@askfolio/core/api";
 import type { ActionError } from "@/lib/action-result";
 import { type Place, useLearnSession } from "../hooks/use-learn-session";
 import { nextAfter, resumeScope, whereOf } from "../utils/scope";
@@ -47,20 +48,24 @@ import { Summary } from "./round/summary";
  */
 export function LearnPanel(props: { kbId: string; documents: DocumentSummary }) {
   const dict = useT();
-  const [notice, setNotice] = useState<{ id: number; message: string; tone: ToastTone } | null>(null);
+  const { upgrade_offer } = useFeatures();
+  const [notice, setNotice] = useState<{ id: number; message: string; tone: ToastTone; upgrade: boolean } | null>(null);
   const notify = useCallback(
-    (error: ActionError) =>
-      setNotice({
-        id: Date.now(),
-        message: errorMessage(error, dict),
-        tone: error.code === ErrorCode.LEARN_ROUNDS_EXHAUSTED ? "warning" : "error",
-      }),
-    [dict],
+    (error: ActionError) => {
+      const { text, upgrade } = limitNotice(error, dict, upgrade_offer);
+      setNotice({ id: Date.now(), message: text, tone: limitOf(error) ? "warning" : "error", upgrade });
+    },
+    [dict, upgrade_offer],
   );
   return (
     <>
       <LearnViews {...props} notify={notify} />
-      <Toast id={notice?.id} message={notice?.message} tone={notice?.tone} />
+      <Toast
+        id={notice?.id}
+        message={notice?.message}
+        tone={notice?.tone}
+        action={notice?.upgrade ? { label: dict.errors.limits.upgrade, href: routes.upgrade } : null}
+      />
     </>
   );
 }

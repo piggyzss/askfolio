@@ -8,6 +8,9 @@
 
 import { DesktopChrome } from "@/components/layout/desktop-chrome";
 import { SiteChrome } from "@/components/layout/site-chrome";
+import { listDocPages } from "@/features/docs/pages";
+import { GlobalSearch } from "@/features/search/components/global-search";
+import { getLocale } from "@/lib/i18n-server";
 import { KnowledgeBaseSidebar } from "@/features/knowledge-base/components/desktop-nav";
 import { FirstVisitAboutYou } from "@/components/about-you/first-visit";
 import { saveLearnerProfileAction } from "@/features/settings/actions";
@@ -18,12 +21,14 @@ import { desktopPlatform } from "@/lib/desktop-server";
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const platform = await desktopPlatform();
   const signedIn = (await getUserId()) !== null;
+  // 顶栏搜索里的「使用说明」: 文档站的几页 (文档站关着时是空的), 搜索框在浏览器里按标题筛
+  const help = (await listDocPages(await getLocale())).map((p) => ({ slug: p.slug, title: p.title, nav: p.nav, description: p.description }));
   // 关于你: 登录后还没回答 (也没跳过) → 弹「先认识一下你」. 取不到 (后端没开) 就不弹, 不影响页面
   const about = signedIn ? await getLearnerProfile().catch(() => null) : null;
   const firstVisit = about && !about.answered ? <FirstVisitAboutYou save={saveLearnerProfileAction} /> : null;
   if (!platform)
     return (
-      <SiteChrome>
+      <SiteChrome search={<GlobalSearch help={help} />}>
         {children}
         {firstVisit}
       </SiteChrome>

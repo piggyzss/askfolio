@@ -46,9 +46,9 @@ export const settings = {
         "Folio notes your goals, preferences and the things you keep getting wrong, and uses them in answers and practice. You can change or delete any of it.",
     },
     connect: {
-      title: "Claude Code & Cursor",
+      title: "Use your libraries in AI tools",
       description:
-        "Let your coding assistant search your libraries while it works. It reads through MCP with a personal access token; it can't change anything.",
+        "Your coding assistant can search your libraries while it works. It can only read, never change anything.",
     },
     parameters: {
       // Ask 段里收起来的一行, 展开是 temperature 和回答长度上限 (只影响问答的回答, 不影响出题)
@@ -188,22 +188,40 @@ export const settings = {
     keep: "Keep my account",
   },
   connect: {
-    create: "Create token",
-    namePlaceholder: "Name, e.g. Claude Code on my laptop",
-    nameLabel: "Token name",
-    defaultName: "Claude Code",
-    created: "Copy this token now. It won’t be shown again.",
-    step1: "Run this in a terminal to add Askfolio to Claude Code:",
-    step2: "Or add it to Cursor’s mcp.json:",
+    // 三张一样大的卡片, 每张一个按钮 (2026-12-02 作者选的方案 A): 点了在后台生成一个令牌, 再复制命令 / 打开那个软件
+    tools: {
+      claudeCode: { name: "Claude Code", hint: "Copy one command into your terminal", action: "Copy command" },
+      cursor: { name: "Cursor", hint: "Opens Cursor and adds Askfolio", action: "Add to Cursor" },
+      vscode: { name: "VS Code", hint: "Opens VS Code and adds Askfolio", action: "Add to VS Code" },
+    },
+    working: "Connecting…",
+    // 点完以后卡片下面的一块: 说下一步, 再给一份能复制的配置 (令牌只显示这一次)
+    copied: "Copied. Paste it into your terminal, then ask Claude Code about your libraries.",
+    opening: (tool: string) => `Opening ${tool}. Approve adding Askfolio when it asks.`,
+    fallback: "Didn't open, or using another tool? This is the same setup, with your token:",
+    onceOnly: "The token is shown only here, once.",
     tryIt: "Then ask, for example: *search my Askfolio notes for how refunds work*.",
     done: "Done",
-    empty: "No tokens yet.",
+    comingSoon: "Claude and ChatGPT apps: coming soon (they need a sign-in flow).",
+    connected: (n: number) => `Connected tools (${n})`,
     createdOn: (date: string) => `Created ${date}`,
     lastUsed: (when: string) => `last used ${when}`,
     neverUsed: "never used",
+    // 每个令牌下面一行用量: "Last 7 days: 128 calls · search 90 · read_section 30 · others 8" (工具名原样, 是 MCP 的工具名)
+    usage7d: (total: number) => `Last 7 days: ${plural(total, "call")}`,
+    usageOthers: (count: number) => `others ${count}`,
+    noUsage7d: "No calls in the last 7 days",
     revoke: "Revoke",
     revokeTitle: (name: string) => `Revoke ${name}?`,
     revokeBody: "Tools using it will stop working right away. Your libraries aren’t affected.",
+    guide: "How it works",
+    // 不是 App 用户时, 这个标签整块换成解锁说明 (AppLocked; 后端回 4030503)
+    locked: {
+      title: "Connecting AI tools comes with the Askfolio app",
+      body: "Letting Claude Code or Cursor search your libraries is part of the *Askfolio iPhone app*. Sign in to the app once with this account and it opens here too.",
+      scanTitle: "Already have the app?",
+      scanBody: "Signed in on the app with a different account? Scan this code with the app to switch the web to that account.",
+    },
   },
   memory: {
     switchLabel: "Memory",

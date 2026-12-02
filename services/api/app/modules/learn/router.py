@@ -16,7 +16,6 @@
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.config import get_settings
 from app.core.errors import LearnRequiresAppError
 from app.core.schemas import Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db, FromApp, PlatformLlm
@@ -41,11 +40,10 @@ from app.modules.learn.services import report as learn_report
 async def require_app_user(db: Db, user_id: CurrentUserId, from_app: FromApp) -> None:
     """Learn 只给 App 用户 (docs/ideas/account/app-unlock-qr-login.md).
 
-    请求本身来自 App (带访问令牌) 就直接放行: App 在登录 / 续期时才打标记,
-    功能上线那一刻 App 手上还拿着旧的访问令牌, 不能被误锁.
-    开发环境的 e2e 测试用户也放行 (它们只走网页).
+    放行的规则 (App 用户 / 请求来自 App / 开发环境的 e2e 用户) 在 auth 模块,
+    和连接 AI 工具那道门同一个口径 (auth/services/app_access.py).
     """
-    if from_app or get_settings().is_demo_user(user_id) or await auth.is_app_user(db, user_id):
+    if await auth.app_unlocked(db, user_id, from_app=from_app):
         return
     raise LearnRequiresAppError("Learn on the web is for app users; sign in once in the app")
 

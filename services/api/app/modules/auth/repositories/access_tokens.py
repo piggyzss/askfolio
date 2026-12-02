@@ -57,15 +57,15 @@ async def delete(db: Database, user_id: str, token_id: str) -> bool:
     return result.deleted_count == 1
 
 
-async def resolve(db: Database, token_hash: str, now: datetime) -> str | None:
-    """令牌 → 用户 id (不存在 = None). 顺便更新最后使用时间 (隔一会儿才写一次)."""
+async def resolve(db: Database, token_hash: str, now: datetime) -> tuple[str, str] | None:
+    """令牌 → (令牌 id, 用户 id) (不存在 = None). 顺便更新最后使用时间 (隔一会儿才写一次)."""
     doc = await db[COLLECTION].find_one({"hash": token_hash}, {"user_id": 1, "last_used_at": 1})
     if doc is None:
         return None
     last = doc.get("last_used_at")
     if last is None or now - last.replace(tzinfo=now.tzinfo) > _TOUCH_EVERY:
         await db[COLLECTION].update_one({"_id": doc["_id"]}, {"$set": {"last_used_at": now}})
-    return str(doc["user_id"])
+    return str(doc["_id"]), str(doc["user_id"])
 
 
 async def ensure_indexes(db: Database) -> None:

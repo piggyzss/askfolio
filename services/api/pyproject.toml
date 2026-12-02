@@ -57,6 +57,11 @@ files = ["app", "eval"]
 module = ["alibabacloud_dypnsapi20170525.*", "alibabacloud_tea_openapi.*", "alibabacloud_tea_util.*"]
 ignore_missing_imports = true
 
+# lxml 也没带类型标注 (trafilatura 依赖它, 不另装): 只在 app/rag/web/mediawiki.py 里用, 返回值在那里收口成 str
+[[tool.mypy.overrides]]
+module = ["lxml", "lxml.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
@@ -108,6 +113,8 @@ modules = [
     "app.modules.memory",
     "app.modules.agenda",
     "app.modules.knowledge_graph",
+    "app.modules.public_libraries",
+    "app.modules.search",
 ]
 ignore_imports = [
     "app.modules.** -> app.modules.*.api",
@@ -143,6 +150,8 @@ containers = [
     "app.modules.documents.photos",
     "app.modules.knowledge_graph",
     "app.modules.knowledge_bases",
+    "app.modules.public_libraries",
+    "app.modules.search",
     "app.modules.learn",
     "app.modules.learn.coding",
     "app.modules.learn.exams",

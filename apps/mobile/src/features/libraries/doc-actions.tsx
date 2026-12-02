@@ -7,7 +7,7 @@
  * 失败原因: 后端存的是一句英文 (worker 的 PermanentJobError), 常见的两种翻成人话, 其他的原样附在文件名后面.
  */
 
-import type { Document } from "@askfolio/core/api";
+import { type Document, documentFailure, limitMessage } from "@askfolio/core/api";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { deleteDocument, retryDocument } from "@/api/client";
@@ -75,8 +75,11 @@ export function useDocActions(kbId: string, kbName: string) {
   return { askRemove: setTarget, retry, retrying, sheet };
 }
 
-/** 后端的失败原因 → 一句人话 */
-function reason(doc: Document, f: ReturnType<typeof useT>["mobile"]["library"]["failed"]): string {
+/** 后端的失败原因 → 一句人话. 后端记了给用户看的错误码 (比如字数超了) 就用它的本地化说明 (core 的 documentFailure) */
+function reason(doc: Document, t: ReturnType<typeof useT>): string {
+  const f = t.mobile.library.failed;
+  const failure = documentFailure(doc);
+  if (failure) return `${doc.filename}: ${limitMessage(failure, t)}`;
   const error = doc.error ?? "";
   if (/no text/i.test(error)) return f.reason.noText(doc.filename);
   if (/file is missing/i.test(error)) return f.reason.missing(doc.filename);
@@ -84,13 +87,14 @@ function reason(doc: Document, f: ReturnType<typeof useT>["mobile"]["library"]["
 }
 
 export function FailedCard({ doc, retrying, onRetry, onRemove }: { doc: Document; retrying: boolean; onRetry: () => void; onRemove: () => void }) {
-  const f = useT().mobile.library.failed;
+  const t = useT();
+  const f = t.mobile.library.failed;
   return (
     <View style={{ ...listCard, padding: space[4], flexDirection: "row", gap: space[3] }}>
       <Art name="folio_peach_sad" width={46} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{f.title}</T>
-        <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[0.5], ...typo[13] }}>{reason(doc, f)}</T>
+        <T variant="small" color={alpha(ui.ink, alphas[60])} style={{ marginTop: space[0.5], ...typo[13] }}>{reason(doc, t)}</T>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[4], marginTop: space[3] }}>
           <Pressable
             accessibilityRole="button"

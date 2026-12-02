@@ -43,7 +43,8 @@ export function Dialog({
   onClose: () => void;
   title: string;
   description?: React.ReactNode;
-  size?: "sm" | "md";
+  /** lg: 顶栏搜索这种要放一列结果的 */
+  size?: "sm" | "md" | "lg";
   // 关闭按钮. 确认弹窗不需要: 它本身就有 "取消"; Esc 和点遮罩照样能关
   closable?: boolean;
   art?: React.ReactNode;
@@ -56,7 +57,7 @@ export function Dialog({
   const hero = Boolean(art || icon);
 
   return (
-    <dialog {...dialogProps} className={`${PANEL} ${MOTION} ${BACKDROP_MOTION} ${size === "sm" ? "max-w-sm" : "max-w-md"}`}>
+    <dialog {...dialogProps} className={`${PANEL} ${MOTION} ${BACKDROP_MOTION} ${size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-xl" : "max-w-md"}`}>
       {session > 0 && (
         <div key={session} ref={panelRef} tabIndex={-1} className="relative p-6 outline-none md:p-7">
           {closable && (

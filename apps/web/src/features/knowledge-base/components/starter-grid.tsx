@@ -16,7 +16,7 @@ import { useT } from "@/components/layout/locale-provider";
 import { Badge, Tag } from "@/components/ui/badge";
 import { CardGrid } from "@/components/ui/card";
 import { SparkleIcon } from "@/components/ui/icons";
-import { KnowledgeBaseCard } from "./card";
+import { KnowledgeBaseCard } from "@/components/cards/library-card";
 import type { KnowledgeBaseFormValues } from "../utils/form-schema";
 import { NewKnowledgeBase } from "./new-knowledge-base";
 

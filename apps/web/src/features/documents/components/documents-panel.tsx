@@ -13,7 +13,7 @@ import { AskNudge } from "./ask-nudge";
 import { DocumentList } from "./document-list";
 import { PanelDrop } from "./panel-drop";
 import { UploadForm } from "./upload-form";
-import { WebImport } from "./web-import";
+import { WebImport, WebImportCard } from "./web-import";
 
 // 搜索框右边的上传表单: 拖到整块面板上的文件 (PanelDrop) 靠这个 id 交给它提交
 const UPLOAD_FORM_ID = "kb-upload";
@@ -38,14 +38,13 @@ export function DocumentsPanel({ kbId, documents, summary, activeId }: Props) {
   return (
     <>
       {empty ? (
-        // 还没有文档: 整块拖放区撑满面板, 第一次进来一眼就知道从哪里开始
-        // 四周的留白和其他标签的内容一样 (p-4 md:p-6)
-        <div className="flex flex-1 flex-col p-4 md:p-6">
-          <UploadForm kbId={kbId} variant="dropzone" />
-          {/* 不放进拖放区里面: 拖放区整块是 file input 的 label, 里面再放按钮, 点到旁边也会弹出选文件 */}
-          <div className="mt-3 flex justify-center">
-            <WebImport kbId={kbId} size="sm" />
+        // 还没有文档: 两张一样大的卡片并排 (2026-12-02 作者定的方案 A): 左边上传文件的拖放区, 右边直接贴网址.
+        // 网页导入不再藏在拖放区下面的小按钮里. 窄屏上下排. 四周的留白和其他标签的内容一样 (p-4 md:p-6)
+        <div className="grid flex-1 gap-4 p-4 md:grid-cols-2 md:p-6">
+          <div className="flex flex-col">
+            <UploadForm kbId={kbId} variant="dropzone" />
           </div>
+          <WebImportCard kbId={kbId} />
         </div>
       ) : (
         <>

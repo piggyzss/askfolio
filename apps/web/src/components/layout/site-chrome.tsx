@@ -9,10 +9,11 @@
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
-export function SiteChrome({ children }: { children: React.ReactNode }) {
+/** search: 顶栏的搜索框 (features/search 的 GlobalSearch, 由 app/(site)/layout.tsx 传进来: components 不能引用 features) */
+export function SiteChrome({ children, search }: { children: React.ReactNode; search?: React.ReactNode }) {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader search={search} />
 
       {/* overflow-x-clip: 有些装饰 (首页的光晕, 渐隐遮罩) 故意伸出内容区, 不能因此出现横向滚动条.
           裁剪放在这一层全宽的容器上, 不放在 main 上: main 是限宽的内容容器 (max-w-5xl),

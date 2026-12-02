@@ -85,6 +85,12 @@ export const BookIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
   </svg>
 );
+// 文档站入口 (顶栏): 翻开的书. 合上的书 BookIcon 已经代表知识库, 这里换一个
+export const DocsIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base} strokeWidth={1.75}>
+    <path d="M2 4.5h6a4 4 0 0 1 4 4V21a3 3 0 0 0-3-3H2zM22 4.5h-6a4 4 0 0 0-4 4V21a3 3 0 0 1 3-3h7z" />
+  </svg>
+);
 // 编程题: 尖括号
 export const CodeIcon = ({ className = "size-4" }: IconProps) => (
   <svg className={className} {...base}>

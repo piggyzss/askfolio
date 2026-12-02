@@ -27,7 +27,7 @@ from datetime import UTC, datetime
 
 from app.core.config import get_settings
 from app.core.db import Database
-from app.core.errors import PermanentJobError, UnreadableContentError
+from app.core.errors import ErrorCode, PermanentJobError, UnreadableContentError, quota_details
 from app.core.logs import LogEvent, log_event
 from app.llm import embeddings, get_light_llm, moderation
 from app.modules.documents.index.repositories import chunks as chunk_repo
@@ -80,7 +80,9 @@ async def index_document(db: Database, job: Job) -> IndexStats:
         if len(parsed.text) > limit:
             raise PermanentJobError(
                 f"Too much text ({len(parsed.text):,} characters, the limit is {limit:,}). "
-                "Split the file into smaller parts and upload them separately."
+                "Split the file into smaller parts and upload them separately.",
+                user_code=ErrorCode.DOCUMENT_TOO_LONG,
+                details=quota_details("document_chars", limit=limit, used=len(parsed.text)),
             )
         # 先存规范文本, 再切块: 块的字符区间指的就是这份文本里的位置, 查看页显示的也是它
         await text_repo.save(db, document.id, parsed)

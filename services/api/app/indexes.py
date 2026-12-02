@@ -5,6 +5,7 @@ from app.core.kv import mongo as kv_mongo
 from app.modules.agenda import repository as daily_plans
 from app.modules.ask import repository as ask_history
 from app.modules.auth.repositories import (
+    access_token_usage,
     access_tokens,
     accounts,
     qr_logins,
@@ -72,6 +73,7 @@ async def ensure_all_indexes(db: Database) -> None:
         sign_in_codes,
         qr_logins,
         access_tokens,
+        access_token_usage,
         avatars,
     ):
         await repo.ensure_indexes(db)

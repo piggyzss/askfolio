@@ -10,7 +10,7 @@
 
 from app.core.config import get_settings
 from app.core.db import Database
-from app.core.errors import StorageLimitReachedError
+from app.core.errors import StorageLimitReachedError, quota_details
 from app.modules.documents.repositories import documents as doc_repo
 
 # 一页约多少个子块: 一页英文约 650 token, 子块最多 400 token (rag/splitter.py), 平均约 2 个
@@ -18,20 +18,26 @@ CHUNKS_PER_PAGE = 2
 
 
 async def require_room(db: Database, owner_id: str) -> None:
-    """还能再加一份文档吗. 不能就抛 StorageLimitReachedError (403), details 告诉前端是哪个上限."""
+    """还能再加一份文档吗. 不能就抛 StorageLimitReachedError (403). details 里是统一的 quota
+    (kind = stored_documents / stored_pages, 见 docs/ideas/platform/quota-notice.md), 另外留着顶层的 kind / used / limit (前端早先读的)."""
     s = get_settings()
+    # 公共知识库的文档挂在平台名下 (public_library_owner, 不是真的用户): 每人的存储上限管的是用户, 平台建库不受它限
+    if owner_id == s.public_library_owner:
+        return
     docs, chunks = await doc_repo.usage(db, owner_id)
     if s.max_documents_per_user and docs >= s.max_documents_per_user:
         raise StorageLimitReachedError(
             f"document limit reached ({docs}/{s.max_documents_per_user})",
-            details={"kind": "documents", "used": docs, "limit": s.max_documents_per_user},
+            details={"kind": "documents", "used": docs}
+            | quota_details("stored_documents", limit=s.max_documents_per_user, used=docs),
         )
     if s.max_chunks_per_user and chunks >= s.max_chunks_per_user:
         raise StorageLimitReachedError(
             f"page limit reached ({chunks}/{s.max_chunks_per_user} chunks)",
-            details={
-                "kind": "pages",
-                "used": chunks // CHUNKS_PER_PAGE,
-                "limit": s.max_chunks_per_user // CHUNKS_PER_PAGE,
-            },
+            details={"kind": "pages", "used": chunks // CHUNKS_PER_PAGE}
+            | quota_details(
+                "stored_pages",
+                limit=s.max_chunks_per_user // CHUNKS_PER_PAGE,
+                used=chunks // CHUNKS_PER_PAGE,
+            ),
         )

@@ -139,8 +139,8 @@ ToolTurn     text + calls + turn + completion                 一次 tool_turn �
 
 **权限在执行端查**（入口篇第四部分说的原则）：
 
-- 建工具的运行环境 `open_context` 时，先查 `require_owned`：这个知识库必须是这个用户自己的
-- 检索按 `owner_id + kb_id` 过滤，查不到别人的
+- 建工具的运行环境 `open_context` 时，先查 `require_usable`：这个知识库必须是这个用户自己的，或者是他**添加了的公共知识库**（平台收录的开源文档，见 `docs/ideas/rag/web-docs-source.md`「公共知识库」）。没添加的公共库报 `PUBLIC_LIBRARY_NOT_ADDED`
+- 检索按 `owner_id + kb_id` 过滤，查不到别人的。这里的 `owner_id` 是**内容的主人**（公共库是平台），`open_context` 建环境时换好；提问记录、额度、记忆仍按提问的人算
 - `get_outline` / `read_section` 先查这个 `doc_id` 是不是这个知识库里、已经处理好的文档（`_filename`），防止模型（或者被资料带偏的模型）拿别人文档的 id 来读
 
 工具本身不写任何东西，最坏也只是「答错」，不会改坏数据。
@@ -948,16 +948,18 @@ START
 
 ## 九 · MCP：把工具开放给外部的智能体
 
-代码 `mcp/server.py`，通用知识见 [`learning/agent/mcp.md`](learning/agent/mcp.md)，设计见 `docs/ideas/agent/mcp.md`。现在网页设置页的「连接」只在开发环境显示（开关 `ASKFOLIO_MCP_ENABLED`）。
+代码 `mcp/server.py`，通用知识见 [`learning/agent/mcp.md`](learning/agent/mcp.md)，设计见 `docs/ideas/agent/mcp.md`。现在网页设置页的「连接」只在开发环境显示（开关 `ASKFOLIO_MCP_ENABLED`，线上等作者自己试过再开），而且只给 App 用户。
 
 **做什么**：让用户在 Claude Code、Cursor 这类工具里，让**它们的**智能体直接查自己 Askfolio 知识库里的文档。我们只提供工具，不调模型。
 
 - **传输**：Streamable HTTP，地址 `/mcp`，无状态，回 JSON（不用 SSE）
 - **认证**：个人访问令牌。用户在设置页生成（`afp_` 开头，每人最多 10 个），客户端每次请求带 `Authorization: Bearer <令牌>`。后端只存令牌的哈希。没带或不对返回 401
+- **只给 App 用户**（2026-12-01）：在手机 App 里登录过的人（和网页版 Learn 同一个口径，`auth.api.app_unlocked`；开发环境的 e2e 用户也放行）。不是的话，看 / 生成令牌回 403（4030503），`/mcp` 认完令牌后回 403 `{"error": "app_required", ...}`，不交给 SDK，记日志 L0513；撤销令牌不受限
 - **工具（7 个）**：`list_knowledge_bases`（列出自己的知识库）+ 第一部分第 2 节的 6 个工具，每个多一个 `kb_id` 参数。权限检查和问答里完全一样（必须是自己的知识库）
 - **给外部模型的说明**：先列知识库；回答时引用文件名；文档可能过时，以代码为准
+- **限流**（`modules/auth/services/token_calls.py`，`server.py` 的 `_admit` 在每个工具函数一开头调）：只数工具调用，握手和 `tools/list` 不算。三道闸：每个令牌每分钟 30 次、每天 500 次，每个人所有令牌加起来每天 1000 次（`config.py` 的 `mcp_calls_*`，按 UTC 的整分钟、UTC 的一天算）。计数器用 `settings.api.try_consume_quota`（原子操作，多实例也不超）；后面的闸没过就把前面扣的还回去。超了不回 HTTP 429，而是工具错误（`isError`）：`Rate limit reached for this access token (30 calls per minute). Retry in 42 seconds. Do not retry before then.`，记日志 L0512
+- **用量**：放行的每次调用在 `access_token_usage` 里按「令牌 + UTC 日期 + 工具名」加一（只存次数，留 30 天）。`GET /me/access-tokens` 每项带 `usage_7d: {total, by_tool}`（最近 7 天），设置页每个令牌下面显示一行；撤销令牌时一起删
 - **没开放的**：问答（会花我们的模型钱）、任何写操作、别人分享的知识库、学习功能
-- **现在的不足**：没有限流（搜索只调向量接口，不调模型，花费小，但仍然应该限）
 
 ---
 
@@ -1008,7 +1010,6 @@ START
 **后台和成本**
 
 - 每日 Agent 多实例同时跑没有锁；手动刷新没有限频
-- MCP 没有限流
 - 所有步骤用同一个模型，没有按任务选便宜的
 - 重排、拍照识别、验证用户 key 这三处模型调用没有追踪
 

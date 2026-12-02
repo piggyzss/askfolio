@@ -16,12 +16,15 @@ import { ErrorCode, errorMessage, isApiError } from "@askfolio/core/api";
 import { formatBytes, formatCalendarDate, formatDate, urlHost } from "@askfolio/core/format";
 import { fileTypeLabel } from "@/lib/file-types";
 import { getLocale, getT } from "@/lib/i18n-server";
+import { failureText } from "../utils/failure";
 import { type Range, viewerFor } from "./viewers";
 import type { Dictionary } from "@askfolio/core/locales";
 
 /** 抽屉标题下面的一行: 状态 + 类型, 大小, 字符数, 时间; 从网页导入的另起一行写出处; 失败时加上失败原因 (切分的块数是内部细节, 不显示) */
 export async function DocumentMeta({ doc }: { doc: Document }) {
-  const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
+  const [dict, locale] = await Promise.all([getT(), getLocale()]);
+  const t = dict.documents;
+  const failure = doc.status === "failed" ? failureText(doc, dict) : null;
   return (
     <>
       <StatusPill status={doc.status} />
@@ -36,7 +39,7 @@ export async function DocumentMeta({ doc }: { doc: Document }) {
           retrieved={formatCalendarDate(doc.source.fetched_at, locale)}
         />
       )}
-      {doc.status === "failed" && doc.error && <p className="w-full text-sm text-danger">{t.detail.indexingFailed(doc.error)}</p>}
+      {failure && <p className="w-full text-sm text-danger">{t.detail.indexingFailed(failure)}</p>}
     </>
   );
 }

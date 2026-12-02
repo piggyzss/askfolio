@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/input";
 import { routes } from "@/lib/routes";
-import { paletteOf, TILE } from "./card";
+import { paletteOf, TILE } from "@/components/cards/library-card";
 import { NewKnowledgeBase } from "./new-knowledge-base";
 
 export type NavItem = { id: string; name: string; docs: number };

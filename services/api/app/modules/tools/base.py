@@ -16,7 +16,10 @@ from app.core.db import Database
 
 @dataclass(frozen=True)
 class ToolContext:
-    """谁在调, 能查哪个知识库. 由 open_context (api.py) 先过权限检查再建, 工具里不再查权限."""
+    """能查哪个知识库. 由 open_context (api.py) 先过权限检查再建, 工具里不再查权限.
+
+    owner_id 是**内容的主人**, 不一定是在调的人: 公共知识库的内容归平台 (检索的块按 kb_id + owner_id 过滤).
+    """
 
     db: Database
     owner_id: str

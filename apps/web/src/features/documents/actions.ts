@@ -11,10 +11,11 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { deleteDocument, importWebPage, retryDocument, uploadDocument } from "@/lib/api/client";
-import { ErrorCode, errorMessage } from "@askfolio/core/api";
+import { deleteDocument, getImportQuotas, importWebPage, retryDocument, uploadDocument } from "@/lib/api/client";
+import { ErrorCode, limitNotice } from "@askfolio/core/api";
 import { type ActionError, type ActionResult, attempt, attemptVoid, fail } from "@/lib/action-result";
 import { formatBytes } from "@askfolio/core/format";
+import { getFeatures } from "@/lib/features";
 import { getT } from "@/lib/i18n-server";
 import type { Dictionary } from "@askfolio/core/locales";
 import { UPLOAD_RULES } from "./utils/upload-rules";
@@ -30,7 +31,7 @@ import { routes } from "@/lib/routes";
  *   error  - 文件类型不对, 太大等用户能自己解决的问题
  * at: 时间戳. 连续两次得到同样的提示时, 状态对象也不同, 弹出提示才会再次出现.
  */
-export type UploadState = { notice?: string; error?: string; at?: number };
+export type UploadState = { notice?: string; error?: string; at?: number; /** 超了订阅能放宽的上限 (字数), 并且后端开着「升级」 */ upgrade?: boolean };
 
 export async function uploadDocumentAction(
   kbId: string,
@@ -46,23 +47,26 @@ export async function uploadDocumentAction(
 
   const result = await attempt(
     () => uploadDocument(kbId, file),
-    [ErrorCode.KB_NOT_FOUND, ErrorCode.FILE_TOO_LARGE, ErrorCode.UNSUPPORTED_FILE_TYPE],
+    [ErrorCode.KB_NOT_FOUND, ErrorCode.FILE_TOO_LARGE, ErrorCode.UNSUPPORTED_FILE_TYPE, ErrorCode.DOCUMENT_TOO_LONG],
   );
-  if (!result.ok) return { error: uploadErrorMessage(result.error, file.name, t, dict), at: Date.now() };
+  if (!result.ok) {
+    const { text, upgrade } = limitNotice(result.error, dict, (await getFeatures()).upgrade_offer);
+    return { error: uploadErrorMessage(result.error, file.name, text, t), at: Date.now(), upgrade };
+  }
   const { document, created } = result.data;
   revalidatePath(routes.knowledgeBase(kbId));
   return created ? { at: Date.now() } : { notice: t.duplicate(document.filename), at: Date.now() };
 }
 
-// 上传时提示里带上文件名: 一次可能拖进来好几个文件, 要让用户知道是哪一个不行
-function uploadErrorMessage(e: ActionError, filename: string, t: Dictionary["documents"]["upload"], dict: Dictionary): string {
+// 上传时提示里带上文件名: 一次可能拖进来好几个文件, 要让用户知道是哪一个不行 (文件太大 / 格式不支持有自己的句子)
+function uploadErrorMessage(e: ActionError, filename: string, message: string, t: Dictionary["documents"]["upload"]): string {
   if (e.code === ErrorCode.FILE_TOO_LARGE && typeof e.details?.max_bytes === "number") {
     return t.tooLarge(filename, formatBytes(e.details.max_bytes));
   }
   if (e.code === ErrorCode.UNSUPPORTED_FILE_TYPE) {
     return t.unsupported(filename, t.formats, UPLOAD_RULES.accept);
   }
-  return errorMessage(e, dict);
+  return `${filename}: ${message}`;
 }
 
 /**
@@ -93,4 +97,10 @@ export async function deleteDocumentAction(kbId: string, docId: string): Promise
   // 已经被删掉了 (比如在另一个标签页里): 结果一样, 刷新列表即可
   await attemptVoid(() => deleteDocument(docId), [ErrorCode.DOCUMENT_NOT_FOUND]);
   revalidatePath(routes.knowledgeBase(kbId));
+}
+
+/** 拍照和网页导入今天还剩多少: 「添加网页」弹窗打开时取一次, 输入框下面显示「今天还剩 47 / 50」. 取不到就不显示 (不挡导入) */
+export async function getImportQuotasAction(): Promise<{ web_imports: { limit: number; used: number } } | null> {
+  const result = await attempt(() => getImportQuotas(), []);
+  return result.ok ? result.data : null;
 }

@@ -12,7 +12,7 @@ test.describe("signed out", () => {
   test("shows the landing page and a sign-in link", async ({ page }) => {
     await page.goto("/");
     // 落地页 (features/home/components/landing/): 首屏 + How it works + 宣传片 + 卖点 + 价格 + 常见问题
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Turn your notes");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Just ask");
     await expect(page.getByLabel(/Askfolio on iPhone/)).toBeVisible(); // 首屏手机里的循环短片
     // 还没设 App Store 链接 (NEXT_PUBLIC_APP_STORE_URL): 下载按钮是「即将上架」, 不能点
     await expect(page.getByText("Coming soon to the App Store").first()).toBeVisible();

@@ -9,6 +9,8 @@
  *          打开哪个标签见 lib/kb-tab.ts (?tab= → 上次停在的标签 → 空知识库 Documents, 否则 Ask);
  *          三块都在服务端渲染好, 换标签只在浏览器里换显示, 不回服务器 (features/knowledge-base/components/kb-workspace.tsx)
  *   访客   别人公开的知识库是只读的, 只有文档列表 (features/documents/components/read-only-documents.tsx)
+ *   公共库 平台收录的开源文档 (kb.catalog): 头部「公共 · 许可证」+ 添加 / 移除, 来源卡片代替上传;
+ *          没添加 = 只能看文档 (提示先添加), 添加了 = Documents (只读) / Ask / Learn 三个标签 (docs/ideas/rag/web-docs-source.md)
  * 这只是界面; 权限由后端保证 (访客调用这些接口一样是 404).
  *
  * 数据流:
@@ -25,7 +27,7 @@ import { Suspense } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { getKnowledgeBase, getLlmSettings, listDocuments, listSuggestions } from "@/lib/api/client";
+import { getKnowledgeBase, getLlmSettings, getPublicLibrary, listDocuments, listSuggestions } from "@/lib/api/client";
 import { loadPage } from "@/lib/api/load-page";
 import { isOwner } from "@/lib/auth/session";
 import { formatCalendarDate } from "@askfolio/core/format";
@@ -45,6 +47,9 @@ import { KbWorkspace } from "@/features/knowledge-base/components/kb-workspace";
 import { LearnPanel } from "@/features/learn/components/learn-panel";
 import { KB_TAB_COOKIE, resolveKbTab } from "@/lib/kb-tab";
 import { KnowledgeBaseActions, ReaderActions } from "@/features/knowledge-base/components/owner-actions";
+import { AddButton } from "@/features/public-libraries/components/add-button";
+import { CatalogCard } from "@/features/public-libraries/components/catalog-card";
+import { RemoveButton } from "@/features/public-libraries/components/remove-button";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -70,6 +75,10 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
     routes.knowledgeBase(id),
   );
   const owner = await isOwner(kb);
+  // 公共知识库: 我添加了没有 (添加了才能问、能练). 取不到不能当成「没添加」(会给已添加的人显示「添加」): 照常走出错页
+  const catalog = kb.catalog ?? null;
+  const added = catalog ? (await loadPage(getPublicLibrary(id), routes.knowledgeBase(id))).added : false;
+  const usable = owner || added;
   // 不是主人又能看到私有知识库: 是通过分享链接加入的读者 (公开的另算访客)
   const reader = !owner && kb.visibility === "private";
   const [t, locale, desktop] = await Promise.all([getT(), getLocale(), desktopPlatform()]);
@@ -92,9 +101,29 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
       <section className={`${desktop ? "" : "mt-5"} animate-rise`}>
         <PageHeader
           compact={owner}
-          eyebrow={owner ? undefined : reader ? t.kb.share.sharedEyebrow : t.kb.page.publicEyebrow}
+          eyebrow={
+            owner
+              ? undefined
+              : catalog
+                ? t.publicLibraries.badge(catalog.license)
+                : reader
+                  ? t.kb.share.sharedEyebrow
+                  : t.kb.page.publicEyebrow
+          }
           title={kb.name}
-          actions={owner ? <KnowledgeBaseActions kb={kb} /> : reader && <ReaderActions kbId={kb.id} />}
+          actions={
+            owner ? (
+              <KnowledgeBaseActions kb={kb} />
+            ) : catalog ? (
+              added ? (
+                <RemoveButton kbId={kb.id} name={kb.name} />
+              ) : (
+                <AddButton kbId={kb.id} added={false} size="md" />
+              )
+            ) : (
+              reader && <ReaderActions kbId={kb.id} />
+            )
+          }
           description={kb.description}
           // 知识库的概况都在这一行: 文档统计, 创建时间. 和前面的描述同一种字体, 字号 (13px 灰色),
           // 只有文档数, 块数大一点 (MetaFigure), 颜色不变; 日期不强调
@@ -106,10 +135,17 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           }
         />
 
-        {!owner && (
-          <Alert tone="info" className="mt-8">
-            {reader ? t.kb.share.sharedAlert : t.kb.page.visitorAlert}
-          </Alert>
+        {catalog ? (
+          <div className="mt-8 space-y-3">
+            <CatalogCard catalog={catalog} />
+            {!added && <Alert tone="hint">{t.publicLibraries.notAdded}</Alert>}
+          </div>
+        ) : (
+          !owner && (
+            <Alert tone="info" className="mt-8">
+              {reader ? t.kb.share.sharedAlert : t.kb.page.visitorAlert}
+            </Alert>
+          )
         )}
       </section>
 
@@ -117,14 +153,15 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
           关上抽屉就接着轮询; 抽屉开着的这段时间, 列表和提问框的状态停在打开时那一刻 */}
       <AutoRefresh kbId={id} statusKey={statusKey(docs.items)} active={summary.inFlight && !openDoc} />
 
-      {owner ? (
+      {usable ? (
         // 和设置页一样: 标签在上面, 下面一块白色卡片放标签的内容. 三块都在这里渲染好, 换标签只在浏览器里换显示 (见 KbWorkspace)
         <KbWorkspace
           kbId={id}
           initialTab={tab}
           indexing={summary.inFlight}
           panels={{
-            documents: <DocumentsPanel {...documents} />,
+            // 公共库的文档是平台的: 只读列表 (没有上传、删除)
+            documents: owner ? <DocumentsPanel {...documents} /> : <ReadOnlyDocuments {...documents} inPanel />,
             // 提问框左下角的 ⓘ: 这次会用谁的模型, 免费额度还剩多少
             ask: <AskPanel
                 kbId={id}
@@ -138,6 +175,11 @@ export default async function KnowledgeBasePage({ params, searchParams }: Props)
         />
       ) : (
         <ReadOnlyDocuments {...documents} />
+      )}
+
+      {/* 相同方式共享 (CC BY-SA) 的公共库: 从它改出来的回答、题目、讲解也按同一个许可证提供 (2026-12-01 作者同意) */}
+      {catalog?.share_alike && usable && (
+        <p className="mt-4 text-xs leading-relaxed text-graphite">{t.publicLibraries.shareAlike(kb.name, catalog.license)}</p>
       )}
 
       <DocumentDrawer

@@ -54,6 +54,11 @@ ALLOWLIST: dict[tuple[str, str], str] = {
         "/qr/{qr_id}/scan",
     ): "二维码 id 是一次性随机凭证: 扫到的人 (App 已登录) 就是要登录网页的人",
     ("POST", "/qr/{qr_id}/approve"): "同上",
+    # 公共知识库: 归平台, 不归任何用户; 谁都能看目录、添加 / 移除自己列表里的一项 (移除只动自己的记录).
+    # 能不能用、各人的记录分开: tests/test_public_libraries.py
+    ("GET", "/public-libraries/{kb_id}"): "公共知识库是公开目录里的一项, 不属于用户 (用户的知识库 id 在这里是 404)",
+    ("PUT", "/public-libraries/{kb_id}/membership"): "同上: 只往自己的列表里加",
+    ("DELETE", "/public-libraries/{kb_id}/membership"): "同上: 只动自己的列表和自己的记录",
     ("POST", "/qr/{qr_id}/reject"): "同上",
     (
         "GET",

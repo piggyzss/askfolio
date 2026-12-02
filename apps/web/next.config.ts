@@ -21,9 +21,9 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // 博客文章 (content/blog/*.md) 是页面在运行时用 fs 读的, 构建时的依赖追踪看不出来:
+  // 博客文章 (content/blog/*.md) 和文档站 (content/docs/**/*.md) 是页面在运行时用 fs 读的, 构建时的依赖追踪看不出来:
   // 明确打进服务端的包, 否则部署到 Vercel 后读不到 (本地 dev 不受影响). 几篇 Markdown 很小, 对所有路由都带上
-  outputFileTracingIncludes: { "/**": ["./content/blog/**/*"] },
+  outputFileTracingIncludes: { "/**": ["./content/blog/**/*", "./content/docs/**/*"] },
   // 共享包 (packages/core, packages/tokens) 发布的是 TypeScript 源码, 不先编译: 由 Next 顺手编译它
   transpilePackages: ["@askfolio/core", "@askfolio/tokens"],
   experimental: {

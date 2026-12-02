@@ -149,7 +149,7 @@ export function UploadTile({ onPress, busy, big = false }: { onPress: () => void
  * 拍照上传的入口: 上传方块下面一行白卡 (薄荷绿圆底的相机 + 「拍照上传」+ 一行「课本、讲义、手写笔记」+ 小箭头).
  * 和上传方块放在一起 (知识库标签, 知识库详情), 点了进 app/photos.tsx.
  */
-export function PhotoEntry({ onPress }: { onPress: () => void }) {
+export function PhotoEntry({ onPress, left }: { onPress: () => void; /** 「今天还剩 7 / 10」(取到了才有) */ left?: string | null }) {
   const p = useT().mobile.photos;
   return (
     <Pressable
@@ -163,7 +163,7 @@ export function PhotoEntry({ onPress }: { onPress: () => void }) {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ fontFamily: font.medium }}>{p.entry}</T>
-        <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>{p.entrySub}</T>
+        <T variant="small" style={{ marginTop: space[0.5], ...typo[12] }}>{left ? `${p.entrySub} · ${left}` : p.entrySub}</T>
       </View>
       <Feather name="chevron-right" size={iconSize[20]} color={ui.soft} />
     </Pressable>

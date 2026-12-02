@@ -21,8 +21,9 @@
 """
 
 from collections.abc import Mapping
+from datetime import datetime
 from enum import IntEnum, unique
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 
 # @unique: IntEnum 遇到重复的数字不会报错, 而是把后一个悄悄变成前一个的别名
@@ -40,12 +41,17 @@ class ErrorCode(IntEnum):
     KB_NOT_READY = 4090102
     GRAPH_BUILDING = 4090103
     SHARE_LINKS_UNAVAILABLE = 4040102
+    # 公共知识库: 还没添加就想提问 / 练习 (403: 公共库本来就公开, 不用藏它存在不存在); 添加的个数到上限了
+    PUBLIC_LIBRARY_NOT_ADDED = 4030101
+    PUBLIC_LIBRARY_LIMIT = 4290101
     # 02 文档
     DOCUMENT_NOT_FOUND = 4040201
     UNSUPPORTED_FILE_TYPE = 4150201
     FILE_TOO_LARGE = 4130201
     DOCUMENT_NOT_RETRYABLE = 4090201
     DOCUMENT_UNREADABLE = 4220201
+    # 正文字数超过上限 (max_document_chars): details.quota 说上限和这份有多少字
+    DOCUMENT_TOO_LONG = 4130202
     # 网页不能导入: details.reason 说明原因 (robots / no_ai / tdm_reserved / login_required / blocked_address ...)
     WEB_PAGE_NOT_IMPORTABLE = 4220204
     # 02 文档 (拍照上传)
@@ -90,6 +96,7 @@ class ErrorCode(IntEnum):
     WEB_ONLY = 4030502
     # 05 登录 (个人访问令牌: Claude Code / Cursor 通过 MCP 连接)
     ACCESS_TOKEN_LIMIT = 4290503
+    ACCESS_TOKEN_REQUIRES_APP = 4030503
     # 06 学习
     LEARN_REQUIRES_APP = 4030601
     ROUND_NOT_FOUND = 4040601
@@ -115,6 +122,38 @@ class ErrorCode(IntEnum):
     @property
     def http_status(self) -> int:
         return self.value // 10000
+
+
+# 所有「超过上限 / 额度用完」的错误, details 里都带同一个形状的 quota (2026-12-01 定, 见 docs/ideas/platform/quota-notice.md):
+#   {"kind": 哪种上限, "limit": 上限, "used": 已经用了 / 这次有多少, "resets_at": 什么时候恢复 (没有就 None)}
+# 前端只认这一个形状 (packages/core 的 quotaOf), 用同一个提示组件显示; 以后订阅上线, 提示里的「升级 Pro」也挂在这里.
+# 原来顶层的 limit / resets_at 等字段照旧保留: 已经装在用户手机上的旧版 App 读的是它们.
+QuotaKind = Literal[
+    "ask",  # 每天的免费提问
+    "learn",  # 每天的免费练习轮数
+    "photo_pages",  # 每天识别的照片页数
+    "web_imports",  # 每天导入的网页个数
+    "access_tokens",  # 个人访问令牌个数 (不按天)
+    "file_size",  # 一个文件的大小 (字节)
+    "document_chars",  # 一份文档的正文字数
+    "public_libraries",  # 添加的公共知识库个数 (不按天)
+    "stored_documents",  # 存了几份文档 (每人的存储上限, 不按天)
+    "stored_pages",  # 存了约多少页 (同上, 按子块数折算)
+]
+
+
+def quota_details(
+    kind: QuotaKind,
+    *,
+    limit: int,
+    used: int,
+    resets_at: datetime | None = None,
+    **extra: object,
+) -> dict[str, object]:
+    """超额错误的 details: 统一的 quota + 旧字段 (limit / resets_at) + 各自另外要带的 (extra)."""
+    reset = resets_at.isoformat() if resets_at else None
+    legacy: dict[str, object] = {"limit": limit} | ({"resets_at": reset} if reset else {})
+    return legacy | extra | {"quota": {"kind": kind, "limit": limit, "used": used, "resets_at": reset}}
 
 
 class DomainError(Exception):
@@ -235,6 +274,24 @@ class WebPageNotImportableError(DomainError):
     code = ErrorCode.WEB_PAGE_NOT_IMPORTABLE
 
 
+class DocumentTooLongError(DomainError):
+    """正文字数超过上限 (max_document_chars): 索引要很久、检索也慢, 拆成几份再传. details 是 quota_details("document_chars")."""
+
+    code = ErrorCode.DOCUMENT_TOO_LONG
+
+
+class PublicLibraryNotAddedError(DomainError):
+    """公共知识库要先添加到自己的列表, 才能提问、练习 (浏览目录、看文档不用). 前端看到它就显示「添加」."""
+
+    code = ErrorCode.PUBLIC_LIBRARY_NOT_ADDED
+
+
+class PublicLibraryLimitError(DomainError):
+    """添加的公共知识库个数到上限了 (免费 3 个): 先移除一个. details 是 quota_details("public_libraries")."""
+
+    code = ErrorCode.PUBLIC_LIBRARY_LIMIT
+
+
 class PermanentJobError(DomainError):
     """任务失败, 而且**重试也不会好** (文件损坏, 编码不对, 原始数据丢失).
 
@@ -244,7 +301,19 @@ class PermanentJobError(DomainError):
     把所有错误都不重试, 一次网络抖动就要用户手动点重试.
 
     它只在后台任务里出现, 不会变成 HTTP 响应, 所以没有自己的错误码.
+    但有的失败要让用户看懂 (比如字数超了): 传 user_code (+ details), worker 把它和英文 message 一起记到文档上,
+    前端按错误码显示本地化的一句话 (documents.schemas.Document.error_code).
     """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        user_code: ErrorCode | None = None,
+        details: Mapping[str, object] | None = None,
+    ) -> None:
+        super().__init__(message, details=details)
+        self.user_code = user_code
 
 
 class LLMError(DomainError):
@@ -439,6 +508,12 @@ class AccessTokenLimitError(DomainError):
     """个人访问令牌太多了 (每人 10 个): 先撤销旧的."""
 
     code = ErrorCode.ACCESS_TOKEN_LIMIT
+
+
+class AccessTokenRequiresAppError(DomainError):
+    """连接 AI 工具 (个人访问令牌 + MCP) 只开给在手机 App 里登录过的用户 (买过 App). 撤销不受限."""
+
+    code = ErrorCode.ACCESS_TOKEN_REQUIRES_APP
 
 
 class LearnRequiresAppError(DomainError):

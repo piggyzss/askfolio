@@ -85,5 +85,7 @@ async def app_config() -> Resp[AppConfig]:
         follow_up_switch=s.follow_up_switch_enabled,
         more_ways=s.more_ways_on,
         mcp=s.mcp_on,
+        public_libraries=s.public_libraries_on,
+        upgrade_offer=s.upgrade_offer_enabled,
     )
     return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled, features=features))

@@ -1,10 +1,10 @@
-import { getFeatures } from "@/lib/features";
+import { docsSiteOpen, getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { signOutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
-import { SettingsIcon } from "@/components/ui/icons";
+import { DocsIcon, SettingsIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { getT } from "@/lib/i18n-server";
 import { LocaleToggle } from "./locale-toggle";
@@ -16,7 +16,7 @@ import { routes } from "@/lib/routes";
 const TEXT_LINK = "rounded-full text-sm text-graphite transition hover:text-ink focus-ring";
 
 // 顶栏要显示当前用户: 它是 Server Component, 直接在服务端取会话
-export async function SiteHeader() {
+export async function SiteHeader({ search }: { search?: React.ReactNode }) {
   const [user, features] = await Promise.all([getCurrentUser(), getFeatures()]);
   const t = (await getT()).common.header;
   // 手机号登录的用户没有名字和邮箱: 显示 "用户 8000" (尾号)
@@ -28,7 +28,17 @@ export async function SiteHeader() {
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-6 md:h-16 md:px-10">
         <Wordmark />
         <div className="flex items-center gap-3">
+          {/* 顶栏搜索 (知识库、文档标题、使用说明): 登录了才有前两样; 没登录、文档站也关着时没东西可搜, 不显示 */}
+          {(user || docsSiteOpen(features)) && search}
           <div className="flex items-center gap-1">
+            {/* 文档站: 登录没登录都显示 (跟着 MCP 一起上线, 见 lib/features.ts 的 docsSiteOpen) */}
+            {docsSiteOpen(features) && (
+              <Tooltip content={t.docs} placement="bottom-end">
+                <Link href={routes.docs} aria-label={t.docs} className={iconButtonClasses()}>
+                  <DocsIcon />
+                </Link>
+              </Tooltip>
+            )}
             {features.locale_switch && <LocaleToggle />}
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}

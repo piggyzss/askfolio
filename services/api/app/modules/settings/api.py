@@ -12,6 +12,7 @@
 """
 
 from app.modules.settings.repositories.llm_usage import Source
+from app.modules.settings.repositories.quota import count as quota_count
 from app.modules.settings.repositories.quota import refund as refund_quota
 from app.modules.settings.repositories.quota import try_consume as try_consume_quota
 from app.modules.settings.repositories.user_settings import UserSettings
@@ -50,5 +51,6 @@ __all__ = [
     "refund_quota",
     "take_answer_slot",
     "try_consume_quota",
+    "quota_count",
     "use_app_user_check",
 ]

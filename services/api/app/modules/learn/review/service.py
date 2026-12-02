@@ -19,7 +19,7 @@ from bson import ObjectId
 from app.core.db import Database
 from app.core.errors import ReviewCardNotFoundError
 from app.modules.documents.api import split_section_id
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import require_learnable
 from app.modules.learn.review import schedule
 from app.modules.learn.review.repositories import cards as repo
 from app.modules.learn.review.repositories import logs
@@ -107,7 +107,7 @@ def _view(doc: dict[str, Any]) -> ReviewCard:
 
 
 async def due_deck(db: Database, owner_id: str, kb_id: str) -> ReviewDeck:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     now = datetime.now(UTC)
     cards = await repo.due(db, owner_id, kb_id, now, DECK_SIZE)
     total = await repo.count_due(db, owner_id, kb_id, now)

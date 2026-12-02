@@ -5,7 +5,7 @@
  * 失败 (网站不允许、要登录、是 PDF…): 红色小字写在抽屉里, 网址留着, 改一下再试.
  */
 
-import { ErrorCode, isApiError } from "@askfolio/core/api";
+import { ErrorCode, isApiError, leftToday } from "@askfolio/core/api";
 import { useState } from "react";
 import { View } from "react-native";
 import { importWebPage } from "@/api/client";
@@ -17,6 +17,7 @@ import { Field } from "@/ui/field";
 import { Reveal } from "@/ui/motion";
 import { Sheet } from "@/ui/sheet";
 import { T } from "@/ui/text";
+import { useImportQuotas } from "./import-quotas";
 import { reloadLibrary } from "./store";
 
 export function WebImportSheet({ kbId, open, onClose }: { kbId: string; open: boolean; onClose: () => void }) {
@@ -25,6 +26,9 @@ export function WebImportSheet({ kbId, open, onClose }: { kbId: string; open: bo
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 今天还能导入几个: 抽屉打开时取一次, 在按钮上方显示「今天还剩 47 / 50」
+  const quotas = useImportQuotas(open);
+  const left = quotas ? leftToday(quotas.web_imports, t) : null;
 
   function close() {
     if (busy) return;
@@ -73,6 +77,7 @@ export function WebImportSheet({ kbId, open, onClose }: { kbId: string; open: bo
       <Reveal show={!!error}>
         <T variant="small" color={ui.danger} style={{ marginTop: space[2], ...typo[12] }}>{error}</T>
       </Reveal>
+      {!!left && !error && <T variant="small" style={{ marginTop: space[2], textAlign: "right", ...typo[12] }}>{left}</T>}
       <View style={{ marginTop: space[3] }}>
         <Button label={busy ? w.importing : w.submit} onPress={submit} disabled={busy} height={52} />
       </View>

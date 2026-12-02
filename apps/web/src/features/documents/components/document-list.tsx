@@ -9,6 +9,7 @@
  * compact: 知识库页 Documents 标签里主人的列表 - 一个文档一行 (名字, 状态, 类型, 大小, 添加日期, 删除),
  *          上面一行表头, 列宽固定 (COL) 才对得齐; 行之间一条细分隔线 (和 Learn 的章节目录一样), 悬停有底色, 不要 View 按钮 (点整行就是查看).
  *          正在抽屉里看的那一行高亮; 上面有按文件名过滤的搜索框 (document-search.tsx); 失败的行在状态胶囊旁边有重试图标.
+ *          readOnly (添加了的公共知识库, 文档是平台的): 同样的窄版, 但没有重试和删除.
  * 宽版只给访客看 (只读): 每行一张小卡片, 有 View 按钮, 失败时显示原因, 没有重试和删除.
  */
 
@@ -23,6 +24,7 @@ import { fileType } from "@/lib/file-types";
 import { formatBytes, formatDate } from "@askfolio/core/format";
 import { fileTypeLabel } from "@/lib/file-types";
 import { getLocale, getT } from "@/lib/i18n-server";
+import { failureText } from "../utils/failure";
 import type { Locale } from "@askfolio/core/i18n";
 import type { Dictionary } from "@askfolio/core/locales";
 import { DeleteDocumentButton } from "./delete-document-button";
@@ -33,8 +35,10 @@ import { routes } from "@/lib/routes";
 type ListProps = {
   kbId: string;
   documents: Document[];
-  /** 窄版: 只出现在主人的工作区, 所以带删除和重试 */
+  /** 窄版: 知识库页工作区里的列表, 带删除和重试 (readOnly 时不带) */
   compact?: boolean;
+  /** 窄版但不是主人的 (公共知识库): 去掉重试和删除 */
+  readOnly?: boolean;
   /** 正在文档抽屉里看的那一个 (地址里的 ?doc=), 这一行高亮 */
   activeId?: string;
   /** 窄版搜索框右边的操作 (圆形上传按钮) */
@@ -66,9 +70,12 @@ function ColumnHeader({ t }: { t: Dictionary["documents"]["columns"] }) {
   );
 }
 
-export async function DocumentList({ documents, searchAction, ...props }: ListProps) {
+export async function DocumentList({ documents: raw, searchAction, ...props }: ListProps) {
   // 文案和语言在这里取一次, 交给每一行 (行是同步组件, 不各自再取)
-  const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
+  const [dict, locale] = await Promise.all([getT(), getLocale()]);
+  const t = dict.documents;
+  // 失败原因换成给用户看的那句 (字数超了之类有错误码的, 显示本地化的说明; utils/failure.ts)
+  const documents = raw.map((doc) => (doc.status === "failed" ? { ...doc, error: failureText(doc, dict) } : doc));
   const i18n = { t, locale };
   // 主人的列表: 上面加一个按文件名过滤的搜索框和表头 (空列表时页面根本不渲染列表, 换成拖放区)
   if (props.compact) {
@@ -97,6 +104,7 @@ function DocumentRow({
   kbId,
   doc,
   compact = false,
+  readOnly = false,
   activeId,
   t,
   locale,
@@ -148,13 +156,13 @@ function DocumentRow({
               <StatusPill status={doc.status} />
             </span>
           )}
-          {doc.status === "failed" && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
+          {doc.status === "failed" && !readOnly && <RetryDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
         </div>
         <span className={`text-xs text-graphite ${COL.type}`}>{fileTypeLabel(doc.content_type, t)}</span>
         <span className={`font-mono text-xs text-graphite ${COL.size}`}>{formatBytes(doc.size_bytes)}</span>
         <span className={`text-xs text-graphite ${COL.added}`}>{formatDate(doc.created_at, locale)}</span>
         <span className={`relative z-10 ${COL.actions}`}>
-          <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />
+          {!readOnly && <DeleteDocumentButton kbId={kbId} docId={doc.id} filename={doc.filename} />}
         </span>
       </li>
     );

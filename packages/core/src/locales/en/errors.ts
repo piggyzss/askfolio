@@ -2,8 +2,20 @@
  * 出错页, 404, 后端错误码对应的提示.
  * codes 由 api/errors.ts 的 errorMessage() 按错误码取用 (哪个错误码用哪一句, 在那里对应).
  */
+import { formatTime } from "../../format";
+
 export const errors = {
   backHome: "Back to home",
+  /** 超过上限 / 额度用完的提示里, 主句下面的一行小字和「升级」按钮 (api/limits.ts) */
+  limits: {
+    // 每天的额度: 主句已经说了「今天用完了」, 小字只补什么时候恢复 (后端给的 ISO 时间, 按这种语言的写法显示当地时间)
+    resetsAt: (iso: string) => `Resets at ${formatTime(iso, "en")}.`,
+    // 入口旁边 (拍照、添加网页): 用完之前先让人知道还剩多少
+    leftToday: (left: number, limit: number) => `${left} of ${limit} left today`,
+    // 字数超了: 主句说了上限, 小字说这一份有多少
+    chars: (used: number) => `This one has ${used.toLocaleString("en-US")}.`,
+    upgrade: "Upgrade to Pro",
+  },
   page: {
     eyebrow: "Error",
     title: "Something went wrong",
@@ -33,6 +45,12 @@ export const errors = {
     fileTooLarge: "This file is too large.",
     documentNotRetryable: "Only documents that failed can be retried.",
     documentUnreadable: "This file isn't UTF-8 text, so it can't be shown here.",
+    publicLibraryNotAdded: "Add this public library to your libraries first.",
+    publicLibraryLimit: "You've added the most public libraries you can. Remove one first.",
+    publicLibraryLimitOf: (n: number) => `You can add up to ${n} public libraries. Remove one first.`,
+    documentTooLong: "This document has too much text. Split it into smaller files and upload them separately.",
+    documentTooLongMax: (max: string) =>
+      `This document has more than ${max} characters, the limit for one document. Split it into smaller files and upload them separately.`,
     llmNotConfigured: "Q&A isn't set up on this server yet.",
     // 只在本地开发时接在 llmNotConfigured 后面
     llmNotConfiguredDevHint: " Set ASKFOLIO_LLM_API_KEY in services/api/.env, then restart the backend.",
@@ -95,6 +113,7 @@ export const errors = {
     signInMethodExists: "You already have one of these linked. Remove it first to link a different one.",
     webOnly: "This can only be done on the Askfolio website.",
     accessTokenLimit: "You have too many access tokens. Revoke one you no longer use first.",
+    accessTokenRequiresApp: "Connecting AI tools is for Askfolio app users. Sign in once in the app to unlock it.",
     shareLinksUnavailable: "Sharing links isn't available right now.",
     platformBudgetExhausted: "Free answers are paused for today because of high demand. They're back after midnight UTC, or add your own API key in Settings to keep going.",
     tooManyAnswers: "You already have answers in progress. Wait for one to finish, then try again.",
@@ -106,6 +125,7 @@ export const errors = {
       robots: "This site doesn't allow its pages to be saved by tools like Askfolio, so it can't be imported.",
       robots_unavailable: "We couldn't check whether this site allows importing. Try again in a little while.",
       tdm_reserved: "This site reserves its content from being collected and analyzed, so it can't be imported.",
+      ai_prohibited: "This site doesn't allow its content to be used by AI tools, so it can't be imported.",
       no_ai: "This page asks not to be saved or used by AI tools, so it can't be imported.",
       login_required: "This page needs you to sign in, so it can't be imported. Copy the text into a file and upload that instead.",
       not_found: "This page doesn't exist. Check the link and try again.",

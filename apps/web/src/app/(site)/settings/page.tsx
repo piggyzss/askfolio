@@ -11,11 +11,14 @@
  *                       Ask    回答长度 (写进系统提示词) + 收起来的「高级」: temperature, 回答长度上限 (只影响回答)
  *                       Learn  题型, 每轮几道题 (每个人一份, 所有知识库通用; 后端 learn 模块的学习设置)
  *     Memory          Folio 记得的事: 记忆的开关、按类别列出 (能改能删)、现在整理 (app/modules/memory/)
- *     Connect         个人访问令牌: 让 Claude Code / Cursor 通过 MCP 查知识库 (只在本地开发时显示, lib/features.ts)
+ *     Connect         个人访问令牌: 让 Claude Code / Cursor 通过 MCP 查知识库 (后端开关 features.mcp 开了才显示, lib/features.ts);
+ *                     只给 App 用户: 后端回 4030503 时整块换成解锁说明 (ConnectLocked)
  * 规则在后端 (services/api/app/modules/settings/services/llm_access.py, ask.py), 这里只负责展示和提交.
  * 头像和偏好改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
+import Link from "next/link";
+import { textLinkClasses } from "@/components/ui/button";
 import { getFeatures } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
 import { Collapsible } from "@/components/ui/collapsible";
@@ -46,6 +49,8 @@ import {
   MCP_URL,
 } from "@/lib/api/client";
 import { AccessTokens } from "@/features/settings/components/access-tokens";
+import { ConnectLocked } from "@/features/settings/components/connect-locked";
+import { isApiError, ErrorCode } from "@askfolio/core/api";
 import { Memories } from "@/features/settings/components/memories";
 import { BIND_RESULT_COOKIE, type BindResult } from "@/lib/auth/bind";
 import { SignInMethods } from "@/features/settings/components/sign-in-methods";
@@ -83,7 +88,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     tab === "profile" || tab === "connect" || tab === "memory" ? null : loadPage(getLlmSettings(), routes.settings),
     tab === "model" ? loadPage(getUsage(), routes.settings) : null,
     tab === "profile" ? loadPage(listSignInMethods(), routes.settings) : null,
-    tab === "connect" ? loadPage(listAccessTokens(), routes.settings) : null,
+    tab === "connect" ? loadPage(tokensOrLocked(), routes.settings) : null,
     tab === "memory"
       ? loadPage(Promise.all([listMemories(), getMemorySettings(), listKnowledgeBases()]), routes.settings)
       : null,
@@ -210,9 +215,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {tokens && (
           <section className="mt-7 md:mt-0">
-            <SectionHeader title={t.sections.connect.title} description={t.sections.connect.description} />
+            <SectionHeader
+              title={t.sections.connect.title}
+              description={
+                <>
+                  {t.sections.connect.description}{" "}
+                  <Link href={routes.docsPage("mcp")} className={textLinkClasses}>
+                    {t.connect.guide}
+                  </Link>
+                </>
+              }
+            />
             <div className="mt-5">
-              <AccessTokens tokens={tokens} mcpUrl={MCP_URL} />
+              {tokens === LOCKED ? <ConnectLocked /> : <AccessTokens tokens={tokens} mcpUrl={MCP_URL} />}
             </div>
           </section>
         )}
@@ -255,4 +270,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </div>
     </>
   );
+}
+
+// 连接 AI 工具只给 App 用户: 后端说「需要 App」时换成解锁说明. 其他错误照常交给 loadPage
+const LOCKED = "locked" as const;
+
+async function tokensOrLocked() {
+  try {
+    return await listAccessTokens();
+  } catch (e) {
+    if (isApiError(e, ErrorCode.ACCESS_TOKEN_REQUIRES_APP)) return LOCKED;
+    throw e;
+  }
 }
