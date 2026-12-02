@@ -1,19 +1,21 @@
 ---
 title: Connect Claude Code, Cursor or VS Code
-description: Create a personal access token and add Askfolio to your assistant in about a minute.
+description: One button in Settings adds Askfolio to your assistant. Manual setup is here too.
 nav: Setup
 group: mcp
 order: 2
 feature: mcp
 ---
 
-## 1. Create a token
+## 1. The quick way: one button
 
 1. Open **Settings → Connect**. (If it asks you to get the app first: connecting comes with the Askfolio iPhone app. Sign in to the app once with this account, then come back.)
-2. Give the token a name you'll recognize later, like *Claude Code on my laptop*, and choose **Create token**.
-3. Copy the token. It starts with `afp_` and **is shown only once**.
+2. Press the button on your tool's card:
+   - **Claude Code → Copy command.** Paste the copied command into your terminal and run it.
+   - **Cursor → Add to Cursor**, **VS Code → Add to VS Code.** The app opens and asks whether to add Askfolio; approve it.
+3. That's it. A personal access token (starts with `afp_`) is created for you, named after the tool; it **is shown only once**, together with the same setup as text in case the app didn't open.
 
-The page also shows the exact command and config for your token, ready to copy. The steps below explain what they do.
+The sections below explain what that setup does, if you'd rather add it by hand or use another MCP app.
 
 Your Askfolio server address is:
 

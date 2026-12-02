@@ -7,6 +7,8 @@
 const VARIANTS = {
   primary: "border-transparent bg-primary text-on-fill hover:bg-primary/85",
   secondary: "border-line-strong bg-surface text-ink hover:bg-canvas",
+  // 淡天蓝的次要按钮: 和黑色主按钮并排、又要比白色次按钮显眼的入口 (文档栏的「Add web page」, 2026-12-02)
+  sky: "border-art-sky bg-art-sky/20 text-ink hover:bg-art-sky/35",
   danger: "border-transparent bg-danger text-on-fill hover:bg-danger/90",
   ghost: "border-transparent bg-transparent text-graphite hover:bg-ink/5 hover:text-ink",
   "ghost-danger": "border-transparent bg-transparent text-graphite hover:bg-danger/8 hover:text-danger",

@@ -165,14 +165,15 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 ## 6. 卡片与列表
 
 - 卡片：`Card` 原语（`panelClasses` + `p-5 md:p-6`），静态白色容器。
-- 可点击卡片（目前只有知识库卡片，外壳写在 `features/knowledge-base/components/card.tsx`）悬停：边框变成半透明品牌紫、底色铺一层很淡的紫（`hover:border-brand/50 hover:bg-brand-wash`），**不上浮、不加阴影**，和上传行同一种反馈。
-- 知识库卡片（`src/features/knowledge-base/components/card.tsx`）：真实知识库和示例想法共用 `KnowledgeBaseCard`：传 `title`、`badges`、`description`、`footer`（底部左边）、`meta`（底部右边的日期）、`docs`（文档数），再传 `href` 或 `onClick`；外壳样式在组件内部。尽量矮，从上到下：
+- 可点击卡片（知识库卡片，外壳写在 `components/cards/library-card.tsx`；首页带学习进度的卡片 `features/learn/components/library-card.tsx` 同一种悬停）悬停：边框变成半透明品牌紫、底色铺一层很淡的紫（`hover:border-brand/50 hover:bg-brand-wash`），**不上浮、不加阴影**，和上传行同一种反馈。
+- 知识库卡片（`src/components/cards/library-card.tsx`，知识库和公共知识库两个功能共用所以放在 components）：示例想法、首页「公共知识库」一组（`PublicLibraryCard`：书本图块 + 来源网站，底部页数和「PUBLIC · 许可证」，传 `art` 换掉文件夹插画）、拿不到学习数据的自己的知识库共用 `KnowledgeBaseCard`：传 `title`、`badges`、`description`、`footer`（底部左边）、`meta`（底部右边的日期）、`docs`（文档数）、可选 `art`，再传 `href` 或 `onClick`；外壳样式在组件内部。
+- **首页「你的知识库」**（2026-12-02 作者选定：方案 A + 方案 C 的统计行）用 `LibraryProgressCard`（`features/learn/components/library-card.tsx`，首页在服务端取每个知识库的 Learn 总览后做好卡片传给网格）：和 Learn 文档卡同一种手法，右上角斜着的淡色色块上站着同色淡 Folio（表情跟着整个知识库：没开始平静、学着微笑、全金星惊喜），名字 + 描述 → 一个中性胶囊说下一步（接着做 · 2/10 / 下一节：某某 / 都学会了 / 还没开始）→ 贴底的一行统计（几份文档 · 几节在学 `text-state-learning` · 几节待巩固 `text-state-review` · 几颗金星 `text-state-star`，0 的不写）+ Learn 的分段进度条 `StateProgress`。网页上的 Learn 只给 App 用户：拿不到总览时只写文档数、不放胶囊、进度条空着。「浏览公共知识库」在公共库卡片下面单独一整行（淡天蓝底 + 白色「去看看」胶囊）尽量矮，从上到下：
   - 顶部：左边 `size-14 rounded-2xl` 的浅色图块（底色 = 文件夹的颜色）+ `FolderArt`（文件夹插着几张纸，张数 = 文档数，最多 3；0 张时是探头的 Folio）；图块右侧名称 `text-lg font-medium` + 描述最多两行（没有描述时名称和图块垂直居中）
   - 图块下面一排小标签 `badges`（可见性 / Idea；以后的 tags 也放这里）
   - 底部：一条横贯整张卡片的分隔线（上半段 `-mx-5 -mt-5` 撑满卡片宽度，用它的 `border-b`）分开，左边 footer（文档数：数字 `text-xl font-medium text-ink/70` + 灰色小字 documents；示例想法是示例文件名 `Tag`），右边日期 `font-mono text-xs`；底部永远贴着卡片底边，同一行卡片对齐
   - **插画水印**：同一张 `FolderArt` 放大（`w-40`）、调淡（`opacity-(--art-watermark)`：浅色 0.16、深色 0.08，变量在 `globals.css`，和 `--art-tint-*` 一样按模式切换，组件里不写 `dark:`）、倾斜 -16°（更有趣），放在上半段的右下角，下半截被分隔线截断（上半段 `overflow-hidden`）—— 像盒子藏在分隔线后面；不压日期；悬停时水印里的纸也往上抽
   - **卡片底色只用白色，颜色只来自插画**（上面的水印）
-  - 配色（`card.tsx` 的 `paletteOf`）：**有文档固定紫色**；**空的知识库两种颜色搭配**（文件夹 + 探头的 Folio），按名字哈希从六组里挑：紫黄、紫粉、紫蓝、粉蓝、粉绿、蓝绿；同一个知识库永远同一组，不用随机数（服务端和浏览器要渲染得一样）
+  - 配色（`library-card.tsx` 的 `paletteOf`）：**有文档固定紫色**；**空的知识库两种颜色搭配**（文件夹 + 探头的 Folio），按名字哈希从六组里挑：紫黄、紫粉、紫蓝、粉蓝、粉绿、蓝绿；同一个知识库永远同一组，不用随机数（服务端和浏览器要渲染得一样）
   - 卡片本身轻微透明：`bg-surface-soft`（surface 80%，不加模糊），首页背景纹理隐约透出来；悬停 `bg-brand-wash-soft`（同样 80%）。这是全站唯一的半透明卡片
   - 悬停：边框半透明品牌紫，纸往上抽出，日期左移、品牌色箭头从右侧滑入
 - 悬停底色一律用 `bg-brand-wash` / `bg-brand-wash-strong`（不透明），不写 `bg-brand/[0.04]` —— 半透明会让背景纹理从卡片里透出来。
@@ -191,6 +192,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 |---|---|
 | 主按钮 | `<Button>` —— `primary` 实色胶囊（浅色墨黑 / 深色淡紫）+ `text-on-fill`，`font-medium` |
 | 次按钮 | `<Button variant="secondary">` —— 白底 + `border-line-strong`，悬停 `bg-canvas` |
+| 淡天蓝按钮 | `<Button variant="sky">` —— `bg-art-sky/20` + `border-art-sky`，悬停深一点；和黑色主按钮并排、又要比白色次按钮显眼的入口（文档栏的「Add web page」，2026-12-02） |
 | 品牌紫按钮 | `<Button variant="brand">` —— `bg-brand text-on-fill`，悬停 `bg-brand/85`；用在需要醒目、又不想用黑色主按钮的地方（文档栏搜索框右边的圆形上传、拖放区的 Upload file） |
 | 尺寸 | `size="md"`（h-10，和输入框配对）/ `size="sm"`（h-8，区块头里的行内操作）/ `size="field"`（h-9，和搜索框并排，如 Upload file）/ `size="xs"`（h-7 `text-xs`，列表行里悬停才出现的小按钮，如 Learn 的 Practice）/ `size="compact"`（h-8 窄内边距，History）/ `size="lg"`（h-11，只给登录页的第三方登录按钮）。要别的高度 / 内边距 / 字号就加一档尺寸，**不要在 className 里写 `h-9`、`px-2` 去覆盖**：同类工具类谁生效看样式表里的先后，写了常常不生效（所以字号也写在每一档尺寸里，不在公共部分）。上传按钮也用 `Button` 的样式：搜索框右边的「Upload file」是 `primary` + `field`，拖放区里的是 `primary` + `sm` |
 | 输入框 | `<Input>` 或 `INPUT` 常量 —— 白底、`border-line-strong`，聚焦时品牌色边框 + 浅色光晕 |

@@ -4,7 +4,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Eyebrow } from "@/components/ui/eyebrow";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageIcon } from "@/features/docs/components/page-icon";
 import { groupPages } from "@/features/docs/meta";
 import { listDocPages } from "@/features/docs/pages";
 import { getLocale, getT } from "@/lib/i18n-server";
@@ -25,20 +27,23 @@ export default async function Page() {
   const [t, pages] = await Promise.all([getT().then((d) => d.docs), listDocPages(locale)]);
   if (pages.length === 0) notFound();
   return (
-    <div className="mx-auto max-w-2xl animate-rise">
-      <PageHeader title={t.title} description={t.intro} />
+    <div className="animate-rise">
+      {/* 方案 A (2026-12-02): 居中的标题和一句话, 下面按组排成三列小卡片. 搜索以后放在顶栏 (docs/ideas/platform/global-search.md) */}
+      <PageHeader centered title={t.title} description={t.intro} className="mx-auto max-w-2xl" />
       {groupPages(pages).map((g) => (
-        <section key={g.group} className="mt-10">
-          <h2 className="font-mono text-xs tracking-[0.08em] text-graphite/80 uppercase">{t.groups[g.group]}</h2>
-          <ul className="mt-3 space-y-3">
+        <section key={g.group} className="mt-12">
+          {/* 组名用品牌色的等宽小标签 (Eyebrow): 以前灰字压在灰底上看不清 */}
+          <Eyebrow>{t.groups[g.group]}</Eyebrow>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {g.pages.map((p) => (
               <li key={p.slug}>
                 <Link
                   href={routes.docsPage(p.slug)}
-                  className="block rounded-2xl border border-line bg-surface p-5 transition hover:border-brand/50 hover:bg-brand-wash focus-ring"
+                  className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/50 hover:bg-brand-wash focus-ring"
                 >
-                  <h3 className="text-lg font-medium tracking-[-0.01em] text-ink">{p.title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-graphite">{p.description}</p>
+                  <PageIcon slug={p.slug} />
+                  <h3 className="mt-4 text-base font-medium text-ink">{p.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-graphite">{p.description}</p>
                 </Link>
               </li>
             ))}

@@ -8,10 +8,13 @@ import { CardGrid } from "@/components/ui/card";
 import type { KnowledgeBase } from "@/lib/api/client";
 import { formatDate } from "@askfolio/core/format";
 import { routes } from "@/lib/routes";
-import { KnowledgeBaseCard } from "./card";
+import { KnowledgeBaseCard } from "@/components/cards/library-card";
 
-/** stagger: 卡片依次进场 (首页筛选切换时), 一张接一张错开 45ms, 最多错开 8 张 */
-export function KnowledgeBaseGrid({ items, stagger = false }: { items: KnowledgeBase[]; stagger?: boolean }) {
+/**
+ * stagger: 卡片依次进场 (首页筛选切换时), 一张接一张错开 45ms, 最多错开 8 张.
+ * cards: 页面已经做好的卡片 (知识库 id → 卡片), 有的就用它 (首页用带学习进度的 LibraryProgressCard), 没有的用普通的知识库卡片
+ */
+export function KnowledgeBaseGrid({ items, stagger = false, cards }: { items: KnowledgeBase[]; stagger?: boolean; cards?: Record<string, React.ReactNode> }) {
   const locale = useLocale();
   return (
     <CardGrid>
@@ -21,14 +24,14 @@ export function KnowledgeBaseGrid({ items, stagger = false }: { items: Knowledge
           className={stagger ? "animate-card-in" : undefined}
           style={stagger ? { animationDelay: `${Math.min(i, 8) * 45}ms` } : undefined}
         >
-          <KnowledgeBaseCard
+          {cards?.[kb.id] ?? <KnowledgeBaseCard
             href={routes.knowledgeBase(kb.id)}
             title={kb.name}
             description={kb.description}
             meta={formatDate(kb.created_at, locale)}
             footer={<DocumentCount count={kb.document_count} />}
             docs={kb.document_count}
-          />
+          />}
         </li>
       ))}
     </CardGrid>

@@ -26,6 +26,7 @@ export const publicLibraries: Dictionary["publicLibraries"] = {
   adding: "添加中…",
   addedOf: (added: number, limit: number) => `已添加 ${added} / ${limit}`,
   pages: (n: number) => `${n} 页`,
+  pagesWord: () => "页",
   empty: "还没有匹配的公共知识库。",
   request: "缺哪个框架？",
   requestLink: "申请收录",
@@ -51,5 +52,6 @@ export const publicLibraries: Dictionary["publicLibraries"] = {
   groupMine: "我的知识库",
   groupPublic: "公共知识库",
   browse: "浏览公共知识库",
-  browseHint: "React、Next.js、Python、Django……",
+  browseHint: "官方文档，持续更新 · React、Next.js、Python、LangGraph、维基百科……",
+  browseAction: "去看看",
 };

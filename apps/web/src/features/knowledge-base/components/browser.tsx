@@ -15,7 +15,8 @@ import type { KnowledgeBase } from "@/lib/api/client";
 import { KnowledgeBaseGrid } from "./grid";
 import { StarterGrid } from "./starter-grid";
 
-export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
+/** cards: 页面做好的卡片 (带学习进度), 见 grid.tsx */
+export function YourKnowledgeBases({ items, cards }: { items: KnowledgeBase[]; cards?: Record<string, React.ReactNode> }) {
   const t = useT().kb.browser;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -61,7 +62,7 @@ export function YourKnowledgeBases({ items }: { items: KnowledgeBase[] }) {
         {empty ? (
           <StarterGrid />
         ) : shown.length > 0 ? (
-          <KnowledgeBaseGrid items={shown} />
+          <KnowledgeBaseGrid items={shown} cards={cards} />
         ) : (
           <p className="py-10 text-center text-sm text-graphite">
             {t.noMatch(query.trim())}

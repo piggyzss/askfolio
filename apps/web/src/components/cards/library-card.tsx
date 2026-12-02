@@ -1,6 +1,8 @@
 /**
- * 知识库卡片: 首页 "你的知识库" "公开知识库", 以及还没有知识库时的 "示例想法" 都用这一个组件.
- * footer: 真实知识库是文档数, 示例想法是几个示例文件名.
+ * 知识库卡片: 首页「公共知识库」一组、还没有知识库时的「示例想法」、没有学习数据时的自己的知识库都用这一个组件
+ * (放在 components/: 知识库和公共知识库两个功能都用; 自己的知识库有学习数据时换成 features/learn 的 LibraryProgressCard).
+ * footer: 真实知识库是文档数 / 页数, 示例想法是几个示例文件名.
+ * art: 换掉文件夹插画 (公共知识库是一本书): tile 是左上角图块里的, watermark 是右下角的淡水印.
  * badges: 图块下面的一排小标签 (示例想法的 Idea); 以后的 tags 也放这里. 不传就没有这一排.
  *
  * 配色见下面的 paletteOf: 有文档固定紫色, 空的知识库两种颜色搭配.
@@ -59,9 +61,11 @@ type Props = {
   meta?: React.ReactNode;
   /** 文件夹里插几张纸 */
   docs: number;
+  /** 换掉文件夹插画 (图块里的 + 水印), 图块底色 */
+  art?: { tile: React.ReactNode; watermark: React.ReactNode; tileClass: string };
 } & ({ href: string; onClick?: never } | { onClick: () => void; href?: never });
 
-export function KnowledgeBaseCard({ title, badges, description, footer, meta, docs, href, onClick }: Props) {
+export function KnowledgeBaseCard({ title, badges, description, footer, meta, docs, art, href, onClick }: Props) {
   const { folder, folio } = paletteOf(title, docs);
   const content = (
     <>
@@ -71,12 +75,12 @@ export function KnowledgeBaseCard({ title, badges, description, footer, meta, do
         {/* 水印: 同一张插画放大, 调淡, 微微倾斜, 放在上半段的右下角, 下半截被分隔线 "截断" - 像盒子藏在分隔线后面.
             卡片底色保持白色, 颜色只来自插画本身; 悬停时水印里的纸也会往上抽 */}
         <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-9 w-40 rotate-[-16deg] opacity-(--art-watermark)">
-          <FolderArt count={docs} color={folder} folio={folio} className="w-full" />
+          {art ? art.watermark : <FolderArt count={docs} color={folder} folio={folio} className="w-full" />}
         </span>
         {/* 没有描述时名字和图块垂直居中, 不然名字贴在顶上, 下面空一截 */}
         <span className={`relative flex gap-4 ${description ? "" : "items-center"}`}>
-          <span aria-hidden="true" className={`grid size-14 shrink-0 place-items-center rounded-2xl ${TILE[folder]}`}>
-            <FolderArt count={docs} color={folder} folio={folio} className="mt-1.5 w-11" />
+          <span aria-hidden="true" className={`grid size-14 shrink-0 place-items-center rounded-2xl ${art ? art.tileClass : TILE[folder]}`}>
+            {art ? art.tile : <FolderArt count={docs} color={folder} folio={folio} className="mt-1.5 w-11" />}
           </span>
           <span className={`min-w-0 ${description ? "pt-1" : ""}`}>
             <span className="block truncate text-lg font-medium tracking-[-0.01em] text-ink">{title}</span>

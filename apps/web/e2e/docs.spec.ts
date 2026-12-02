@@ -61,7 +61,7 @@ test.describe("docs (signed out)", () => {
 
 test("settings Connect links to the setup guide", async ({ page }) => {
   await page.goto("/settings?tab=connect");
-  await page.getByRole("link", { name: "Setup guide, tool list and example prompts" }).click();
+  await page.getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/docs\/mcp$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use your libraries in other AI apps");
 });

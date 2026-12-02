@@ -31,6 +31,8 @@ export const publicLibraries = {
   /** 已添加几个 / 最多几个 */
   addedOf: (added: number, limit: number) => `${added} of ${limit} added`,
   pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"}`,
+  /** 首页卡片底部: 大号数字后面那个词 */
+  pagesWord: (n: number) => (n === 1 ? "page" : "pages"),
   empty: "No public library matches that yet.",
   request: "Missing a framework?",
   requestLink: "Request it",
@@ -62,5 +64,6 @@ export const publicLibraries = {
   groupMine: "My libraries",
   groupPublic: "Public libraries",
   browse: "Browse public libraries",
-  browseHint: "React, Next.js, Python, Django…",
+  browseHint: "Official docs, kept up to date · React, Next.js, Python, LangGraph, Wikipedia…",
+  browseAction: "Browse",
 };

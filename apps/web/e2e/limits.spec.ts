@@ -6,7 +6,7 @@
  */
 
 import { expect, test } from "@playwright/test";
-import { createKnowledgeBase, resetUser } from "./helpers";
+import { createKnowledgeBase, resetUser, uploadDocument } from "./helpers";
 
 test.beforeEach(async ({ request }) => resetUser(request));
 
@@ -26,10 +26,16 @@ test("a text file with too much text is refused at upload, with its size", async
   await expect(page.getByText("long.md", { exact: true })).toHaveCount(0);
 });
 
-test("the web page dialog says how many imports are left today", async ({ page, request }) => {
+test("adding a web page says how many imports are left today (empty library card, then the dialog)", async ({ page, request }) => {
   const id = await createKnowledgeBase(request, "Limits");
+  // 空知识库: 「添加网页」是和上传并排的一张卡片, 网址直接贴在卡片上
   await page.goto(`/kb/${id}`);
-  await page.getByRole("button", { name: "Add web page" }).first().click();
+  await expect(page.getByRole("textbox", { name: "Web page link" })).toBeVisible();
+  await expect(page.getByText(/^\d+ of \d+ left today$/)).toBeVisible();
+  // 有文档以后: 工具栏的淡天蓝按钮打开小窗
+  await uploadDocument(request, id, "note.md", "# Note\n\nSome text.");
+  await page.goto(`/kb/${id}?tab=documents`);
+  await page.getByRole("button", { name: "Add web page" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a web page" });
   await expect(dialog.getByText(/^\d+ of \d+ left today$/)).toBeVisible();
 });

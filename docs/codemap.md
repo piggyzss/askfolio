@@ -152,7 +152,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `packages/core/src/playback.ts` | 流式回答匀速打字的速度规则（纯函数，有测试）：网页和手机的 `use-typewriter` 共用 |
 | `packages/core/src/code.ts` | 代码块高亮的共用规则：语言名统一（py → python）、Prism 词类对应哪种代码色、``` 后面的语言；网页 `components/markdown/code-highlight.tsx` 和手机 `features/source/code-block.tsx` 都用 |
 | `packages/core/src/concept-map/` | 知识点图谱（第二版）三端共用的部分：哪些联系要画（跨领域且有出处）、知识点多重要、领域之间几条联系（model.ts）、几何小工具（geometry.ts）、图模式全图的星团排版（stars.ts：每团一棵放射树、有联系的团在圈上挨着；网页的全图和手机的小星团都用它）、点旁边的名字放哪（labels.ts：按顺序试几个位置，第一个不重叠的就用；名字按量出来的宽度截短）、镜头（camera.ts：外框、放进一个框、绕一点缩放）；测试在 concept-map.test.ts，测试用的小图谱 sample.ts（`@askfolio/core/concept-map/sample`，只给网页和手机的图谱测试用） |
-| `packages/core/src/public-libraries.ts` / `contact.ts` | 公共知识库目录的搜索和标签筛选 `filterLibraries`（网页目录页和手机目录页同一条规则，后端一次给完整个目录）；对外的联系邮箱 `CONTACT_EMAIL` 和 `mailto(subject)`（网页页脚、隐私政策，两端「申请收录」） |
+| `packages/core/src/public-libraries.ts` / `contact.ts` | 公共知识库目录的搜索和标签筛选 `filterLibraries`，按「关于你」把相关的标签和库排前面 `preferredTags` / `rankTags` / `rankLibraries`（网页目录页和手机目录页同一条规则，后端一次给完整个目录）；对外的联系邮箱 `CONTACT_EMAIL` 和 `mailto(subject)`（网页页脚、隐私政策，两端「申请收录」） |
 | `packages/core/src/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
 | `services/api/Dockerfile`、`railway.json` | 部署出问题时 |
 
@@ -377,8 +377,8 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │                                    头像在浏览器里先裁成 256px 再上传，改完写回登录会话）；免费额度、自己的 key 和模型、先用谁；
 │                                    这个月的用量（components/usage.tsx）；回答长度（components/answer-preferences.tsx，回答语言先隐藏）；
 │                                    temperature / 回答长度上限（components/model-parameters.tsx，Ask 段里收起来的「高级」）；题型、每轮题数、追问开关（components/learn-preferences.tsx）；改了就存（hooks/auto-save.ts）；
-│                                    连接 Claude Code / Cursor：个人访问令牌和现成的配置命令，每个令牌下面一行最近 7 天的调用次数（components/access-tokens.tsx）
-├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）；从网页导入（components/web-import.tsx：「上传文件」左边的白色「添加网页」按钮 + 小窗，2026-11-27；文档抽屉头部显示「来自 xxx · 抓取于某天 · 许可证」）
+│                                    连接 Claude Code / Cursor / VS Code（components/access-tokens.tsx，2026-12-02 方案 A）：三张一样大的卡片（软件自己的图标 tool-logos.tsx），点按钮在后台生成以工具命名的令牌，再复制 Claude Code 的命令 / 打开 Cursor、VS Code 的一键安装链接，下面给一份填好令牌的配置；「已连接的工具」是令牌列表，每个下面一行最近 7 天的调用次数，可以断开
+├── documents/                ✅      列表、上传、删除；之后加新格式（utils/upload-rules.ts）；从网页导入（components/web-import.tsx，共用 useWebImport：有文档时「上传文件」左边的淡天蓝「添加网页」按钮 + 小窗；空知识库时和上传拖放区并排的一张卡片，网址直接贴，2026-12-02；文档抽屉头部显示「来自 xxx · 抓取于某天 · 许可证」）
 │   ├── actions.ts            ✅      上传、重试、删除的 Server Action
 │   ├── components/
 │   │   ├── panel-drop.tsx    ✅      文件拖到整块文档卡片上都能上传（拖着文件时才盖一层遮罩）
@@ -399,7 +399,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   └── utils/
 │       ├── summary.ts        ✅      页面头部和提问框共用的「文档准备好了没」（有单元测试）
 │       └── upload-rules.ts   ✅      上传格式、大小和每人存储上限的说明文字
-├── knowledge-base/           ✅      卡片、表单、设置 / 删除
+├── knowledge-base/           ✅      表单、设置 / 删除、首页「你的知识库」区块（browser.tsx 搜索 + grid.tsx 网格；网格可以接页面做好的卡片）
 │   ├── actions.ts            ✅      新建、修改、删除知识库的 Server Action
 │   ├── components/
 │   │   ├── kb-tabs.tsx       ✅      主人工作区的标签栏 Documents / Ask / Learn（和设置页同一种 LinkTabs），当前标签记进 cookie
@@ -410,6 +410,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层
     │   ├── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用（各子目录共用）
+    │   ├── library-card.tsx  ✅      首页「你的知识库」的卡片 LibraryProgressCard（2026-12-02）：淡色色块 + Folio、下一步胶囊、几节在学 / 待巩固 / 金星、分段进度条；数据是这个知识库的 Learn 总览
     │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（共用的 components/auth/app-locked.tsx + Learn 的插画和文案）
     │   ├── home/             Learn 标签的首页和文档页
     │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落去题型设置的齿轮
@@ -554,6 +555,7 @@ src/
 │   └── home/             首页的演示卡片
 ├── components/        跨功能共享、有 JSX 的组件
 │   ├── ui/               基础组件，和业务无关（只认样子，不认知识库、文档这些概念；比如状态胶囊 Pill 只管形状，颜色由用的地方给）
+│   ├── cards/            library-card.tsx：知识库卡片 KnowledgeBaseCard（示例想法、首页的公共知识库、没有学习数据的知识库共用；知识库和公共知识库两个功能都用，所以放在这里）
 │   ├── markdown/         Markdown 渲染和引用（回答 + 文档预览共用）：source-chip.tsx（来源文档胶囊：引用序号 + 文件名，问答、首页演示、Learn 收获页共用）、markdown.tsx（react-markdown + remark-gfm，不渲染原始 HTML；传 cite 时 [n] 变成引用角标，代码里的不动）、syntax.ts（纯处理：[n] 引用的识别、流式时按块切分，有单元测试）、code-highlight.tsx（语法高亮，按需下载）、prism-setup.ts（补 bash / java / prisma）
 │   ├── layout/           顶栏、页脚、字标（滚动条用原生的细滚动条，样式在 globals.css）；kb-nav.tsx：知识库页换标签不回服务器（KbTabLink 跨标签链接，useTabActive 告诉面板自己是否正被看着）
 │   │                 locale-provider.tsx / locale-toggle.tsx：界面语言（中 / 英），cookie 记住选择，useT() 取文案

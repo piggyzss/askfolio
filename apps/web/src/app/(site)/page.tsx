@@ -22,7 +22,8 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { type PublicLibrary, getToday, listAddedLibraries, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { type PublicLibrary, getLearnOverview, getToday, listAddedLibraries, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { LibraryProgressCard } from "@/features/learn/components/library-card";
 import { AddedLibraries } from "@/features/public-libraries/components/added-libraries";
 import { getFeatures } from "@/lib/features";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
@@ -60,6 +61,9 @@ export default async function HomePage({
   // 添加着的公共知识库 (首页「公共知识库」一组); 取不到就当没有, 不影响首页
   let libraries: PublicLibrary[] | null = null;
   let today = null;
+  // 「你的知识库」每张卡片的学习进度 (Learn 总览, 每个知识库一个请求, 并行). 网页上的 Learn 只给 App 用户:
+  // 拿不到的那张卡只写文档数
+  let cards: Record<string, React.ReactNode> | undefined;
   // 加载失败时的原始错误: 只在开发环境显示 (线上不把内部细节给用户看, 异常本身照常进服务端日志)
   let error: { detail: string } | null = null;
 
@@ -75,6 +79,8 @@ export default async function HomePage({
         // 公共知识库关着时整组不显示 (null); 取不到也不影响首页
         features.public_libraries ? listAddedLibraries().catch(() => []) : null,
       ]);
+      const learn = await Promise.all(mine.items.map((kb) => getLearnOverview(kb.id).catch(() => null)));
+      cards = Object.fromEntries(mine.items.map((kb, i) => [kb.id, <LibraryProgressCard key={kb.id} kb={kb} learn={learn[i]} />]));
     } catch (e) {
       console.error(e);
       error = { detail: e instanceof Error ? e.message : String(e) };
@@ -168,7 +174,7 @@ export default async function HomePage({
               )}
             </Alert>
           ) : (
-            <YourKnowledgeBases items={mine?.items ?? []} />
+            <YourKnowledgeBases items={mine?.items ?? []} cards={cards} />
           )}
         </section>
       )}

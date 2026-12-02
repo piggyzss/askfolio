@@ -21,6 +21,17 @@ export const learn = {
   /** 回到没做完的那一轮的按钮: Continue · 2/10 */
   continueAt: (n: number, total: number) => `Continue · ${n}/${total}`,
   /** 一份文档的进度写成一句话 (model.ts 的 progressText) */
+  /** 首页「你的知识库」的卡片 (LibraryProgressCard): 一句下一步 + 一行统计 (按节数) */
+  libraryCard: {
+    nextUp: (section: string) => `Next up: ${section}`,
+    resume: (answered: number, total: number) => `Continue · ${answered}/${total}`,
+    caughtUp: "All caught up",
+    notStarted: "Not started",
+    docs: (n: number) => `${n} ${n === 1 ? "doc" : "docs"}`,
+    learning: (n: number) => `${n} learning`,
+    review: (n: number) => `${n} to review`,
+    stars: (n: number) => `${n} gold ${n === 1 ? "star" : "stars"}`,
+  },
   progress: {
     all: (n: number) => `All ${n} sections known`,
     notStarted: (n: number) => `Not started · ${n} sections`,
