@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageIcon } from "@/features/docs/components/page-icon";
@@ -24,12 +25,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   const locale = await getLocale();
-  const [t, pages] = await Promise.all([getT().then((d) => d.docs), listDocPages(locale)]);
+  const [dict, pages] = await Promise.all([getT(), listDocPages(locale)]);
+  const t = dict.docs;
+  const back = dict.ui.back;
   if (pages.length === 0) notFound();
   return (
-    <div className="animate-rise">
-      {/* 方案 A (2026-12-02): 居中的标题和一句话, 下面按组排成三列小卡片. 搜索以后放在顶栏 (docs/ideas/platform/global-search.md) */}
-      <PageHeader centered title={t.title} description={t.intro} className="mx-auto max-w-2xl" />
+    <>
+      {/* 页头和设置页一样 (2026-12-02 作者: 居中的和设置页不一样, 看着割裂): 返回 → 左对齐的标题 + 一句话; 下面按组排成三列小卡片 */}
+      <BackLink href={routes.home}>{back}</BackLink>
+      <section className="mt-5 animate-rise">
+        <PageHeader title={t.title} description={t.intro} />
+      </section>
       {groupPages(pages).map((g) => (
         <section key={g.group} className="mt-12">
           {/* 组名用品牌色的等宽小标签 (Eyebrow): 以前灰字压在灰底上看不清 */}
@@ -50,6 +56,6 @@ export default async function Page() {
           </ul>
         </section>
       ))}
-    </div>
+    </>
   );
 }
