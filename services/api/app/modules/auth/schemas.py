@@ -109,10 +109,12 @@ class CodeExchange(BaseModel):
 
 
 class AccessTokenUsage(BaseModel):
-    """一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现."""
+    """一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现.
+    stars: 这些调用花了几颗星星 (每 10 次 1 颗, 记在扣星星的那一次所在的令牌上; 星星关着时是 0)."""
 
     total: int
     by_tool: dict[str, int]
+    stars: int = 0
 
 
 class AccessToken(BaseModel):
@@ -138,10 +140,11 @@ class TokenCaller:
 class CallRefused:
     """一次工具调用被限流挡下: 撞的是哪道闸、上限几次、多少秒后重置 (MCP 那边拼成给客户端模型看的话).
 
-    limit: token_minute = 这个令牌每分钟, token_day = 这个令牌每天, user_day = 这个人所有令牌每天.
+    limit: token_minute = 这个令牌每分钟, token_day = 这个令牌每天, user_day = 这个人所有令牌每天 (星星关着时),
+    stars = 星星不够 (开着星星时; max_calls 是几次调用花 1 颗).
     """
 
-    limit: Literal["token_minute", "token_day", "user_day"]
+    limit: Literal["token_minute", "token_day", "user_day", "stars"]
     max_calls: int
     retry_after_seconds: int
 

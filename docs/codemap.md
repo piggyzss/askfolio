@@ -230,7 +230,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── services/methods.py   ✅      账号绑定（2026-11-25）：列出 / 绑定（手机号、GitHub / Google）/ 解绑登录方式；属于空账号的并过来，属于有数据的拒绝；至少留一种
     │   ├── services/access_tokens.py ✅  个人访问令牌（afp_ 开头，给 MCP 用）：生成（原文只返回一次）、列出（带最近 7 天用量 usage_7d）、撤销（连用量一起删）、令牌 → TokenCaller（令牌 id + 用户 id）；每人最多 10 个
     │   ├── services/app_access.py ✅     app_unlocked：App 用户 / 请求来自 App / 开发环境的 e2e 用户 → 放行。网页版 Learn 和连接 AI 工具（令牌接口 + /mcp）的门都用它（2026-12-01）
-    │   ├── services/token_calls.py ✅    MCP 工具调用的限流和用量（2026-12-01）：每个令牌每分钟 / 每天、每人每天三道闸（settings.api.try_consume_quota，没过就还回前面扣的），放行的记一笔用量；被挡下记 L0512
+    │   ├── services/token_calls.py ✅    MCP 工具调用的限流、星星和用量（2026-12-01；星星 2026-12-02）：每个令牌每分钟 / 每天两道闸 + 总量（星星关着：每人每天 1000 次；开着：每 10 次花 1 颗，settings.api.add_quota 数今天第几次、spend_stars 扣），没过就还回前面扣的，放行的记一笔用量（含花了几颗星星）；被挡下记 L0512
     │   ├── services/account.py   ✅      注销账号：删掉这个用户的全部数据（怎么删见 repositories/user_data.py），记一条 L0504 日志
     │   ├── services/identity.py  ✅      登录身份：数据库里的用户资料 → 接口返回的「当前用户」；登录、/me、设置页都用它，一个口径
     │   ├── services/tokens.py    ✅ D15 纯函数：访问令牌（JWT，算法写死 HS256）的签发和校验、刷新令牌和登录码的生成与哈希、PKCE 核对
@@ -244,7 +244,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       ├── accounts.py       ✅ D11 accounts：登录方式 → 用户（_id = "github:1" / "phone:138…" / "apple:…"，天然唯一）
     │       ├── refresh_tokens.py ✅ D15 refresh_tokens：刷新令牌的哈希、family（同一次登录续出来的一串）、used_at（用过不马上删，才认得出被偷）
     │       ├── access_tokens.py  ✅      access_tokens：个人访问令牌的哈希、名字、开头几位、最近一次使用（5 分钟内用过不再写）
-    │       ├── access_token_usage.py ✅  access_token_usage：每个令牌每个 UTC 日每个工具调了几次（$inc upsert，只存次数），30 天过期
+    │       ├── access_token_usage.py ✅  access_token_usage：每个令牌每个 UTC 日每个工具调了几次、花了几颗星星（$inc upsert，只存次数），30 天过期
     │       ├── sign_in_codes.py  ✅ D15 sign_in_codes：网页交给手机 App 的一次性登录码（哈希 + code_challenge，60 秒，取出即删）
     │       └── user_data.py      ✅      一个用户的全部数据在哪（按用户 id / 按知识库 / 按文档三类），注销时全部硬删，身份最后删；用量账本只抹掉是谁；
     │                                    测试检查每个集合都登记过（新加集合要决定注销时怎么处理）。要知道所有模块的集合名，是登记过的例外

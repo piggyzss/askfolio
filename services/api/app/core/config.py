@@ -362,7 +362,8 @@ class Settings(BaseSettings):
     # 三道闸都过了才放行; 天按 UTC 算 (和其他每日额度一样). 防的是客户端的模型陷进循环, 或者令牌泄露后被人刷
     mcp_calls_per_minute_per_token: int = 30
     mcp_calls_per_day_per_token: int = 500
-    mcp_calls_per_day_per_user: int = 1000  # 一个人所有令牌加起来 (多生成几个令牌绕不过去)
+    # 一个人所有令牌加起来 (多生成几个令牌绕不过去). 只在星星关着时用; 开着星星时总量由星星管 (mcp_calls_per_star)
+    mcp_calls_per_day_per_user: int = 1000
     # 额度用完 / 超上限的提示里显示「升级 Pro」按钮 (docs/ideas/platform/quota-notice.md 第 3 条). 订阅上线前一直关着;
     # 上线后只改这一项, 网页和 App 不用重新发版
     upgrade_offer_enabled: bool = False
@@ -394,6 +395,8 @@ class Settings(BaseSettings):
     star_cost_ask: int = 1
     star_cost_learn: int = 4
     star_cost_photo: int = 1
+    # MCP 的工具调用: 每人每天每这么多次花 1 颗 (预先扣: 第 1、11、21… 次各扣 1 颗). 理由见 docs/ideas/agent/mcp.md 十一
+    mcp_calls_per_star: int = 10
     # 达成里程碑送几颗 (记进「奖励」, 不过期; 2026-12-02 定, 理由见 docs/release/stars-policy.md): 越往后的档送得越多
     star_reward_document: int = 30  # 练熟一份资料
     star_reward_answers: dict[int, int] = {100: 50, 500: 100, 1000: 150, 2000: 200, 5000: 300, 10000: 500}

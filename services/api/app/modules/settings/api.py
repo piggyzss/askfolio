@@ -5,6 +5,7 @@
     用户设置            get_user_settings
     用量流水            record_usage, Source
     计数器              try_consume_quota, refund_quota   (登录发短信的频率限制也用它)
+                        add_quota (不设上限地加, 返回加完的总数: MCP 数今天第几次调用)
     星星                spend_stars, refund_stars, grant_stars, stars_exhausted_details, star_cost
                         (拍照按页花、里程碑奖励; 问答和练习的在 acquire 里自动花. 见 stars.py)
     平台花费熔断        ensure_platform_budget (没预算了就报错), platform_budget_left (只问不报错)
@@ -14,6 +15,7 @@
 """
 
 from app.modules.settings.repositories.llm_usage import Source
+from app.modules.settings.repositories.quota import add as add_quota
 from app.modules.settings.repositories.quota import count as quota_count
 from app.modules.settings.repositories.quota import refund as refund_quota
 from app.modules.settings.repositories.quota import try_consume as try_consume_quota
@@ -43,6 +45,7 @@ from app.modules.settings.services.stars import spend as spend_stars
 
 __all__ = [
     "AnswerSlot",
+    "add_quota",
     "Lease",
     "Source",
     "StarCharge",
