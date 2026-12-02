@@ -11,11 +11,12 @@
 import hashlib
 import json
 from dataclasses import replace
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.core.days import utc_day
 from app.core.db import Database, MongoDoc
 from app.core.errors import (
     FileTooLargeError,
@@ -24,6 +25,7 @@ from app.core.errors import (
     PhotosUnavailableError,
     PhotoTooBlurryError,
     UnreadableContentError,
+    quota_details,
 )
 from app.llm import vision
 from app.modules.documents.index.repositories import texts as text_repo
@@ -72,9 +74,13 @@ def _require_enabled() -> vision.Transcriber:
 
 async def _check_daily_limit(db: Database, owner_id: str) -> None:
     limit = get_settings().photo_pages_per_day
-    today = datetime.combine(datetime.now(UTC).date(), time.min, tzinfo=UTC)
-    if await photo_repo.count_since(db, owner_id, today) >= limit:
-        raise PhotoPagesExhaustedError("daily photo page limit reached", details={"limit": limit})
+    _, today, resets_at = utc_day(datetime.now(UTC))
+    used = await photo_repo.count_since(db, owner_id, today)
+    if used >= limit:
+        raise PhotoPagesExhaustedError(
+            "daily photo page limit reached",
+            details=quota_details("photo_pages", limit=limit, used=used, resets_at=resets_at),
+        )
 
 
 async def add_page(db: Database, owner_id: str, kb_id: str, data: bytes, *, max_bytes: int) -> PhotoPage:
@@ -82,7 +88,10 @@ async def add_page(db: Database, owner_id: str, kb_id: str, data: bytes, *, max_
     transcriber = _require_enabled()
     await kb_api.require_owned(db, owner_id, kb_id)
     if len(data) > max_bytes:
-        raise FileTooLargeError(f"photo exceeds {max_bytes} bytes", details={"max_bytes": max_bytes})
+        raise FileTooLargeError(
+            f"photo exceeds {max_bytes} bytes",
+            details=quota_details("file_size", limit=max_bytes, used=len(data), max_bytes=max_bytes),
+        )
     # 存满了就别识别了 (识别要花钱, 最后也成不了文档); create_document 里还会再查一次
     await storage.require_room(db, owner_id)
 

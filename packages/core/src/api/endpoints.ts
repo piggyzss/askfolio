@@ -53,6 +53,25 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
       return { document: unwrap(result, "Import web page"), created: result.response.status === 201 };
     },
 
+    /** 拍照和网页导入今天还剩多少 (入口旁边显示「今天还剩 7 / 10」). 只读, 不扣额度 */
+    getImportQuotas: async () => unwrap(await client.GET("/import-quotas", {}), "Import quotas"),
+
+    // - 公共知识库 (平台收录的开源文档): 目录、添加、移除. 提问、练习走普通的知识库接口 -
+    listPublicLibraries: async () => unwrap(await client.GET("/public-libraries", read), "Loading public libraries"),
+    listAddedLibraries: async () => unwrap(await client.GET("/public-libraries/added", read), "Loading public libraries"),
+    getPublicLibrary: async (kbId: string) =>
+      unwrap(await client.GET("/public-libraries/{kb_id}", { ...read, params: kb(kbId) }), "Loading public library"),
+    addPublicLibrary: async (kbId: string) =>
+      unwrap(await client.PUT("/public-libraries/{kb_id}/membership", { params: kb(kbId) }), "Adding public library"),
+    /** eraseRecords: 同时删掉我在这个库里的提问、练习、复习卡 (默认保留, 重新添加就回来) */
+    removePublicLibrary: async (kbId: string, eraseRecords = false) =>
+      unwrapEmpty(
+        await client.DELETE("/public-libraries/{kb_id}/membership", {
+          params: { path: { kb_id: kbId }, query: { erase_records: eraseRecords } },
+        }),
+        "Removing public library",
+      ),
+
     // - 提问 -
     listAskHistory: async (kbId: string, before?: string, limit?: number) =>
       unwrap(

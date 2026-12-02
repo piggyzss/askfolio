@@ -36,6 +36,7 @@ export function ConfirmDialog({
   title,
   description,
   tone = "confirm",
+  confirmLabel,
   action,
 }: {
   open: boolean;
@@ -43,6 +44,8 @@ export function ConfirmDialog({
   title: string;
   description: React.ReactNode;
   tone?: keyof typeof TONES;
+  /** 确认按钮的字 (比如「移除」); 不传就按语气用「确认」/「删除」 */
+  confirmLabel?: string;
   action: () => Promise<ConfirmResult>;
 }) {
   const [pending, startTransition] = useTransition();
@@ -84,7 +87,7 @@ export function ConfirmDialog({
           {t.cancel}
         </Button>
         <Button variant={button.variant} onClick={confirm} disabled={pending}>
-          {pending ? t[button.pending] : t[button.label]}
+          {pending ? t[button.pending] : (confirmLabel ?? t[button.label])}
         </Button>
       </DialogActions>
     </Dialog>

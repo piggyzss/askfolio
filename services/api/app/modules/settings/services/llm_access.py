@@ -37,6 +37,7 @@ from app.core.errors import (
     LLMRequestError,
     PlatformBudgetExhaustedError,
     UserLLMRejectedError,
+    quota_details,
 )
 from app.llm import (
     DEFAULT_OPTIONS,
@@ -223,9 +224,8 @@ async def acquire(
             details={"resets_at": next_reset(now).isoformat()},
         )
     # app_limit: 只用网页的人用完了 3 次 → 前端说清楚「在 App 里登录一次就是每天 6 次」, 不只说「用完了」
-    details: dict[str, object] = {"limit": limit, "resets_at": next_reset(now).isoformat()}
-    if app_limit is not None:
-        details["app_limit"] = app_limit
+    extra: dict[str, object] = {"app_limit": app_limit} if app_limit is not None else {}
+    details = quota_details(purpose, limit=limit, used=limit, resets_at=next_reset(now), **extra)
     raise quota.exhausted(f"free {quota.what} quota used up for today ({limit} per day)", details=details)
 
 

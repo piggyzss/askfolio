@@ -37,6 +37,21 @@ class WebSource(BaseModel):
     license: str | None = None
 
 
+class QuotaStatus(BaseModel):
+    """一种每天的额度现在的情况: 入口旁边显示「今天还剩几页 / 几个」."""
+
+    limit: int
+    used: int
+    resets_at: datetime
+
+
+class ImportQuotas(BaseModel):
+    """拍照和网页导入今天的额度 (上传文件不按天限, 只有大小和字数上限)."""
+
+    photo_pages: QuotaStatus
+    web_imports: QuotaStatus
+
+
 class Document(BaseModel):
     """文档的元数据.
 
@@ -51,7 +66,10 @@ class Document(BaseModel):
     content_type: str
     size_bytes: int
     status: DocumentStatus
-    error: str | None = None
+    error: str | None = None  # 英文, 写给开发者 / 日志
+    # 失败原因要让用户看懂时才有 (比如字数超了 = DOCUMENT_TOO_LONG): 前端按错误码显示本地化的一句话, 没有就显示通用的「处理失败」
+    error_code: int | None = None
+    error_details: dict[str, object] | None = None
     stats: IndexStats | None = None
     # 从网页导入的才有 (上传文件、拍照的是 None)
     source: WebSource | None = None

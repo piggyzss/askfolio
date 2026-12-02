@@ -8,7 +8,7 @@ import secrets
 from datetime import UTC, datetime
 
 from app.core.db import Database
-from app.core.errors import AccessTokenLimitError
+from app.core.errors import AccessTokenLimitError, quota_details
 from app.core.logs import LogEvent, log_event
 from app.modules.auth.repositories import access_token_usage
 from app.modules.auth.repositories import access_tokens as repo
@@ -31,9 +31,11 @@ def _view(doc: dict[str, object], by_tool: dict[str, int] | None = None) -> Acce
 
 
 async def create(db: Database, user_id: str, name: str) -> AccessTokenCreated:
-    if await repo.count_for_user(db, user_id) >= MAX_PER_USER:
+    used = await repo.count_for_user(db, user_id)
+    if used >= MAX_PER_USER:
         raise AccessTokenLimitError(
-            f"at most {MAX_PER_USER} access tokens; revoke an old one first"
+            f"at most {MAX_PER_USER} access tokens; revoke an old one first",
+            details=quota_details("access_tokens", limit=MAX_PER_USER, used=used),
         )
     token = PREFIX + secrets.token_urlsafe(32)
     doc = await repo.insert(

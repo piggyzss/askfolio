@@ -47,6 +47,8 @@ def _to_model(doc: MongoDoc) -> Document:
         size_bytes=doc["size_bytes"],
         status=doc["status"],
         error=doc.get("error"),
+        error_code=doc.get("error_code"),
+        error_details=doc.get("error_details"),
         stats=doc.get("stats"),
         source=doc.get("source"),
         created_at=doc["created_at"],
@@ -172,6 +174,8 @@ async def set_status(
     status: DocumentStatus,
     *,
     error: str | None = None,
+    error_code: int | None = None,
+    error_details: dict[str, object] | None = None,
     stats: IndexStats | None = None,
     only_if: DocumentStatus | None = None,
 ) -> bool:
@@ -179,7 +183,13 @@ async def set_status(
 
     only_if: 只有当前状态是它时才改 (条件更新, 原子). 返回是否真的改了.
     """
-    fields: MongoDoc = {"status": status, "error": error, "updated_at": datetime.now(UTC)}
+    fields: MongoDoc = {
+        "status": status,
+        "error": error,
+        "error_code": error_code,
+        "error_details": error_details,
+        "updated_at": datetime.now(UTC),
+    }
     if stats is not None:
         fields["stats"] = stats.model_dump()
     query: MongoDoc = {"_id": ObjectId(doc_id)}

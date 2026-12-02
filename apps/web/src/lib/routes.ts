@@ -29,11 +29,16 @@ export const routes = {
   settings: "/settings",
   /** 设置页的「模型和用量」: 填 key 的地方 (Ask 出错时的 "Open Settings") */
   settingsModel: "/settings?tab=model",
+  // 额度提示里「升级 Pro」去的地方. 订阅还没做, 这一页也还没有: 后端开关 features.upgrade_offer 打开之前必须先建好
+  // (docs/ideas/platform/quota-notice.md). 开关关着时按钮不显示, 不会有人点到
+  upgrade: "/upgrade",
   // 偏好页的 Learn 段 (题型, 每轮题数): Learn 首页的齿轮跳过来
   settingsLearn: "/settings?tab=preferences#learn",
   /** 设置页的「连接」: 个人访问令牌 (MCP); 不是 App 用户时扫码登录后回到这里 */
   settingsConnect: "/settings?tab=connect",
   knowledgeBase: (kbId: string) => `/kb/${kbId}`,
+  // 公共知识库的目录 (?q= 搜索, ?tag= 标签); 一个公共库的页面就是普通的知识库页
+  publicLibraries: "/public-libraries",
   /**
    * 知识库页的某个标签; 可以顺带: ask = 填进 Ask 提问框的话 (Learn 的 "Ask about this"),
    * quiz = 就这一问开一轮 Learn (Ask 的 "Quiz me on this"), report = 按这份学习报告开一轮自适应的

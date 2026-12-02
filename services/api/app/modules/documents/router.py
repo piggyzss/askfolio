@@ -26,9 +26,9 @@ from app.core.schemas import Page, Resp, error_response_doc, ok
 from app.deps import CurrentUserId, Db
 from app.modules.documents.photos import service as photos
 from app.modules.documents.photos.service import ConfirmedPage, PhotoPage
-from app.modules.documents.schemas import Document, DocumentContent, ParentChunkSpan
+from app.modules.documents.schemas import Document, DocumentContent, ImportQuotas, ParentChunkSpan
 from app.modules.documents.services import documents as service
-from app.modules.documents.services import web_import
+from app.modules.documents.services import quotas, web_import
 
 # 每个接口都可能返回的错误, 在 router 上统一声明一次
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: error_response_doc("不存在，或你没有权限")}
@@ -37,6 +37,14 @@ kb_documents = APIRouter(
     prefix="/knowledge-bases/{kb_id}/documents", tags=["documents"], responses=_NOT_FOUND
 )
 documents = APIRouter(prefix="/documents/{doc_id}", tags=["documents"], responses=_NOT_FOUND)
+# 拍照和网页导入今天还剩多少 (不属于某个知识库: 额度按人算)
+import_quotas = APIRouter(prefix="/import-quotas", tags=["documents"])
+
+
+@import_quotas.get("")
+async def get_import_quotas(db: Db, user_id: CurrentUserId) -> Resp[ImportQuotas]:
+    """今天识别了几页照片、导入了几个网页, 上限多少, 什么时候重置 (UTC 零点). 只读, 不扣额度."""
+    return ok(await quotas.import_quotas(db, user_id))
 # 拍照上传: 一页一页识别 (草稿), 用户逐页确认后再拼成文档 (POST .../documents/photos)
 kb_photo_pages = APIRouter(
     prefix="/knowledge-bases/{kb_id}/photo-pages", tags=["documents"], responses=_NOT_FOUND

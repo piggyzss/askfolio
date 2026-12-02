@@ -52,7 +52,7 @@ from app.modules.ask.services.prompt import (
 from app.modules.ask.services.stream_pace import StreamPace
 from app.modules.documents import api as documents
 from app.modules.documents.schemas import AnswerSource
-from app.modules.knowledge_bases.api import require_owned
+from app.modules.knowledge_bases.api import note_used, require_usable
 from app.modules.learner_profile import api as learner_profile
 from app.modules.memory import api as memory
 from app.modules.settings import api as llm_access
@@ -156,21 +156,24 @@ async def _start_answer(
     扣额度放在所有检查之后: 知识库不存在, 还没有文档这类请求, 不该扣用户的次数.
     """
     pace = StreamPace()  # 从收到问题开始计时: 首字时间里包含检索
-    # 只有主人能提问: 提问会消耗主人的 LLM 费用. 公开知识库的访客只能看, 不能问.
+    # 能提问的: 主人, 和添加了这个公共知识库的人 (require_usable). 额度、提问记录、记忆都按提问的人 (owner_id) 算;
+    # 检索按内容的主人 (kb.owner_id: 公共库是平台) 查, 块上存的是它.
     # 两项检查必须按顺序: 并发的话, 别人的空知识库可能先报 "没有文档" (409) 而不是 404,
     # 等于告诉对方 "这个 id 存在"
-    kb = await require_owned(db, owner_id, kb_id)
+    kb = await require_usable(db, owner_id, kb_id)
     await _require_ready_documents(db, kb_id)
+    content_owner = kb.owner_id
+    await note_used(db, owner_id, kb)  # 公共库: 切换抽屉里按最近使用排
 
     history = await conversation.load(db, owner_id, kb_id, conversation_id)
     # 记忆: 关于这个人的几条 (目标、偏好、薄弱点), 写回答时用来调整讲法
     notes = await memory.for_prompt(db, owner_id, kb_id)
     # 关于你: 身份 + 这个知识库的用途 (系统提示词里的一段, 用来挑例子和深浅)
-    learner = learner_profile.prompt_block(await learner_profile.for_prompt(db, owner_id, kb.purpose))
+    learner = learner_profile.prompt_block(await learner_profile.for_prompt(db, owner_id, kb.purpose_for(owner_id)))
     # 用户设置只读一次: "用谁的 key" 和 "回答偏好, 模型参数" 都从这里取
     stored = await llm_access.get_user_settings(db, owner_id)
     if history.empty:
-        context = await _retrieve(db, owner_id, kb_id, question)
+        context = await _retrieve(db, content_owner, kb_id, question)
         lease = await llm_access.acquire(db, platform, factory, owner_id, stored, datetime.now(UTC))
         query = question
     else:
@@ -180,7 +183,7 @@ async def _start_answer(
         try:
             query = await conversation.condense(lease.gateway, usage, history, question)
             history = await conversation.compact(lease.gateway, usage, history)
-            context = await _retrieve(db, owner_id, kb_id, query)
+            context = await _retrieve(db, content_owner, kb_id, query)
         except BaseException:
             await llm_access.refund(db, lease)
             raise

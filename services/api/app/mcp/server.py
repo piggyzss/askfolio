@@ -22,7 +22,7 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
   这里每个请求还要再查一次, 因为门加上之前生成的令牌还在. 不是 App 用户就回 403 和一句英文说明,
   请求不交给 SDK. 代价是每个请求多一次按 _id 计数的查询, 很便宜.
 - **每个工具都要传 kb_id**: 一个人有好几个知识库, 先 list_knowledge_bases 看有哪些.
-  权限和问答一样只给主人 (tools.api.open_context 里的 require_owned).
+  权限和问答一样 (tools.api.open_context 里的 require_usable): 主人, 或者添加了这个公共知识库的人.
 - **限流只数工具调用**: 每个令牌每分钟 30 次、每天 500 次, 每个人 (所有令牌加起来) 每天 1000 次 (config.py 的 mcp_calls_*).
   握手 (initialize) 和「有哪些工具」(tools/list) 不算: 它们不碰知识库, 客户端每次连上都要发.
   超了不回 HTTP 429, 而是作为工具的错误 (isError) 返回一句话: 客户端的模型读得到, 会告诉用户等多久;

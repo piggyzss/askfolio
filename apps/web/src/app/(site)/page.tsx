@@ -22,7 +22,8 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { getToday, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { type PublicLibrary, getToday, listAddedLibraries, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { AddedLibraries } from "@/features/public-libraries/components/added-libraries";
 import { getFeatures } from "@/lib/features";
 import { KnowledgeBaseGrid } from "@/features/knowledge-base/components/grid";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -56,18 +57,23 @@ export default async function HomePage({
 
   let mine;
   let shared;
+  // 添加着的公共知识库 (首页「公共知识库」一组); 取不到就当没有, 不影响首页
+  let libraries: PublicLibrary[] | null = null;
   let today = null;
   // 加载失败时的原始错误: 只在开发环境显示 (线上不把内部细节给用户看, 异常本身照常进服务端日志)
   let error: { detail: string } | null = null;
 
   if (signedIn) {
     try {
-      [mine, shared, today] = await Promise.all([
+      const features = await getFeatures();
+      [mine, shared, today, libraries] = await Promise.all([
         listKnowledgeBases(),
         // 分享链接关着时不取「分享给你的」(后端也会拒绝)
-        (await getFeatures()).share_links ? listSharedKnowledgeBases() : null,
+        features.share_links ? listSharedKnowledgeBases() : null,
         // 「今天」取不到 (比如后端还没部署这个接口) 不影响首页
         getToday().catch(() => null),
+        // 公共知识库关着时整组不显示 (null); 取不到也不影响首页
+        features.public_libraries ? listAddedLibraries().catch(() => []) : null,
       ]);
     } catch (e) {
       console.error(e);
@@ -166,6 +172,9 @@ export default async function HomePage({
           )}
         </section>
       )}
+
+      {/* 公共知识库 (平台收录的开源文档): 添加着的 + 「浏览公共知识库」卡 */}
+      {signedIn && !error && libraries && <AddedLibraries items={libraries} />}
 
       {/* 别人通过分享链接分享给我的 (docs/ideas/account/share-link.md): 没有就不显示这一块 */}
       {signedIn && shared && shared.total > 0 && (

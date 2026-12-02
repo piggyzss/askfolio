@@ -103,7 +103,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | 文件 | 一句话职责 | 读的时候盯住 |
 |---|---|---|
 | `services/api/app/main.py` | 应用入口与组装 | lifespan 的启动和关闭顺序；路由挂载时带的密钥依赖；四个异常处理器怎么把所有错误变成同一种响应体 |
-| `services/api/app/modules/knowledge_bases/service.py` | **权限的唯一入口** | `require_readable`（主人或公开）和 `require_owned`（只有主人）；删除时为什么先发通知让各模块删自己的数据，最后才删知识库（`core/cleanup.py`） |
+| `services/api/app/modules/knowledge_bases/service.py` | **权限的唯一入口** | `require_readable`（看：主人、公开、分享的读者）、`require_usable`（问：主人或添加了这个公共知识库的人）、`require_learnable`（练：能看就能练，公共库要先添加）、`require_owned`（写：只有主人）；删除时为什么先发通知让各模块删自己的数据，最后才删知识库（`core/cleanup.py`） |
 | `services/api/app/modules/documents/services/documents.py` | 链路 A 的业务核心 | `upload` 的写入顺序，以及为什么这样排（没有事务时如何保证一致性） |
 | `services/api/app/modules/documents/jobs/repository.py` | 任务队列 | `claim` 的原子领取、租约、fencing token、幂等入队。**全项目技术含量最高的文件** |
 | `services/api/app/modules/documents/jobs/worker.py` | 后台执行器 | `run_once` 的三个分支：成功 / 永久失败 / 可重试失败（指数退避） |
@@ -125,6 +125,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `services/api/app/rag/composer.py` | 命中 → 带引用编号的上下文：先按分数挑、再按原文排；Day 6 接上检索 |
 | `services/api/app/llm/` | 外部模型层：`chat/`（对话）、`embeddings.py`（向量）、Day 8 的 rerank 并列。`chat/` 是 `LLMGateway` 协议 + `AnthropicGateway` / `OpenAIGateway` 两种实现；SDK 的异常怎么翻译成三种领域异常 |
 | `packages/core/src/api/errors.ts` | `isApiError(e, ...codes)`；`MESSAGES` 按错误码给文案（后端新增错误码不补文案会编译失败）；`autoRetryDelay`：模型那边人多、后端说了几秒后再试时，问答自动重试一次（网页和手机共用） |
+| `packages/core/src/api/limits.ts` | 超过上限 / 额度用完的错误三端同一种解读：`limitOf` 读后端的 `details.quota`，`limitMessage` = 主句 + 一句补充（几点重置 / 这份有多少字，时间由字典按语言格式化），`limitNotice` = 这句话 + 要不要带「升级」（网页各处的错误提示），`leftToday` 入口上的「今天还剩 7 / 10」，`showUpgrade` 按后端开关 `upgrade_offer` 决定显不显示「升级 Pro」，`documentFailure` 失败文档的错误码（见 `docs/ideas/platform/quota-notice.md`） |
 | `apps/web/src/components/about-you/` | 关于你（2026-11-28）：`parts.tsx` 身份贴纸卡 / 细分 / 用途胶囊（和手机端同一套样子），`about-you-dialog.tsx`「先认识一下你」对话框（首次 / 修改），`first-visit.tsx` 登录后还没回答时由 `app/(site)/layout.tsx` 放上去；保存动作从调用方传进来（`features/settings/actions.ts` 的 `saveLearnerProfileAction`），设置页「偏好」最上面的卡在 `features/settings/components/about-you.tsx`，知识库表单的「用来做什么」也用 `PurposeChips` |
 | `apps/web/src/lib/auth/` | 登录：`config.ts` 是 Auth.js 配置（GitHub / Google / 手机号；用户 id 在登录那一刻问后端要），`backend.ts` 是登录时调后端的客户端（不带用户 id），`actions.ts` 是登录 / 发验证码 / 扫码登录的 Server Action，`qr.ts` 是扫码登录的纯函数（PKCE、cookie、设备描述），`session.ts` 取当前用户 / `isOwner`，`redirect.ts` 的 `safeRedirect` 防开放重定向；界面在 `components/auth/`（`SignInOptions` = 手机号表单 + GitHub / Google 按钮；`QrSignIn` = 扫码登录，登录页宽屏左栏和解锁说明里用；`AppLocked` = 「这个功能随 App 提供」的解锁说明（插画 + 说明 + 宽屏扫码），Learn 和设置页「连接」共用） |
 | `apps/web/src/app/(site)/kb/[id]/page.tsx` + `src/features/*/actions.ts` | Server Component 与 Server Action 的分工；页面只取数并选布局（主人 `KbWorkspace` / 访客 `ReadOnlyDocuments`）；预期内的错误返回给表单，意外的错误抛出 |
@@ -151,6 +152,7 @@ features/ask/components/ask-panel.tsx（界面 + 输入框）→ use-ask-stream.
 | `packages/core/src/playback.ts` | 流式回答匀速打字的速度规则（纯函数，有测试）：网页和手机的 `use-typewriter` 共用 |
 | `packages/core/src/code.ts` | 代码块高亮的共用规则：语言名统一（py → python）、Prism 词类对应哪种代码色、``` 后面的语言；网页 `components/markdown/code-highlight.tsx` 和手机 `features/source/code-block.tsx` 都用 |
 | `packages/core/src/concept-map/` | 知识点图谱（第二版）三端共用的部分：哪些联系要画（跨领域且有出处）、知识点多重要、领域之间几条联系（model.ts）、几何小工具（geometry.ts）、图模式全图的星团排版（stars.ts：每团一棵放射树、有联系的团在圈上挨着；网页的全图和手机的小星团都用它）、点旁边的名字放哪（labels.ts：按顺序试几个位置，第一个不重叠的就用；名字按量出来的宽度截短）、镜头（camera.ts：外框、放进一个框、绕一点缩放）；测试在 concept-map.test.ts，测试用的小图谱 sample.ts（`@askfolio/core/concept-map/sample`，只给网页和手机的图谱测试用） |
+| `packages/core/src/public-libraries.ts` / `contact.ts` | 公共知识库目录的搜索和标签筛选 `filterLibraries`（网页目录页和手机目录页同一条规则，后端一次给完整个目录）；对外的联系邮箱 `CONTACT_EMAIL` 和 `mailto(subject)`（网页页脚、隐私政策，两端「申请收录」） |
 | `packages/core/src/format.ts` | 时间和大小的格式化（时区固定为东八区，大小用十进制单位）；单复数用 `plural` / `pluralWord` |
 | `services/api/Dockerfile`、`railway.json` | 部署出问题时 |
 
@@ -184,6 +186,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   ├── config.py / db.py / errors.py / logs.py   配置、数据库连接、错误码、运行日志
 │   ├── schemas.py                ✅      响应外壳 Resp / ok()、分页 Page、错误响应体 ErrorResponse
 │   ├── soft_delete.py            ✅      软删除的公共部分
+│   ├── days.py                   ✅      按天算的额度用的「今天」(utc_day: 今天的日期、零点、重置时间)，拍照页数、网页导入次数都按它切
 │   ├── cleanup.py                ✅      删除时的连带清理：被删的一方只发通知（知识库要删了 / 文档删掉了），谁跟着删由 main.py 登记，模块之间不互相调用
 │   ├── crypto.py                 ✅      用户 API key 的加密（Fernet）
 │   ├── sse.py                    ✅      SSE 的两个小工具（2026-11-29 从问答的接口里提出来）：sse(event, data) 拼一个事件、EventStreamResponse；问答和学习一轮的准备推送共用
@@ -203,7 +206,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
 │   └── moderation.py             ✅      入库内容审核（2026-11-27）：OpenAI 审核接口，只拦违法类别（sexual/minors），文字分段、图片逐张；接口不可用就报错让任务重试（不当成没问题放过）；没配 ASKFOLIO_MODERATION_API_KEY 不审核，线上报警 L0208
 ├── sandbox/                      ✅      沙箱（2026-11-25）：运行不可信的代码。base.py 接口 CodeRunner；local.py 本机子进程 + 资源上限（不安全，只在开发环境）；e2b.py E2B 的 Firecracker 微虚拟机（线上）
 ├── rag/                          ✅ D5  纯函数，不碰数据库、不调模型
-│   ├── web/                      ✅      网页 → Markdown（2026-11-27，网页导入）：rules.py 网站让不让存（robots.txt、noai / noarchive、TDM 保留、许可证）；fetch.py 安全请求（只许 http/https 默认端口，自己解析域名、只连公网地址并直接连检查过的 IP 防 DNS 重绑定，每一跳都查，大小和超时上限）；extract.py 抽正文（trafilatura，GitHub 文件页换原始文件；再清一遍：去掉只有按钮文字的行如「Copy page」、去掉代码以外的转义反斜杠）；page.py 串起来，不能导入就抛 WebImportError(原因)
+│   ├── web/                      ✅      网页 → Markdown（2026-11-27，网页导入）：rules.py 网站让不让存（robots.txt、noai / noarchive、TDM 保留、许可证）；fetch.py 安全请求（只许 http/https 默认端口，自己解析域名、只连公网地址并直接连检查过的 IP 防 DNS 重绑定，每一跳都查，大小和超时上限）；extract.py 抽正文（trafilatura，GitHub 文件页换原始文件；再清一遍：去掉只有按钮文字的行如「Copy page」、去掉代码以外的转义反斜杠）；mediawiki.py 维基百科这类页面抽正文之前先去掉导航表格、[edit]、引用编号、参考文献，公式换成 $TeX$；site.py 整站找页（llms.txt → GitHub 目录 → sitemap → 顺着链接，或给定的列表页 / 精选清单）；page.py 串起来，不能导入就抛 WebImportError(原因)
 │   ├── parser/                   ✅ D5  原始文件 → 规范文本；唯一知道文件格式的地方
 │   │                             ✅ D8  格式登记表 FORMATS（加格式只加一行）+ pdf.py（pypdf，纯文本）+ docx.py（python-docx，转 Markdown）
 │   │                             ✅      parse_isolated（2026-11-29）：PDF / DOCX 在子进程里解析（child.py：标准输入给字节、标准输出回一行 JSON），超时杀掉，Linux 上限 1GB 内存；md / txt 在进程里
@@ -262,7 +265,8 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │       ├── quota.py          ✅      每日计数器：带条件的 upsert，并发也不会超额（当天第一次并发撞唯一索引时重试一次）
     │       ├── answer_slots.py   ✅      answer_slots 集合：每人一条，正在出的回答名额和到期时间（TTL 索引自动清理）
     │       └── llm_usage.py      ✅      用量流水：每调一次模型一条——谁、用谁的 key、哪个模型、哪一步（step）、多少 token、首字和总耗时（D19）
-    ├── knowledge_bases/          ✅      知识库的增删改查
+    ├── knowledge_bases/          ✅      知识库的增删改查（也存公共知识库：catalog 字段 + library_members 谁添加了哪个）
+    ├── public_libraries/         ✅      公共知识库（平台收录的开源文档，2026-12-01）：目录 / 添加 / 移除（GET /public-libraries、PUT|DELETE …/membership），services/build.py 建库和更新（许可证闸、按抓取设置 FetchPlan 找页、按原网址认同一页），给 scripts/public_library.py 用（精选清单等参数在 scripts/public_libraries/）；公共库的数据和添加记录都经过 knowledge_bases 的 service；见 docs/ideas/rag/web-docs-source.md
     │   ├── api.py                ✅      对外：权限入口 require_readable / require_owned、文档计数
     │   ├── service.py            ✅      权限入口 + 修改设置；删除时先发「知识库要删了」的通知，各模块删掉自己的数据，最后软删知识库；分享链接（2026-11-27 起由 ASKFOLIO_SHARE_LINKS_ENABLED 关掉，默认关：接口 404 SHARE_LINKS_UNAVAILABLE；2026-11-25：share_token + readers 存在知识库记录上，读者只读）
     │   └── repository.py
@@ -272,7 +276,8 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
     │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
     │   │   ├── storage.py        ✅      每人能存多少（2026-11-30）：加新文档（上传、网页导入、拍照）之前 require_room；按子块数限（每个子块一个向量，是数据库成本的来源），对用户换算成页（÷2）；上限在配置 max_documents_per_user / max_chunks_per_user。为什么这样定见 docs/ideas/engineering/storage-limits.md
-    │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因
+    │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因；正文超过字数上限当场 413 DOCUMENT_TOO_LONG
+    │   │   ├── quotas.py         ✅      拍照和网页导入今天还剩多少（GET /import-quotas，只读，入口上显示「今天还剩 7 / 10」；见 docs/ideas/platform/quota-notice.md）
     │   │   └── retrieval.py      ✅ D6  问题 → 向量 → 最相近的子块（相似度 < 0.60 不要）→ 父块 → composer → 带编号和文件名的段落
     │   │                         ✅ D8  两路候选（向量 + 关键词）→ 门槛（+ 标识符放行）→ 融合 → 重排（失败就退回原顺序）→ 前 top_k 个；
     │   │                                各项由配置开关，默认只开标识符放行（评测结论见 eval/matrix.md）
@@ -444,7 +449,7 @@ apps/web/src/app/sitemap.ts、robots.ts       ✅      /sitemap.xml（公开页�
 apps/web/src/app/(site)/docs/                 ✅      文档站（2026-11-30）：/docs 目录页 + /docs/<slug> 一页（左边目录 SideNav、上一页 / 下一页），不用登录；正文在 content/docs/<语言>/*.md（en 是全集，zh 有同名文件就用中文的），
                                                      文件头和规则在 features/docs/meta.ts（纯函数 + 测试：分组、排序、按后端开关藏页、填 {{MCP_URL}}），读文件在 features/docs/pages.ts；文件头的通用拆分在 lib/frontmatter.ts（博客共用）。怎么写一页见 docs/release/docs-site.md
 apps/web/src/app/(site)/privacy|terms|support/ ✅     隐私政策、用户协议、帮助与支持：不用登录（App Store Connect 填的就是这三个网址，手机「我的」也链过来）；排版在 features/legal/，文案在 locales 的 legal.ts（写的是代码实际的做法，代码改了要跟着改）；
-                                                     联系邮箱和更新日期在 lib/contact.ts；页脚最下面一行链到这三页。设置页「个人资料」最下面是注销账号（features/settings/components/delete-account.tsx）
+                                                     联系邮箱在 @askfolio/core/contact（手机也用），更新日期在 lib/contact.ts；页脚最下面一行链到这三页。设置页「个人资料」最下面是注销账号（features/settings/components/delete-account.tsx）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色
                                                      分组名带括号，不出现在网址里；404 页（app/not-found.tsx）必须在根目录，自己套 SiteChrome
 apps/web/src/app/api/kb/[id]/ask/             ✅ D4  流式响应用 Route Handler 转发，而不是 Server Action

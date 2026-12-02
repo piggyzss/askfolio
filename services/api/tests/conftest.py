@@ -13,7 +13,8 @@ from datetime import timedelta
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
-os.environ["ASKFOLIO_DB_NAME"] = "askfolio_test"
+# 几个会话 (worktree) 同时跑测试时各用各的库: ASKFOLIO_TEST_DB_NAME=askfolio_test_xxx uv run pytest (每次开头会清空整个库)
+os.environ["ASKFOLIO_DB_NAME"] = os.environ.get("ASKFOLIO_TEST_DB_NAME", "askfolio_test")
 # 后台 worker 不跑, 测试里手动调 run_once 推进状态机
 os.environ["ASKFOLIO_WORKER_ENABLED"] = "false"
 # 问答默认全走快路 (检索一次就回答): 测试里没有 embedder, 检索结果是空的, 按规则会交给智能体.
@@ -34,6 +35,8 @@ from app.core.config import Settings, get_settings
 # 读了的话, "没配平台 key" 这类测试会拿着真 key 去调模型 (花额度, 结果也不稳定).
 # 测试需要的配置都在上面用环境变量设, 或在测试里用 monkeypatch 设
 Settings.model_config["env_file"] = None
+# 每次开头清空整个库: 名字必须以 askfolio_test 开头, 防止手误指到开发库
+assert os.environ["ASKFOLIO_DB_NAME"].startswith("askfolio_test"), "ASKFOLIO_TEST_DB_NAME must start with askfolio_test"
 from app.core.errors import LLMUnavailableError  # noqa: E402
 from app.indexes import ensure_all_indexes  # noqa: E402
 from app.llm import (  # noqa: E402

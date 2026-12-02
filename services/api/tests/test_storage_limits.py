@@ -28,7 +28,13 @@ async def test_document_limit_blocks_new_uploads_only(client, monkeypatch):
     assert r.status_code == 403
     body = r.json()
     assert body["code"] == ErrorCode.STORAGE_LIMIT_REACHED
-    assert body["details"] == {"kind": "documents", "used": 2, "limit": 2}
+    assert body["details"] == {
+        "kind": "documents",
+        "used": 2,
+        "limit": 2,
+        # 统一的额度提示 (docs/ideas/platform/quota-notice.md): 前端按 quota 读
+        "quota": {"kind": "stored_documents", "limit": 2, "used": 2, "resets_at": None},
+    }
 
     # 已有的文件再传一次不占新额度, 照常返回那一份
     assert (await upload(client, kb_a, "1.md", b"# one")).status_code == 200
@@ -62,6 +68,7 @@ async def test_page_limit_counts_chunks_of_processed_documents(client, db, monke
         "kind": "pages",
         "used": 4 // CHUNKS_PER_PAGE,
         "limit": 4 // CHUNKS_PER_PAGE,
+        "quota": {"kind": "stored_pages", "limit": 4 // CHUNKS_PER_PAGE, "used": 4 // CHUNKS_PER_PAGE, "resets_at": None},
     }
 
 

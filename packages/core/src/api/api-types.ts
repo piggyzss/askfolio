@@ -382,6 +382,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public-libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Public Libraries */
+        get: operations["list_public_libraries_public_libraries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-libraries/added": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Added Libraries */
+        get: operations["list_added_libraries_public_libraries_added_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-libraries/{kb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Public Library */
+        get: operations["get_public_library_public_libraries__kb_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-libraries/{kb_id}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add Public Library */
+        put: operations["add_public_library_public_libraries__kb_id__membership_put"];
+        post?: never;
+        /**
+         * Remove Public Library
+         * @description 移除: 默认只从列表里拿掉, 记录保留 (重新添加就回来).
+         */
+        delete: operations["remove_public_library_public_libraries__kb_id__membership_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Import Quotas
+         * @description 今天识别了几页照片、导入了几个网页, 上限多少, 什么时候重置 (UTC 零点). 只读, 不扣额度.
+         */
+        get: operations["get_import_quotas_import_quotas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{kb_id}/ask": {
         parameters: {
             query?: never;
@@ -1809,6 +1901,50 @@ export interface components {
             file: string;
         };
         /**
+         * CatalogInfo
+         * @description 公共知识库 (平台按许可证收录的开源文档) 才有的信息. 用户自己的知识库没有这一项.
+         *
+         *     公共知识库就是一个普通的知识库: 主人是平台 (config.public_library_owner), visibility = public,
+         *     文档、索引、图谱只存一份; 用户「添加」到自己的列表后能提问、练习 (见 library_members).
+         */
+        CatalogInfo: {
+            /** Source Url */
+            source_url: string;
+            /** Version */
+            version: string;
+            /** License */
+            license: string;
+            /** License Url */
+            license_url: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: ("frontend" | "backend" | "python" | "javascript" | "database" | "ai" | "devops" | "mobile" | "language" | "writing" | "product" | "english" | "knowledge")[];
+            /**
+             * Attribution
+             * @default
+             */
+            attribution: string;
+            /**
+             * Share Alike
+             * @default false
+             */
+            share_alike: boolean;
+            /**
+             * Frozen
+             * @default false
+             */
+            frozen: boolean;
+            /** Newer Id */
+            newer_id?: string | null;
+        };
+        /**
          * ChunkSpan
          * @description 块在原文里的位置, 不带文字: 前端已经有原文 (/content), 按区间去截就行, 不必再传一遍.
          *
@@ -1962,6 +2098,12 @@ export interface components {
             status: "pending" | "processing" | "ready" | "failed";
             /** Error */
             error?: string | null;
+            /** Error Code */
+            error_code?: number | null;
+            /** Error Details */
+            error_details?: {
+                [key: string]: unknown;
+            } | null;
             stats?: components["schemas"]["IndexStats"] | null;
             source?: components["schemas"]["WebSource"] | null;
             /**
@@ -2216,6 +2358,10 @@ export interface components {
             more_ways: boolean;
             /** Mcp */
             mcp: boolean;
+            /** Public Libraries */
+            public_libraries: boolean;
+            /** Upgrade Offer */
+            upgrade_offer: boolean;
         };
         /**
          * FreeTurns
@@ -2354,6 +2500,14 @@ export interface components {
             evidence: components["schemas"]["GraphEvidence"][];
         };
         /**
+         * ImportQuotas
+         * @description 拍照和网页导入今天的额度 (上传文件不按天限, 只有大小和字数上限).
+         */
+        ImportQuotas: {
+            photo_pages: components["schemas"]["QuotaStatus"];
+            web_imports: components["schemas"]["QuotaStatus"];
+        };
+        /**
          * IndexStats
          * @description 索引完成后的统计, 文档 ready 时一起写入; 还没处理完时整个是 null.
          *
@@ -2396,6 +2550,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            catalog?: components["schemas"]["CatalogInfo"] | null;
         };
         /** KnowledgeBaseCreate */
         KnowledgeBaseCreate: {
@@ -3301,6 +3456,37 @@ export interface components {
             /** Custom Avatar */
             custom_avatar: boolean;
         };
+        /**
+         * PublicLibrary
+         * @description 目录里的一项. added: 当前用户添加着没有.
+         */
+        PublicLibrary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Document Count */
+            document_count: number;
+            catalog: components["schemas"]["CatalogInfo"];
+            /** Added */
+            added: boolean;
+        };
+        /**
+         * PublicLibraryList
+         * @description 目录页: 公共库 (已添加的排前面) + 固定的标签词表 + 已添加几个 / 最多几个.
+         */
+        PublicLibraryList: {
+            /** Items */
+            items: components["schemas"]["PublicLibrary"][];
+            /** Tags */
+            tags: string[];
+            /** Added */
+            added: number;
+            /** Limit */
+            limit: number;
+        };
         /** QrLogin */
         QrLogin: {
             /** Id */
@@ -3338,6 +3524,21 @@ export interface components {
             status: "pending" | "scanned" | "approved" | "rejected" | "expired";
             /** Code */
             code?: string | null;
+        };
+        /**
+         * QuotaStatus
+         * @description 一种每天的额度现在的情况: 入口旁边显示「今天还剩几页 / 几个」.
+         */
+        QuotaStatus: {
+            /** Limit */
+            limit: number;
+            /** Used */
+            used: number;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -3463,6 +3664,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["Exam"];
+        };
+        /** Resp[ImportQuotas] */
+        Resp_ImportQuotas_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["ImportQuotas"];
         };
         /** Resp[KnowledgeBaseShare] */
         Resp_KnowledgeBaseShare_: {
@@ -3764,6 +3980,36 @@ export interface components {
             message: string;
             data: components["schemas"]["ProfileSettings"];
         };
+        /** Resp[PublicLibraryList] */
+        Resp_PublicLibraryList_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["PublicLibraryList"];
+        };
+        /** Resp[PublicLibrary] */
+        Resp_PublicLibrary_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["PublicLibrary"];
+        };
         /** Resp[QrLoginScan] */
         Resp_QrLoginScan_: {
             /**
@@ -3992,6 +4238,22 @@ export interface components {
             message: string;
             /** Data */
             data: components["schemas"]["Memory"][];
+        };
+        /** Resp[list[PublicLibrary]] */
+        Resp_list_PublicLibrary__: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: components["schemas"]["PublicLibrary"][];
         };
         /** Resp[list[SignInMethod]] */
         Resp_list_SignInMethod__: {
@@ -4223,7 +4485,7 @@ export interface components {
          * ErrorCode
          * @enum {integer}
          */
-        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040102 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4220204 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 4030201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4290302 | 4290303 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701 | 4040801;
+        ErrorCode: 5000001 | 4220001 | 4010001 | 4040001 | 4050001 | 4040101 | 4090101 | 4090102 | 4090103 | 4040102 | 4030101 | 4290101 | 4040201 | 4150201 | 4130201 | 4090201 | 4220201 | 4130202 | 4220204 | 4040202 | 4150202 | 4220202 | 4220203 | 4290201 | 4030201 | 5030201 | 5030301 | 5030302 | 5020301 | 4290301 | 4290302 | 4290303 | 4220301 | 5030401 | 4220401 | 4010501 | 4290501 | 4220501 | 5030501 | 4010502 | 4010503 | 4010504 | 4010505 | 5030502 | 5030503 | 4040501 | 4030501 | 4090501 | 4090502 | 4090503 | 4030502 | 4290503 | 4030503 | 4030601 | 4040601 | 4040602 | 4040603 | 4040604 | 4040605 | 4040606 | 4090601 | 4090602 | 4090603 | 4290601 | 4290602 | 5020601 | 5030601 | 4040701 | 4130701 | 4150701 | 4040801;
         /**
          * ErrorResponse
          * @description 所有失败响应的响应体: 和成功响应同一个外壳, data 是 null, 多出 retryable 和 details.
@@ -5792,6 +6054,319 @@ export interface operations {
             };
             /** @description 只有 failed 状态的文档能重试 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_public_libraries_public_libraries_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PublicLibraryList_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_added_libraries_public_libraries_added_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_list_PublicLibrary__"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_public_library_public_libraries__kb_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PublicLibrary_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_public_library_public_libraries__kb_id__membership_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_PublicLibrary_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_public_library_public_libraries__kb_id__membership_delete: {
+        parameters: {
+            query?: {
+                /** @description 同时硬删我在这个库里的提问、练习、复习卡 */
+                erase_records?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_import_quotas_import_quotas_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_ImportQuotas_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

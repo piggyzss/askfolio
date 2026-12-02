@@ -24,6 +24,8 @@ const ALL_OFF: Features = {
   follow_up_switch: false,
   more_ways: false,
   mcp: false,
+  public_libraries: false,
+  upgrade_offer: false,
 };
 
 // cache: 同一次请求里多处调用只问一次; revalidate: 跨请求最多 60 秒问一次

@@ -104,6 +104,12 @@ export function errorMessage(error: Pick<ErrorBody, "code" | "details">, t: Pick
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
+/** 新的上限类错误码只带统一的 details.quota (limits.ts), 不带旧版本 App 读的顶层 limit */
+const quotaLimit = (d: Details): number | undefined => {
+  const limit = (d.quota as { limit?: unknown } | undefined)?.limit;
+  return typeof limit === "number" ? limit : undefined;
+};
+
 // 错误码 → 文案 (文案本身在 locales/<语言>/errors.ts 的 codes 里)
 const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["codes"]) => string> = {
   [ErrorCode.INTERNAL_ERROR]: (_, m) => m.internal,
@@ -118,6 +124,12 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.KB_NOT_READY]: (_, m) => m.kbNotReady,
   // 分享链接先关着 (后端 ASKFOLIO_SHARE_LINKS_ENABLED); 界面入口也藏起来了, 这条只是兜底
   [ErrorCode.SHARE_LINKS_UNAVAILABLE]: (_, m) => m.shareLinksUnavailable,
+  // 公共知识库: 没添加就想提问 / 练习 (界面上一般直接显示「添加」按钮, 这条是兜底); 添加的个数到上限
+  [ErrorCode.PUBLIC_LIBRARY_NOT_ADDED]: (_, m) => m.publicLibraryNotAdded,
+  [ErrorCode.PUBLIC_LIBRARY_LIMIT]: (d, m) => {
+    const limit = quotaLimit(d);
+    return limit === undefined ? m.publicLibraryLimit : m.publicLibraryLimitOf(limit);
+  },
 
   [ErrorCode.DOCUMENT_NOT_FOUND]: (_, m) => m.documentNotFound,
   [ErrorCode.UNSUPPORTED_FILE_TYPE]: (d, m) =>
@@ -126,6 +138,11 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
     typeof d.max_bytes === "number" ? m.fileTooLargeMax(formatBytes(d.max_bytes)) : m.fileTooLarge,
   [ErrorCode.DOCUMENT_NOT_RETRYABLE]: (_, m) => m.documentNotRetryable,
   [ErrorCode.DOCUMENT_UNREADABLE]: (_, m) => m.documentUnreadable,
+  // 正文字数超了: 主句说上限和怎么办, 这份有多少字在提示组件的小字里 (limits.ts 的 limitLine)
+  [ErrorCode.DOCUMENT_TOO_LONG]: (d, m) => {
+    const limit = quotaLimit(d);
+    return limit === undefined ? m.documentTooLong : m.documentTooLongMax(limit.toLocaleString("en-US"));
+  },
   // 网页导入: 后端在 details.reason 里说为什么不能导入, 每种原因一句人话 (告诉用户能怎么办); 不认识的原因用通用的一句
   [ErrorCode.WEB_PAGE_NOT_IMPORTABLE]: (d, m) => {
     const w = m.webPage;
@@ -207,6 +224,11 @@ const MESSAGES: Record<ErrorCode, (details: Details, m: Dictionary["errors"]["co
   [ErrorCode.PHOTO_PAGES_EXHAUSTED]: (d, m) => (typeof d.limit === "number" ? m.photoPagesExhaustedMax(d.limit) : m.photoPagesExhausted),
   [ErrorCode.PHOTOS_UNAVAILABLE]: (_, m) => m.photosUnavailable,
   // 存满了: kind = documents (份数) | pages (页数); limit 是上限, 已有的文档照常能用
-  [ErrorCode.STORAGE_LIMIT_REACHED]: (d, m) =>
-    typeof d.limit !== "number" ? m.storageFull : d.kind === "pages" ? m.storagePagesFull(d.limit) : m.storageDocumentsFull(d.limit),
+  // 新后端带统一的 quota; 网页和后端分开部署, 有几分钟新网页会碰上旧后端 (只有顶层的 kind / limit), 两种都认
+  [ErrorCode.STORAGE_LIMIT_REACHED]: (d, m) => {
+    const limit = quotaLimit(d) ?? (typeof d.limit === "number" ? d.limit : undefined);
+    if (limit === undefined) return m.storageFull;
+    const pages = (d.quota as { kind?: unknown } | undefined)?.kind === "stored_pages" || d.kind === "pages";
+    return pages ? m.storagePagesFull(limit) : m.storageDocumentsFull(limit);
+  },
 };

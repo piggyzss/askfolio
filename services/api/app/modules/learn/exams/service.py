@@ -33,7 +33,7 @@ from app.core.errors import ExamNotFoundError, ExamSubmittedError, NothingToLear
 from app.llm import LLMGateway
 from app.llm.structured import UsageHook
 from app.modules.documents import api as documents
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import require_learnable
 from app.modules.learn.exams import grading, material
 from app.modules.learn.exams import repository as exams
 from app.modules.learn.exams.material import Passage
@@ -83,7 +83,7 @@ async def _writer_without_charge(
 async def read_blueprint(
     db: Database, deps: ExamDeps, owner_id: str, kb_id: str, payload: ExamBlueprintRequest
 ) -> ExamBlueprint:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     ready = {d.id for d in await documents.list_by_kb(db, kb_id) if d.status == "ready"}
     parsed = (
         await documents.get_text(db, payload.sample_doc_id)
@@ -118,7 +118,7 @@ async def _material(
 async def create(
     db: Database, deps: ExamDeps, owner_id: str, kb_id: str, payload: ExamCreate
 ) -> Exam:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     pool = await _material(db, kb_id, payload.doc_ids, payload.exclude_doc_id)
     if not pool:
         raise NothingToLearnError("no ready documents to write the exam from")
@@ -222,7 +222,7 @@ async def get(db: Database, owner_id: str, exam_id: str) -> Exam:
 
 
 async def list_for_kb(db: Database, owner_id: str, kb_id: str) -> list[ExamSummary]:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     return [
         ExamSummary(
             id=d["_id"],

@@ -40,7 +40,7 @@ from app.core.errors import (
     RoundNotFoundError,
 )
 from app.modules.documents.api import split_section_id
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import note_used, require_learnable
 from app.modules.learn.graph import adaptive, nodes
 from app.modules.learn.graph.graph import initial_state
 from app.modules.learn.graph.state import Goal, RoundState, Scope
@@ -76,12 +76,12 @@ from app.modules.settings import api as llm_access
 async def start_round(
     db: Database, learning: Learning, owner_id: str, kb_id: str, payload: LearnRoundCreate
 ) -> LearnRound:
-    # 能读这个知识库就能在上面练 (自己的, 或别人公开的); 练习记录是自己的
-    kb = await require_readable(db, owner_id, kb_id)
+    # 能用这个知识库就能在上面练 (自己的, 或添加了的公共知识库); 练习记录是自己的
+    kb = await require_learnable(db, owner_id, kb_id)
+    await note_used(db, owner_id, kb)  # 公共库: 切换抽屉里按最近使用排
     scope: Scope = {"level": payload.level, "kb_id": kb_id}
     # 关于你: 身份 + 用途. 用途是知识库主人选的, 练别人的知识库时不用它 (跟着自己的「关于你」走)
-    purpose = kb.purpose if kb.owner_id == owner_id else None
-    about = await learner_profile.for_prompt(db, owner_id, purpose)
+    about = await learner_profile.for_prompt(db, owner_id, kb.purpose_for(owner_id))
     adaptive_round = payload.level == "report"
     if adaptive_round:
         # 目标先取好 (报告不存在, 没有可练的): 在扣额度之前就报错
@@ -266,7 +266,7 @@ async def _readable_card(db: Database, owner_id: str, round_id: str) -> dict[str
     if card is None:
         raise RoundNotFoundError("round not found")
     try:
-        await require_readable(db, owner_id, card["kb_id"])
+        await require_learnable(db, owner_id, card["kb_id"])
     except NotFoundError as e:
         raise RoundNotFoundError("round not found") from e
     return card

@@ -13,7 +13,7 @@ from app.core.db import Database
 from app.core.errors import SectionNotFoundError
 from app.modules.documents import api as documents_api
 from app.modules.documents.api import split_section_id
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import require_learnable
 from app.modules.learn.repositories import (
     answers as learn_answers,
 )
@@ -38,7 +38,7 @@ from app.modules.learn.services.passages import DocumentPassages
 
 
 async def overview(db: Database, owner_id: str, kb_id: str) -> LearnOverview:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     source = DocumentPassages(db, owner_id)
     # 没做完的轮次只查一次: 第一个是 Continue, 全部的 id 用来算软状态. 其余几样互不依赖, 一起查
     cards = await learn_rounds.unfinished(db, owner_id, kb_id)
@@ -110,14 +110,14 @@ async def save_preference(
     db: Database, owner_id: str, kb_id: str, preference: learn_preferences.Preference
 ) -> None:
     """旧接口 (按知识库存题型): 手机 App 还在用, 现在改的是全局的学习设置."""
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     await learn_preferences.update(db, owner_id, datetime.now(UTC), preference=preference)
 
 
 async def section_detail(
     db: Database, owner_id: str, kb_id: str, section_id: str
 ) -> LearnSectionDetail:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     source = DocumentPassages(db, owner_id)
     title = await source.section_title(kb_id, section_id)
     if title is None:

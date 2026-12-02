@@ -23,6 +23,7 @@ import { AskArt } from "@/components/illustrations/scenes";
 import { Chip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { TypingDots } from "@/components/ui/typing-dots";
+import { UpgradeLink } from "@/components/ui/upgrade-link";
 import { Rich } from "@/components/ui/rich";
 import { useT } from "@/components/layout/locale-provider";
 import type { DocumentSummary } from "@/types/documents";
@@ -53,7 +54,8 @@ export function AskPanel({
   /** 从文档里出的建议问题 (后端检索验证过, 各文档轮流, 新的文档在前); 没有就用通用的几组 */
   suggestions?: string[];
 }) {
-  const t = useT().ask;
+  const dict = useT();
+  const t = dict.ask;
   const copy = askCopy(documents, t.blockers);
   const {
     asked,
@@ -67,6 +69,7 @@ export function AskPanel({
     phase,
     message,
     fixInSettings,
+    upgrade,
     ask,
     newConversation,
     stop,
@@ -154,6 +157,7 @@ export function AskPanel({
           </Link>
         </>
       )}
+      {upgrade && <UpgradeLink />}
     </p>
   );
   // 给屏幕阅读器的状态: 只播报 "状态变了" (写完了, 出错了, 被停止了), 不逐字播报正在出字的回答

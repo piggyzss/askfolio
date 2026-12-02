@@ -5,7 +5,8 @@
 
 import { MailIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { CONTACT_EMAIL, LEGAL_UPDATED } from "@/lib/contact";
+import { CONTACT_EMAIL } from "@askfolio/core/contact";
+import { LEGAL_UPDATED } from "@/lib/contact";
 import { getLocale, getT } from "@/lib/i18n-server";
 
 type Section = { title: string; body: string[] };

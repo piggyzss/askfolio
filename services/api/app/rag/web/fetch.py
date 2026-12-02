@@ -48,6 +48,23 @@ def is_public(ip: str) -> bool:
     return addr.is_global and not addr.is_multicast
 
 
+# 本机开着代理软件的「假 IP」模式 (TUN / fake-ip) 时, 所有外网域名都被解析成 198.18.0.0/15 (保留给测试用的一段),
+# 真正的连接由代理发到外网. 这一段不是公网地址, 上面的检查照规矩挡掉. 进程启动时由入口 (app/main.py、建库命令)
+# 按配置调 trust_fake_ip_dns (只在开发环境、并且显式打开 ASKFOLIO_WEB_FETCH_DEV_FAKE_IP 时为 True),
+# 之后放行「域名解析出来的」这一段 (网址里直接写的 198.18.x.x 仍然挡: 那是用户给的).
+_FAKE_IP = ipaddress.ip_network("198.18.0.0/15")
+_trust_fake_ip = False
+
+
+def trust_fake_ip_dns(enabled: bool) -> None:
+    global _trust_fake_ip
+    _trust_fake_ip = enabled
+
+
+def _fake_ip_ok(ip: str) -> bool:
+    return _trust_fake_ip and ipaddress.ip_address(ip) in _FAKE_IP
+
+
 def check_url(url: str) -> tuple[str, int, str]:
     """网址本身合不合规 (不联网). 返回 (scheme, port, host)."""
     parts = urlsplit(url)
@@ -81,7 +98,8 @@ async def resolve_public(host: str, port: int) -> str:
         except socket.gaierror as e:
             raise FetchBlocked("dns", f"cannot resolve {host}") from e
         ips = list(dict.fromkeys(str(info[4][0]) for info in infos))
-    if not ips or not all(is_public(ip) for ip in ips):
+    typed_ip = ips == [host]
+    if not ips or not all(is_public(ip) or (not typed_ip and _fake_ip_ok(ip)) for ip in ips):
         raise FetchBlocked("address", f"{host} resolves to a non-public address")
     return ips[0]
 

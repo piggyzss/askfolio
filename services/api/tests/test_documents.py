@@ -219,17 +219,34 @@ async def test_very_long_content_is_truncated(client, monkeypatch):
     assert body["truncated"] is True
 
 
-async def test_too_much_text_fails_with_a_clear_reason(client, db, monkeypatch):
-    """文字量上限 (docs/ideas/engineering/upload-storage.md 第四节): 超了在解析那一步永久失败, 说清楚怎么办."""
+async def test_too_much_plain_text_is_refused_at_upload(client, monkeypatch):
+    """纯文本 (md / txt) 上传时就能数出字数: 超了当场 413 DOCUMENT_TOO_LONG, 不用等入库处理到一半 (quota-notice.md 第 2 条)."""
     from app.core.config import get_settings
+    from app.core.errors import ErrorCode
 
     monkeypatch.setattr(get_settings(), "max_document_chars", 50)
     kb_id = await make_kb(client)
+    r = await upload(client, kb_id, "long.md", b"# Long\n\n" + b"word " * 40)
+    assert r.status_code == 413
+    assert r.json()["code"] == ErrorCode.DOCUMENT_TOO_LONG
+    assert r.json()["details"]["quota"] == {"kind": "document_chars", "limit": 50, "used": 208, "resets_at": None}
+
+
+async def test_too_much_text_fails_with_a_clear_reason(client, db, monkeypatch):
+    """文字量上限 (docs/ideas/engineering/upload-storage.md 第四节): 要解析才知道字数的 (PDF / Word), 在入库任务里永久失败,
+    文档上记着错误码和 quota, 前端显示本地化的原因. 这里用「上传时上限还够、处理时调小了」模拟同一条路."""
+    from app.core.config import get_settings
+    from app.core.errors import ErrorCode
+
+    kb_id = await make_kb(client)
     doc_id = (await upload(client, kb_id, "long.md", b"# Long\n\n" + b"word " * 40)).json()["data"]["id"]
+    monkeypatch.setattr(get_settings(), "max_document_chars", 50)
     await run_worker(db)
     body = (await client.get(f"/documents/{doc_id}", headers=as_user(ALICE))).json()["data"]
     assert body["status"] == "failed"
     assert "Too much text" in body["error"] and "Split the file" in body["error"]
+    assert body["error_code"] == ErrorCode.DOCUMENT_TOO_LONG
+    assert body["error_details"]["quota"]["kind"] == "document_chars"
     assert (await db["jobs"].find_one({"doc_id": doc_id}))["attempts"] == 1  # 不重试
     # 规范文本和块都没有写进去
     assert await db["document_texts"].count_documents({}) == 0

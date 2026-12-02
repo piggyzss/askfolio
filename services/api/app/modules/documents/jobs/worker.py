@@ -77,9 +77,18 @@ async def _run_with_heartbeat(
         task.cancel()
 
 
-async def _give_up(db: Database, job: Job, error: str) -> None:
+async def _give_up(db: Database, job: Job, error: str, cause: PermanentJobError | None = None) -> None:
+    """标成失败. cause 带着给用户看的错误码 (比如字数超了) 时一起记到文档上, 前端显示本地化的原因."""
     if await job_repo.mark_failed(db, job, error):
-        await doc_repo.set_status(db, job.doc_id, "failed", error=error)
+        code = cause.user_code if cause else None
+        await doc_repo.set_status(
+            db,
+            job.doc_id,
+            "failed",
+            error=error,
+            error_code=int(code) if code is not None else None,
+            error_details=cause.details if cause and code is not None else None,
+        )
 
 
 # 处理一个任务的完整流程
@@ -123,7 +132,7 @@ async def run_once(
     except LeaseLostError:
         log_event(LogEvent.JOB_LEASE_LOST_RUNNING, job=job.id)
     except PermanentJobError as e:
-        await _give_up(db, job, str(e))
+        await _give_up(db, job, str(e), e)
     except Exception as e:
         # 注意 asyncio.CancelledError 继承自 BaseException, 不会被这里接住 -
         # 应用关闭时任务被取消, 就让它保持 running, 等租约过期后被重新领取.

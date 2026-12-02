@@ -5,6 +5,8 @@
   - noai               越来越多网站用它表示「不许 AI 使用」(meta robots / X-Robots-Tag)
   - noarchive          「不许保存副本」: 我们存的正是一份副本, 所以也守
   - TDM 保留           欧盟版权法给网站的「文本和数据挖掘」退出权 (TDMRep 规范): 响应头 / meta / .well-known/tdmrep.json
+  - 明令禁止 AI 使用   有的网站只在文字里写「不许放进大模型 / AI 产品」, 程序读不到: AI_PROHIBITED_SITES 人工维护,
+                       每一项写明证据. 用户自己导入也不行 (我们会算向量、交给模型回答 = 放进了 AI 产品)
   - 许可证             只记下来 (署名、以后判断能不能进公共知识库), 不因为没有许可证就拒绝: 存进自己的知识库自己读
 """
 
@@ -20,6 +22,24 @@ ROBOT_NAME = "AskfolioBot"
 
 # 这些指令出现在 meta robots / X-Robots-Tag 里就不导入
 BLOCKING_DIRECTIVES = {"noai", "noarchive", "none"}
+
+
+# 在网站上明文禁止把内容用于大模型 / 生成式 AI 的网站 (机器读不到, 人工维护). 键是域名, 子域名一样算; 值是证据.
+# 加一项之前先读过对方的条款, 把原话所在的网址写在这里 (2026-12-01 作者定: 这类网址用户也不能导入, 规避风险)
+AI_PROHIBITED_SITES: dict[str, str] = {
+    # 「This book may not be used in the training of large language models or otherwise be ingested into
+    #  large language models or generative AI offerings without OpenStax's prior written permission.」
+    "openstax.org": "https://openstax.org/books/psychology-2e/pages/preface",
+}
+
+
+def ai_prohibited(url: str) -> str | None:
+    """这个网址所在的网站是不是明文禁止 AI 使用; 是就返回证据地址."""
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    for site, evidence in AI_PROHIBITED_SITES.items():
+        if host == site or host.endswith("." + site):
+            return evidence
+    return None
 
 
 def robots_allows(robots_txt: str | None, url: str) -> bool:

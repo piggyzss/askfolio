@@ -1,21 +1,33 @@
 """知识库的领域服务. 路由只调这里, 不直接碰 repository.
 
 权限只在这里判断一次, 其他 service (文档, 问答) 也从这里拿:
-  require_readable  读: 主人, visibility == public, 或者通过分享链接加入的读者
+  require_readable  看: 主人, visibility == public, 或者通过分享链接加入的读者 (看知识库、文档列表、文档内容、图谱)
+  require_usable    提问、问答历史、MCP 查: 主人, 或者添加了这个公共知识库的人 (提问记录和额度按提问的人算)
+  require_learnable 练习: 和 require_readable 一样 (能读就能练, 以前就是这样), 只是公共知识库要先添加
+  公共库没添加 → PublicLibraryNotAddedError (403, 前端显示「添加」): 「添加」有个数上限, 所以不能只看就能用
   require_owned     写: 只有主人
-两个函数而不是一个函数加参数: 调用方必须在名字上选一个, 审查时一眼能看出用错没有.
+几个函数而不是一个函数加参数: 调用方必须在名字上选一个, 审查时一眼能看出用错没有.
+
+公共知识库的目录数据 (建库、更新日期、冻结、抓取设置) 和「谁添加了哪个」(library_members) 也从这里读写:
+public_libraries 模块只通过这里, 不碰 repository.
 别人的私有知识库和不存在的一样, 都是 404 (不泄露 "这个 id 存在").
 """
 
 import secrets
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
 from app.core import cleanup
 from app.core.config import get_settings
 from app.core.db import Database
-from app.core.errors import KnowledgeBaseNotFoundError, ShareLinksUnavailableError
+from app.core.errors import (
+    KnowledgeBaseNotFoundError,
+    PublicLibraryNotAddedError,
+    ShareLinksUnavailableError,
+)
 from app.modules.knowledge_bases import repository as kb_repo
 from app.modules.knowledge_bases.schemas import (
+    CatalogInfo,
     KnowledgeBase,
     KnowledgeBaseCreate,
     KnowledgeBaseShare,
@@ -34,6 +46,34 @@ async def require_readable(db: Database, user_id: str, kb_id: str) -> KnowledgeB
     kb = await kb_repo.get_readable(db, user_id, kb_id, readers=get_settings().share_links_enabled)
     if kb is None:
         raise _not_found(kb_id)
+    return kb
+
+
+async def _require_added(db: Database, user_id: str, kb: KnowledgeBase) -> None:
+    if not await kb_repo.is_member(db, user_id, kb.id):
+        raise PublicLibraryNotAddedError(f"add public library {kb.id} to your libraries first")
+
+
+async def require_usable(db: Database, user_id: str, kb_id: str) -> KnowledgeBase:
+    """能在这个知识库里提问吗. 返回的知识库的 owner_id 是**内容的主人** (公共库是平台):
+    检索的块按 (kb_id, owner_id) 过滤, 要拿它去查; 提问记录、额度、记忆仍然按提问的人算."""
+    kb = await kb_repo.get_readable(db, user_id, kb_id, readers=get_settings().share_links_enabled)
+    if kb is None:
+        raise _not_found(kb_id)
+    if kb.owner_id == user_id:
+        return kb
+    if kb.catalog is not None:
+        await _require_added(db, user_id, kb)
+        return kb
+    # 别人的知识库 (公开的、分享给我的): 只能看、能练, 不能问 (和以前一样)
+    raise _not_found(kb_id)
+
+
+async def require_learnable(db: Database, user_id: str, kb_id: str) -> KnowledgeBase:
+    """能在这个知识库里练习吗: 能读就能练 (练习记录是自己的), 公共知识库要先添加."""
+    kb = await require_readable(db, user_id, kb_id)
+    if kb.catalog is not None and kb.owner_id != user_id:
+        await _require_added(db, user_id, kb)
     return kb
 
 
@@ -143,3 +183,74 @@ async def list_shared_with(db: Database, user_id: str) -> list[KnowledgeBase]:
         return []
     return await kb_repo.list_shared_with(db, user_id)
 
+
+
+# - 公共知识库: 平台建的库 (catalog 不为空), 主人是 config.public_library_owner -
+
+
+async def create_catalog(
+    db: Database, name: str, description: str, catalog: CatalogInfo, fetch_plan: dict[str, object]
+) -> KnowledgeBase:
+    owner = get_settings().public_library_owner
+    return await kb_repo.create_catalog(db, owner, name, description, catalog, fetch_plan)
+
+
+async def get_catalog(db: Database, kb_id: str) -> KnowledgeBase | None:
+    return await kb_repo.get_catalog(db, kb_id)
+
+
+async def list_catalog(db: Database) -> list[KnowledgeBase]:
+    return await kb_repo.list_catalog(db)
+
+
+async def get_fetch_plan(db: Database, kb_id: str) -> dict[str, object]:
+    return await kb_repo.get_fetch_plan(db, kb_id)
+
+
+async def set_fetch_plan(db: Database, kb_id: str, fetch_plan: dict[str, object]) -> None:
+    await kb_repo.set_fetch_plan(db, kb_id, fetch_plan)
+
+
+async def mark_checked(db: Database, kb_id: str) -> None:
+    """刚查过许可证、更新过内容: 页面上的「更新于」."""
+    await kb_repo.update_catalog(db, kb_id, {"checked_at": datetime.now(UTC)})
+
+
+async def freeze(db: Database, old_id: str, newer_id: str) -> None:
+    """旧的大版本冻结 (不再更新, 照常能用), 指向新版本 (页面顶部「有新版本」)."""
+    await kb_repo.update_catalog(db, old_id, {"frozen": True, "newer_id": newer_id})
+
+
+# 「添加」= 加进自己的列表 (切换抽屉「公共知识库」一组), 之后能提问、练习 (require_usable / require_learnable)
+
+
+async def add_member(db: Database, user_id: str, kb_id: str) -> None:
+    await kb_repo.add_member(db, user_id, kb_id)
+
+
+async def remove_member(db: Database, user_id: str, kb_id: str, *, forget: bool = False) -> None:
+    """移除: 默认只写 removed_at (重新添加时以前的记录全部回来); forget = 连这条记录一起删."""
+    if forget:
+        await kb_repo.delete_member(db, user_id, kb_id)
+    else:
+        await kb_repo.remove_member(db, user_id, kb_id)
+
+
+async def is_member(db: Database, user_id: str, kb_id: str) -> bool:
+    return await kb_repo.is_member(db, user_id, kb_id)
+
+
+async def added_ids(db: Database, user_id: str) -> list[str]:
+    """添加着的公共库 (还在的), 最近用过的在前."""
+    return await kb_repo.member_kb_ids(db, user_id)
+
+
+async def note_used(db: Database, user_id: str, kb: KnowledgeBase) -> None:
+    """在公共库里提问 / 开练了: 记下时间 (切换抽屉按最近使用排). 自己的库什么都不做."""
+    if kb.catalog is not None and kb.owner_id != user_id:
+        await kb_repo.touch_member(db, user_id, kb.id)
+
+
+async def delete_members_for_kb(db: Database, kb_id: str) -> None:
+    """「知识库要删了」的通知里调 (app/main.py 登记): 公共库下架时, 添加记录一起删."""
+    await kb_repo.delete_members_for_kb(db, kb_id)

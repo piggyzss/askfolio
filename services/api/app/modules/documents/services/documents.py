@@ -24,9 +24,11 @@ from app.core.db import Database
 from app.core.errors import (
     DocumentNotFoundError,
     DocumentNotRetryableError,
+    DocumentTooLongError,
     FileTooLargeError,
     KnowledgeBaseNotFoundError,
     UnsupportedFileTypeError,
+    quota_details,
 )
 from app.modules.documents.index.repositories import chunks as chunk_repo
 from app.modules.documents.index.repositories import texts as text_repo
@@ -99,6 +101,16 @@ def readable_filename(name: str) -> str:
         return name
 
 
+def _check_document_chars(chars: int) -> None:
+    """正文字数超过上限 (max_document_chars) 就抛 DocumentTooLongError. 上传纯文本 (包括导入的网页) 时当场查."""
+    limit = get_settings().max_document_chars
+    if chars > limit:
+        raise DocumentTooLongError(
+            f"too much text ({chars:,} characters, the limit is {limit:,})",
+            details=quota_details("document_chars", limit=limit, used=chars),
+        )
+
+
 async def upload(
     db: Database,
     owner_id: str,
@@ -144,8 +156,13 @@ async def upload(
     content_type = fmt.content_type
     if len(data) > max_bytes:
         raise FileTooLargeError(
-            f"file exceeds {max_bytes} bytes", details={"max_bytes": max_bytes}
+            f"file exceeds {max_bytes} bytes",
+            details=quota_details("file_size", limit=max_bytes, used=len(data), max_bytes=max_bytes),
         )
+    # 纯文本 (md / txt) 现在就能数出字数: 超了马上告诉用户, 不用等入库处理到一半才失败.
+    # PDF / Word 要解析才知道, 还是在入库任务里查 (index/services/indexing.py)
+    if content_type.startswith("text/"):
+        _check_document_chars(len(data.decode("utf-8", errors="ignore")))
 
     # ----------- step3: 幂等, 同一个文件不重复入库 -----------
     # 用文件内容算出一个 sha256 指纹 (文件名不同但内容相同, 也算同一个文件)

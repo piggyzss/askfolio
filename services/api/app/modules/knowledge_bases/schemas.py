@@ -53,6 +53,38 @@ class KnowledgeBaseShare(BaseModel):
     readers: int
 
 
+# 公共知识库的分类标签: 固定词表, 平台建库时从这里选, 用户不能加 (2026-12-01 定, docs/ideas/rag/web-docs-source.md「标签」)
+CatalogTag = Literal[
+    "frontend", "backend", "python", "javascript", "database", "ai", "devops", "mobile", "language",
+    "writing", "product", "english", "knowledge",
+]  # fmt: skip
+CATALOG_TAGS: tuple[str, ...] = CatalogTag.__args__  # type: ignore[attr-defined]
+
+
+class CatalogInfo(BaseModel):
+    """公共知识库 (平台按许可证收录的开源文档) 才有的信息. 用户自己的知识库没有这一项.
+
+    公共知识库就是一个普通的知识库: 主人是平台 (config.public_library_owner), visibility = public,
+    文档、索引、图谱只存一份; 用户「添加」到自己的列表后能提问、练习 (见 library_members).
+    """
+
+    source_url: str  # 文档站 / 仓库目录的地址 (页面上「来源」, 能点回去)
+    version: str  # 文档的版本 (15.1): 大版本各是一个库, 小版本在原库里更新
+    license: str  # 文档的许可证 (SPDX 名字: MIT、Apache-2.0、CC-BY-4.0…), 只收允许转载和改编的
+    license_url: str  # 许可证的证据: 许可证文件 / 页面的地址
+    checked_at: datetime  # 最近一次查许可证、更新内容的时间 (页面上「更新于」)
+    tags: list[CatalogTag] = []
+    # 署名: 每家要求的写法不同 (Google 要求「Portions of this page are modifications based on work created and shared
+    # by Google…」, MIT 要保留版权声明, PSF 要说明改了什么…), 建库时照对方的要求写好, 库页面和练习的地方原样显示
+    attribution: str = ""
+    # 相同方式共享 (CC BY-SA): 从这份内容改出来的题、讲解也要按同一个许可证提供并署名 (2026-12-01 作者同意).
+    # 建库时按许可证自动判断; 界面上在提问、练习的地方多一行说明
+    share_alike: bool = False
+    # 有了新的大版本以后旧库冻结: 不再更新, 照常能用; newer_id 指向新版 (页面顶部「有新版本」)
+    frozen: bool = False
+    newer_id: str | None = None
+
+
 class KnowledgeBase(BaseModel):
     id: str
     owner_id: str
@@ -62,3 +94,8 @@ class KnowledgeBase(BaseModel):
     purpose: Purpose | None = None
     document_count: int = 0
     created_at: datetime
+    catalog: CatalogInfo | None = None  # 公共知识库才有
+
+    def purpose_for(self, user_id: str) -> Purpose | None:
+        """学习目标 (备考、面试…) 是主人给自己的库定的: 别人 (公共库、公开库的使用者) 用时不带."""
+        return self.purpose if self.owner_id == user_id else None

@@ -19,7 +19,7 @@
  */
 
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
-import { ErrorCode, errorMessage, isApiError, toErrorBody } from "@askfolio/core/api";
+import { ErrorCode, isApiError, limitMessage, toErrorBody } from "@askfolio/core/api";
 import { type RoundStage, watchRound } from "@askfolio/core/sse";
 import { type Celebration, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
 import { router, useLocalSearchParams } from "expo-router";
@@ -113,7 +113,7 @@ export default function Practice() {
     };
     void watchRound(connect, setPrepStage, controller.signal).then((got) => {
       if (controller.signal.aborted || got === null) return;
-      if (!("status" in got)) return setError({ message: errorMessage(got, t), retryable: false });
+      if (!("status" in got)) return setError({ message: limitMessage(got, t), retryable: false });
       setRound(got);
     });
     return () => controller.abort();

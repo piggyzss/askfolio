@@ -12,6 +12,7 @@
  * id 变化时 (同一条提示再出现一次) 重新显示, 重新计时.
  */
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
@@ -69,11 +70,14 @@ export function Toast({
   message,
   tone = "info",
   duration = 5000,
+  action,
 }: {
   id?: number;
   message?: string | null;
   tone?: ToastTone;
   duration?: number;
+  /** 句子后面一个链接 (比如额度用完时的「升级 Pro」) */
+  action?: { label: string; href: string } | null;
 }) {
   const t = useT().ui;
   const [visible, setVisible] = useState(false);
@@ -94,7 +98,17 @@ export function Toast({
           <path d={GLYPH[tone]} />
         </svg>
       </span>
-      <p className="min-w-0 flex-1 self-center leading-relaxed">{message}</p>
+      <p className="min-w-0 flex-1 self-center leading-relaxed">
+        {message}
+        {action && (
+          <>
+            {" "}
+            <Link href={action.href} className="font-medium text-ink underline underline-offset-2 hover:text-brand focus-ring">
+              {action.label}
+            </Link>
+          </>
+        )}
+      </p>
       <IconButton
         label={t.dismiss}
         onClick={() => setVisible(false)}

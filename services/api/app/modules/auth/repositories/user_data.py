@@ -91,6 +91,7 @@ OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (answer_slots.COLLECTION, "_id"),  # 同时在出的回答占着的名额 (几分钟就过期, 顺手删掉)
     (access_token_usage.COLLECTION, "user_id"),  # 令牌的用量 (每天每个工具几次, 30 天过期)
     (access_tokens.COLLECTION, "user_id"),  # 给 MCP 用的个人访问令牌
+    (knowledge_bases.MEMBERS, "user_id"),  # 添加了哪些公共知识库
     (refresh_tokens.COLLECTION, "user_id"),  # 手机 App 的登录状态: 删掉后 App 续不上令牌, 自动退出
     (sign_in_codes.COLLECTION, "user_id"),
     (accounts.COLLECTION, "user_id"),  # 登录方式 (哪个 GitHub 账号, 哪个手机号)
@@ -153,6 +154,26 @@ async def has_content(db: Database, user_id: str) -> bool:
         if await db[collection].count_documents({field: user_id}, limit=1):
             return True
     return False
+
+
+# 一个人在**一个**知识库里留下的东西 (公共知识库「移除并删除我的记录」): (集合, 存用户 id 的字段), 都另有 kb_id.
+# 知识库本身、文档、索引、图谱是大家共用的, 不动; 练习的轮次连同存档另外删 (learn_rounds.delete_in_kb)
+IN_KB_BY_USER: tuple[tuple[str, str], ...] = (
+    (ask_history.COLLECTION, "owner_id"),
+    (learn_answers.COLLECTION, "owner_id"),
+    (learn_reports.COLLECTION, "owner_id"),
+    (learn_exams.COLLECTION, "owner_id"),
+    (review_cards.COLLECTION, "owner_id"),
+    (coding_exercises.COLLECTION, "owner_id"),
+    (memories.COLLECTION, "owner_id"),  # 只删记在这个库上的; 全局的 (kb_id = null) 不动
+)
+
+
+async def erase_in_kb(db: Database, user_id: str, kb_id: str) -> None:
+    """硬删这个人在这个知识库里的提问、练习、复习卡、报告、记忆. 可以重复执行."""
+    await learn_rounds.delete_in_kb(db, user_id, kb_id)
+    for coll, field in IN_KB_BY_USER:
+        await db[coll].delete_many({field: user_id, "kb_id": kb_id})
 
 
 @dataclass(frozen=True)

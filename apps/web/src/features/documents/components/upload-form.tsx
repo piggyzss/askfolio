@@ -22,6 +22,7 @@ import { UploadIcon } from "@/components/ui/icons";
 import { Toast } from "@/components/ui/toast";
 import { storageLimitHint, UPLOAD_EXTENSIONS, UPLOAD_RULES, uploadHint } from "../utils/upload-rules";
 import { type UploadState, uploadDocumentAction } from "../actions";
+import { routes } from "@/lib/routes";
 
 // 拖拽状态挂在 input 上: 它铺满整个区域, 在最上层, 进出事件不会被子元素打断
 function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolean) => void; describedBy?: string }) {
@@ -141,6 +142,7 @@ export function UploadForm({
   // bind 把 kbId 预先塞进 action 的第一个参数.
   // 它会被序列化进表单请求里 - 所以服务端不能信任它, FastAPI 那边会再校验归属.
   const [state, formAction] = useActionState<UploadState, FormData>(uploadDocumentAction.bind(null, kbId), {});
+  const dict = useT();
 
   return (
     // 拖放区撑满父元素 (文档面板里列表的位置): form 也要能伸展
@@ -151,7 +153,12 @@ export function UploadForm({
         <ButtonTrigger panelDrop={id !== undefined} />
       )}
       {/* 结果用弹出提示显示, 不在页面上占位置 */}
-      <Toast id={state.at} message={state.error ?? state.notice} tone={state.error ? "error" : "info"} />
+      <Toast
+        id={state.at}
+        message={state.error ?? state.notice}
+        tone={state.error ? "error" : "info"}
+        action={state.upgrade ? { label: dict.errors.limits.upgrade, href: routes.upgrade } : null}
+      />
     </form>
   );
 }

@@ -6,6 +6,8 @@
  * 这里只管知识库和文件, 不碰学习: 学习总览是学习模块自己取的 (features/learn/store.ts),
  * 这个目录不引用 features/learn 和学习接口 (boundaries.test.ts 守着).
  * 知识库不多 (个位数), 每个知识库一个请求, 并行发.
+ * 添加着的公共知识库 (平台收录的开源文档) 也在这份数据里, 排在自己的后面: kb.catalog 有值的就是公共库
+ * (切换抽屉按它分「我的知识库」「公共知识库」两组, 知识库标签按它显示只读的样子).
  *
  *   useLibraryData()   读这份数据; 用它的页面每次切过来都会重新取一次 (网页上可能新建 / 上传过)
  *   reloadLibraries()  上传 / 新建 / 删除之后调: 重新取一遍, 所有页面一起更新
@@ -13,10 +15,10 @@
  * 同一时间只有一次「全部重新取」在跑: 几个页面同时要, 共用这一次.
  */
 
-import type { Document, KnowledgeBase } from "@askfolio/core/api";
+import type { Document, KnowledgeBase, PublicLibrary } from "@askfolio/core/api";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useSyncExternalStore } from "react";
-import { listDocuments, listKnowledgeBases } from "@/api/client";
+import { listAddedLibraries, listDocuments, listKnowledgeBases } from "@/api/client";
 
 export type LibraryData = { kb: KnowledgeBase; documents: Document[] };
 type State = { items: LibraryData[] | null; error: boolean; refreshing: boolean };
@@ -33,13 +35,29 @@ async function fetchOne(kb: KnowledgeBase): Promise<LibraryData> {
   return { kb, documents };
 }
 
+/** 公共库 → 和自己的知识库同一个形状 (界面上大部分地方不用区分); catalog 有值 = 公共库 */
+export function asKnowledgeBase(p: PublicLibrary): KnowledgeBase {
+  return {
+    id: p.id,
+    owner_id: "",
+    name: p.name,
+    description: p.description,
+    visibility: "public",
+    document_count: p.document_count,
+    created_at: p.catalog.checked_at,
+    catalog: p.catalog,
+  };
+}
+
 let inflight: Promise<void> | null = null;
 
 export function reloadLibraries(): Promise<void> {
   inflight ??= (async () => {
     try {
-      const { items: kbs } = await listKnowledgeBases();
-      set({ items: await Promise.all(kbs.map(fetchOne)), error: false });
+      // 公共库取不到 (旧后端没有这个接口) 就当没有, 不影响自己的知识库
+      const [{ items: kbs }, added] = await Promise.all([listKnowledgeBases(), listAddedLibraries().catch(() => [])]);
+      const all = [...kbs, ...added.map(asKnowledgeBase)];
+      set({ items: await Promise.all(all.map(fetchOne)), error: false });
     } catch {
       set({ error: true });
     } finally {

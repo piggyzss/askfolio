@@ -1,18 +1,48 @@
 """知识库模块对外公开的函数: 权限检查, 文档数的增减 (文档模块上传 / 删除时调用),
-以及列出一个人自己的知识库 (MCP 的 list_knowledge_bases 用)."""
+列出一个人自己的知识库 (MCP 的 list_knowledge_bases 用), 公共知识库的目录和添加记录 (public_libraries 模块用)."""
 
 from app.modules.knowledge_bases.repository import increment_document_count
 from app.modules.knowledge_bases.service import (
     KbCheck,
+    add_member,
+    added_ids,
+    create_catalog,
+    delete_members_for_kb,
+    freeze,
+    get_catalog,
+    get_fetch_plan,
+    is_member,
+    list_catalog,
     list_owned,
+    mark_checked,
+    note_used,
+    remove_member,
+    require_learnable,
     require_owned,
     require_readable,
+    require_usable,
+    set_fetch_plan,
 )
 
 __all__ = [
     "KbCheck",
+    "add_member",
+    "added_ids",
+    "create_catalog",
+    "delete_members_for_kb",
+    "freeze",
+    "get_catalog",
+    "get_fetch_plan",
     "increment_document_count",
+    "is_member",
+    "list_catalog",
     "list_owned",
+    "mark_checked",
+    "note_used",
+    "remove_member",
+    "require_learnable",
     "require_owned",
     "require_readable",
+    "require_usable",
+    "set_fetch_plan",
 ]

@@ -23,6 +23,7 @@ import { fileType } from "@/lib/file-types";
 import { formatBytes, formatDate } from "@askfolio/core/format";
 import { fileTypeLabel } from "@/lib/file-types";
 import { getLocale, getT } from "@/lib/i18n-server";
+import { failureText } from "../utils/failure";
 import type { Locale } from "@askfolio/core/i18n";
 import type { Dictionary } from "@askfolio/core/locales";
 import { DeleteDocumentButton } from "./delete-document-button";
@@ -66,9 +67,12 @@ function ColumnHeader({ t }: { t: Dictionary["documents"]["columns"] }) {
   );
 }
 
-export async function DocumentList({ documents, searchAction, ...props }: ListProps) {
+export async function DocumentList({ documents: raw, searchAction, ...props }: ListProps) {
   // 文案和语言在这里取一次, 交给每一行 (行是同步组件, 不各自再取)
-  const [{ documents: t }, locale] = await Promise.all([getT(), getLocale()]);
+  const [dict, locale] = await Promise.all([getT(), getLocale()]);
+  const t = dict.documents;
+  // 失败原因换成给用户看的那句 (字数超了之类有错误码的, 显示本地化的说明; utils/failure.ts)
+  const documents = raw.map((doc) => (doc.status === "failed" ? { ...doc, error: failureText(doc, dict) } : doc));
   const i18n = { t, locale };
   // 主人的列表: 上面加一个按文件名过滤的搜索框和表头 (空列表时页面根本不渲染列表, 换成拖放区)
   if (props.compact) {

@@ -60,7 +60,10 @@ async def test_file_too_large_carries_the_limit(client, monkeypatch):
     )
     assert r.status_code == 413
     assert r.json()["code"] == ErrorCode.FILE_TOO_LARGE
-    assert r.json()["details"] == {"max_bytes": 10}
+    details = r.json()["details"]
+    assert details["max_bytes"] == 10  # 旧版 App 读这个
+    # 所有超上限的错误都带同一个形状的 quota (core/errors.py 的 quota_details)
+    assert details["quota"] == {"kind": "file_size", "limit": 10, "used": 11, "resets_at": None}
 
 
 async def test_document_and_kb_not_found_have_different_codes(client):

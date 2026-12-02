@@ -15,6 +15,7 @@ from pymongo import ReturnDocument
 from app.core.db import Database, MongoDoc, parse_object_id
 from app.core.soft_delete import ALIVE, deleted_fields, ensure_ttl_index
 from app.modules.knowledge_bases.schemas import (
+    CatalogInfo,
     KnowledgeBase,
     KnowledgeBaseCreate,
     KnowledgeBaseUpdate,
@@ -38,6 +39,7 @@ def _to_model(doc: MongoDoc) -> KnowledgeBase:
         purpose=doc.get("purpose"),
         document_count=doc.get("document_count", 0),
         created_at=doc["created_at"],
+        catalog=doc.get("catalog"),
     )
 
 
@@ -87,7 +89,8 @@ async def list_public(db: Database, viewer_id: str, limit: int = 30) -> list[Kno
     """首页 "公开知识库" 列表: 别人公开的知识库. 自己的不在这里 (已经在 "你的知识库" 里了)."""
     cursor = (
         db[COLLECTION]
-        .find({"visibility": "public", "owner_id": {"$ne": viewer_id}, **ALIVE})
+        # 公共知识库 (catalog) 不在这里: 它们在「公共知识库」目录里 (public_libraries 模块)
+        .find({"visibility": "public", "owner_id": {"$ne": viewer_id}, "catalog": None, **ALIVE})
         .sort([("created_at", -1), ("_id", -1)])
         .limit(limit)
     )
@@ -244,6 +247,148 @@ async def increment_document_count(db: Database, kb_id: str, delta: int = 1) -> 
         await db[COLLECTION].update_one({"_id": oid}, {"$inc": {"document_count": delta}})
 
 
+# - 公共知识库 (docs/ideas/rag/web-docs-source.md「公共知识库」) -
+#
+# 知识库本身存在同一个集合里 (主人是平台, visibility = public, 多一个 catalog 字段).
+# 谁添加了哪个公共库另存一个集合 library_members, 一人一库一条:
+#   { _id: "<user>|<kb>", user_id, kb_id, added_at, last_used_at, removed_at }
+# 移除 = 写上 removed_at, **不删记录**: 这个人在库里的提问、练习、复习卡都还在, 重新添加就全部恢复
+# (2026-12-01 定: 防手滑). 要彻底删 = 移除时选「同时删除我的记录」或注销账号.
+
+MEMBERS = "library_members"
+
+
+async def create_catalog(
+    db: Database,
+    owner_id: str,
+    name: str,
+    description: str,
+    catalog: CatalogInfo,
+    fetch_plan: dict[str, object],
+) -> KnowledgeBase:
+    """建一个公共知识库 (只由平台的建库命令调用, 用户接口里没有).
+    fetch_plan (怎么抓) 只给建库命令用, 存在知识库上但不进 KnowledgeBase 模型: 内容由 public_libraries 模块定."""
+    doc: MongoDoc = {
+        "owner_id": owner_id,
+        "name": name,
+        "description": description,
+        "visibility": "public",
+        "purpose": None,
+        "deleted": False,
+        "document_count": 0,
+        "created_at": datetime.now(UTC),
+        "catalog": catalog.model_dump(),
+        "fetch_plan": fetch_plan,
+    }
+    await db[COLLECTION].insert_one(doc)
+    return _to_model(doc)
+
+
+async def update_catalog(db: Database, kb_id: str, fields: dict[str, object]) -> None:
+    """改公共知识库的 catalog 里的几项. 只由 service 的 mark_checked / freeze 调用 (那里定了能改哪几项)."""
+    oid = parse_object_id(kb_id)
+    if oid is not None:
+        await db[COLLECTION].update_one(
+            {"_id": oid, "catalog": {"$ne": None}},
+            {"$set": {f"catalog.{k}": v for k, v in fields.items()}},
+        )
+
+
+async def get_fetch_plan(db: Database, kb_id: str) -> dict[str, object]:
+    oid = parse_object_id(kb_id)
+    doc = await db[COLLECTION].find_one({"_id": oid, "catalog": {"$ne": None}}, {"fetch_plan": 1}) if oid else None
+    return dict((doc or {}).get("fetch_plan") or {})
+
+
+async def set_fetch_plan(db: Database, kb_id: str, fetch_plan: dict[str, object]) -> None:
+    oid = parse_object_id(kb_id)
+    if oid is not None:
+        await db[COLLECTION].update_one(
+            {"_id": oid, "catalog": {"$ne": None}}, {"$set": {"fetch_plan": fetch_plan}}
+        )
+
+
+async def list_catalog(db: Database) -> list[KnowledgeBase]:
+    """全部公共知识库 (目录页). 不多 (平台一个个建), 一次取完, 搜索和标签筛选在服务层做."""
+    cursor = db[COLLECTION].find({"catalog": {"$ne": None}, **ALIVE}).sort("name", 1)
+    return [_to_model(doc) async for doc in cursor]
+
+
+async def get_catalog(db: Database, kb_id: str) -> KnowledgeBase | None:
+    oid = parse_object_id(kb_id)
+    if oid is None:
+        return None
+    doc = await db[COLLECTION].find_one({"_id": oid, "catalog": {"$ne": None}, **ALIVE})
+    return _to_model(doc) if doc else None
+
+
+def _member_id(user_id: str, kb_id: str) -> str:
+    return f"{user_id}|{kb_id}"
+
+
+async def add_member(db: Database, user_id: str, kb_id: str) -> None:
+    """添加 (或重新添加: 清掉 removed_at, 以前的记录全部回来)."""
+    now = datetime.now(UTC)
+    await db[MEMBERS].update_one(
+        {"_id": _member_id(user_id, kb_id)},
+        {
+            "$set": {"removed_at": None, "last_used_at": now},
+            "$setOnInsert": {"user_id": user_id, "kb_id": kb_id, "added_at": now},
+        },
+        upsert=True,
+    )
+
+
+async def remove_member(db: Database, user_id: str, kb_id: str) -> None:
+    await db[MEMBERS].update_one(
+        {"_id": _member_id(user_id, kb_id)}, {"$set": {"removed_at": datetime.now(UTC)}}
+    )
+
+
+async def delete_member(db: Database, user_id: str, kb_id: str) -> None:
+    """连这条记录一起删 (移除时选了「同时删除我的记录」)."""
+    await db[MEMBERS].delete_one({"_id": _member_id(user_id, kb_id)})
+
+
+async def is_member(db: Database, user_id: str, kb_id: str) -> bool:
+    doc = await db[MEMBERS].find_one(
+        {"_id": _member_id(user_id, kb_id), "removed_at": None}, {"_id": 1}
+    )
+    return doc is not None
+
+
+async def member_kb_ids(db: Database, user_id: str) -> list[str]:
+    """这个人现在添加着的公共库, 最近用过的在前 (切换抽屉里「公共知识库」一组的顺序).
+    只算还在的库: 下架 (软删) 了的不显示, 也不占「最多添加几个」的名额."""
+    cursor = (
+        db[MEMBERS]
+        .find({"user_id": user_id, "removed_at": None}, {"kb_id": 1})
+        .sort("last_used_at", -1)
+    )
+    ids = [str(doc["kb_id"]) async for doc in cursor]
+    oids = [oid for oid in map(parse_object_id, ids) if oid is not None]
+    alive = {
+        str(doc["_id"])
+        async for doc in db[COLLECTION].find(
+            {"_id": {"$in": oids}, "catalog": {"$ne": None}, **ALIVE}, {"_id": 1}
+        )
+    }
+    return [i for i in ids if i in alive]
+
+
+async def delete_members_for_kb(db: Database, kb_id: str) -> None:
+    """公共库删了 (下架): 谁添加过它的记录一起删 (提问、练习记录由各模块在同一个删除通知里删)."""
+    await db[MEMBERS].delete_many({"kb_id": kb_id})
+
+
+async def touch_member(db: Database, user_id: str, kb_id: str) -> None:
+    """在这个公共库里提问 / 开练了: 记下时间 (抽屉里按最近使用排). 不是成员时什么都不做."""
+    await db[MEMBERS].update_one(
+        {"_id": _member_id(user_id, kb_id), "removed_at": None},
+        {"$set": {"last_used_at": datetime.now(UTC)}},
+    )
+
+
 async def ensure_indexes(db: Database) -> None:
     """建索引. 启动时跑, 幂等.
 
@@ -262,3 +407,6 @@ async def ensure_indexes(db: Database) -> None:
     await db[COLLECTION].create_index("share_token", unique=True, sparse=True)
     await db[COLLECTION].create_index("readers")
     await ensure_ttl_index(db, COLLECTION)
+    # 公共知识库: 某人添加着哪些 (按最近使用排)
+    await db[MEMBERS].create_index([("user_id", 1), ("removed_at", 1), ("last_used_at", -1)])
+    await db[MEMBERS].create_index("kb_id")  # 库删了时按库清

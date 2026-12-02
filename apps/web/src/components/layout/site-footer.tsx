@@ -2,7 +2,7 @@ import Link from "next/link";
 import { iconButtonClasses } from "@/components/ui/icon-button";
 import { MailIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL } from "@askfolio/core/contact";
 import { docsSiteOpen, getFeatures } from "@/lib/features";
 import { getT } from "@/lib/i18n-server";
 import { APP_STORE_URL, SOCIAL_LINKS } from "@/lib/marketing";

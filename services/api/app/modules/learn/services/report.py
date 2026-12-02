@@ -20,7 +20,7 @@ from app.core.logs import LogEvent, log_event
 from app.llm import LLMGateway
 from app.llm.structured import ask_json
 from app.modules.ask import api as ask_history
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import require_learnable
 from app.modules.learn.repositories import answers as learn_answers
 from app.modules.learn.repositories import reports as learn_reports
 from app.modules.learn.schemas import (
@@ -53,7 +53,7 @@ LANGUAGES = {"en": "in English", "zh": "in Simplified Chinese"}
 
 
 async def latest(db: Database, owner_id: str, kb_id: str) -> LearnReport | None:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     doc = await learn_reports.latest(db, owner_id, kb_id)
     return _from_doc(doc) if doc else None
 
@@ -182,8 +182,8 @@ async def _commentary(
     }
 
     # 关于你: 点评的口吻和建议跟着目标走 (备考: 离考试还要补哪几节; 面试: 哪些点能讲清楚)
-    kb = await require_readable(db, owner_id, kb_id)
-    about = await learner_profile.for_prompt(db, owner_id, kb.purpose if kb.owner_id == owner_id else None)
+    kb = await require_learnable(db, owner_id, kb_id)
+    about = await learner_profile.for_prompt(db, owner_id, kb.purpose_for(owner_id))
     try:
         data = await ask_json(
             gateway,

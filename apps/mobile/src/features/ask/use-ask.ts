@@ -8,7 +8,7 @@
  * 模型那边人多 (503 带 retry_after): 流开始之前的这种错误等几秒自动重试一次 (和网页一样, core 的 autoRetryDelay).
  */
 
-import { type AnswerSource, autoRetryDelay, errorMessage, toErrorBody } from "@askfolio/core/api";
+import { type AnswerSource, autoRetryDelay, limitMessage, toErrorBody } from "@askfolio/core/api";
 import { createSseParser, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { useEffect, useRef, useState } from "react";
 import { askStream } from "@/api/client";
@@ -66,7 +66,7 @@ export function useAsk(kbId: string | null) {
       if (!res.ok || !res.body) {
         const error = toErrorBody(await res.json().catch(() => null), res.status);
         const delay = retried ? null : autoRetryDelay(error);
-        if (delay === null) return finish("error", errorMessage(error, dict));
+        if (delay === null) return finish("error", limitMessage(error, dict));
         await waitUnlessAborted(delay, controller.signal); // 等的时候离开了页面: 抛出, 走下面的「被中止」
         return void run(q, true);
       }
@@ -85,7 +85,7 @@ export function useAsk(kbId: string | null) {
           if (e?.kind === "sources") setSources(e.items);
           else if (e?.kind === "delta") setAnswer((prev) => prev + e.text);
           else if (e?.kind === "done") return finish("done", stopNote(e.stopReason, t));
-          else if (e?.kind === "error") return finish("error", errorMessage(toErrorBody(e.body, res.status), dict));
+          else if (e?.kind === "error") return finish("error", limitMessage(toErrorBody(e.body, res.status), dict));
         }
       }
       finish("error", t.dropped);

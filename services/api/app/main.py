@@ -46,6 +46,7 @@ from app.modules.auth import router_sessions as sessions
 from app.modules.documents import api as documents_api
 from app.modules.documents import router as documents
 from app.modules.documents.jobs import worker
+from app.modules.knowledge_bases import api as kb_api
 from app.modules.knowledge_bases import router as knowledge_bases
 from app.modules.knowledge_graph import api as graph_api
 from app.modules.knowledge_graph import router as graph
@@ -56,8 +57,10 @@ from app.modules.learner_profile import router as learner_profile
 from app.modules.memory import api as memory_api
 from app.modules.memory import router as memory
 from app.modules.profile import router as profile
+from app.modules.public_libraries import router as public_libraries
 from app.modules.settings import api as settings_api
 from app.modules.settings import router as settings
+from app.rag.web import fetch as web_fetch
 
 
 # lifespan 是应用的 "开机和关机" 函数. 它不处理任何请求, 只负责服务启动时准备好资源, 服务停止时把资源收回.
@@ -206,11 +209,15 @@ cleanup.on_knowledge_base_deleting(
     ask_api.delete_for_kb,
     memory_api.delete_for_kb,
     graph_api.delete_for_kb,
+    kb_api.delete_members_for_kb,  # 公共库下架: 谁添加过它的记录
 )
 cleanup.on_documents_deleted(learn_api.delete_for_docs)
 
 # 免费问答的次数按「在手机 App 里登录过没有」分 (网页 3 次 / App 用户 6 次); auth 又要用 settings, 所以由这里交给 settings
 settings_api.use_app_user_check(auth_api.is_app_user)
+
+# 本机代理的「假 IP」: 开发环境显式打开时才放行 (app/rag/web/fetch.py)
+web_fetch.trust_fake_ip_dns(get_settings().web_fetch_trusts_fake_ip)
 
 # 记忆整理要读作答 (learn) 和提问 (ask); 它们又要取记忆, 所以由这里交给 memory, 不让 memory 自己 import
 memory_api.use_activity(
@@ -237,6 +244,8 @@ for router in (
     documents.kb_documents,
     documents.kb_photo_pages,
     documents.documents,
+    public_libraries.router,
+    documents.import_quotas,
     ask.router,
     settings.router,
     learn.router,

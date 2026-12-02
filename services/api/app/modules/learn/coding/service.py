@@ -23,7 +23,7 @@ from app.llm import LLMGateway
 from app.llm.structured import UsageHook
 from app.modules.documents import api as documents
 from app.modules.documents.schemas import SectionText
-from app.modules.knowledge_bases.api import require_readable
+from app.modules.knowledge_bases.api import require_learnable
 from app.modules.learn.coding import harness
 from app.modules.learn.coding import repository as repo
 from app.modules.learn.coding.schemas import (
@@ -91,7 +91,7 @@ async def run_tests(
 async def create(
     db: Database, deps: CodingDeps, owner_id: str, kb_id: str, section_id: str | None
 ) -> CodingExercise:
-    await require_readable(db, owner_id, kb_id)
+    await require_learnable(db, owner_id, kb_id)
     section = await _pick_section(db, kb_id, section_id)
     lease = await deps.new_lease(db, owner_id, datetime.now(UTC))
     usage = llm_access.UsageRecorder.for_lease(db, owner_id, kb_id, lease)

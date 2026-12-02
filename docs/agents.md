@@ -139,8 +139,8 @@ ToolTurn     text + calls + turn + completion                 一次 tool_turn �
 
 **权限在执行端查**（入口篇第四部分说的原则）：
 
-- 建工具的运行环境 `open_context` 时，先查 `require_owned`：这个知识库必须是这个用户自己的
-- 检索按 `owner_id + kb_id` 过滤，查不到别人的
+- 建工具的运行环境 `open_context` 时，先查 `require_usable`：这个知识库必须是这个用户自己的，或者是他**添加了的公共知识库**（平台收录的开源文档，见 `docs/ideas/rag/web-docs-source.md`「公共知识库」）。没添加的公共库报 `PUBLIC_LIBRARY_NOT_ADDED`
+- 检索按 `owner_id + kb_id` 过滤，查不到别人的。这里的 `owner_id` 是**内容的主人**（公共库是平台），`open_context` 建环境时换好；提问记录、额度、记忆仍按提问的人算
 - `get_outline` / `read_section` 先查这个 `doc_id` 是不是这个知识库里、已经处理好的文档（`_filename`），防止模型（或者被资料带偏的模型）拿别人文档的 id 来读
 
 工具本身不写任何东西，最坏也只是「答错」，不会改坏数据。
