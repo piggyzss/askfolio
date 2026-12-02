@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/back-link";
-import { Eyebrow } from "@/components/ui/eyebrow";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageIcon } from "@/features/docs/components/page-icon";
 import { groupPages } from "@/features/docs/meta";
@@ -38,8 +37,8 @@ export default async function Page() {
       </section>
       {groupPages(pages).map((g) => (
         <section key={g.group} className="mt-12">
-          {/* 组名用品牌色的等宽小标签 (Eyebrow): 以前灰字压在灰底上看不清 */}
-          <Eyebrow>{t.groups[g.group]}</Eyebrow>
+          {/* 组名用区块标题 (2026-12-02 作者: 等宽小标签不够显眼) */}
+          <h2 className="text-xl font-medium tracking-[-0.01em] text-ink">{t.groups[g.group]}</h2>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {g.pages.map((p) => (
               <li key={p.slug}>
@@ -47,9 +46,12 @@ export default async function Page() {
                   href={routes.docsPage(p.slug)}
                   className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/50 hover:bg-brand-wash focus-ring"
                 >
-                  <PageIcon slug={p.slug} />
-                  <h3 className="mt-4 text-base font-medium text-ink">{p.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-graphite">{p.description}</p>
+                  {/* 标题放在图标旁边, 卡片矮一截 (2026-12-02 作者) */}
+                  <span className="flex items-center gap-3">
+                    <PageIcon slug={p.slug} />
+                    <h3 className="min-w-0 text-base leading-snug font-medium text-ink">{p.title}</h3>
+                  </span>
+                  <p className="mt-3 text-sm leading-relaxed text-graphite">{p.description}</p>
                 </Link>
               </li>
             ))}

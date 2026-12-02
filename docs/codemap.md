@@ -407,7 +407,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
 │   │   └── kb-workspace.tsx  ✅      标签栏 + 白色卡片：三块内容（页面在服务端渲染好传进来）一直挂着、只切显示；换标签只改地址（history.replaceState），不回服务器
 │   └── utils/form-schema.ts  ✅      表单字段的校验规则
 ├── search/                   ✅      顶栏搜索（components/global-search.tsx：⌘K 弹窗，知识库 / 文档 / 使用说明三组，不搜正文；actions.ts 问后端 /search）；入口由 app/(site)/layout.tsx 作为 slot 交给 SiteChrome
-├── home/components/          ✅      首页的演示卡片、「怎么用」；landing/ 没登录时的落地页（首屏手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题）
+├── home/components/          ✅      首页的演示卡片、「怎么用」、首屏左边的文案 hero-copy.tsx（登录前后共用，只有按钮不同）；landing/ 没登录时的落地页（首屏手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题）
 └── learn/                    ✅ D13 学习链路的 Learn 标签，接着真接口（actions.ts → 后端 /knowledge-bases/{id}/learn…）；一轮由后端驱动，见 docs/learn-loop.md 第十二节
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层

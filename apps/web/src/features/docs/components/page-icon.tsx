@@ -20,7 +20,7 @@ const ICONS: Record<string, { Icon: ComponentType<IconProps>; tile: string }> = 
 export function PageIcon({ slug }: { slug: string }) {
   const { Icon, tile } = ICONS[slug] ?? { Icon: DocsIcon, tile: "bg-art-lilac/30" };
   return (
-    <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl text-ink ${tile}`}>
+    <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-xl text-ink ${tile}`}>
       <Icon className="size-5" />
     </span>
   );

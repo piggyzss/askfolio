@@ -3,9 +3,13 @@ import { MAX_DOCUMENTS_PER_USER, MAX_PAGES_PER_USER } from "../../formats";
 
 /** 首页. 不是逐句翻译: 按中文习惯重写, 短句, 重点用 *星号* 标出 */
 export const home: Dictionary["home"] = {
-  eyebrow: "AI 知识库",
-  title: "读文档太慢？\n那就问 {askfolio} 吧",
-  lead: ["建一个知识库，*上传你的文档*。", "*随时提问*，回答句句有出处；*随时练习*，题目都来自你的文档。"],
+  hero: {
+    eyebrow: "AI 学习 App",
+    question: "读文档太慢？",
+    answer: "那就问 {askfolio} 吧",
+    tagline: "它把你的笔记变成*私人导师*",
+    lead: "PDF、Word、*网页*，或者拍一页书都行：*随便问*，回答标出原文出处；再*做题练习*，直到真正记住。",
+  },
   howItWorks: {
     title: "怎么用",
     description: "从一堆文件，到问得出答案、记得住内容。",
@@ -17,9 +21,6 @@ export const home: Dictionary["home"] = {
     ],
   },
   landing: {
-    eyebrow: "AI 学习 App",
-    title: "把你的笔记\n变成*私人导师*",
-    lead: ["上传 PDF、文档，或者拍一页书。", "*随便问*，回答都标出原文出处；再让 AI 导师*出题考你*。"],
     appStore: { small: "在 App Store", big: "下载", soon: "即将登陆 App Store" },
     useWeb: "在网页上用",
     note: (launchPrice: string | null) => (launchPrice ? `iPhone 和 iPad · 首发价 ${launchPrice} · 一次买断` : "iPhone 和 iPad · 一次买断，没有订阅"),
