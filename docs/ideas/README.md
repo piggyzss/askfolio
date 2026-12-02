@@ -53,6 +53,7 @@
 | 状态 | 文档 | 一句话 | 层 | 还剩什么 |
 |---|---|---|---|---|
 | ✅ | [多端：桌面端和手机端](platform/multi-platform.md) | Electron 桌面端 + Expo 手机端 | 基础 | — |
+| 💡 | [顶栏的全站搜索](platform/global-search.md) | 顶栏一个搜索框（⌘K），快速找文档、知识库和 docs 页面（2026-12-02 作者提出） | 产品 | 还没讨论：只搜标题还是也搜正文、手机端、公共库的文档算不算 |
 | 🟡 | [上线前清单](../release/checklist.md) | 账号、签名、发布渠道；App Store 先上国外区 | 基础 | 你正在按清单推进（Railway 付费、提审） |
 | 🟡 | [宣传视频策划](platform/promo-videos.md) | YouTube 完整版（横竖两版）+ 模块视频 + 9 条亮点短视频；agent 机器人形象定稿，以后 agent 功能的视频都用它 | 产品 | 手机端新样式定下后统一重录；其余短视频和完整版 |
 | 🟡 | [媒体发布计划](platform/launch-media.md) | 上架前后在 YouTube / TikTok / Instagram / X / LinkedIn / Product Hunt / Reddit 发什么、为什么这样排、几点发；每条视频的文案和具体日期在 `docs/release/video-catalog.md` | 产品 | 上架后按数据调整 |
