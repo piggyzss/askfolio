@@ -44,9 +44,7 @@ export default async function Page({ params }: Props) {
   return (
     <div className="md:grid md:grid-cols-[180px_1fr] md:gap-10">
       <div className="hidden md:block">
-        <div className="sticky top-24">
-          <DocsNav pages={pages} current={page.slug} t={t} />
-        </div>
+        <DocsNav pages={pages} current={page.slug} t={t} />
       </div>
       <article className="max-w-3xl min-w-0 animate-rise">
         <div className="md:hidden">

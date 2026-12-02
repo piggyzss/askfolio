@@ -421,7 +421,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 
 ## 11.5 设置页
 
-**左侧分组导航**（`SideNav`，`components/ui/side-nav.tsx`；当前一项记在地址里 `?tab=`，不带就是第一个）：组名用等宽小写大写字，当前项 `bg-brand-wash-strong`；Preferences 下面挂 Ask / Learn 两个页内锚点（左边一条细线）。窄屏（`md` 以下）左栏换成顶部一排 `LinkTabs`。两组：Account = Profile / Model & usage（Free answers → Your own model → This month：用量两栏，回答数用大号细字 `text-[1.75rem] font-light`，token 用 `font-mono text-xs`，`12.3K` 这种缩写）；Study = Preferences（Ask 段：回答长度 + 收起来的「高级」temperature、回答长度上限；Learn 段：题型四张卡片 + 每轮题数 5 / 10 / 15 / 20 + 追问开 / 关）/ Memory。
+**左侧分组导航**（`SideNav`，`components/ui/side-nav.tsx`；当前一项记在地址里 `?tab=`，不带就是第一个；组件自己吸顶 `sticky top-[calc(var(--header-h)+2rem)]`，点页内锚点整页滚动时留在原地，页面不用再包一层）：组名用等宽小写大写字，当前项 `bg-brand-wash-strong`；Preferences 下面挂 Ask / Learn 两个页内锚点（左边一条细线）。窄屏（`md` 以下）左栏换成顶部一排 `LinkTabs`。两组：Account = Profile / Model & usage（Free answers → Your own model → This month：用量两栏，回答数用大号细字 `text-[1.75rem] font-light`，token 用 `font-mono text-xs`，`12.3K` 这种缩写）；Study = Preferences（Ask 段：回答长度 + 收起来的「高级」temperature、回答长度上限；Learn 段：题型四张卡片 + 每轮题数 5 / 10 / 15 / 20 + 追问开 / 关）/ Memory。
 - 偏好**改了就存**，没有保存按钮（`features/settings/hooks/auto-save.ts`）：先改界面，再提交；滑块停下 400ms 才保存。卡片底部一行小字 `Saving…` / `Saved. Applies to your next question.` / 红字错误。
 - 每个设置项一行（`SettingRow`）：左边标题 + 一句说明（说明跟着选中的值变，比如长度选 Detailed 就写 "Explains the reasoning and adds examples."），右边控件；手机上上下排。
 - temperature：0–1 的原生滑块（`accent-brand`），没设过显示 `Model default`、滑块变淡；设过后右上角有 Reset。用到不收 temperature 的模型（Claude）时，下面一行小字点名是哪个模型。
