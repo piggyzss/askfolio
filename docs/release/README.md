@@ -1,12 +1,12 @@
 # 上线文档索引
 
-**每天从 [`december-plan.md`](december-plan.md) 开始**：当天要做的开发、学习、社交、发视频都在那一行，细节再点进下面对应的文档。
+**每天从当月的逐日计划开始**（12 月是 [`plan/2026-12.md`](../plan/2026-12.md)）：当天要做的开发、学习、社交、发视频都在那一行，细节再点进下面对应的文档。
 
 ## 每天用的
 
 | 文档 | 讲什么 |
 |---|---|
-| [`december-plan.md`](december-plan.md) | 12 月每日清单：上架节点、开发、学习（读 → 看代码 → 讲出来）、发视频，一天一行 |
+| [`../plan/2026-12.md`](../plan/2026-12.md) | 12 月逐日计划：上架节点、开发、学习（读 → 看代码 → 讲出来）、社交、发视频，一天一节 |
 | [`social/daily-social.md`](social/daily-social.md) | 每天 30 分钟的社交功课：各平台怎么互动、看什么、每周记录 |
 | [`social/x-follow-list.md`](social/x-follow-list.md) | 个人 X 要关注的人，按天排 |
 | [`social/reddit-daily.md`](social/reddit-daily.md) | Reddit 养号：加哪些版块、怎么攒 karma、每周记一次 |

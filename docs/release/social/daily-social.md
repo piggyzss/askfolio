@@ -1,7 +1,7 @@
 # 每天的社交平台功课（上架前）
 
 > 2026-12-01 写。账号清单和规则见 [`social-accounts.md`](social-accounts.md)；X 要关注的人见 [`x-follow-list.md`](x-follow-list.md)；Reddit 的细节见 [`reddit-daily.md`](reddit-daily.md)。
-> 12 月每天的完整安排（开发、学习、社交、发视频合在一张表）见 [`december-plan.md`](../december-plan.md)。
+> 12 月每天的完整安排（开发、学习、社交、发视频合在一张表）见 [`plan/2026-12.md`](../../plan/2026-12.md)。
 > 目的：上架那天每个账号都是「一个正常、活跃、有人认识的真人」，而不是突然冒出来发广告的新号。
 
 ## 每天 30 分钟
