@@ -35,6 +35,19 @@ export const home = {
       launchPrice ? `iPhone & iPad · launch price ${launchPrice} · pay once` : "iPhone & iPad · pay once, no subscription",
     heroVideo: "Askfolio on iPhone: a question answered with sources, then sections leveling up",
     tour: { title: "See it in a minute", description: "The 70-second tour, with sound.", video: "Askfolio tour video" },
+    connect: {
+      eyebrow: "MCP server",
+      title: "Use your libraries in Claude Code and Cursor",
+      description: "Add Askfolio as an MCP server. Your coding assistant can then search your specs, design notes and framework docs while it works, and cite the page it used.",
+      clients: ["Claude Code", "Cursor", "VS Code", "Any MCP client"],
+      cta: "Set up MCP",
+      demo: {
+        prompt: "Look up the coupon rules in my Askfolio specs, then implement them.",
+        call: "askfolio - search (MCP)(query: \"coupon stacking rules\")",
+        source: "[1] pricing-spec.pdf · 4.2 Stacking",
+        answer: "Coupons of the same type don't stack; a store coupon and a platform coupon can [1]. Implementing that in applyCoupons()…",
+      },
+    },
     features: {
       title: "What makes it different",
       description: "Built for studying from your own materials.",

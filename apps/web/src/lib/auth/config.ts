@@ -146,6 +146,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       if (pathname === routes.privacy || pathname === routes.terms || pathname === routes.support) return true;
       // 博客: 给搜索引擎和没注册的人看的文章
       if (pathname === routes.blog || pathname.startsWith(`${routes.blog}/`)) return true;
+      // 文档站: 产品说明和 MCP 配置指南, 没注册的人也要能看
+      if (pathname === routes.docs || pathname.startsWith(`${routes.docs}/`)) return true;
       // 桌面端登录的交接: 这几个地址自己判断登录状态 (发起登录时还没登录; 交接时要的是系统浏览器里的会话)
       if (pathname.startsWith("/desktop/")) return true;
       // 手机 App 的登录交接: 同上, 自己判断登录状态

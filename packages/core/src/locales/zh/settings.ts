@@ -185,6 +185,7 @@ export const settings: Dictionary["settings"] = {
     revoke: "撤销",
     revokeTitle: (name: string) => `撤销「${name}」？`,
     revokeBody: "用这个令牌的工具会立刻连不上。你的知识库不受影响。",
+    guide: "配置步骤、工具清单和提问示例",
     locked: {
       title: "连接 AI 工具随 Askfolio App 提供",
       body: "让 Claude Code、Cursor 查你的知识库是 *Askfolio iPhone App* 的功能。用这个账号在 App 里登录一次，网页上也会打开。",

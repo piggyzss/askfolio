@@ -155,6 +155,8 @@ MCP（Model Context Protocol）是 Anthropic 2024 年底提出的开放协议，
 - **没有「跳回原文的链接」**：返回里有文件名、章节和 doc id，但没有网页链接（要拼网址，要考虑分享出去的人能不能打开）。以后需要再加。
 - **限流**：第一版没做（令牌只能读，检索一次只花一次嵌入的钱）。2026-12-01 补上了，见第九节「做了什么」。
 
+**使用说明**：放在文档站 `/docs/mcp`（见 [`../../release/docs-site.md`](../../release/docs-site.md)），设置页「连接」链过去；整个文档站跟着 `features.mcp` 一起上线。
+
 **网页**：设置页多了一个「连接」标签（`features/settings/components/access-tokens.tsx`）：起个名字 → 生成令牌 → 显示原文和两段现成的配置（Claude Code 的命令、Cursor 的 `mcp.json`），都能一键复制；下面是令牌列表（名字、开头几位、生成日期、最近一次使用），可以撤销。MCP 的地址是网页服务端的 `ASKFOLIO_API_URL` + `/mcp`。手机 App 里没有这个入口（写代码的人在电脑上）。
 
 **测试**：`services/api/tests/test_mcp.py`（令牌只显示一次、只存哈希、别人撤销不了、上限、注销账号一起删；没令牌 401；握手和工具列表；五个工具真的查到东西；用错时返回 isError；Bob 的令牌查不到 Alice 的知识库），`apps/web/e2e/connect.spec.ts`（在设置页生成 → 拿命令里的令牌调一次 `/mcp` → 撤销后 401）。

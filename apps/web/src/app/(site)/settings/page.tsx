@@ -17,6 +17,8 @@
  * 头像和偏好改了就存, 没有保存按钮; 昵称按「保存」.
  */
 
+import Link from "next/link";
+import { textLinkClasses } from "@/components/ui/button";
 import { getFeatures } from "@/lib/features";
 import { BackLink } from "@/components/ui/back-link";
 import { Collapsible } from "@/components/ui/collapsible";
@@ -213,7 +215,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {tokens && (
           <section className="mt-7 md:mt-0">
-            <SectionHeader title={t.sections.connect.title} description={t.sections.connect.description} />
+            <SectionHeader
+              title={t.sections.connect.title}
+              description={
+                <>
+                  {t.sections.connect.description}{" "}
+                  <Link href={routes.docsPage("mcp")} className={textLinkClasses}>
+                    {t.connect.guide}
+                  </Link>
+                </>
+              }
+            />
             <div className="mt-5">
               {tokens === LOCKED ? <ConnectLocked /> : <AccessTokens tokens={tokens} mcpUrl={MCP_URL} />}
             </div>

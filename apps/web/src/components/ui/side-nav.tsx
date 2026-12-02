@@ -1,5 +1,5 @@
 /**
- * 页面左侧的分组导航 (设置页): 几组链接, 每组上面一个等宽小写大写的组名; 当前一项铺一层淡紫底.
+ * 页面左侧的分组导航 (设置页, 文档站): 几组链接, 每组上面一个等宽小写大写的组名; 当前一项铺一层淡紫底.
  * 某一项下面可以挂几个页内锚点 (anchors, 比如 Preferences 下面的 Ask / Learn), 当前项才显示, 左边一条细线.
  *
  * 和 LinkTabs 一样用链接 (当前是哪项记在地址里, 刷新 / 后退都停在原处), 由服务端按当前项只渲染那一块.
@@ -19,11 +19,17 @@ export function SideNav({
   label,
   groups,
   current,
+  replace = true,
 }: {
   /** 给读屏软件的名字 */
   label: string;
   groups: { label: string; items: Item[] }[];
   current: string;
+  /**
+   * 默认 true: 设置页的各项是同一页的几个视图, 不占浏览器历史、不跳回顶部.
+   * 文档站传 false: 每一页是一篇独立的文章, 后退要能回到上一篇, 打开新的一篇从顶部开始
+   */
+  replace?: boolean;
 }) {
   return (
     <nav aria-label={label} className="space-y-6">
@@ -37,8 +43,8 @@ export function SideNav({
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    replace
-                    scroll={false}
+                    replace={replace}
+                    scroll={!replace}
                     aria-current={on ? "page" : undefined}
                     className={`block rounded-xl px-3 py-2 text-sm transition-colors focus-ring ${
                       on ? "bg-brand-wash-strong text-ink" : "text-graphite hover:bg-brand-wash hover:text-ink"

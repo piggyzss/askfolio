@@ -5,6 +5,7 @@ export const common: Dictionary["common"] = {
   description: "把文档变成答案。",
 },
   header: {
+  docs: "文档",
   settings: "设置",
   signIn: "登录",
   signOut: "退出",

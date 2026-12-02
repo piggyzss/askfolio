@@ -4,6 +4,7 @@ export const common = {
   description: "Turn your documents into answers.",
 },
   header: {
+  docs: "Docs",
   settings: "Settings",
   signIn: "Sign in",
   signOut: "Sign out",

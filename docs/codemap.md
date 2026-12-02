@@ -441,6 +441,8 @@ packages/core/src/locales/                    ✅      界面文案（网页和�
 apps/web/src/app/(site)/                      ✅      普通页面（首页、知识库、登录、设置、出错页）：布局套上站点外壳（components/layout/site-chrome.tsx：顶栏 + 内容区 + 页脚）
 apps/web/src/app/(site)/blog/                 ✅      博客（2026-11-29，不用登录）：列表页 + 文章页 blog/[slug]（结尾一块 App Store 按钮和网页版入口，带 canonical 和给搜索引擎的结构化数据）。文章是 apps/web/content/blog/<网址名>.md（开头三行 title / description / date，日期在今天之后的不显示，_ 开头是草稿），features/blog/ 读文件（posts.ts）和解析文件头（frontmatter.ts + 测试）；正文用 components/markdown 的 article 样式（站内链接本页打开，只显示 /assets/blog/ 下的配图）。部署时文章要打进服务端的包：next.config.ts 的 outputFileTracingIncludes。写文章的步骤见 docs/release/blog.md
 apps/web/src/app/sitemap.ts、robots.ts       ✅      /sitemap.xml（公开页面 + 每篇文章）和 /robots.txt（登录后的页面不收录）；正式地址 SITE_URL 在 lib/site.ts
+apps/web/src/app/(site)/docs/                 ✅      文档站（2026-11-30）：/docs 目录页 + /docs/<slug> 一页（左边目录 SideNav、上一页 / 下一页），不用登录；正文在 content/docs/<语言>/*.md（en 是全集，zh 有同名文件就用中文的），
+                                                     文件头和规则在 features/docs/meta.ts（纯函数 + 测试：分组、排序、按后端开关藏页、填 {{MCP_URL}}），读文件在 features/docs/pages.ts；文件头的通用拆分在 lib/frontmatter.ts（博客共用）。怎么写一页见 docs/release/docs-site.md
 apps/web/src/app/(site)/privacy|terms|support/ ✅     隐私政策、用户协议、帮助与支持：不用登录（App Store Connect 填的就是这三个网址，手机「我的」也链过来）；排版在 features/legal/，文案在 locales 的 legal.ts（写的是代码实际的做法，代码改了要跟着改）；
                                                      联系邮箱和更新日期在 lib/contact.ts；页脚最下面一行链到这三页。设置页「个人资料」最下面是注销账号（features/settings/components/delete-account.tsx）
 apps/web/src/app/(viewer)/                    ✅ D8  单独看文档的页面 /documents/{id}：没有站点外壳，只有中间的文档，周围深色

@@ -25,7 +25,7 @@
 | ✅ | [学习链路的 LangGraph 主流程](agent/learn-graph.md) | 出题 → 作答 → 批改 → 追问的图（设计稿；现在的实现以 `docs/learn-loop.md` 为准） | L3 | — |
 | ✅ | [自适应辅导](agent/adaptive-tutor.md) | 从学习报告进入、由模型决定下一步的一轮 | L4 | — |
 | 🟡 | [智能体式检索](agent/agentic-rag.md) | 问答从「检索一次」变成「模型自己查」，网页显示查找过程 | L4 | 真模型评测、多轮对话、手机端显示 |
-| 🟡 | [MCP 服务端](agent/mcp.md) | 把知识库开放给 Claude Code / Cursor（个人访问令牌 + 七个只读工具） | L6 | 用真 PRD 试、OAuth、写入工具（限流和用量 2026-12-01 已做） |
+| 🟡 | [MCP 服务端](agent/mcp.md) | 把知识库开放给 Claude Code / Cursor（个人访问令牌 + 七个只读工具） | L6 | 用真 PRD 试、OAuth → 上架 Claude / ChatGPT 连接器目录 → 学习工具、写入工具（限流和用量 2026-12-01 已做）；使用说明在文档站 `/docs/mcp`（跟着 `features.mcp` 一起上线） |
 | 🟡 | [LangGraph 编排还能做的优化](agent/langgraph-optimizations.md) | 三张图（学习一轮、研究智能体、图谱）还能更快、更省、更好排查的地方；最后有一张「学习地图」：每一项用到的知识在哪篇笔记 | L3–L4 | 2026-11-29 做了：工具并行、历史缓存标记、原地打转检测、开局先出前两道、「准备中」改推送（SSE）、图谱抽取按批缓存、`decide` 节点重试、按存档回看一轮；存档时机查下来默认就是 async。没做：两档模型、上下文压缩、`Send` 子智能体（都要先跑真模型评测） |
 | 🟡 | [会记住你的学习 Agent（六项总设计）](agent/learner-agent.md)（[回看清单](agent/learner-agent-review.md)） | 上下文工程、记忆、后台 Agent + FSRS、GraphRAG、沙箱判编程题、可观测；2026-11-25 定下，按顺序开工 | L4–L6 | 六项第一版都已做（上下文工程、记忆、后台 Agent + FSRS、GraphRAG、沙箱判编程题、可观测 + 轨迹评测）；剩下真模型评测和要你注册的服务 |
 
@@ -59,6 +59,7 @@
 | 🟡 | [上传内容的安全检查](platform/content-safety.md) | 只拦违法内容（不按话题拦）；分享页可举报，确认违规关掉分享 | L5 · 产品 | 入库审核（只拦违法）和关掉分享已做；上线前要配 OpenAI 审核的 key；重开分享前先做举报；法律文案待确认 |
 | 🟡 | [定价和订阅](platform/pricing.md) | 第一版付费下载 0.99 → 2.99 美元；成本测算；网页没买 App 的每天 3 次；下一版免费下载 + 订阅 Pro（更多练法、更高额度） | 产品 | 订阅等上线一个月的数据和更多练法的质量（操作步骤在 `docs/release/pricing.md`） |
 | ⬜ | [桌面端上线](platform/desktop-release.md) | 先在官网放签名 + 公证过的 dmg 下载；不走 Mac App Store，新建 App 时不勾 macOS | 基础 | 等手机版上线稳定后做（步骤在 `docs/release/checklist.md` 第三节） |
+| 🟡 | [文档站](../release/docs-site.md) | 官网 `/docs`：产品说明 +「MCP」（配置、工具清单、提问示例、令牌和排错），中英文；整个文档站跟着 MCP 一起上线（`features.mcp` 关着时没有入口、`/docs` 是 404）；顶栏和页脚有入口，落地页有「MCP 服务」一块 | 产品 | OAuth 后加 Claude / ChatGPT 的连接说明、其他功能的说明页 |
 | 🟡 | [官网落地页](platform/landing-page.md) | 没登录时的首页升级成落地页（方案 B）：手机里的循环短片、App Store 按钮、宣传片、卖点、价格、常见问题；页脚社交媒体链接（填了才显示） | 产品 | 填社交媒体链接、网站绑定 askfolio.net、上架后在 Vercel 设 App Store 链接和首发价截止日 |
 | ⬜ | [落地页留邮箱 + 访问统计](platform/email-waitlist.md) | 没上架时留邮箱等上线提醒；网站加访问统计看各渠道带来多少人 | 产品 | 2026-11-30 定上架前不做（时间留给视频和 1.0.1）；上架后看安卓 / 等打折的人多不多再说 |
 | ✅ | 博客（`askfolio.net/blog`，操作见 `docs/release/blog.md`） | 能被搜到的文章：Markdown 文件就是一篇文章，sitemap / robots / canonical 都配好；第一篇已写 | 产品 | 按 `blog.md` 的计划每两周写一篇；上线后设 Google Search Console |

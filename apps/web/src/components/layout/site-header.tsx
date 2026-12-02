@@ -1,10 +1,10 @@
-import { getFeatures } from "@/lib/features";
+import { docsSiteOpen, getFeatures } from "@/lib/features";
 import Link from "next/link";
 import { signOutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Avatar } from "@/components/ui/avatar";
 import { iconButtonClasses } from "@/components/ui/icon-button";
-import { SettingsIcon } from "@/components/ui/icons";
+import { DocsIcon, SettingsIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { getT } from "@/lib/i18n-server";
 import { LocaleToggle } from "./locale-toggle";
@@ -29,6 +29,14 @@ export async function SiteHeader() {
         <Wordmark />
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
+            {/* 文档站: 登录没登录都显示 (跟着 MCP 一起上线, 见 lib/features.ts 的 docsSiteOpen) */}
+            {docsSiteOpen(features) && (
+              <Tooltip content={t.docs} placement="bottom-end">
+                <Link href={routes.docs} aria-label={t.docs} className={iconButtonClasses()}>
+                  <DocsIcon />
+                </Link>
+              </Tooltip>
+            )}
             {features.locale_switch && <LocaleToggle />}
             <ThemeToggle />
             {/* 设置是按用户存的, 没登录不显示 */}

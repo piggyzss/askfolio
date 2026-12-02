@@ -25,6 +25,19 @@ export const home: Dictionary["home"] = {
     note: (launchPrice: string | null) => (launchPrice ? `iPhone 和 iPad · 首发价 ${launchPrice} · 一次买断` : "iPhone 和 iPad · 一次买断，没有订阅"),
     heroVideo: "iPhone 上的 Askfolio：回答带出处，然后各节一级级升级",
     tour: { title: "一分钟看懂", description: "70 秒的介绍，有声音。", video: "Askfolio 介绍视频" },
+    connect: {
+      eyebrow: "MCP 服务",
+      title: "在 Claude Code 和 Cursor 里用你的知识库",
+      description: "把 Askfolio 添加为 MCP 服务，编程助手写代码时就能自己去查你的需求文档、设计记录和框架文档，并标出用的是哪一页。",
+      clients: ["Claude Code", "Cursor", "VS Code", "任何 MCP 客户端"],
+      cta: "配置 MCP",
+      demo: {
+        prompt: "先在我的 Askfolio 需求文档里查优惠券规则，再按它实现。",
+        call: "askfolio - search (MCP)(query: \"优惠券叠加规则\")",
+        source: "[1] 定价需求.pdf · 4.2 叠加",
+        answer: "同类优惠券不能叠加，店铺券和平台券可以叠加 [1]。下面在 applyCoupons() 里实现……",
+      },
+    },
     features: {
       title: "有什么不一样",
       description: "专为用你自己的资料学习而做。",
