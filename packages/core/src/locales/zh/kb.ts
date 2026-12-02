@@ -4,9 +4,6 @@ export const kb: Dictionary["kb"] = {
   browser: {
     title: "我的知识库",
     emptyHint: "你还没有知识库。不知道从哪开始？挑一个想法，我们帮你填好。",
-    searchPlaceholder: "搜索名称或描述",
-    searchLabel: "搜索我的知识库",
-    noMatch: (query: string) => `没有找到和「${query}」相关的知识库。`,
   },
   documentsWord: () => "个文档",
   starter: {

@@ -142,10 +142,10 @@ export function GlobalSearch({ help }: { help: HelpPage[] }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t.label}
-        className="hidden h-9 items-center gap-2 rounded-full border border-line-strong bg-surface pr-2 pl-3 text-sm text-graphite transition-colors hover:border-graphite/40 focus-ring md:inline-flex"
+        className="hidden h-9 w-56 items-center gap-2 rounded-full border border-line-strong bg-surface pr-2 pl-3 text-sm text-graphite transition-colors hover:border-graphite/40 focus-ring md:inline-flex lg:w-72"
       >
         <SearchIcon className="size-3.5" />
-        <span className="pr-6">{t.button}</span>
+        <span className="flex-1 text-left">{t.button}</span>
         <kbd className="rounded-md border border-line px-1.5 font-mono text-[11px] text-graphite">⌘K</kbd>
       </button>
       <button type="button" onClick={() => setOpen(true)} aria-label={t.label} className={`${iconButtonClasses()} md:hidden`}>

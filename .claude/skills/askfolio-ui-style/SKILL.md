@@ -181,7 +181,7 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 - 文件类型徽章：`size-9 rounded-xl border border-line bg-canvas font-mono text-xs text-graphite uppercase` —— 中性色，颜色留给状态胶囊。
 - 句子里的文字链接 / 文字按钮（Retry、Open Settings、Get a key）：用 `textLinkClasses`（`button.tsx`），不手写下划线那串类名；灰色的次要入口（Learn 的「or mix questions…」「Practice whole document」「Ask about this section」）用 `mutedLinkClasses`。
 - 空状态：用 `EmptyState` 原语（白底虚线框，虚线只用在空状态和上传行）：`icon`（品牌色圆底）+ `title` + 一句说明，可选 `action`；区块头的数量为 0 时不显示。
-- 首页「Your libraries」区块（`features/knowledge-base/components/browser.tsx`，客户端组件，数据由页面在服务端取好）：标题在左（不带数量），右边是搜索框（`sm:w-64`，聚焦时（或框里还有字时）变宽到 `w-96`，宽度过渡单独放在外层：450ms + `cubic-bezier(0.22,1,0.36,1)`，起步干脆、停得柔和；和文档列表的搜索框同一种外框，按名字和描述过滤），和标题垂直居中；窄屏另起一行。搜索只在浏览器里过滤；没有匹配时一句灰字；还没有知识库时不显示搜索。**「私有 / 公开」在界面上收起来了**（知识库一律私有，见 design-log 2026-11-23）：不放可见性筛选、可见性标签、「公开知识库」区块，表单里也没有这一项
+- 首页「Your libraries」区块（`features/knowledge-base/components/browser.tsx`，客户端组件，数据由页面在服务端取好）：只有标题（不带数量）和卡片网格。以前右边有一个按名字过滤的搜索框，2026-12-02 顶栏有了全站搜索（`features/search/components/global-search.tsx`：文档图标左边的搜索胶囊 `w-56 lg:w-72` + ⌘K，弹窗里按名字和标题找知识库、文档、使用说明，不搜正文）后去掉了，免得两个搜索框重复。**「私有 / 公开」在界面上收起来了**（知识库一律私有，见 design-log 2026-11-23）：不放可见性筛选、可见性标签、「公开知识库」区块，表单里也没有这一项
 - **卡片网格为空时不放一个大空框**，而是在网格的位置直接放卡片（首页「Your libraries」的 `StarterGrid`）：三张「示例想法」卡（点开新建弹窗并预填名称、描述）。不放「新建」卡 —— 首屏已有主按钮，空状态只提供不同的东西（现成的想法），不重复同一个入口；示例卡和知识库卡片是**同一个组件**（`KnowledgeBaseCard`）：右上角是 `Badge`（星形 + Idea）而不是可见性，左下角是示例文件名而不是文档数，不加图标块；尺寸和 `KnowledgeBaseCard` 一致，有内容之后网格不会跳。
 
 ---
