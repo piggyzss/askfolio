@@ -45,6 +45,16 @@ import_quotas = APIRouter(prefix="/import-quotas", tags=["documents"])
 async def get_import_quotas(db: Db, user_id: CurrentUserId) -> Resp[ImportQuotas]:
     """今天识别了几页照片、导入了几个网页, 上限多少, 什么时候重置 (UTC 零点). 只读, 不扣额度."""
     return ok(await quotas.import_quotas(db, user_id))
+# 首页卡片上的文件名 (不属于某个知识库: 一次给自己所有的知识库)
+recent_files = APIRouter(prefix="/recent-files", tags=["documents"])
+
+
+@recent_files.get("")
+async def get_recent_files(db: Db, user_id: CurrentUserId) -> Resp[dict[str, list[str]]]:
+    """自己每个知识库最新的几个文件名 (新的在前, 每个最多 10 个): {知识库 id: [文件名]}. 没有文档的知识库不出现."""
+    return ok(await service.recent_files(db, user_id))
+
+
 # 拍照上传: 一页一页识别 (草稿), 用户逐页确认后再拼成文档 (POST .../documents/photos)
 kb_photo_pages = APIRouter(
     prefix="/knowledge-bases/{kb_id}/photo-pages", tags=["documents"], responses=_NOT_FOUND

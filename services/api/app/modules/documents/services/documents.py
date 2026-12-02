@@ -214,6 +214,16 @@ async def list_documents(db: Database, user_id: str, kb_id: str) -> list[Documen
     return await doc_repo.list_by_kb(db, kb_id)
 
 
+# 首页卡片显示 2 个文件名, 悬停 +N 再列最多 8 个 (apps/web 的 LibraryProgressCard)
+RECENT_FILES_PER_KB = 10
+
+
+async def recent_files(db: Database, user_id: str) -> dict[str, list[str]]:
+    """自己每个知识库最新的几个文件名: 首页一次取完, 不用每个知识库再取一次文档列表."""
+    owned = await knowledge_bases.list_owned(db, user_id)
+    return await doc_repo.recent_filenames(db, [kb.id for kb in owned], RECENT_FILES_PER_KB)
+
+
 async def get_document(db: Database, user_id: str, doc_id: str) -> Document:
     """前端靠它轮询状态."""
     return await _readable_document(db, user_id, doc_id)

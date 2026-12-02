@@ -275,7 +275,7 @@ services/api/app/                 按「业务模块」组织：每个模块自�
     │   ├── api.py                ✅      对外：检索 retrieve、章节（list_sections 返回带类型的 Section）、按节取文字（section_texts / ready_sections / read_section_texts，出卷、编程题、图谱、一轮练习共用）、原文、建议问题、按知识库删除（delete_for_kb）、注销时硬删原文件（purge_blobs）
     │   ├── router.py / schemas.py               上传、列表、删除的接口
     │   ├── services/             ✅      业务层（2026-11-25 从顶层收进来）
-    │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）
+    │   │   ├── documents.py      ✅      上传、列表、删除（删除后发「文档删掉了」的通知）（原 service.py）；首页卡片的文件名 recent_files（GET /recent-files：自己每个知识库最新的 10 个文件名，一次分组查完）
     │   │   ├── storage.py        ✅      每人能存多少（2026-11-30）：加新文档（上传、网页导入、拍照）之前 require_room；按子块数限（每个子块一个向量，是数据库成本的来源），对用户换算成页（÷2）；上限在配置 max_documents_per_user / max_chunks_per_user。为什么这样定见 docs/ideas/engineering/storage-limits.md
     │   │   ├── web_import.py     ✅      从网页导入（2026-11-27，POST /knowledge-bases/{id}/documents/web）：先查知识库归属 → 每人每天限次（ASKFOLIO_WEB_IMPORTS_PER_DAY）→ app/rag/web 抓取 → 开头写明来源、存成 .md 走普通上传；文档记着 source（原网址、抓取时间、许可证）。不能导入时 422 WEB_PAGE_NOT_IMPORTABLE，details.reason 说明原因；正文超过字数上限当场 413 DOCUMENT_TOO_LONG
     │   │   ├── quotas.py         ✅      拍照和网页导入今天还剩多少（GET /import-quotas，只读，入口上显示「今天还剩 7 / 10」；见 docs/ideas/platform/quota-notice.md）
@@ -412,7 +412,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层
     │   ├── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用（各子目录共用）
-    │   ├── library-card.tsx  ✅      首页「你的知识库」的卡片 LibraryProgressCard（2026-12-02）：淡色色块 + Folio、一直有的下一步胶囊、几节在学 / 待巩固 / 金星、大号文档数 + 创建日期、分段进度条；数据是这个知识库的 Learn 总览
+    │   ├── library-card.tsx  ✅      首页「你的知识库」的卡片 LibraryProgressCard（2026-12-02）：淡色色块 + Folio、一直有的下一步胶囊、前两个文件名小标签（+N 悬停列出其余的）、贴底一行几份文档 · 几节在学 / 待巩固 / 金星、分段进度条；数据是这个知识库的 Learn 总览 + GET /recent-files 的文件名
     │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（共用的 components/auth/app-locked.tsx + Learn 的插画和文案）
     │   ├── home/             Learn 标签的首页和文档页
     │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落去题型设置的齿轮

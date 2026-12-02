@@ -28,8 +28,12 @@ export const learn = {
     caughtUp: "All caught up",
     notStarted: "Not started",
     empty: "No documents yet",
+    /** 卡片底部数字后面的灰色小字 */
+    docsWord: (n: number) => (n === 1 ? "doc" : "docs"),
+    more: (n: number) => `+${n}`,
+    moreFiles: (n: number) => `and ${n} more`,
     learning: (n: number) => `${n} learning`,
-    review: (n: number) => `${n} to review`,
+    review: (n: number) => `${n} review`,
     stars: (n: number) => `${n} gold ${n === 1 ? "star" : "stars"}`,
   },
   progress: {

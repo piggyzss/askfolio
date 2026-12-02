@@ -148,6 +148,19 @@ async def search_titles(db: Database, kb_ids: list[str], query: str, limit: int)
     return [_to_model(doc) async for doc in cursor]
 
 
+async def recent_filenames(db: Database, kb_ids: list[str], per_kb: int) -> dict[str, list[str]]:
+    """每个知识库最新的几个文件名 (首页卡片上的小标签). 一次分组查完, 不按知识库一个个查; 没有文档的知识库不出现."""
+    if not kb_ids:
+        return {}
+    pipeline = [
+        {"$match": {"kb_id": {"$in": kb_ids}, **ALIVE}},
+        {"$sort": {"created_at": -1, "_id": -1}},
+        {"$group": {"_id": "$kb_id", "names": {"$push": "$filename"}}},
+        {"$project": {"names": {"$slice": ["$names", per_kb]}}},
+    ]
+    return {row["_id"]: row["names"] async for row in await db[COLLECTION].aggregate(pipeline)}
+
+
 async def count_by_status(db: Database, kb_id: str) -> dict[DocumentStatus, int]:
     """一个知识库里各状态的文档数, 例如 {"ready": 2, "failed": 1}. 没有的状态不出现.
 

@@ -248,6 +248,7 @@ for router in (
     public_libraries.router,
     search.router,
     documents.import_quotas,
+    documents.recent_files,
     ask.router,
     settings.router,
     learn.router,

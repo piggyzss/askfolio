@@ -18,6 +18,6 @@ export function CountBadge({ children }: { children: React.ReactNode }) {
 }
 
 // 文件名, 文件格式这类 "代码一样的短文本"
-export function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-graphite">{children}</span>;
+export function Tag({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <span className={`rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-graphite ${className}`}>{children}</span>;
 }

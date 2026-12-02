@@ -491,6 +491,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recent-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recent Files
+         * @description 自己每个知识库最新的几个文件名 (新的在前, 每个最多 10 个): {知识库 id: [文件名]}. 没有文档的知识库不出现.
+         */
+        get: operations["get_recent_files_recent_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{kb_id}/ask": {
         parameters: {
             query?: never;
@@ -4227,6 +4247,24 @@ export interface components {
             message: string;
             data: components["schemas"]["UsageSummary"];
         };
+        /** Resp[dict[str, list[str]]] */
+        Resp_dict_str__list_str___: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            /** Data */
+            data: {
+                [key: string]: string[];
+            };
+        };
         /** Resp[list[AccessToken]] */
         Resp_list_AccessToken__: {
             /**
@@ -6478,6 +6516,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resp_ImportQuotas_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_recent_files_recent_files_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_dict_str__list_str___"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */

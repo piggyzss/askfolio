@@ -81,6 +81,7 @@ export const {
   addPublicLibrary,
   removePublicLibrary,
   getImportQuotas,
+  recentFiles,
   listAskHistory,
   getLearnOverview,
   getLearnSection,

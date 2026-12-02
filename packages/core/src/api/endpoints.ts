@@ -55,6 +55,8 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
 
     /** 拍照和网页导入今天还剩多少 (入口旁边显示「今天还剩 7 / 10」). 只读, 不扣额度 */
     getImportQuotas: async () => unwrap(await client.GET("/import-quotas", {}), "Import quotas"),
+    /** 首页卡片上的文件名: {知识库 id: 最新的几个文件名} */
+    recentFiles: async () => unwrap(await client.GET("/recent-files", { ...read }), "Loading file names"),
 
     // - 公共知识库 (平台收录的开源文档): 目录、添加、移除. 提问、练习走普通的知识库接口 -
     listPublicLibraries: async () => unwrap(await client.GET("/public-libraries", read), "Loading public libraries"),

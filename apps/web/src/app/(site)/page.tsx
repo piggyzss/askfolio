@@ -22,7 +22,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Rich } from "@/components/ui/rich";
 import { WordmarkLetters } from "@/components/layout/wordmark";
 import { getT } from "@/lib/i18n-server";
-import { type PublicLibrary, getLearnOverview, getToday, listAddedLibraries, listKnowledgeBases, listSharedKnowledgeBases } from "@/lib/api/client";
+import { type PublicLibrary, getLearnOverview, getToday, listAddedLibraries, listKnowledgeBases, recentFiles, listSharedKnowledgeBases } from "@/lib/api/client";
 import { LibraryProgressCard } from "@/features/learn/components/library-card";
 import { AddedLibraries } from "@/features/public-libraries/components/added-libraries";
 import { getFeatures } from "@/lib/features";
@@ -79,8 +79,12 @@ export default async function HomePage({
         // 公共知识库关着时整组不显示 (null); 取不到也不影响首页
         features.public_libraries ? listAddedLibraries().catch(() => []) : null,
       ]);
-      const learn = await Promise.all(mine.items.map((kb) => getLearnOverview(kb.id).catch(() => null)));
-      cards = Object.fromEntries(mine.items.map((kb, i) => [kb.id, <LibraryProgressCard key={kb.id} kb={kb} learn={learn[i]} />]));
+      // 卡片上的文件名标签: 一次取完所有知识库的; 取不到就不放标签
+      const [learn, files] = await Promise.all([
+        Promise.all(mine.items.map((kb) => getLearnOverview(kb.id).catch(() => null))),
+        recentFiles().catch(() => ({}) as Record<string, string[]>),
+      ]);
+      cards = Object.fromEntries(mine.items.map((kb, i) => [kb.id, <LibraryProgressCard key={kb.id} kb={kb} learn={learn[i]} files={files[kb.id]} />]));
     } catch (e) {
       console.error(e);
       error = { detail: e instanceof Error ? e.message : String(e) };
