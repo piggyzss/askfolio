@@ -123,6 +123,9 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
     setNickname: async (nickname: string | null) =>
       unwrap(await client.PUT("/me/profile/nickname", { body: { nickname } }), "Saving nickname"),
     resetAvatar: async () => unwrap(await client.DELETE("/me/profile/avatar"), "Resetting avatar"),
+    // 用 AI 之前的同意 (记在账号上, 手机和网页共用; 版本号在 @askfolio/core/consent)
+    getAiConsent: async () => unwrap(await client.GET("/me/profile/ai-consent", read), "Loading consent"),
+    setAiConsent: async (version: string) => unwrap(await client.PUT("/me/profile/ai-consent", { body: { version } }), "Saving consent"),
     getLlmSettings: async () => unwrap(await client.GET("/me/llm-settings", read), "Loading settings"),
     getUsage: async () => unwrap(await client.GET("/me/usage", read), "Loading usage"),
     // 星星 (features.stars): 余额, 和「怎么多拿」里下一个里程碑还差多少

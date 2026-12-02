@@ -98,3 +98,16 @@ async def test_each_user_only_sees_their_own(client) -> None:
     await client.put("/me/profile/avatar", files=files, headers=as_user(ALICE))
     assert (await client.get("/me/profile/avatar", headers=as_user(BOB))).status_code == 404
     assert (await profile(client, BOB))["user"]["avatar"] is None
+
+
+async def test_ai_consent_is_kept_on_the_account(client) -> None:
+    await oauth_login(client)
+    r = await client.get("/me/profile/ai-consent", headers=as_user(ALICE))
+    assert r.json()["data"] == {"version": None}
+    r = await client.put("/me/profile/ai-consent", json={"version": "3"}, headers=as_user(ALICE))
+    assert r.status_code == 200 and r.json()["data"] == {"version": "3"}
+    # 换一台设备 (同一个账号) 也算同意过
+    r = await client.get("/me/profile/ai-consent", headers=as_user(ALICE))
+    assert r.json()["data"] == {"version": "3"}
+    r = await client.put("/me/profile/ai-consent", json={"version": ""}, headers=as_user(ALICE))
+    assert r.status_code == 422

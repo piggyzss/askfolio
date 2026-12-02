@@ -23,6 +23,7 @@ import { Toast } from "@/components/ui/toast";
 import { storageLimitHint, UPLOAD_EXTENSIONS, UPLOAD_RULES, uploadHint } from "../utils/upload-rules";
 import { type UploadState, uploadDocumentAction } from "../actions";
 import { routes } from "@/lib/routes";
+import { useAiConsentGate } from "@/components/consent/ai-consent";
 
 // 拖拽状态挂在 input 上: 它铺满整个区域, 在最上层, 进出事件不会被子元素打断
 function FileInput({ onDragChange, describedBy }: { onDragChange?: (over: boolean) => void; describedBy?: string }) {
@@ -141,12 +142,24 @@ export function UploadForm({
 }) {
   // bind 把 kbId 预先塞进 action 的第一个参数.
   // 它会被序列化进表单请求里 - 所以服务端不能信任它, FastAPI 那边会再校验归属.
+  const { ensure, given } = useAiConsentGate();
   const [state, formAction] = useActionState<UploadState, FormData>(uploadDocumentAction.bind(null, kbId), {});
   const dict = useT();
 
   return (
     // 拖放区撑满父元素 (文档面板里列表的位置): form 也要能伸展
-    <form id={id} action={formAction} className={variant === "dropzone" ? "flex flex-1 flex-col" : undefined}>
+    <form
+      id={id}
+      action={formAction}
+      // 第一次用 AI (新加的文档要发去审核、建索引): 先弹同意 (components/consent); 同意了重新提交, 没同意就清掉选的文件
+      onSubmit={(e) => {
+        if (given()) return;
+        e.preventDefault();
+        const form = e.currentTarget;
+        void ensure("upload").then((ok) => (ok ? form.requestSubmit() : form.reset()));
+      }}
+      className={variant === "dropzone" ? "flex flex-1 flex-col" : undefined}
+    >
       {variant === "dropzone" ? (
         <DropzoneTrigger />
       ) : (

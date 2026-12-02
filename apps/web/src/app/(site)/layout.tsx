@@ -13,8 +13,10 @@ import { GlobalSearch } from "@/features/search/components/global-search";
 import { getLocale } from "@/lib/i18n-server";
 import { KnowledgeBaseSidebar } from "@/features/knowledge-base/components/desktop-nav";
 import { FirstVisitAboutYou } from "@/components/about-you/first-visit";
-import { saveLearnerProfileAction } from "@/features/settings/actions";
-import { getLearnerProfile, listKnowledgeBases } from "@/lib/api/client";
+import { agreeAiConsentAction, saveLearnerProfileAction } from "@/features/settings/actions";
+import { AiConsentProvider } from "@/components/consent/ai-consent";
+import { AI_CONSENT_VERSION, hasAiConsent } from "@askfolio/core/consent";
+import { getAiConsent, getLearnerProfile, listKnowledgeBases } from "@/lib/api/client";
 import { getUserId } from "@/lib/auth/session";
 import { desktopPlatform } from "@/lib/desktop-server";
 
@@ -26,10 +28,17 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   // 关于你: 登录后还没回答 (也没跳过) → 弹「先认识一下你」. 取不到 (后端没开) 就不弹, 不影响页面
   const about = signedIn ? await getLearnerProfile().catch(() => null) : null;
   const firstVisit = about && !about.answered ? <FirstVisitAboutYou save={saveLearnerProfileAction} /> : null;
+  // 用 AI 之前的同意 (记在账号上): 没登录不用问; 问不到 (后端没开) 就不拦, 交给后端照常处理
+  const consented = signedIn ? hasAiConsent((await getAiConsent().catch(() => ({ version: AI_CONSENT_VERSION }))).version) : true;
+  const page = (
+    <AiConsentProvider given={consented} agree={agreeAiConsentAction}>
+      {children}
+    </AiConsentProvider>
+  );
   if (!platform)
     return (
       <SiteChrome search={<GlobalSearch help={help} />}>
-        {children}
+        {page}
         {firstVisit}
       </SiteChrome>
     );
@@ -44,7 +53,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     : [];
   return (
     <DesktopChrome platform={platform} sidebar={signedIn && <KnowledgeBaseSidebar items={items} />}>
-      {children}
+      {page}
       {firstVisit}
     </DesktopChrome>
   );

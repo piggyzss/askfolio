@@ -23,7 +23,7 @@ from app.core.errors import (
 from app.modules.auth.api import signed_in
 from app.modules.auth.repositories import users
 from app.modules.profile import repository as avatars
-from app.modules.profile.schemas import ProfileSettings
+from app.modules.profile.schemas import AiConsent, ProfileSettings
 
 # 256 × 256 的 WebP / JPEG 一般 10-40KB; 留足余量, 但挡住没缩过的原图
 MAX_AVATAR_BYTES = 300_000
@@ -99,3 +99,13 @@ async def read_avatar(db: Database, user_id: str) -> tuple[bytes, str]:
     if found is None:
         raise AvatarNotFoundError("no uploaded avatar")
     return found
+
+
+async def get_ai_consent(db: Database, user_id: str) -> AiConsent:
+    return AiConsent(version=await users.get_ai_consent(db, user_id))
+
+
+async def set_ai_consent(db: Database, user_id: str, version: str) -> AiConsent:
+    await _profile(db, user_id)  # 用户文档没了: 当作登录失效
+    await users.set_ai_consent(db, user_id, version, datetime.now(UTC))
+    return AiConsent(version=version)

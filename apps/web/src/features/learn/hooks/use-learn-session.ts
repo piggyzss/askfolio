@@ -8,6 +8,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAiConsentGate } from "@/components/consent/ai-consent";
 import { useLocale, useT } from "@/components/layout/locale-provider";
 import type { LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
@@ -38,6 +39,7 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
   const report = params.get("report") ?? undefined;
   const dict = useT();
   const locale = useLocale();
+  const { ensure } = useAiConsentGate();
   const t = dict.learn;
   // 题型: 默认自动 (按章节的掌握程度安排); 设置页能改成总是某一种 (每个人一份, 所有知识库通用), 总览里带回来
   const [preference, setPreference] = useState<TypePreference>("auto");
@@ -65,6 +67,7 @@ export function useLearnSession(kbId: string, ready: number, notify: (error: Act
 
   // 开一轮: 在点击里调后端 (不放进 effect: 开发模式下 effect 会跑两遍, 就开了两轮, 扣两次额度)
   const start = async (scope: Scope, from: Place) => {
+    if (!(await ensure("learn"))) return; // 第一次用 AI: 先弹同意 (components/consent)
     setView({ at: "preparing", scope, from });
     const result = await startRoundAction(kbId, {
       level: scope.level,

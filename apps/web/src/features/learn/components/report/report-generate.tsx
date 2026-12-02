@@ -7,6 +7,7 @@
 
 import { errorMessage } from "@askfolio/core/api";
 import { useState, useTransition } from "react";
+import { useAiConsentGate } from "@/components/consent/ai-consent";
 import { useT } from "@/components/layout/locale-provider";
 import { RetryIcon } from "@/components/ui/icons";
 import { generateReportAction } from "../../actions";
@@ -14,6 +15,7 @@ import { generateReportAction } from "../../actions";
 export function GenerateButton({ kbId, again }: { kbId: string; again: boolean }) {
   const dict = useT();
   const t = dict.learn.report;
+  const { ensure } = useAiConsentGate();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -23,6 +25,7 @@ export function GenerateButton({ kbId, again }: { kbId: string; again: boolean }
         disabled={pending}
         onClick={() =>
           start(async () => {
+            if (!(await ensure("report"))) return; // 第一次用 AI: 先弹同意 (components/consent)
             setError(null);
             const result = await generateReportAction(kbId);
             if (!result.ok) setError(errorMessage(result.error, dict));

@@ -24,7 +24,7 @@ const COLORS = ["butter", "sky", "mint"] as const;
 
 export default function AiConsent() {
   const t = useT();
-  const c = t.mobile.aiConsent;
+  const c = t.consent;
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, COLUMN_MAX);
   const { agree } = useAiConsent();

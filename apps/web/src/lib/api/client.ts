@@ -96,6 +96,8 @@ export const {
   getLearnerProfile,
   saveLearnerProfile,
   getProfile,
+  getAiConsent,
+  setAiConsent,
   setNickname,
   resetAvatar,
   getLlmSettings,

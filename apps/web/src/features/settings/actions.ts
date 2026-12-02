@@ -14,6 +14,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import {
+  setAiConsent,
   consolidateMemories,
   editMemory,
   forgetAllMemories,
@@ -42,6 +43,7 @@ import { signIn, signOut, updateSession } from "@/lib/auth/config";
 import { BIND_COOKIE, BIND_COOKIE_MAX_AGE, type BindProvider, packBind } from "@/lib/auth/bind";
 import { getUserId } from "@/lib/auth/session";
 import { ErrorCode } from "@askfolio/core/api";
+import { AI_CONSENT_VERSION } from "@askfolio/core/consent";
 import { type ActionResult, attempt, attemptVoid, fail } from "@/lib/action-result";
 import { clientIp } from "@/lib/client-ip";
 import { routes } from "@/lib/routes";
@@ -111,6 +113,11 @@ export async function saveLearnerProfileAction(input: LearnerProfileUpdate): Pro
   const result = await attempt(() => saveLearnerProfile(input));
   if (result.ok) revalidatePath(routes.settings);
   return result;
+}
+
+// 用 AI 之前的同意 (弹窗点「同意」): 记在账号上, 手机上也算. 版本号在 @askfolio/core/consent
+export async function agreeAiConsentAction(): Promise<ActionResult<unknown>> {
+  return attempt(() => setAiConsent(AI_CONSENT_VERSION));
 }
 
 // - 个人资料: 改完把新的名字和头像写回登录会话 (页面顶部的头像读的是会话), 再刷新整个布局 -

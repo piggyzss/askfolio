@@ -1144,6 +1144,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/profile/ai-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ai Consent */
+        get: operations["get_ai_consent_me_profile_ai_consent_get"];
+        /** Set Ai Consent */
+        put: operations["set_ai_consent_me_profile_ai_consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/learner-profile": {
         parameters: {
             query?: never;
@@ -1819,6 +1837,21 @@ export interface components {
             by_tool: {
                 [key: string]: number;
             };
+        };
+        /**
+         * AiConsent
+         * @description 用 AI 之前的同意 (记在账号上: 手机或电脑同意一次, 两边都算).
+         *     version: 同意过的那一版说明 (客户端的 AI_CONSENT_VERSION, 在 packages/core); None = 还没同意过.
+         *     说明变了 (比如换了模型服务商) 客户端把版本号加一, 旧版本就不算数, 所有人再同意一次.
+         */
+        AiConsent: {
+            /** Version */
+            version: string | null;
+        };
+        /** AiConsentUpdate */
+        AiConsentUpdate: {
+            /** Version */
+            version: string;
         };
         /** AnswerPreferences */
         AnswerPreferences: {
@@ -3738,6 +3771,21 @@ export interface components {
              */
             message: string;
             data: components["schemas"]["AccessTokenCreated"];
+        };
+        /** Resp[AiConsent] */
+        Resp_AiConsent_: {
+            /**
+             * Code
+             * @default 0
+             * @constant
+             */
+            code: 0;
+            /**
+             * Message
+             * @default ok
+             */
+            message: string;
+            data: components["schemas"]["AiConsent"];
         };
         /** Resp[AppConfig] */
         Resp_AppConfig_: {
@@ -9555,6 +9603,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resp_ProfileSettings_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_ai_consent_me_profile_ai_consent_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_AiConsent_"];
+                };
+            };
+            /** @description 缺少用户身份，或服务间密钥不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数校验失败，details.fields 列出出错的字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_ai_consent_me_profile_ai_consent_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-internal-key"?: string | null;
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConsentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resp_AiConsent_"];
                 };
             };
             /** @description 缺少用户身份，或服务间密钥不对 */

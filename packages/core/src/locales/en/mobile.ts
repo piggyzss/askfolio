@@ -37,23 +37,6 @@ export const mobile = {
     button: "Update in the App Store",
     current: (v: string) => `You have version ${v}`,
   },
-  /** First time after sign-in: what is sent to AI providers, agree before using the app (App Store guideline 5.1.2(i)) */
-  aiConsent: {
-    title: "Before you start",
-    sub: "Askfolio uses AI to answer your questions and to quiz you. Here's what that means for your data.",
-    items: [
-      { title: "What is sent", body: "The parts of your documents that match your question, and what you type. If you scan pages, the whole photo is sent so the text can be read. When you add a document, its text (and scanned photos) is sent once to be checked for illegal content." },
-      {
-        title: "Who receives it",
-        body: "Google Gemini, for free answers and for searching your documents. OpenAI, only to check new documents for illegal content. If you add your own API key, the provider you chose.",
-      },
-      { title: "What it's for", body: "Only to send the result back to you. Never for ads or tracking." },
-    ],
-    policy: "Read the Privacy Policy",
-    agree: "Agree and continue",
-    decline: "Not now",
-    declineHint: "Askfolio can't answer or quiz you without this. Not now signs you out.",
-  },
   /** Model & usage: short labels on the tiles; the rest reuses settings.* (same as web) */
   model: {
     // First segment of the temperature row ("Model default" doesn't fit)

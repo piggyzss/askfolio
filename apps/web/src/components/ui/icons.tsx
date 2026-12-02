@@ -251,3 +251,17 @@ export const MicIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
   </svg>
 );
+
+/** 发出去: 纸飞机 (AI 使用同意「发给谁」) */
+export const SendIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M21 3 10 14" />
+    <path d="M21 3 14 21l-4-7-7-4z" />
+  </svg>
+);
+/** 盾牌 (AI 使用同意「用来做什么」: 不用于广告和追踪) */
+export const ShieldIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" />
+  </svg>
+);

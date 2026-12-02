@@ -13,6 +13,7 @@
                                        (docs/ideas/engineering/storage-limits.md)
       app_since: datetime            ← 第一次在手机 App 里登录的时间. 有它 = 「App 用户」(买过 App),
                                        网页版的 Learn 只开给 App 用户 (docs/ideas/account/app-unlock-qr-login.md)
+      ai_consent: {version, at}     ← 用 AI 之前同意过的说明版本 (手机和网页共用, 2026-12-02)
       created_at, updated_at,
       llm, prefer_own_key, answer, generation   ← 用户设置, 读写在 user_settings.py
     }
@@ -171,4 +172,18 @@ async def set_avatar(
 ) -> None:
     await db[COLLECTION].update_one(
         {"_id": user_id}, {"$set": {"avatar": avatar, "updated_at": now}}
+    )
+
+
+async def get_ai_consent(db: Database, user_id: str) -> str | None:
+    """用 AI 之前同意过的说明版本 (None = 还没同意过). 见 profile/service.py 的 AI 使用同意."""
+    doc = await db[COLLECTION].find_one({"_id": user_id}, {"ai_consent": 1})
+    consent = (doc or {}).get("ai_consent") or {}
+    version = consent.get("version")
+    return version if isinstance(version, str) else None
+
+
+async def set_ai_consent(db: Database, user_id: str, version: str, now: datetime) -> None:
+    await db[COLLECTION].update_one(
+        {"_id": user_id}, {"$set": {"ai_consent": {"version": version, "at": now}, "updated_at": now}}
     )

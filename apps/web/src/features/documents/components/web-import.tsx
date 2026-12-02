@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Toast } from "@/components/ui/toast";
 import { UpgradeLink } from "@/components/ui/upgrade-link";
 import { getImportQuotasAction, importWebPageAction } from "../actions";
+import { useAiConsentGate } from "@/components/consent/ai-consent";
 
 function useWebImport(kbId: string) {
   const dict = useT();
@@ -42,6 +43,7 @@ function useWebImport(kbId: string) {
     setError(e.code === ErrorCode.FILE_TOO_LARGE ? { text: dict.errors.codes.webPage.too_large, upgrade: false } : limitNotice(e, dict, upgrade_offer));
   }
 
+  const { ensure } = useAiConsentGate();
   /** 导入成功返回 true (调用方关小窗) */
   async function submit(e: React.FormEvent): Promise<boolean> {
     e.preventDefault();
@@ -50,6 +52,7 @@ function useWebImport(kbId: string) {
       setError({ text: t.emptyUrl, upgrade: false });
       return false;
     }
+    if (!(await ensure("upload"))) return false; // 第一次用 AI: 先弹同意 (components/consent)
     setBusy(true);
     setError(null);
     const r = await importWebPageAction(kbId, url);

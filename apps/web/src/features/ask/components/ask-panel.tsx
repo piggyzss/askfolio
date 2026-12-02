@@ -13,6 +13,7 @@
  * SSE 是 "服务端有了就推", 适合字一个个往外冒的场景. 轮询做不出打字机效果.
  */
 
+import { useAiConsentGate } from "@/components/consent/ai-consent";
 import { suggestionGroup, suggestionGroups } from "@askfolio/core/ask";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -108,6 +109,7 @@ export function AskPanel({
 
   // 屏幕上露出来的回答: 收到的字匀速吐出来 (use-typewriter.ts). 流结束了字可能还没吐完, 吐完才算 "写完了"
   // 不是当前标签 (被隐藏) 时不播打字动画, 直接到全文: 没人看, 不白白每秒刷新 60 次
+  const { ensure } = useAiConsentGate();
   const active = useTabActive();
   const shown = useTypewriter(answer, !streaming, !active);
   const typing = streaming || shown.length < answer.length;
@@ -115,7 +117,9 @@ export function AskPanel({
   const thinking = streaming && !shown;
   const body = useFollowScroll<HTMLDivElement>(shown, active);
 
-  function submit(q: string) {
+  // 第一次用 AI: 先弹同意 (components/consent); 没同意就不发, 问题留在输入框里
+  async function submit(q: string) {
+    if (!(await ensure("ask"))) return;
     body.follow();
     setQuestion("");
     ask(q);
@@ -139,7 +143,7 @@ export function AskPanel({
   const retry = phase === "error" && asked && (
     <button
       type="button"
-      onClick={() => submit(asked)}
+      onClick={() => void submit(asked)}
       className="ml-2 inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 align-middle text-xs text-ink transition hover:border-line-strong focus-ring"
     >
       <RetryIcon className="size-3" />
