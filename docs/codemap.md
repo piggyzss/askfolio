@@ -412,7 +412,7 @@ apps/web/src/features/        每个功能：actions.ts（Server Action）+ comp
     ├── components/           按「哪一块界面」分子目录；几块都用的放在最上面
     │   ├── learn-panel.tsx   🚧      四层之间切换（每一层只回答一个问题）：首页 → 文档页（章节是叠在上面的抽屉）→ 一轮 → 收获；只管显示哪一层
     │   ├── parts.tsx         🚧      文档图块、软状态胶囊（五档）、细进度条、带角标的讲解、原文引用（各子目录共用）
-    │   ├── library-card.tsx  ✅      首页「你的知识库」的卡片 LibraryProgressCard（2026-12-02）：淡色色块 + Folio、下一步胶囊、几节在学 / 待巩固 / 金星、分段进度条；数据是这个知识库的 Learn 总览
+    │   ├── library-card.tsx  ✅      首页「你的知识库」的卡片 LibraryProgressCard（2026-12-02）：淡色色块 + Folio、一直有的下一步胶囊、几节在学 / 待巩固 / 金星、大号文档数 + 创建日期、分段进度条；数据是这个知识库的 Learn 总览
     │   ├── learn-locked.tsx  ✅      网页版 Learn 只给 App 用户：后端回「需要 App」时 Learn 标签、报告页、复习页、模拟卷页都换成这一块（共用的 components/auth/app-locked.tsx + Learn 的插画和文案）
     │   ├── home/             Learn 标签的首页和文档页
     │   │   ├── home.tsx      🚧      「我现在该练什么」：一个主角（Continue 或 Next up）+ 混合练习链接 + 文档列表（进度一句话 + 细进度条）+ 角落去题型设置的齿轮

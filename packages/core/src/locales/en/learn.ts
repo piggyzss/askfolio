@@ -27,7 +27,7 @@ export const learn = {
     resume: (answered: number, total: number) => `Continue · ${answered}/${total}`,
     caughtUp: "All caught up",
     notStarted: "Not started",
-    docs: (n: number) => `${n} ${n === 1 ? "doc" : "docs"}`,
+    empty: "No documents yet",
     learning: (n: number) => `${n} learning`,
     review: (n: number) => `${n} to review`,
     stars: (n: number) => `${n} gold ${n === 1 ? "star" : "stars"}`,

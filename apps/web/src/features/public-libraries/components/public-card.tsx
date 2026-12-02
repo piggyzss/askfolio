@@ -1,7 +1,7 @@
 /**
  * 首页「公共知识库」一组里的一张卡 (2026-12-02 作者定: 用原来知识库卡片的样子, KnowledgeBaseCard):
  * 左上角是一本书的图块 (颜色按名字, 和目录页一样), 右下角同一本书的淡水印; 名字 + 来源网站;
- * 底部左边大号页数, 右边「PUBLIC · 许可证」.
+ * 底部左边大号页数, 右边许可证.
  */
 
 import type { PublicLibrary } from "@askfolio/core/api";
@@ -31,7 +31,8 @@ export function PublicLibraryCard({ library, t }: { library: PublicLibrary; t: D
           {t.pagesWord(n)}
         </span>
       }
-      meta={t.badge(library.catalog.license).toUpperCase()}
+      // 只写许可证: 这一组的标题已经说了是公共知识库; 加上「PUBLIC ·」在悬停时会和左边的页数挤在一起
+      meta={library.catalog.license}
     />
   );
 }

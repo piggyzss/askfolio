@@ -22,7 +22,7 @@ export const learn: Dictionary["learn"] = {
     resume: (answered: number, total: number) => `接着做 · ${answered}/${total}`,
     caughtUp: "都学会了",
     notStarted: "还没开始",
-    docs: (n: number) => `${n} 份文档`,
+    empty: "还没有文档",
     learning: (n: number) => `${n} 节在学`,
     review: (n: number) => `${n} 节待巩固`,
     stars: (n: number) => `${n} 颗金星`,

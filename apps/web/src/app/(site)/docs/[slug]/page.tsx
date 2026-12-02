@@ -64,13 +64,14 @@ export default async function Page({ params }: Props) {
           <div className="mt-10 space-y-5 text-[17px] leading-[1.75] text-graphite">
             <Markdown text={fillPlaceholders(page.body, { MCP_URL })} variant="article" />
           </div>
+          {/* 上一页 / 下一页是白卡的最后一行 (2026-12-02 作者选的方案 A): 细线隔开, 只有文字链接, 不另画白框 */}
+          {(prev || next) && (
+            <nav aria-label={t.navLabel} className="mt-12 grid gap-6 border-t border-line pt-6 sm:grid-cols-2">
+              {prev ? <Neighbor page={prev} label={t.prev} side="prev" /> : <span />}
+              {next && <Neighbor page={next} label={t.next} side="next" />}
+            </nav>
+          )}
         </div>
-        {(prev || next) && (
-          <nav aria-label={t.navLabel} className="mt-14 grid gap-3 sm:grid-cols-2">
-            {prev ? <Neighbor page={prev} label={t.prev} side="prev" /> : <span />}
-            {next && <Neighbor page={next} label={t.next} side="next" />}
-          </nav>
-        )}
       </article>
     </div>
   );
@@ -79,18 +80,13 @@ export default async function Page({ params }: Props) {
 function Neighbor({ page, label, side }: { page: DocPage; label: string; side: "prev" | "next" }) {
   const Icon = side === "prev" ? ChevronLeftIcon : ChevronRightIcon;
   return (
-    <Link
-      href={routes.docsPage(page.slug)}
-      className={`block rounded-2xl border border-line bg-surface p-4 transition hover:border-brand/50 hover:bg-brand-wash focus-ring ${
-        side === "next" ? "text-right" : ""
-      }`}
-    >
+    <Link href={routes.docsPage(page.slug)} className={`group block rounded-lg focus-ring ${side === "next" ? "text-right sm:col-start-2" : ""}`}>
       <span className={`flex items-center gap-1 text-sm text-graphite ${side === "next" ? "justify-end" : ""}`}>
-        {side === "prev" && <Icon className="size-3.5" />}
+        {side === "prev" && <Icon className="size-3.5 transition-transform group-hover:-translate-x-0.5" />}
         {label}
-        {side === "next" && <Icon className="size-3.5" />}
+        {side === "next" && <Icon className="size-3.5 transition-transform group-hover:translate-x-0.5" />}
       </span>
-      <span className="mt-1 block text-[15px] text-ink">{page.title}</span>
+      <span className={`mt-1 block text-base transition-colors group-hover:text-brand ${side === "next" ? "text-brand" : "text-ink"}`}>{page.title}</span>
     </Link>
   );
 }
