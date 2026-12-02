@@ -1,14 +1,14 @@
 # 媒体发布计划：上架前后发什么、发在哪、配什么文案
 
 > 状态：计划（2026-11-27）。先上海外区，所以发布平台和文案都面向海外（英文）。时间线以 **D 日 = App Store 上架当天** 倒推和顺推，上架日期定了再换成具体日期。
-> **每条视频的文件、内容、封面、发布日期、标题和文案都在 [`docs/release/video-catalog.md`](../../release/video-catalog.md)**（逐条清单 + 2026-12 到 2027-03 的发布日历）；这里只讲策略：发在哪些平台、为什么这样排、几点发、上架当天怎么安排、一次性的帖子文案。视频怎么做的见 [宣传视频策划](promo-videos.md)；账号怎么分工、怎么避免限流见 [`social-accounts.md`](../../release/social-accounts.md)。
+> **每条视频的文件、内容、封面、发布日期、标题和文案都在 [`docs/release/video-catalog.md`](../../release/video-catalog.md)**（逐条清单 + 2026-12 到 2027-03 的发布日历）；这里只讲策略：发在哪些平台、为什么这样排、几点发、上架当天怎么安排、一次性的帖子文案。视频怎么做的见 [宣传视频策划](promo-videos.md)；账号怎么分工、怎么避免限流见 [`social-accounts.md`](../../release/social/social-accounts.md)。
 > 2026-11-29：上架日定为 **12/8**，涨价挪到 **2027-01-12**（不是原来的第 4 周），K4 / K5 跟着改到 1/5、1/11。
 
 ## 一、发之前要准备好的
 
 - [x] **旁白和配乐**（2026-11-28 完成）：所有 YouTube / 社交媒体版视频都有 Zephyr 旁白 + 代码合成的配乐（旁白响起时音乐自动压低），按旁白调过节奏，响度约 -14 LUFS；封面已按新节奏重选。App Store 预览按设计不配声音；Folio 小短片只有配乐和音效
 - [ ] App Store 链接（上架后才有）；上架前的帖子写「Coming soon to the App Store」
-- [ ] 账号：品牌号（TikTok、Instagram、YouTube）统一叫 **Askfolio**（handle 尽量都是 `@askfolio`），头像用 App 图标，简介用同一句：*Turn your notes into a tutor. Ask with sources, practice with an AI agent.*；X、LinkedIn、Reddit、Product Hunt 用个人开发者账号。分工、注册和养号见 [`social-accounts.md`](../../release/social-accounts.md)
+- [ ] 账号：品牌号（TikTok、Instagram、YouTube）统一叫 **Askfolio**（handle 尽量都是 `@askfolio`），头像用 App 图标，简介用同一句：*Turn your notes into a tutor. Ask with sources, practice with an AI agent.*；X、LinkedIn、Reddit、Product Hunt 用个人开发者账号。分工、注册和养号见 [`social-accounts.md`](../../release/social/social-accounts.md)
 - [ ] 一个落地页链接（网站首页，或者先用 App Store 链接），所有简介里放同一个
 - [ ] 各平台都打开自动字幕（很多人静音刷视频；我们的画面本身有大标题，静音也看得懂）
 
