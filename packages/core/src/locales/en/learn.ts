@@ -290,6 +290,14 @@ export const learn = {
     regenerate: "Generate a new one",
     generating: "Writing your report…",
     generatedAt: (when: string) => `Generated ${when}`,
+    /** 报告页顶部 (品牌紫海报) 的一句大字结论: 和上一份比多掌握了几节; 没有上一份就写掌握了几节 */
+    headline: {
+      more: (n: number) => (n === 1 ? "1 more section mastered since last time" : `${n} more sections mastered since last time`),
+      known: (known: number, total: number) => `${known} of ${total} sections mastered`,
+      start: "Let's start with the first section",
+    },
+    /** 「按这份报告练一轮」那块奶油黄方块上面的一行小字 */
+    nextEyebrow: (n: number) => (n === 1 ? "Next · your weakest section" : `Next · your ${n} weakest sections`),
     stats: { known: "Known", practiced: "Practiced", correct: "Correct", days: "Days studied", asked: "Questions asked" },
     ofTotal: (n: number, total: number) => `${n} of ${total} sections`,
     sinceLast: (practiced: number, known: number) =>
@@ -299,6 +307,8 @@ export const learn = {
     lastMissed: "Last missed: ",
     strong: "Mastered",
     next: "Up next",
+    /** 报告页: 奶油黄方块下面, 一节一节练的列表 (方块是「整份报告练一轮」) */
+    nextOneByOne: "Or practice one section",
     practice: "Practice",
     practiceRound: "Practice with this report",
     asked: "You asked about",

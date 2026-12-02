@@ -220,3 +220,18 @@ export function isPerfectRound(summary: { right: number; total: number } | null 
 export function pickCelebration(random: () => number = Math.random): Celebration {
   return CELEBRATIONS[Math.min(CELEBRATIONS.length - 1, Math.floor(random() * CELEBRATIONS.length))];
 }
+
+/**
+ * 学习报告顶部的大字结论 (网页和手机的报告页一样):
+ *   比上一份多掌握了几节 → 「比上次多掌握了 4 节」(gained > 0, 插画里 Folio 是惊喜脸)
+ *   没有上一份 / 没进步、但掌握了一些 → 「已掌握 12 / 20 节」
+ *   一节都没掌握 → 「从第一节开始练吧」
+ */
+export function reportHeadline(
+  report: { known: number; sections_total: number; previous?: { known: number } | null },
+  copy: { more: (n: number) => string; known: (known: number, total: number) => string; start: string },
+): { text: string; gained: number } {
+  const gained = report.previous ? report.known - report.previous.known : 0;
+  const text = gained > 0 ? copy.more(gained) : report.known > 0 ? copy.known(report.known, report.sections_total) : copy.start;
+  return { text, gained };
+}

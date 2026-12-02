@@ -1,64 +1,75 @@
 "use client";
 
 /**
- * 一份学习报告 (数字都是后端程序算的, 只有点评是模型写的):
- *   几个大数字 (已掌握 / 练过 / 答对 / 学习天数 / 提过的问题) + 和上一份比
- *   点评 (淡紫底, 两三句)
+ * 一份学习报告 (数字都是后端程序算的, 只有点评是模型写的), 在页面的紫色海报下面 (和手机端一样):
+ *   三个数字 (已掌握 / 答对 / 学习天数, 白卡)
+ *   奶油黄大方块「按这份报告练一轮」(自适应的一轮, 目标是 report.next 里的几节) + 和上一份比
+ *   点评: Folio 说 (和提问页的回答气泡一样)
  *   每一节在哪一档 (五档各几节)
  *   值得再看看: 待巩固的节, 带最近答错的那道题和原文
- *   已掌握 · 下一步 (去练) · 你问过
+ *   已掌握 · 也可以一节一节练 (去练) · 你问过
  */
 
 import Link from "next/link";
-import { useLocale, useT } from "@/components/layout/locale-provider";
+import { useT } from "@/components/layout/locale-provider";
+import { FolioMark, LearnArt } from "@/components/illustrations/scenes";
 import { buttonClasses } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { ArrowRightIcon, SparkleIcon } from "@/components/ui/icons";
+import { Card, panelClasses } from "@/components/ui/card";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import type { LearnReport } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
-import { formatDate } from "@askfolio/core/format";
 import { SourceQuote, StatePill } from "../parts";
+import { StarCostMark, StarCostProvider } from "../star-cost";
 
 const STATES = ["star", "familiar", "learning", "review", "new"] as const;
 
-export function ReportView({ report }: { report: LearnReport }) {
+export function ReportView({ report, starCost }: { report: LearnReport; starCost: number | null }) {
   const t = useT().learn.report;
-  const locale = useLocale();
   const percent = report.answers ? Math.round((report.right / report.answers) * 100) : 0;
   const prev = report.previous;
-  const figures = [
-    { label: t.stats.known, value: report.known, sub: t.ofTotal(report.known, report.sections_total) },
-    { label: t.stats.practiced, value: report.practiced, sub: t.ofTotal(report.practiced, report.sections_total) },
-    { label: t.stats.correct, value: `${percent}%`, sub: `${report.right} / ${report.answers}` },
-    { label: t.stats.days, value: report.active_days },
-    { label: t.stats.asked, value: report.asked },
-  ];
 
   return (
     <div className="space-y-6">
-      <p className="font-mono text-xs text-graphite">{t.generatedAt(formatDate(report.created_at, locale))}</p>
-
-      <Card>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">
-          {figures.map((f) => (
-            <div key={f.label}>
-              <dt className="text-sm text-graphite">{f.label}</dt>
-              <dd className="mt-1 text-[1.75rem] leading-none font-light tracking-[-0.02em] text-ink tabular-nums">{f.value}</dd>
-              {f.sub && <dd className="mt-1.5 font-mono text-xs text-graphite">{f.sub}</dd>}
-            </div>
-          ))}
+      <div>
+        <dl className="grid grid-cols-3 gap-3">
+          <Stat label={t.stats.known} value={String(report.known)} unit={` / ${report.sections_total}`} />
+          <Stat label={t.stats.correct} value={`${percent}%`} />
+          <Stat label={t.stats.days} value={String(report.active_days)} />
         </dl>
-        {prev && (
-          <p className="mt-5 border-t border-line pt-4 text-sm text-graphite">
-            {t.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}
-          </p>
-        )}
-      </Card>
 
+        {/* 下一步: 奶油黄大方块 (自适应的一轮: 目标就是 report.next 里这几节, 后端从这份报告里取) */}
+        {report.next.length > 0 && (
+          <Link
+            href={routes.knowledgeBaseTab(report.kb_id, "learn", { report: report.id })}
+            className="group relative mt-3 block h-44 overflow-hidden rounded-3xl bg-cream p-5 focus-ring md:p-6"
+          >
+            <p className="text-xs text-ink/60">{t.nextEyebrow(report.next.length)}</p>
+            <p className="mt-1.5 max-w-[55%] text-lg font-medium sm:text-xl tracking-[-0.01em] text-ink md:text-2xl">{t.practiceRound}</p>
+            <span className="absolute bottom-5 left-5 flex items-center gap-2 md:left-6">
+              <span className="grid size-10 place-items-center rounded-full bg-primary text-on-fill transition-transform group-hover:translate-x-0.5">
+                <ArrowRightIcon className="size-4" />
+              </span>
+              {starCost !== null && (
+                <span className="inline-flex h-6 items-center rounded-full bg-surface pr-2 pl-0.5 text-ink">
+                  <StarCostProvider value={starCost}>
+                    <StarCostMark />
+                  </StarCostProvider>
+                </span>
+              )}
+            </span>
+            <LearnArt className="pointer-events-none absolute top-6 -right-3 w-40 sm:top-3 sm:right-6 md:w-52" />
+          </Link>
+        )}
+        {prev && <p className="mt-3 text-sm text-graphite">{t.sinceLast(report.practiced - prev.practiced, report.known - prev.known)}</p>}
+      </div>
+
+      {/* 点评: Folio 说 (和提问页的回答气泡一样) */}
       {report.commentary && (
-        <div className="flex gap-3 rounded-2xl bg-brand-wash px-5 py-4">
-          <SparkleIcon className="mt-1 size-4 shrink-0 text-brand" />
-          <p className="text-base leading-relaxed text-ink">{report.commentary}</p>
+        <div className="flex gap-3">
+          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-art-lilac/25">
+            <FolioMark className="w-3.5" />
+          </span>
+          <p className="w-fit max-w-full rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 text-base leading-relaxed text-ink md:px-5">{report.commentary}</p>
         </div>
       )}
 
@@ -116,16 +127,7 @@ export function ReportView({ report }: { report: LearnReport }) {
       )}
 
       {report.next.length > 0 && (
-        <Section
-          title={t.next}
-          // 自适应的一轮: 目标就是下面这几节 (后端从这份报告的 next 里取)
-          action={
-            <Link href={routes.knowledgeBaseTab(report.kb_id, "learn", { report: report.id })} className={buttonClasses("primary", "sm")}>
-              <SparkleIcon />
-              {t.practiceRound}
-            </Link>
-          }
-        >
+        <Section title={t.nextOneByOne}>
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {report.next.map((n) => (
               <li key={n.section_id} className="flex items-center gap-3 px-5 py-3.5">
@@ -161,12 +163,25 @@ export function ReportView({ report }: { report: LearnReport }) {
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+/** 最上面的三个数字之一: 白卡, 等宽大数字 + 一行小字 */
+function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    // dt 在前 (读屏先读名字), 看起来数字在上: flex-col-reverse
+    <div className={`${panelClasses} flex flex-col-reverse px-4 py-3.5`}>
+      <dt className="mt-2 truncate text-xs text-graphite">{label}</dt>
+      <dd className="font-mono text-2xl leading-none text-ink tabular-nums">
+        {value}
+        {unit && <span className="text-sm text-graphite">{unit}</span>}
+      </dd>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-xl font-medium tracking-[-0.01em] text-ink">{title}</h2>
-        {action}
       </div>
       {children}
     </section>

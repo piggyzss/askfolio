@@ -16,6 +16,7 @@
  *   FolioMark                       单独的吉祥物 (首页预览卡片上坐着的那只)
  *   FolioFaceArt                    只有 Folio, 可选表情 (闪卡自评的按钮)
  *   SparkleMark                     单独的一颗星
+ *   ReportArt                       学习报告页顶部紫色海报右边: 一叠报告纸 + Folio (和手机端 features/learn/report-art.tsx 同一张)
  */
 
 import { type ArtColor, Bubble, Dot, Folio, type Mood, Paper, type Place, place, Sparkle, type SparkColor, TINT } from "./parts";
@@ -181,6 +182,50 @@ export function LearnArt({ className, mood = "happy" }: { className?: string; mo
       <Dot x={182} y={124} r={3.5} color="coral" />
       <Dot x={44} y={72} r={2.5} color="mint" />
     </Art>
+  );
+}
+
+/**
+ * 学习报告: 一叠歪着的报告纸 + Folio. 放在品牌紫海报上, 纸一律是白的 (深色模式也是), 柱子是插画色.
+ *   后面一张只有标题条 (往左歪); 前面一张标题条 + 一行灰条 + 四根彩色柱子 = 一份有数字的报告 (往右歪)
+ *   左下角 Folio: 比上次进步了是惊喜脸 (wow), 否则开心脸
+ */
+export function ReportArt({ className, mood = "happy" }: { className?: string; mood?: "happy" | "wow" }) {
+  return (
+    <Art viewBox="0 0 200 180" className={`overflow-visible ${className}`}>
+      <ReportSheet x={34} y={26} w={84} rotate={-12} />
+      <ReportSheet x={82} y={8} w={96} rotate={7} bars />
+      <Folio x={4} y={80} scale={0.82} mood={mood} />
+      <Sparkle x={60} y={14} r={8} color="butter" />
+      <Sparkle x={190} y={12} r={6} color="sky" />
+      <Dot x={192} y={150} r={3.5} color="coral" />
+    </Art>
+  );
+}
+
+function ReportSheet({ x, y, w, rotate, bars = false }: Place & { w: number; bars?: boolean }) {
+  const h = w * 1.25;
+  const pad = w * 0.12;
+  const top = pad + w * 0.26; // 柱子区的上沿
+  const gap = w * 0.07;
+  const bw = (w - pad * 2 - gap * 3) / 4;
+  const heights: [number, string][] = [
+    [0.55, "fill-art-mint"],
+    [0.9, "fill-art-sky"],
+    [0.38, "fill-art-butter"],
+    [0.7, "fill-art-peach"],
+  ];
+  return (
+    <g transform={place({ x, y, rotate }, w / 2, h / 2)}>
+      <rect width={w} height={h} rx={w * 0.09} className="fill-white" />
+      <rect x={pad} y={pad} width={w * 0.42} height={w * 0.07} rx={w * 0.035} className="fill-art-lilac" />
+      <rect x={pad} y={pad + w * 0.13} width={w * 0.62} height={w * 0.045} rx={w * 0.0225} className="fill-art-ink/10" />
+      {bars &&
+        heights.map(([k, fill], i) => {
+          const bh = (h - pad - top) * k;
+          return <rect key={i} x={pad + i * (bw + gap)} y={h - pad - bh} width={bw} height={bh} rx={2.5} className={fill} />;
+        })}
+    </g>
   );
 }
 

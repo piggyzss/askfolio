@@ -268,6 +268,12 @@ export const learn: Dictionary["learn"] = {
     regenerate: "重新生成",
     generating: "正在写报告…",
     generatedAt: (when) => `生成于 ${when}`,
+    headline: {
+      more: (n) => `比上次多掌握了 ${n} 节`,
+      known: (known, total) => `已掌握 ${known} / ${total} 节`,
+      start: "从第一节开始练吧",
+    },
+    nextEyebrow: (n) => `下一步 · 最薄弱的 ${n} 节`,
     stats: { known: "已掌握", practiced: "练过", correct: "答对", days: "学习天数", asked: "提过的问题" },
     ofTotal: (n, total) => `${n} / ${total} 节`,
     sinceLast: (practiced, known) =>
@@ -277,6 +283,7 @@ export const learn: Dictionary["learn"] = {
     lastMissed: "最近答错：",
     strong: "已掌握",
     next: "下一步",
+    nextOneByOne: "也可以一节一节练",
     practice: "去练",
     practiceRound: "按这份报告练一轮",
     asked: "你问过",

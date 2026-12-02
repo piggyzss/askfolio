@@ -12,6 +12,7 @@ import {
   nextSection,
   nextUp,
   progressText,
+  reportHeadline,
   type Section,
   type SectionState,
   stateReason,
@@ -119,5 +120,19 @@ describe("practice order of the learn tab's document list", () => {
   it("keeps the upload order within the same group", () => {
     const docs = [doc("a", ["new"]), doc("b", ["new"]), doc("c", ["new"])];
     expect(practiceOrder(docs).map((d) => d.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("学习报告的大字结论", () => {
+  const h = learn.report.headline;
+  it("比上一份多掌握了几节: 说多了几节", () => {
+    expect(reportHeadline({ known: 7, sections_total: 20, previous: { known: 3 } }, h)).toEqual({ text: h.more(4), gained: 4 });
+  });
+  it("没有上一份或没进步: 说掌握了几节", () => {
+    expect(reportHeadline({ known: 7, sections_total: 20, previous: null }, h).text).toBe(h.known(7, 20));
+    expect(reportHeadline({ known: 7, sections_total: 20, previous: { known: 9 } }, h)).toEqual({ text: h.known(7, 20), gained: -2 });
+  });
+  it("一节都没掌握: 从第一节开始", () => {
+    expect(reportHeadline({ known: 0, sections_total: 20 }, h).text).toBe(h.start);
   });
 });
