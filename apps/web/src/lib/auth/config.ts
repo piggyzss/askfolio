@@ -152,6 +152,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       if (pathname.startsWith("/desktop/")) return true;
       // 手机 App 的登录交接: 同上, 自己判断登录状态
       if (pathname.startsWith("/mobile/")) return true;
+      // 里程碑分享卡图片: 链接会发给别人, 不用登录; 数字带签名, 自己验 (app/api/milestone-card/)
+      if (pathname === "/api/milestone-card") return true;
       if (session?.user) return true;
       // 接口请求不能重定向到登录页 (fetch 拿到一个 HTML 页面没法处理), 直接回 401
       if (pathname.startsWith("/api/")) {

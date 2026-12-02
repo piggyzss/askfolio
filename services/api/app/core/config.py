@@ -14,6 +14,9 @@ if TYPE_CHECKING:
     from app.llm.providers import ProviderId
 
 
+# 开发环境的分享卡签名 (网页 apps/web/src/app/api/milestone-card/sign.ts 里同一个值); 线上必须另配
+DEV_SHARE_CARD_SECRET = "askfolio-dev-share-card"
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="ASKFOLIO_")
 
@@ -373,6 +376,13 @@ class Settings(BaseSettings):
     # 学习偏好里的「讲漏了要点时追问一次」开关: 第一版不显示 (2026-11-28 定). 追问是「学扎实」的关键,
     # 让人随手关掉反而学得不扎实; 后端照常默认追问一次, 设置和接口都在
     follow_up_switch_enabled: bool = False
+    # 里程碑 + 分享卡 (docs/ideas/learn/milestone-share.md): 一轮练完时检查答满 100 题、练熟一份资料这类里程碑,
+    # 达成了在这一轮的结果里带上, 前端整屏庆祝. None = 只在开发环境开. 关着时不检查也不记
+    milestones_enabled: bool | None = None
+    # 分享卡图片由网页画 (apps/web 的 /api/milestone-card), 网址上的数字由这里签名, 别人改不了.
+    # 网页那边配同一个值 (SHARE_CARD_SECRET). 不配: 开发环境用固定的开发值, 其他环境不给分享网址
+    share_card_secret: SecretStr | None = None
+    share_card_base_url: str = "http://localhost:3001"  # 网页的地址 (线上: https://askfolio.net)
 
     e2b_api_key: SecretStr | None = None
     chunk_heading_break: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -496,6 +506,16 @@ class Settings(BaseSettings):
         启动时 _known_provider 已经校验过它在目录里, 这里只是告诉类型检查器.
         """
         return cast("ProviderId", self.llm_provider)
+
+    @property
+    def milestones_on(self) -> bool:
+        return self.milestones_enabled if self.milestones_enabled is not None else self.environment == "development"
+
+    @property
+    def share_card_key(self) -> str | None:
+        if self.share_card_secret is not None:
+            return self.share_card_secret.get_secret_value()
+        return DEV_SHARE_CARD_SECRET if self.environment == "development" else None
 
     @property
     def more_ways_on(self) -> bool:

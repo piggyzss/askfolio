@@ -35,6 +35,7 @@ export type LearnFeedback = components["schemas"]["LearnFeedback"];
 export type LearnFollowUp = components["schemas"]["LearnFollowUp"];
 export type LearnGoal = components["schemas"]["LearnGoal"];
 export type LearnLesson = components["schemas"]["LearnLesson"];
+export type LearnMilestone = components["schemas"]["LearnMilestone"];
 export type LearnRoundCreate = components["schemas"]["LearnRoundCreate"];
 export type LearnAnswer = components["schemas"]["LearnAnswer"];
 export type LearnReport = components["schemas"]["LearnReport"];

@@ -102,3 +102,20 @@ const out = {};
 for (const [k, svg] of Object.entries(svgs)) out[k] = parse(svg);
 writeFileSync(join(here, "../src/art/web-art.json"), JSON.stringify(out));
 console.log(`web-art.json: ${Object.keys(out).length} 张插画`);
+
+// 4. 网页的分享卡图片 (apps/web/src/app/api/milestone-card/) 也要这几张插画: 画图片的引擎 (next/og) 读不懂
+// Tailwind 类名, 所以用这里换算好颜色的节点树拼回 SVG 字符串, 写成一个 TS 文件给它用
+const kebab = (k) => (k === "viewBox" ? k : k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()));
+const toSvg = ([tag, attrs, kids]) => {
+  const a = Object.entries(attrs).filter(([k]) => k !== "m" && k !== "fontFamily").map(([k, v]) => ` ${kebab(k)}="${v}"`).join("");
+  const inner = kids.map((c) => (typeof c === "string" ? c : toSvg(c))).join("");
+  return tag === "svg" ? `<svg xmlns="http://www.w3.org/2000/svg"${a}>${inner}</svg>` : `<${tag}${a}>${inner}</${tag}>`;
+};
+const CARD_ART = ["folio_lilac_wow", "folio_mint_wow", "sparkle_lilac", "sparkle_sky", "sparkle_butter"];
+const cardArt = Object.fromEntries(CARD_ART.map((k) => [k, toSvg(out[k])]));
+writeFileSync(
+  join(here, "../../web/src/app/api/milestone-card/art.ts"),
+  `// 由 apps/mobile/scripts/gen-art.mjs 生成 (pnpm gen:art), 不要手改. 分享卡用的插画, 颜色已经换算好\n` +
+    `export const CARD_ART = ${JSON.stringify(cardArt, null, 2)} as const;\n`,
+);
+console.log(`milestone-card/art.ts: ${CARD_ART.length} 张`);

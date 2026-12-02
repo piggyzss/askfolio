@@ -14297,6 +14297,10 @@
           "upgrade_offer": {
             "type": "boolean",
             "title": "Upgrade Offer"
+          },
+          "milestones": {
+            "type": "boolean",
+            "title": "Milestones"
           }
         },
         "type": "object",
@@ -14309,7 +14313,8 @@
           "more_ways",
           "mcp",
           "public_libraries",
-          "upgrade_offer"
+          "upgrade_offer",
+          "milestones"
         ],
         "title": "Features",
         "description": "界面上哪些功能开着. 所有界面开关都在这里 (2026-11-28 起), 网页和 App 都按它显示入口,\n改开关只改后端配置, 不用重新发版. 关着的功能接口一般也拒绝 (见各自的配置说明), 界面只是不给入口."
@@ -15267,6 +15272,91 @@
         "title": "LearnLesson",
         "description": "讲解卡: 同一个目标连错两次时, 先用原文讲一讲 (带 [1] 出处), 用户点 \"懂了\" 再接着出题"
       },
+      "LearnMilestone": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "answers",
+              "days",
+              "document"
+            ],
+            "title": "Kind"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "document_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Title"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/LearnMilestoneStats"
+          },
+          "share_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Url"
+          },
+          "reward": {
+            "type": "integer",
+            "title": "Reward",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count",
+          "stats",
+          "share_url"
+        ],
+        "title": "LearnMilestone",
+        "description": "这一轮练完时达成的里程碑 (docs/ideas/learn/milestone-share.md). 一轮最多一个.\nanswers   答满 count 道题        (分享卡 S1)\ndays      练满 count 天, 不要求连续 (分享卡 S1)\ndocument  一份资料的 count 节全部到了最高一档 (分享卡 S2)"
+      },
+      "LearnMilestoneStats": {
+        "properties": {
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "sections_mastered": {
+            "type": "integer",
+            "title": "Sections Mastered"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers",
+          "sections_mastered",
+          "documents",
+          "days"
+        ],
+        "title": "LearnMilestoneStats",
+        "description": "达成那一刻的累计数 (分享卡上印的就是它)"
+      },
       "LearnOverview": {
         "properties": {
           "documents": {
@@ -15860,6 +15950,16 @@
             "type": "boolean",
             "title": "Preparing",
             "default": false
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearnMilestone"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

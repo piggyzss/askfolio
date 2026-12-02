@@ -25,6 +25,9 @@ from app.modules.learn.repositories import (
     answers as learn_answers,
 )
 from app.modules.learn.repositories import (
+    milestones as learn_milestones,
+)
+from app.modules.learn.repositories import (
     preferences as learn_preferences,
 )
 from app.modules.learn.repositories import (
@@ -58,6 +61,7 @@ async def ensure_all_indexes(db: Database) -> None:
         accounts,
         learn_rounds,
         learn_answers,
+        learn_milestones,
         learn_preferences,
         learn_reports,
         learn_exams,

@@ -230,3 +230,9 @@ async def ensure_indexes(db: Database) -> None:
     await db[COLLECTION].create_index("doc_ids")  # 删文档时找用到它的轮次
     # 和存档一起过期: 存档没了, 索引卡留着也接不上
     await db[COLLECTION].create_index("updated_at", expireAfterSeconds=TTL_SECONDS)
+
+
+async def unfinished_ids_for_owner(db: Database, owner_id: str) -> set[str]:
+    """一个人所有还没做完的轮次的 id (里程碑算全部知识库的软状态时用)."""
+    cursor = db[COLLECTION].find({"owner_id": owner_id, "status": "in_progress"}, {"_id": 1})
+    return {str(d["_id"]) async for d in cursor}

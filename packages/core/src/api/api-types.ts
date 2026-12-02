@@ -2410,6 +2410,8 @@ export interface components {
             public_libraries: boolean;
             /** Upgrade Offer */
             upgrade_offer: boolean;
+            /** Milestones */
+            milestones: boolean;
         };
         /**
          * FreeTurns
@@ -2802,6 +2804,46 @@ export interface components {
             sources: components["schemas"]["LearnSource"][];
         };
         /**
+         * LearnMilestone
+         * @description 这一轮练完时达成的里程碑 (docs/ideas/learn/milestone-share.md). 一轮最多一个.
+         *     answers   答满 count 道题        (分享卡 S1)
+         *     days      练满 count 天, 不要求连续 (分享卡 S1)
+         *     document  一份资料的 count 节全部到了最高一档 (分享卡 S2)
+         */
+        LearnMilestone: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answers" | "days" | "document";
+            /** Count */
+            count: number;
+            /** Document Title */
+            document_title?: string | null;
+            stats: components["schemas"]["LearnMilestoneStats"];
+            /** Share Url */
+            share_url: string | null;
+            /**
+             * Reward
+             * @default 0
+             */
+            reward: number;
+        };
+        /**
+         * LearnMilestoneStats
+         * @description 达成那一刻的累计数 (分享卡上印的就是它)
+         */
+        LearnMilestoneStats: {
+            /** Answers */
+            answers: number;
+            /** Sections Mastered */
+            sections_mastered: number;
+            /** Documents */
+            documents: number;
+            /** Days */
+            days: number;
+        };
+        /**
          * LearnOverview
          * @description Learn 标签打开时要的全部: 文档 → 节 (带掌握程度), 没做完的一轮, 这个人的题型设置.
          */
@@ -3061,6 +3103,7 @@ export interface components {
              * @default false
              */
             preparing: boolean;
+            milestone?: components["schemas"]["LearnMilestone"] | null;
         };
         /**
          * LearnRoundCreate

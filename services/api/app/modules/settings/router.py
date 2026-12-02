@@ -87,5 +87,6 @@ async def app_config() -> Resp[AppConfig]:
         mcp=s.mcp_on,
         public_libraries=s.public_libraries_on,
         upgrade_offer=s.upgrade_offer_enabled,
+        milestones=s.milestones_on,
     )
     return ok(AppConfig(min_app_version=s.min_app_version, photo_upload=s.photos_enabled, features=features))

@@ -12,6 +12,7 @@ const OFF: Features = {
   mcp: false,
   public_libraries: false,
   upgrade_offer: false,
+  milestones: false,
 };
 
 function page(slug: string, group: DocPage["group"], order: number, feature?: DocPage["feature"]): DocPage {

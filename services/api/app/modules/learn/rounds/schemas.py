@@ -94,6 +94,29 @@ class LearnSummary(BaseModel):
     section_state: Literal["review", "familiar", "star"] | None = None
 
 
+class LearnMilestoneStats(BaseModel):
+    """达成那一刻的累计数 (分享卡上印的就是它)"""
+
+    answers: int  # 一共答了几道题
+    sections_mastered: int  # 几节到了最高一档 (金星)
+    documents: int  # 练过几份资料
+    days: int  # 练过几天 (按天数, 不要求连续)
+
+
+class LearnMilestone(BaseModel):
+    """这一轮练完时达成的里程碑 (docs/ideas/learn/milestone-share.md). 一轮最多一个.
+    answers   答满 count 道题        (分享卡 S1)
+    days      练满 count 天, 不要求连续 (分享卡 S1)
+    document  一份资料的 count 节全部到了最高一档 (分享卡 S2)"""
+
+    kind: Literal["answers", "days", "document"]
+    count: int
+    document_title: str | None = None  # 只在 App 里显示; 分享卡上不印资料名
+    stats: LearnMilestoneStats
+    share_url: str | None  # 分享卡图片 (PNG); 没配签名时为 null, 界面不给分享
+    reward: int = 0  # 奖励几颗星星 (星星上线前都是 0)
+
+
 class LearnDictation(BaseModel):
     """语音作答: 系统识别出来的文字 (纠错前 / 纠错后)."""
 
@@ -146,3 +169,5 @@ class LearnRound(BaseModel):
     lesson: LearnLesson | None = None  # 不为空 = 正在等用户读完讲解卡 (交答案时带 lesson=true)
     # 下一步还在后台准备 (模型在决定下一题): question 和 lesson 都是 null, 过一会儿再读这一轮
     preparing: bool = False
+    # 这一轮练完时达成的里程碑 (功能开关 milestones 开着才有); 刷新收获页时照样带上
+    milestone: LearnMilestone | None = None

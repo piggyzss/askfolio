@@ -223,6 +223,25 @@ export const learn: Dictionary["learn"] = {
     cta: "看看这一轮的收获",
     alt: "Folio 在庆祝",
   },
+  /** 一轮练完时达成的里程碑: 整屏庆祝 + 分享卡 (docs/ideas/learn/milestone-share.md) */
+  milestone: {
+    title: {
+      answers: (n) => `答满 ${n.toLocaleString("en-US")} 题了`,
+      days: (n) => `练满 ${n} 天了`,
+      document: (name) => (name ? `${name} 全部练熟了` : "一份资料全部练熟了"),
+    },
+    line: {
+      answers: (sections) => `从第一题到现在，练熟了 ${sections} 节。`,
+      days: "不用连着，一天一天攒出来的。",
+      document: (n) => `${n} 节，每一节都练熟了。`,
+    },
+    share: "分享这张卡",
+    shareHint: "可以存到相册，或者发到 X、Instagram",
+    download: "下载这张卡",
+    shareFailed: "卡片没取到，过一会儿再试试。",
+    continue: "继续",
+    alt: "你的里程碑卡片",
+  },
   /** 从学习报告开的一轮: 每一步由模型决定 (docs/ideas/agent/adaptive-tutor.md) */
   adaptive: {
     goals: "这一轮的目标",

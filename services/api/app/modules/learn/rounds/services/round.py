@@ -30,6 +30,7 @@ from uuid import uuid4
 
 from langgraph.types import Command
 
+from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import (
     NotFoundError,
@@ -39,6 +40,7 @@ from app.core.errors import (
     RoundCallLimitError,
     RoundNotFoundError,
 )
+from app.core.logs import LogEvent, log_event
 from app.modules.documents.api import split_section_id
 from app.modules.knowledge_bases.api import note_used, require_learnable
 from app.modules.learn.graph import adaptive, nodes
@@ -68,6 +70,7 @@ from app.modules.learn.rounds.services.setup import (
     round_lease,
     round_usage,
 )
+from app.modules.learn.services import milestones
 from app.modules.learner_profile import api as learner_profile
 from app.modules.memory import api as memory
 from app.modules.settings import api as llm_access
@@ -213,6 +216,12 @@ async def answer(
         start_preparing(db, learning, owner_id, round_id)
     else:
         await learn_rounds.advance(db, round_id, learn_view.waiting_step(view), now)
+    if view.status == "finished" and get_settings().milestones_on:
+        # 里程碑只是锦上添花: 检查出错不影响这一轮的结果
+        try:
+            view.milestone = await milestones.reached(db, owner_id, kb_id, round_id)
+        except Exception as e:
+            log_event(LogEvent.LEARN_MILESTONE_FAILED, round=round_id, error=str(e))
     return view
 
 
@@ -329,6 +338,8 @@ async def get_round(db: Database, learning: Learning, owner_id: str, round_id: s
     # 自适应: 停在 decide 之前, 又没人在准备 (上次失败了, 或者进程重启了): 认领到了就在后台再准备
     if view.preparing and await learn_rounds.claim_prepare(db, round_id, datetime.now(UTC)):
         start_preparing(db, learning, owner_id, round_id)
+    if view.status == "finished" and get_settings().milestones_on:
+        view.milestone = await milestones.for_round(db, owner_id, round_id)
     return view
 
 

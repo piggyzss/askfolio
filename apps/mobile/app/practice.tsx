@@ -31,6 +31,7 @@ import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
 import { Celebrate } from "@/features/practice/celebrate";
+import { MilestoneCelebration } from "@/features/practice/milestone";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
 import { noteRoundFinished, requestReview } from "@/features/review/prompt";
@@ -128,11 +129,11 @@ export default function Practice() {
     setScene(pickCelebration());
   }, [round]);
 
-  // 请用户评分 (features/review): 在这页上做完一轮时记一笔; 该问时, 全对的等彩蛋收起来再弹, 否则收获页出来一会儿再弹
+  // 请用户评分 (features/review): 在这页上做完一轮时记一笔; 该问时, 有整屏 (全对彩蛋、里程碑) 的等最后一屏收起来再弹, 否则收获页出来一会儿再弹
   // 只算「在这页上从没做完变成做完」的, 打开一轮已经做完的不算
   const sawOpen = useRef(false);
   const reviewNoted = useRef(false);
-  const reviewAfterCelebrate = useRef(false);
+  const reviewAfterScreens = useRef(false);
   useEffect(() => {
     if (!round) return;
     if (round.status !== "finished") {
@@ -143,19 +144,29 @@ export default function Practice() {
     reviewNoted.current = true;
     const perfect = isPerfectRound(round.summary);
     if (!noteRoundFinished(perfect)) return;
-    if (perfect) {
-      reviewAfterCelebrate.current = true;
+    if (perfect || round.milestone) {
+      reviewAfterScreens.current = true;
       return;
     }
     const timer = setTimeout(() => void requestReview(), REVIEW_DELAY_MS);
     return () => clearTimeout(timer);
   }, [round]);
-  const closeCelebration = () => {
-    setScene(null);
-    if (!reviewAfterCelebrate.current) return;
-    reviewAfterCelebrate.current = false;
+  const reviewNow = () => {
+    if (!reviewAfterScreens.current) return;
+    reviewAfterScreens.current = false;
     setTimeout(() => void requestReview(), REVIEW_DELAY_MS);
   };
+  const closeCelebration = () => {
+    setScene(null);
+    if (!round?.milestone) reviewNow();
+  };
+  // 里程碑 (答满 100 题这类): 做完时整屏庆祝, 全对彩蛋收起之后再出来; 看过一次就不再出
+  const [milestoneSeen, setMilestoneSeen] = useState(false);
+  const closeMilestone = () => {
+    setMilestoneSeen(true);
+    reviewNow();
+  };
+  const milestone = round?.status === "finished" && scene === null && !milestoneSeen ? (round.milestone ?? null) : null;
 
   // 讲解卡的「懂了，继续」: 和交答案同一个接口, lesson=true
   const ack = async () => {
@@ -235,6 +246,7 @@ export default function Practice() {
         {round && error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error.message}</T>}
       </ScrollView>
       <Celebrate scene={scene} total={round?.summary?.total ?? 0} name={title} onDone={closeCelebration} />
+      <MilestoneCelebration milestone={milestone} onDone={closeMilestone} />
     </KeyboardAvoidingView>
   );
 }

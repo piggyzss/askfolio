@@ -114,6 +114,7 @@ class Features(BaseModel):
     mcp: bool  # 设置页「连接」(ASKFOLIO_MCP_ENABLED)
     public_libraries: bool  # 公共知识库的入口 (ASKFOLIO_PUBLIC_LIBRARIES_ENABLED; 默认开发环境开、线上关)
     upgrade_offer: bool  # 额度提示里的「升级 Pro」按钮 (ASKFOLIO_UPGRADE_OFFER_ENABLED; 订阅上线前关着)
+    milestones: bool  # 一轮练完的里程碑庆祝和分享卡 (ASKFOLIO_MILESTONES_ENABLED)
 
 
 class AppConfig(BaseModel):

@@ -131,6 +131,7 @@ export type {
   LearnOverview,
   LearnQuestion,
   LearnReport,
+  LearnMilestone,
   LearnRound,
   LearnRoundCreate,
   LearnSectionDetail,

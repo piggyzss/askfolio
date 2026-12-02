@@ -51,6 +51,9 @@ from app.modules.learn.repositories import (
     answers as learn_answers,
 )
 from app.modules.learn.repositories import (
+    milestones as learn_milestones,
+)
+from app.modules.learn.repositories import (
     preferences as learn_preferences,
 )
 from app.modules.learn.repositories import (
@@ -73,6 +76,7 @@ DELETED_USER = "deleted"
 OWNED_BY_USER: tuple[tuple[str, str], ...] = (
     (ask_history.COLLECTION, "owner_id"),  # 自己在别人知识库里的提问 (自己知识库里的按 kb_id 另删)
     (learn_answers.COLLECTION, "owner_id"),
+    (learn_milestones.COLLECTION, "owner_id"),  # 里程碑 (只有数字, 不删知识库时也留着: 是这个人的经历)
     (learn_preferences.COLLECTION, "owner_id"),
     (learn_reports.COLLECTION, "owner_id"),
     (learn_exams.COLLECTION, "owner_id"),  # 按样卷出的卷子

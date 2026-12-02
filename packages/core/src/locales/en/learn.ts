@@ -244,6 +244,25 @@ export const learn = {
     cta: "See what you picked up",
     alt: "Folio celebrating",
   },
+  /** Milestone reached when a round finishes: full-screen celebration with the share card (docs/ideas/learn/milestone-share.md) */
+  milestone: {
+    title: {
+      answers: (n: number) => `${n.toLocaleString("en-US")} questions answered`,
+      days: (n: number) => `${n.toLocaleString("en-US")} days of practice`,
+      document: (name: string | null) => (name ? `${name}, fully mastered` : "A document, fully mastered"),
+    },
+    line: {
+      answers: (sections: number) => `Since your first question, you've mastered ${sections} ${sections === 1 ? "section" : "sections"}.`,
+      days: "Not in a row, just one day at a time.",
+      document: (n: number) => `All ${n} ${n === 1 ? "section" : "sections"}, every one mastered.`,
+    },
+    share: "Share this card",
+    shareHint: "Save it, or post it to X or Instagram",
+    download: "Download the card",
+    shareFailed: "Couldn't get the card. Try again in a moment.",
+    continue: "Continue",
+    alt: "Your milestone card",
+  },
   /** A round started from the study report: the model picks each next step (docs/ideas/agent/adaptive-tutor.md) */
   adaptive: {
     goals: "Goals for this round",

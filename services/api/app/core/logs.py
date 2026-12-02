@@ -194,6 +194,11 @@ class LogEvent(Enum):
         WARNING,
         "the model's next step in an adaptive round was unusable; asking again or falling back",
     )
+    LEARN_MILESTONE_FAILED = (
+        "L0620",
+        WARNING,
+        "checking milestones after a round failed; the round itself is fine",
+    )
     LEARN_PREPARE_FAILED = (
         "L0605",
         WARNING,

@@ -85,3 +85,12 @@ async def ensure_indexes(db: Database) -> None:
         [("owner_id", 1), ("kb_id", 1), ("section_id", 1), ("answered_at", -1)]
     )
     await db[COLLECTION].create_index("doc_id")  # 删文档时
+
+
+async def for_owner(db: Database, owner_id: str) -> list[MongoDoc]:
+    """一个人在所有知识库里的作答, 只取算软状态和里程碑要的字段 (里程碑: 一共答了几道, 掌握了几节)."""
+    cursor = db[COLLECTION].find(
+        {"owner_id": owner_id},
+        {"_id": 0, "doc_id": 1, "section_id": 1, "round_id": 1, "right": 1, "answered_at": 1},
+    )
+    return await cursor.to_list(None)

@@ -4,6 +4,7 @@
  * 一轮结束: "What you picked up". 不是成绩单 -
  * 列出这一轮弄清楚了什么 (绿色对勾), 哪里值得再看看 (黄色, 带原文), 主题的软状态怎么变了, 再给几个下一步.
  * 全对通关时先弹一张庆祝卡 (彩蛋: 随机一段 Folio 动图 + 一句俏皮话), 点按钮或关掉再看收获.
+ * 这一轮达成了里程碑 (round.milestone): 彩蛋之后再弹一张, 头图就是分享卡本身 (docs/ideas/learn/milestone-share.md).
  */
 
 import Link from "next/link";
@@ -15,7 +16,7 @@ import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { SourceChip } from "@/components/markdown/source-chip";
-import type { LearnRound } from "@/lib/api/client";
+import type { LearnMilestone, LearnRound } from "@/lib/api/client";
 import { routes } from "@/lib/routes";
 import { ResultMark, StatePill } from "../parts";
 import type { Scope } from "../../utils/scope";
@@ -47,6 +48,8 @@ export function Summary({
   // 彩蛋只在做完的这一刻弹一次 (收获页挂载时), 场景挑定了就不变
   const [scene] = useState<Celebration>(() => pickCelebration());
   const [celebrating, setCelebrating] = useState(() => isPerfectRound(round.summary));
+  const [milestoneSeen, setMilestoneSeen] = useState(false);
+  const milestone = !celebrating && !milestoneSeen ? (round.milestone ?? null) : null;
 
   return (
     <div className="p-4 md:p-6">
@@ -62,6 +65,7 @@ export function Summary({
           <Button onClick={() => setCelebrating(false)}>{t.celebrate.cta}</Button>
         </div>
       </Dialog>
+      <MilestoneDialog milestone={milestone} onClose={() => setMilestoneSeen(true)} />
       <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <LearnArt mood="wow" className="w-36 shrink-0" />
         <div>
@@ -141,6 +145,61 @@ function CelebrationArt({ scene, eyebrow, alt }: { scene: Celebration; eyebrow: 
       <img src={`/assets/celebrate/${scene}.gif`} alt={alt} width={480} height={360} className="aspect-4/3 w-full rounded-2xl object-cover" />
       <p className="mt-4 text-center font-mono text-xs text-brand">{eyebrow}</p>
     </div>
+  );
+}
+
+/** 里程碑: 头图是分享卡 (网页画的 PNG, 微微歪着), 下面分享 / 下载 + 继续 */
+function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | null; onClose: () => void }) {
+  const t = useT().learn.milestone;
+  const shown = milestone;
+  const title = !shown
+    ? ""
+    : shown.kind === "answers"
+      ? t.title.answers(shown.count)
+      : shown.kind === "days"
+        ? t.title.days(shown.count)
+        : t.title.document(shown.document_title ?? null);
+  const line = !shown
+    ? ""
+    : shown.kind === "answers"
+      ? t.line.answers(shown.stats.sections_mastered)
+      : shown.kind === "days"
+        ? t.line.days
+        : t.line.document(shown.count);
+  const url = shown?.share_url ?? null;
+  // 能用系统分享 (手机浏览器) 就分享链接, 不能 (大多数电脑) 就下载图片
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  return (
+    <Dialog
+      open={shown !== null}
+      onClose={onClose}
+      title={title}
+      description={line}
+      closable={false}
+      art={
+        url ? (
+          <div className="flex justify-center py-2">
+            {/* 卡片是后端签名、网页画好的 PNG, 不需要 next/image 的缩放 */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={t.alt} width={1080} height={1350} className="w-56 -rotate-3 rounded-2xl shadow-composer" />
+          </div>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col items-center gap-2">
+        {url &&
+          (canShare ? (
+            <Button onClick={() => void navigator.share({ url }).catch(() => undefined)}>{t.share}</Button>
+          ) : (
+            <a href={url} download="askfolio-milestone.png" className={buttonClasses("primary")}>
+              {t.download}
+            </a>
+          ))}
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          {t.continue}
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 
