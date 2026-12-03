@@ -27,6 +27,12 @@ Askfolio 是一个**开发者工具风格**的应用：柔和、圆润、留白�
 **颜色三端只有一份：`packages/tokens/src/index.ts`**（每个颜色的值和用途都写在那里，下面这张表只列用途，不抄值）。手机 App 直接用；网页的 `apps/web/src/app/tokens.css` 由它生成（`@theme` 是浅色值，`.dark { … }` 覆盖同名变量），改完在 `apps/web` 跑 `pnpm gen:tokens`。**不要在 `globals.css` 或组件里写颜色值**（有测试拦）；要新颜色先加进 tokens，浅色、深色各一份。
 **组件里只能用这些 token**，禁止 Tailwind 默认色板（`zinc-*`、`gray-*` 等）和写死的十六进制颜色。
 
+**两层 token（2026-12-02）**：
+- 第一层是**色板** `palette`（同一个文件）：九组颜色（`lilac` 紫、`butter` 黄、`mint` 绿、`sky` 蓝、`peach` 蜜桃、`coral` 珊瑚红、`paper` 暖米白、`ink` 蓝紫灰、`night` 深色模式的底），每组 50–950 十一档，50 最浅。网页类名 `bg-lilac-100`、`text-ink-600`；手机 `colors.palette.lilac[100]`。色板两种模式不变。
+- 第二层是下面这张表的**用途 token**（`brand`、`ink`、`flashcard`…），值指向色板里的某一档；放不进阶梯的几个（深色模式的光晕、头像的淡紫、代码高亮）单独写原值。
+- **选颜色先选用途 token**；只有「同一种颜色浅一档 / 深一档」这种用途 token 里没有的，才直接用色板。不要用透明度临时调一个新颜色。
+- **彩色方块的底**用 `tile-lilac / tile-butter / tile-mint / tile-sky / tile-peach`：值和手机 `tint()` 一样，两种模式都是同一块明亮的粉彩；方块上的字用 `text-art-ink`（深色模式也是深色字），方块上的小白卡用 `bg-paper-50/80`（不跟着深色模式变暗）。
+
 | Token | 用途 |
 |---|---|
 | `canvas` | 页面底色 |
