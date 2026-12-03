@@ -4,7 +4,7 @@
 测的是线上客户端真的会发的东西.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.core.config import get_settings
@@ -263,7 +263,7 @@ async def test_per_minute_limit_refuses_with_a_readable_message(client, monkeypa
     assert not err
     # 被拒绝的那次不算用量
     [item] = await token_items(client)
-    assert item["usage_7d"] == {"total": 4, "by_tool": {"list_knowledge_bases": 4}}
+    assert item["usage_7d"] == {"total": 4, "by_tool": {"list_knowledge_bases": 4}, "stars": 0}
 
 
 async def test_per_day_limit_per_token(client, monkeypatch) -> None:
@@ -341,9 +341,10 @@ async def test_usage_per_tool_in_the_token_list_and_revoke_deletes_it(
     assert usage == {
         "total": 5,
         "by_tool": {"list_documents": 2, "list_knowledge_bases": 2, "get_outline": 1},
+        "stars": 0,
     }
     assert list(usage["by_tool"]) == ["list_documents", "list_knowledge_bases", "get_outline"]
-    assert items["Unused"]["usage_7d"] == {"total": 0, "by_tool": {}}
+    assert items["Unused"]["usage_7d"] == {"total": 0, "by_tool": {}, "stars": 0}
     stored = await db["access_token_usage"].find_one({"tool": "list_documents"})
     assert "nope" not in str(stored) and kb not in str(stored)  # 只存次数, 不存参数
 
@@ -351,3 +352,77 @@ async def test_usage_per_tool_in_the_token_list_and_revoke_deletes_it(
     r = await client.delete(f"/me/access-tokens/{token_id}", headers=as_user(ALICE))
     assert r.status_code == 204
     assert await db["access_token_usage"].count_documents({"token_id": token_id}) == 0
+
+
+# ----------------------------------------------------------------------------- 星星 (mcp.md 十一)
+
+
+@pytest.fixture
+def stars_on(client, monkeypatch) -> None:  # 在 client 之后: client 会重建设置
+    monkeypatch.setattr(get_settings(), "stars_enabled", True)
+
+
+async def stars_left(client, user: str = ALICE) -> int:
+    r = await client.get("/me/stars", headers=as_user(user))
+    return int(r.json()["data"]["daily_left"])
+
+
+async def test_with_stars_on_every_ten_calls_cost_one_star_paid_up_front(
+    client, monkeypatch, stars_on
+) -> None:
+    today = datetime.now(UTC).date()  # 不改时间: GET /me/stars 按真实的今天算余额
+    full = await stars_left(client)
+    first = await new_token(client)
+    second = await new_token(client, name="Cursor")
+    assert not (await call(client, first, "list_knowledge_bases"))[1]
+    assert await stars_left(client) == full - 1  # 第 1 次: 先扣 1 颗, 管第 1–10 次
+    for _ in range(8):
+        assert not (await call(client, first, "list_knowledge_bases"))[1]
+    assert not (await call(client, second, "list_knowledge_bases"))[1]  # 第 10 次 (换个令牌也一起算)
+    assert await stars_left(client) == full - 1
+    assert not (await call(client, second, "list_knowledge_bases"))[1]  # 第 11 次: 再扣 1 颗
+    assert await stars_left(client) == full - 2
+    # 设置页: 星星记在扣的那一次所在的令牌上
+    items = {i["name"]: i["usage_7d"] for i in await token_items(client)}
+    assert (items["Claude Code"]["total"], items["Claude Code"]["stars"]) == (9, 1)
+    assert (items["Cursor"]["total"], items["Cursor"]["stars"]) == (2, 1)
+    # 第二天 (UTC) 从第 1 次重新数
+    at(monkeypatch, f"{today + timedelta(days=1)}T00:00:01")
+    assert not (await call(client, first, "list_knowledge_bases"))[1]
+    items = {i["name"]: i["usage_7d"] for i in await token_items(client)}
+    assert items["Claude Code"]["stars"] == 2
+
+
+async def test_with_stars_on_running_out_refuses_and_gives_everything_back(
+    client, db, monkeypatch, stars_on
+) -> None:
+    limits(monkeypatch, user=1)  # 开着星星时不用「每人每天」这道闸 (总量交给星星)
+    monkeypatch.setattr(get_settings(), "mcp_calls_per_star", 2)
+    at(monkeypatch, "2026-12-01T18:30:00")
+    token = await new_token(client)
+    daily = await stars_left(client)
+    await db["quota"].insert_one({"_id": f"stars:{ALICE}:2026-12-01", "count": daily - 1})  # 只剩 1 颗
+    for _ in range(2):
+        assert not (await call(client, token, "list_knowledge_bases"))[1]
+    text, err = await call(client, token, "list_knowledge_bases")  # 第 3 次: 要再扣 1 颗, 没了
+    assert err
+    assert "out of stars (Askfolio tools cost 1 star per 2 calls)" in text
+    assert "refill in about 6 hours" in text and "star pack" in text
+    # 被拒绝的这次: 令牌的计数器、今天第几次都还回去了, 也不算用量
+    [item] = await token_items(client)
+    assert (item["usage_7d"]["total"], item["usage_7d"]["stars"]) == (2, 1)
+    for key in (f"mcp_min:{item['id']}:2026-12-01T18:30", f"mcp_day:{item['id']}:2026-12-01", f"mcp_calls:{ALICE}:2026-12-01"):
+        assert (await db["quota"].find_one({"_id": key}))["count"] == 2
+    # 买了加油包 (不过期的星星) → 马上又能用
+    from app.modules.settings.services import stars
+
+    await stars.grant(db, ALICE, "pack:test", "bought", 5, "pack", datetime.now(UTC))
+    assert not (await call(client, token, "list_knowledge_bases"))[1]
+
+
+async def test_with_stars_off_no_stars_are_spent(client, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "stars_enabled", False)
+    token = await new_token(client)
+    assert not (await call(client, token, "list_knowledge_bases"))[1]
+    [item] = await token_items(client)
+    assert item["usage_7d"]["stars"] == 0

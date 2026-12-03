@@ -13317,6 +13317,11 @@
             },
             "type": "object",
             "title": "By Tool"
+          },
+          "stars": {
+            "type": "integer",
+            "title": "Stars",
+            "default": 0
           }
         },
         "type": "object",
@@ -13325,7 +13330,7 @@
           "by_tool"
         ],
         "title": "AccessTokenUsage",
-        "description": "一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现."
+        "description": "一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现.\nstars: 这些调用花了几颗星星 (每 10 次 1 颗, 记在扣星星的那一次所在的令牌上; 星星关着时是 0)."
       },
       "AiConsent": {
         "properties": {

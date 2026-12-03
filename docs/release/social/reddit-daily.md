@@ -54,6 +54,8 @@ karma 少的号，评论有时会被版块的自动审核悄悄删掉：自己�
 2. 打开自己的主页 `reddit.com/user/<用户名>`
 3. 看评论还在不在。不在的话，那个版块可能对 karma 有门槛，先去门槛低的版块（r/LangChain、r/GetStudying）多评论
 
+**「Removed by moderator」和「Removed by Reddit」不一样**：前者是版主按版规删的，看理由改就行；后者是 Reddit 全站的反垃圾系统删的，说明**账号本身被系统怀疑**，要马上用无痕窗口看主页：显示「This account has been banned」就是被封了，去 `reddit.com/appeal` 申诉（2026-12-02 吃过亏：老号很久没用、走代理 IP、一天里在同一个版块连发几条评论，第二天整个号被封）。
+
 ## 记录
 
 每周记一次 karma，看涨得够不够快。
@@ -61,3 +63,4 @@ karma 少的号，评论有时会被版块的自动审核悄悄删掉：自己�
 | 日期 | karma | 备注 |
 |---|---|---|
 | 2026-12-01 | 1 | 开始 |
+| 2026-12-02 | — | **账号被全站封禁**（无痕打开主页显示 This account has been banned；前一天在 r/GetStudying 的两条评论显示 Removed by Reddit）。已申诉，等结果；**期间不注册新号**（会被当成规避封禁，新号连带封） |
