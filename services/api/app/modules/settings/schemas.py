@@ -126,6 +126,7 @@ class StarBalance(BaseModel):
     """星星余额 (docs/ideas/platform/stars.md). 花的顺序: 今天赠送的 → 奖励的 → 购买的."""
 
     daily_limit: int  # 每天赠送几颗
+    app_daily_limit: int  # 在 App 里用过的人每天赠送几颗 (网页上提示「在 App 里每天 20 颗」用)
     daily_left: int  # 今天赠送的还剩几颗
     rewarded: int  # 奖励的 (达成里程碑), 不过期
     bought: int  # 购买的 (加油包), 不过期

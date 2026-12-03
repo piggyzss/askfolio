@@ -125,6 +125,7 @@ async def balance(db: Database, user_id: str, now: datetime) -> StarBalance:
     s = get_settings()
     return StarBalance(
         daily_limit=limit,
+        app_daily_limit=s.stars_per_day,
         daily_left=max(0, limit - used),
         rewarded=have["rewarded"],
         bought=have["bought"],

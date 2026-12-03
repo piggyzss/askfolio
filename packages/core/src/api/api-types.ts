@@ -4714,6 +4714,8 @@ export interface components {
         StarBalance: {
             /** Daily Limit */
             daily_limit: number;
+            /** App Daily Limit */
+            app_daily_limit: number;
             /** Daily Left */
             daily_left: number;
             /** Rewarded */

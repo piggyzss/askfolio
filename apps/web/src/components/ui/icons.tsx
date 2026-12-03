@@ -265,3 +265,25 @@ export const ShieldIcon = ({ className = "size-4" }: IconProps) => (
     <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" />
   </svg>
 );
+
+/** 拍照 (星星弹窗「拍照识别」) */
+export const CameraIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
+    <circle cx="12" cy="13" r="3.2" />
+  </svg>
+);
+/** 时钟 (星星「还有 6:25 回满」) */
+export const ClockIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+);
+/** 手机 (「在 iPhone App 里…」) */
+export const PhoneIcon = ({ className = "size-4" }: IconProps) => (
+  <svg className={className} {...base}>
+    <rect x="7" y="3" width="10" height="18" rx="2.5" />
+    <path d="M11 17.5h2" />
+  </svg>
+);

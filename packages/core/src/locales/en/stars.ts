@@ -42,6 +42,19 @@ export const stars = {
     allDone: "You've reached every step. Nice.",
     packs: "Star packs",
   },
+  /** Web: the wide dialog (V3, left: a ring for today's gift, right: spend / earn). Packs can't be bought on the web */
+  web: {
+    total: "can spend",
+    todayGift: (left: number, limit: number) => `Today's gift ${left}/${limit}`,
+    refill: (h: number, m: number) => `Back to full at midnight · ${h}:${String(m).padStart(2, "0")} to go`,
+    rewarded: "Rewards · never expire",
+    bought: "Bought · never expire",
+    photoNote: "per page (in the app)",
+    appTitle: (n: number) => `${n} a day in the iPhone app`,
+    appBody: (web: number) => `On the web it's ${web} a day. Star packs are in the app too, and work here as well.`,
+    download: "Get the app",
+    details: "How stars are spent and earned",
+  },
   /** 更新后第一次打开: 介绍一次 */
   intro: {
     title: "Free uses are stars now",

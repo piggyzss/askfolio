@@ -7,6 +7,7 @@
  * 受控组件: open 由父组件决定, 用户按 Esc / 点遮罩 / 点关闭按钮时调用 onClose.
  *
  * 头部可以传 art (插画) 或 icon (小图标块), 都不传就是普通弹窗.
+ * bare: 不要标题区和内边距, 内容自己排满整块面板 (星星弹窗这种两栏的); 标题只给读屏软件念.
  */
 
 import { IconButton } from "./icon-button";
@@ -37,14 +38,16 @@ export function Dialog({
   art,
   icon,
   iconTone = "soft",
+  bare = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: React.ReactNode;
-  /** lg: 顶栏搜索这种要放一列结果的 */
-  size?: "sm" | "md" | "lg";
+  /** lg: 顶栏搜索这种要放一列结果的; xl: 两栏的宽弹窗 (星星) */
+  size?: "sm" | "md" | "lg" | "xl";
+  bare?: boolean;
   // 关闭按钮. 确认弹窗不需要: 它本身就有 "取消"; Esc 和点遮罩照样能关
   closable?: boolean;
   art?: React.ReactNode;
@@ -57,9 +60,9 @@ export function Dialog({
   const hero = Boolean(art || icon);
 
   return (
-    <dialog {...dialogProps} className={`${PANEL} ${MOTION} ${BACKDROP_MOTION} ${size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-xl" : "max-w-md"}`}>
+    <dialog {...dialogProps} className={`${PANEL} ${MOTION} ${BACKDROP_MOTION} ${size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-xl" : size === "xl" ? "max-w-3xl" : "max-w-md"}`}>
       {session > 0 && (
-        <div key={session} ref={panelRef} tabIndex={-1} className="relative p-6 outline-none md:p-7">
+        <div key={session} ref={panelRef} tabIndex={-1} className={`relative outline-none ${bare ? "" : "p-6 md:p-7"}`}>
           {closable && (
             // 定位放在外层: 按钮外面包着提示 (Tooltip), absolute 写在按钮上会相对提示的外层定位
             <div className="absolute top-4 right-4 z-10">
@@ -68,35 +71,46 @@ export function Dialog({
               </IconButton>
             </div>
           )}
-          {hero && (
+          {bare ? (
             <>
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-16 h-48 aura opacity-60" />
-              {art && <div className="relative flex justify-center">{art}</div>}
-              {icon && (
-                <div className="relative mx-auto w-fit pt-1">
-                  <span
-                    className={`grid size-12 animate-wiggle place-items-center rounded-2xl border border-line shadow-card [&_svg]:size-5 ${ICON_TONES[iconTone]}`}
-                  >
-                    {icon}
-                  </span>
-                  <SparkleMark color="butter" className="absolute -top-1 -right-3 w-3.5" />
-                  <SparkleMark color={iconTone === "danger" ? "peach" : "sky"} className="absolute -bottom-1 -left-3 w-2.5" />
-                </div>
-              )}
+              <h2 id={titleId} className="sr-only">
+                {title}
+              </h2>
+              {children}
+            </>
+          ) : (
+            <>
+            {hero && (
+              <>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-16 h-48 aura opacity-60" />
+                {art && <div className="relative flex justify-center">{art}</div>}
+                {icon && (
+                  <div className="relative mx-auto w-fit pt-1">
+                    <span
+                      className={`grid size-12 animate-wiggle place-items-center rounded-2xl border border-line shadow-card [&_svg]:size-5 ${ICON_TONES[iconTone]}`}
+                    >
+                      {icon}
+                    </span>
+                    <SparkleMark color="butter" className="absolute -top-1 -right-3 w-3.5" />
+                    <SparkleMark color={iconTone === "danger" ? "peach" : "sky"} className="absolute -bottom-1 -left-3 w-2.5" />
+                  </div>
+                )}
+              </>
+            )}
+            <h2
+              id={titleId}
+              className={`relative text-xl font-medium tracking-[-0.01em] text-ink ${hero ? "mt-4 text-center" : closable ? "pr-8" : ""}`}
+            >
+              {title}
+            </h2>
+            {description && (
+              <div className={`relative mt-2 text-sm leading-relaxed text-graphite ${hero ? "text-center text-balance" : ""}`}>
+                {description}
+              </div>
+            )}
+            {children && <div className="relative mt-6">{children}</div>}
             </>
           )}
-          <h2
-            id={titleId}
-            className={`relative text-xl font-medium tracking-[-0.01em] text-ink ${hero ? "mt-4 text-center" : closable ? "pr-8" : ""}`}
-          >
-            {title}
-          </h2>
-          {description && (
-            <div className={`relative mt-2 text-sm leading-relaxed text-graphite ${hero ? "text-center text-balance" : ""}`}>
-              {description}
-            </div>
-          )}
-          {children && <div className="relative mt-6">{children}</div>}
         </div>
       )}
     </dialog>

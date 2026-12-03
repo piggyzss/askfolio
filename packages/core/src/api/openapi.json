@@ -19648,6 +19648,10 @@
             "type": "integer",
             "title": "Daily Limit"
           },
+          "app_daily_limit": {
+            "type": "integer",
+            "title": "App Daily Limit"
+          },
           "daily_left": {
             "type": "integer",
             "title": "Daily Left"
@@ -19675,6 +19679,7 @@
         "type": "object",
         "required": [
           "daily_limit",
+          "app_daily_limit",
           "daily_left",
           "rewarded",
           "bought",

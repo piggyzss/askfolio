@@ -18,6 +18,7 @@
  * 练习范围怎么拼在 @askfolio/core/learn/scope (手机也用), 出题时的等待画面在 preparing.tsx.
  */
 
+import { useStarsDialog } from "@/components/stars/stars-dialog";
 import { StarCostProvider } from "./star-cost";
 import { useCallback, useState } from "react";
 import { LearnArt } from "@/components/illustrations/scenes";
@@ -51,12 +52,16 @@ export function LearnPanel(props: { kbId: string; documents: DocumentSummary; st
   const dict = useT();
   const { upgrade_offer } = useFeatures();
   const [notice, setNotice] = useState<{ id: number; message: string; tone: ToastTone; upgrade: boolean } | null>(null);
+  const openStars = useStarsDialog();
   const notify = useCallback(
     (error: ActionError) => {
+      // 星星不够: 打开星星弹窗 (用完了是「星星在休息」+ 倒计时), 不只是一行字
+      const hit = limitOf(error);
+      if (hit?.kind === "stars") return openStars(hit.needed);
       const { text, upgrade } = limitNotice(error, dict, upgrade_offer);
       setNotice({ id: Date.now(), message: text, tone: limitOf(error) ? "warning" : "error", upgrade });
     },
-    [dict, upgrade_offer],
+    [dict, upgrade_offer, openStars],
   );
   return (
     <StarCostProvider value={props.starCost ?? null}>

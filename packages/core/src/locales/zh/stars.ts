@@ -34,6 +34,18 @@ export const stars: Dictionary["stars"] = {
     allDone: "每一档都达成了，真厉害。",
     packs: "加油包",
   },
+  web: {
+    total: "一共能花",
+    todayGift: (left, limit) => `今天送的 ${left}/${limit}`,
+    refill: (h, m) => `0 点回满 · 还有 ${h}:${String(m).padStart(2, "0")}`,
+    rewarded: "奖励 · 不过期",
+    bought: "购买 · 不过期",
+    photoNote: "每一页（在 App 里）",
+    appTitle: (n) => `在 iPhone App 里每天送 ${n} 颗`,
+    appBody: (web) => `只用网页是每天 ${web} 颗。加油包也在 App 里买，买了电脑上一样用。`,
+    download: "下载 App",
+    details: "怎么花、怎么多拿",
+  },
   intro: {
     title: "免费额度换成星星了",
     body: "问答、练习、拍照，用同一种星星。",

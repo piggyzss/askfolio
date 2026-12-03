@@ -103,6 +103,7 @@ export const {
   getLlmSettings,
   getUsage,
   getStars,
+  getNextMilestones,
   deleteAccount,
   listMemories,
   editMemory,

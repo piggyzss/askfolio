@@ -8,6 +8,7 @@ import { dailyShare, untilRefill } from "@askfolio/core/stars";
 import type { components } from "@askfolio/core/api";
 import { StarArt, StarGlyph } from "@/components/illustrations/star";
 import { getT } from "@/lib/i18n-server";
+import { StarsDetailsButton } from "@/components/stars/stars-chip-button";
 
 export async function StarBalanceCard({ balance }: { balance: components["schemas"]["StarBalance"] }) {
   const s = (await getT()).stars;
@@ -33,6 +34,7 @@ export async function StarBalanceCard({ balance }: { balance: components["schema
           </span>
           <span className="ml-auto text-xs text-ink/60">{s.packs.webNote}</span>
         </div>
+        <StarsDetailsButton>{s.web.details} ›</StarsDetailsButton>
       </div>
       <StarArt className="pointer-events-none absolute -top-4 right-2 size-28 rotate-12" />
     </div>

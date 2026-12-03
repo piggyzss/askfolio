@@ -15,6 +15,9 @@ import { KnowledgeBaseSidebar } from "@/features/knowledge-base/components/deskt
 import { FirstVisitAboutYou } from "@/components/about-you/first-visit";
 import { agreeAiConsentAction, saveLearnerProfileAction } from "@/features/settings/actions";
 import { AiConsentProvider } from "@/components/consent/ai-consent";
+import { StarsDialogProvider } from "@/components/stars/stars-dialog";
+import { loadStarsAction } from "@/features/stars/actions";
+import { getFeatures } from "@/lib/features";
 import { AI_CONSENT_VERSION, hasAiConsent } from "@askfolio/core/consent";
 import { getAiConsent, getLearnerProfile, listKnowledgeBases } from "@/lib/api/client";
 import { getUserId } from "@/lib/auth/session";
@@ -30,17 +33,19 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const firstVisit = about && !about.answered ? <FirstVisitAboutYou save={saveLearnerProfileAction} /> : null;
   // 用 AI 之前的同意 (记在账号上): 没登录不用问; 问不到 (后端没开) 就不拦, 交给后端照常处理
   const consented = signedIn ? hasAiConsent((await getAiConsent().catch(() => ({ version: AI_CONSENT_VERSION }))).version) : true;
-  const page = (
+  // 星星弹窗 (features.stars): 顶栏的胶囊、设置页、星星不够时都打开它, 所以包住整个外壳
+  const stars = signedIn && (await getFeatures()).stars;
+  const wrap = (shell: React.ReactNode) => (
     <AiConsentProvider given={consented} agree={agreeAiConsentAction}>
-      {children}
+      {stars ? <StarsDialogProvider load={loadStarsAction}>{shell}</StarsDialogProvider> : shell}
     </AiConsentProvider>
   );
   if (!platform)
-    return (
+    return wrap(
       <SiteChrome search={<GlobalSearch help={help} />}>
-        {page}
+        {children}
         {firstVisit}
-      </SiteChrome>
+      </SiteChrome>,
     );
 
   // 侧栏的知识库列表: 取不到 (后端没开) 就是空的, 页面本身照常显示自己的错误
@@ -51,10 +56,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         docs: kb.document_count,
       }))
     : [];
-  return (
+  return wrap(
     <DesktopChrome platform={platform} sidebar={signedIn && <KnowledgeBaseSidebar items={items} />}>
-      {page}
+      {children}
       {firstVisit}
-    </DesktopChrome>
+    </DesktopChrome>,
   );
 }

@@ -21,7 +21,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ErrorBody, ErrorCode, autoRetryDelay, limitNotice, toErrorBody } from "@askfolio/core/api";
+import { type ErrorBody, ErrorCode, autoRetryDelay, limitNotice, limitOf, toErrorBody } from "@askfolio/core/api";
+import { useStarsDialog } from "@/components/stars/stars-dialog";
 import { useFeatures } from "@/components/layout/features-provider";
 import { type AskStep, readAskEvent, stopNote } from "@askfolio/core/sse";
 import { readSse } from "@/lib/sse";
@@ -61,6 +62,7 @@ export function useAskStream(kbId: string) {
   // 撞了订阅能放宽的上限 (今天的免费回答), 并且后端开着「升级」: 提示后面加一个「升级 Pro」
   const [upgrade, setUpgrade] = useState(false);
   const { upgrade_offer } = useFeatures();
+  const openStars = useStarsDialog();
   const controllerRef = useRef<AbortController | null>(null);
   // 当前这一问 (右侧的气泡); null = 还没问, 或者收起了
   const [asked, setAsked] = useState<string | null>(null);
@@ -90,6 +92,9 @@ export function useAskStream(kbId: string) {
       finish("idle", null);
       router.refresh();
     } else {
+      // 星星不够: 打开星星弹窗 (提示照样写在回答的位置)
+      const hit = limitOf(error);
+      if (hit?.kind === "stars") openStars(hit.needed);
       const notice = limitNotice(error, dict, upgrade_offer);
       finish("error", notice.text, SETTINGS_CODES.has(error.code), notice.upgrade);
     }
