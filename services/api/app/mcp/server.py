@@ -9,7 +9,7 @@ MCP (Model Context Protocol) 是一种「让模型应用调用外部工具」的
                                                               │    令牌的主人不是 App 用户 → 403 (auth.api.app_unlocked)
                                                               │ 2. 交给 SDK 的会话管理器, 它解析 JSON-RPC, 调下面的工具函数
                                                               ▼
-                                         工具函数 ── 3. 限流 + 记用量 (_admit → auth.api.admit_token_call)
+                                         工具函数 ── 3. 限流 + 花星星 + 记用量 (_admit → auth.api.admit_token_call)
                                                   ── 4. tools.api.REGISTRY (和问答智能体同一份)
 
 几个决定:
@@ -103,11 +103,20 @@ def _refusal(r: CallRefused) -> str:
                 "Daily limit reached for this Askfolio account across all its access tokens "
                 f"({r.max_calls} calls per day, UTC)"
             )
+        case "stars":
+            # 0 点 (UTC) 回满, 或者在 App 里买加油包 (买了马上能用): 让模型告诉用户, 由用户决定
+            return (
+                "This Askfolio account is out of stars "
+                f"(Askfolio tools cost 1 star per {r.max_calls} calls). "
+                f"Daily stars refill in {_wait(r.retry_after_seconds)} (00:00 UTC), "
+                "or the user can buy a star pack in the Askfolio iPhone app. "
+                "Tell the user; do not retry until they have more stars."
+            )
     return f"{what}. Retry in {_wait(r.retry_after_seconds)}. Do not retry before then."
 
 
 async def _admit(tool: str) -> TokenCaller:
-    """每个工具函数第一件事: 过限流, 记一笔用量. 被挡下 → 工具错误 (isError), 工具本身不执行."""
+    """每个工具函数第一件事: 过限流, 开着星星时花星星, 记一笔用量. 被挡下 → 工具错误 (isError), 工具本身不执行."""
     caller = _caller.get()
     refused = await admit_token_call(database.get_db(), caller, tool)
     if refused is not None:

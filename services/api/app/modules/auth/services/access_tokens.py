@@ -24,9 +24,11 @@ PREFIX = "afp_"
 MAX_PER_USER = 10  # 一个人最多几个: 每个工具一个就够, 多了说明在随手生成, 应该先撤销旧的
 
 
-def _view(doc: dict[str, object], by_tool: dict[str, int] | None = None) -> AccessToken:
+def _view(
+    doc: dict[str, object], by_tool: dict[str, int] | None = None, stars: int = 0
+) -> AccessToken:
     by_tool = dict(sorted((by_tool or {}).items(), key=lambda kv: (-kv[1], kv[0])))
-    usage = AccessTokenUsage(total=sum(by_tool.values()), by_tool=by_tool)
+    usage = AccessTokenUsage(total=sum(by_tool.values()), by_tool=by_tool, stars=stars)
     return AccessToken.model_validate({**doc, "id": doc["_id"], "usage_7d": usage})
 
 
@@ -53,8 +55,8 @@ async def create(db: Database, user_id: str, name: str) -> AccessTokenCreated:
 
 async def list_tokens(db: Database, user_id: str) -> list[AccessToken]:
     docs = await repo.list_for_user(db, user_id)
-    usage = await token_calls.usage_by_token(db, [str(d["_id"]) for d in docs])
-    return [_view(doc, usage.get(str(doc["_id"]))) for doc in docs]
+    calls, stars = await token_calls.usage_by_token(db, [str(d["_id"]) for d in docs])
+    return [_view(doc, calls.get(str(doc["_id"])), stars.get(str(doc["_id"]), 0)) for doc in docs]
 
 
 async def revoke(db: Database, user_id: str, token_id: str) -> None:

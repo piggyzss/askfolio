@@ -207,8 +207,10 @@ export const settings = {
     createdOn: (date: string) => `Created ${date}`,
     lastUsed: (when: string) => `last used ${when}`,
     neverUsed: "never used",
-    // 每个令牌下面一行用量: "Last 7 days: 128 calls · search 90 · read_section 30 · others 8" (工具名原样, 是 MCP 的工具名)
+    // 每个令牌下面一行用量: "Last 7 days: 128 calls · 13 stars · search 90 · read_section 30 · others 8"
+    // (工具名原样, 是 MCP 的工具名; 星星关着时没有「13 stars」这一段)
     usage7d: (total: number) => `Last 7 days: ${plural(total, "call")}`,
+    usageStars: (stars: number) => plural(stars, "star"),
     usageOthers: (count: number) => `others ${count}`,
     noUsage7d: "No calls in the last 7 days",
     revoke: "Revoke",

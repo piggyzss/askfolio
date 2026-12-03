@@ -184,6 +184,7 @@ export const settings: Dictionary["settings"] = {
     lastUsed: (when: string) => `最近一次使用：${when}`,
     neverUsed: "还没用过",
     usage7d: (total: number) => `最近 7 天：${total} 次调用`,
+    usageStars: (stars: number) => `花了 ${stars} 颗星星`,
     usageOthers: (count: number) => `其他 ${count}`,
     noUsage7d: "最近 7 天没有调用",
     revoke: "撤销",

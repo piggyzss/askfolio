@@ -174,7 +174,8 @@ class LogEvent(Enum):
     ACCESS_TOKEN_RATE_LIMITED = (
         "L0512",
         INFO,
-        "an MCP tool call was refused by a per-token (minute / day) or per-user (day) limit",
+        "an MCP tool call was refused by a per-token (minute / day) or per-user (day) limit, "
+        "or the account ran out of stars (limit=stars)",
     )
     MCP_REQUIRES_APP = (
         "L0513",

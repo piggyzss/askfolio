@@ -134,14 +134,15 @@ export function AccessTokens({ tokens, mcpUrl }: { tokens: AccessToken[]; mcpUrl
   );
 }
 
-/** 最近 7 天: "Last 7 days: 128 calls · search 90 · read_section 30 · get_outline 5 · others 3". 后端已按次数从多到少排好 */
+/** 最近 7 天: "Last 7 days: 128 calls · 13 stars · search 90 · read_section 30 · get_outline 5 · others 3".
+ *  后端已按次数从多到少排好; 星星 (每 10 次 1 颗) 关着时是 0, 不显示 */
 function UsageLine({ usage }: { usage: AccessToken["usage_7d"] }) {
   const t = useT().settings.connect;
   if (usage.total === 0) return <>{t.noUsage7d}</>;
   const tools = Object.entries(usage.by_tool);
   const top = tools.slice(0, 3);
   const others = tools.slice(3).reduce((sum, [, n]) => sum + n, 0);
-  const parts = [t.usage7d(usage.total), ...top.map(([name, n]) => `${name} ${n}`)];
+  const parts = [t.usage7d(usage.total), ...(usage.stars > 0 ? [t.usageStars(usage.stars)] : []), ...top.map(([name, n]) => `${name} ${n}`)];
   if (others > 0) parts.push(t.usageOthers(others));
   return <>{parts.join(" · ")}</>;
 }

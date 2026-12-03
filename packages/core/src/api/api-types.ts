@@ -1811,6 +1811,7 @@ export interface components {
         /**
          * AccessTokenUsage
          * @description 一个令牌最近 7 天 (今天和前 6 天, 按 UTC) 调了几次工具. by_tool 按次数从多到少排, 没调过的工具不出现.
+         *     stars: 这些调用花了几颗星星 (每 10 次 1 颗, 记在扣星星的那一次所在的令牌上; 星星关着时是 0).
          */
         AccessTokenUsage: {
             /** Total */
@@ -1819,6 +1820,11 @@ export interface components {
             by_tool: {
                 [key: string]: number;
             };
+            /**
+             * Stars
+             * @default 0
+             */
+            stars: number;
         };
         /** AnswerPreferences */
         AnswerPreferences: {
