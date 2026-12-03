@@ -390,3 +390,23 @@ export function roundOutcome(before: SectionState | null | undefined, after: Sec
   const d = STATE_RANK[after] - STATE_RANK[before];
   return { kind: d > 0 ? "up" : d < 0 ? "down" : "same", before, after, next };
 }
+
+/**
+ * 一个知识库今天要复习几张 (手机学习页一次看一个知识库: 紫色大方块有到期的就先复习, 2026-12-02 定稿 A2).
+ * 分钟数按张数从「今天」的总分钟里分出来 (至少 1 分钟). 没有到期的 → null.
+ */
+export function reviewDueFor(
+  today: { due_total: number; minutes: number; by_kb: { kb_id: string; due: number }[] } | null | undefined,
+  kbId: string,
+): { due: number; minutes: number } | null {
+  const due = today?.by_kb.find((k) => k.kb_id === kbId)?.due ?? 0;
+  if (!today || due <= 0) return null;
+  return { due, minutes: Math.max(1, Math.round((today.minutes * due) / Math.max(1, today.due_total))) };
+}
+
+/** 复习完的小结: 记住了几张 (评分不是「忘了」), 忘了几张 (明天再来), 下一批最早什么时候到期 */
+export function reviewTally(outcomes: { rating: string; next_due: string }[]): { remembered: number; forgot: number; nextDue: string | null } {
+  const forgot = outcomes.filter((o) => o.rating === "again").length;
+  const later = outcomes.filter((o) => o.rating !== "again").map((o) => o.next_due).sort();
+  return { remembered: outcomes.length - forgot, forgot, nextDue: later[0] ?? null };
+}

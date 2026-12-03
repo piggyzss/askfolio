@@ -15,6 +15,8 @@ import {
   libraryStatus,
   milestoneText,
   reportFigures,
+  reviewDueFor,
+  reviewTally,
   roundOutcome,
   sectionNumber,
   type Unfinished,
@@ -264,5 +266,22 @@ describe("一轮结束的结果卡", () => {
   it("不知道开始前 / 练的不是一节", () => {
     expect(roundOutcome(undefined, "familiar")).toEqual({ kind: "now", after: "familiar", next: "star" });
     expect(roundOutcome("learning", null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("复习", () => {
+  const today = { due_total: 12, minutes: 6, by_kb: [{ kb_id: "a", due: 8 }, { kb_id: "b", due: 4 }] };
+  it("一个知识库今天到期几张, 分到的分钟", () => {
+    expect(reviewDueFor(today, "a")).toEqual({ due: 8, minutes: 4 });
+    expect(reviewDueFor(today, "c")).toBeNull();
+    expect(reviewDueFor(null, "a")).toBeNull();
+  });
+  it("复习完的小结", () => {
+    const o = [
+      { rating: "good", next_due: "2026-12-10T00:00:00Z" },
+      { rating: "again", next_due: "2026-12-03T00:10:00Z" },
+      { rating: "easy", next_due: "2026-12-06T00:00:00Z" },
+    ];
+    expect(reviewTally(o)).toEqual({ remembered: 2, forgot: 1, nextDue: "2026-12-06T00:00:00Z" });
   });
 });

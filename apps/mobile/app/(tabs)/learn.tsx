@@ -4,7 +4,8 @@
  *   方块下面: 「学习进度」, 每份一行, 点进去练这份文档 (features/learn/documents-list.tsx)
  *   头部: 统一的 TabHeader: 标题就是模块名「学习」(和其他标签一样; 以前是「晚上好，名字」, 2026-11-26 去掉), 下面一行当前知识库 (点了切换), 右上角扫码
  *   下面的紫色大方块、学习报告方块、学习进度, 都只看当前知识库; 蓝色方块是「更多练法」(现在里面只有知识点图谱)
- *   紫色大方块: 没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
+ *   紫色大方块: 有到期的复习卡片时先复习 (「复习 12 张 · 去复习」, 下一节退到方块下面一行小字, 2026-12-02 定稿 A2, app/review.tsx);
+ *              否则没做完的那一轮 (第几题) 或者下一节, 黑色「继续 / 开始」, 右下角网页的 LearnArt
  *   黄色方块: 提问; 绿色: 学习报告 (已掌握几节); 蓝色: 更多练法 (点了进 app/more.tsx)
  *   还没有任何文档 (上手阶段, @askfolio/core/documents 的 onboardingStep): 不显示上面这些, 换成引导 (新建知识库 / 去上传)
  * 数据分两份: 有哪些知识库、当前是哪个, 来自几个标签页共用的知识库数据 (features/libraries/use-current.ts);
@@ -13,15 +14,17 @@
 
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Art } from "@/art/art";
-import { againLabel } from "@askfolio/core/learn";
+import { againLabel, type LearnHero, reviewDueFor } from "@askfolio/core/learn";
+import { getToday } from "@/api/client";
+import { useLoad } from "@/api/use-load";
 import { type HomeHero, heroFor } from "@/features/home/home-model";
 import { QuestionTypesButton } from "@/features/learn/question-types";
 import { useLearnLibrary } from "@/features/learn/store";
 import { useCurrentLibrary } from "@/features/libraries/use-current";
 import { useT } from "@/i18n";
-import { alpha, alphas, font, iconSize, space, typo } from "@/theme";
+import { alpha, alphas, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { Tile, TileArrow, TileText } from "@/ui/blocks";
 import { useStarCost } from "@/features/stars/store";
 import { StarCost } from "@/ui/star";
@@ -104,6 +107,43 @@ function Hero({ hero: { library, hero } }: { hero: NonNullable<HomeHero> }) {
   );
 }
 
+/** 紫色大方块 (有到期的复习卡片时): 复习排第一; 下一节退到方块下面一行小字 (点了照样开练) */
+function ReviewHero({ kbId, kbName, due, message, next }: { kbId: string; kbName: string; due: { due: number; minutes: number }; message: string | null; next: Extract<LearnHero, { kind: "next" }> | null }) {
+  const t = useT();
+  const v = t.learn.review.hero;
+  return (
+    <View>
+      <Tile color="lilac" height={196} padding={20}>
+        <T variant="eyebrow" color={alpha(onTile.ink, alphas[60])} numberOfLines={1} style={{ textTransform: "none", letterSpacing: 0.2, paddingRight: 120 }}>
+          {v.eyebrow(due.minutes)}
+        </T>
+        <T variant="body" color={onTile.ink} numberOfLines={1} style={{ ...BIG, marginTop: space[2], paddingRight: 120 }}>{v.title(due.due)}</T>
+        {message && <T variant="small" color={alpha(onTile.ink, alphas[60])} numberOfLines={2} style={{ marginTop: space[1], marginRight: 140, ...typo[13] }}>{message}</T>}
+        <View style={{ position: "absolute", left: 20, bottom: 20 }}>
+          <Button label={v.go} height={40} icon={<Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />} onPress={() => router.push({ pathname: "/review", params: { kb: kbId, title: kbName } })} />
+        </View>
+        {/* 右下角两张歪着的题卡: 一张天蓝, 一张紫色写着「?」 */}
+        <View pointerEvents="none" style={{ position: "absolute", right: 22, bottom: 30, width: 120, height: 110 }}>
+          <View style={{ position: "absolute", left: 0, top: 18, width: 74, height: 92, borderRadius: radius.md, backgroundColor: ui.art.sky, transform: [{ rotate: "-10deg" }] }} />
+          <View style={{ position: "absolute", left: 38, top: 0, width: 74, height: 92, borderRadius: radius.md, backgroundColor: ui.flashcard, transform: [{ rotate: "8deg" }], alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ ...typo[30], fontFamily: font.medium, color: ui.onFill }}>?</Text>
+          </View>
+        </View>
+      </Tile>
+      {next && (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={6}
+          onPress={() => router.push({ pathname: "/practice", params: { kb: kbId, level: "section", doc: next.doc.id, section: next.section.id, state: next.section.state, title: next.section.title } })}
+          style={{ marginTop: space[2], marginLeft: space[1] }}
+        >
+          <T variant="small" style={{ ...typo[13] }}>{`${v.thenNext(next.section.title)} ›`}</T>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export default function Learn() {
   const t = useT();
   const h = t.mobile.home;
@@ -121,6 +161,9 @@ export default function Learn() {
   // 三页共用的当前知识库: 紫色大方块 / 报告方块 / 学习进度 都只看它
   const current = learn.library;
   const hero = current ? heroFor(current) : null;
+  // 今天要复习几张 (只算当前知识库): 「今天」回到这一页时重新取; 取不到就当没有, 不挡学习
+  const today = useLoad(() => getToday().catch(() => null), [], { onFocus: true }).data ?? null;
+  const due = current ? reviewDueFor(today, current.kb.id) : null;
 
   return (
     <Screen tab refreshing={libs.refreshing} onRefresh={refresh}>
@@ -147,7 +190,11 @@ export default function Learn() {
           {/* 这个知识库还是空的 (别的知识库有文档): 明确地请用户往这里放资料, 按钮直接上传 */}
           {/* 文档数看知识库模块的数据 (刚上传的马上算进去), 不看学习总览 */}
           {kb?.document_count === 0 && <EmptyLibraryPrompt kbId={kb.id} name={kb.name} />}
-          {hero && <Hero hero={hero} />}
+          {current && due ? (
+            <ReviewHero kbId={current.kb.id} kbName={current.kb.name} due={due} message={today?.message ?? null} next={hero?.hero.kind === "next" ? hero.hero : null} />
+          ) : (
+            hero && <Hero hero={hero} />
+          )}
           <View style={{ flexDirection: "row", gap: space[3] }}>
             <Tile color="butter" height={176} padding={16} style={{ flex: 1 }} onPress={() => router.navigate("/ask")}>
               <TileText title={h.askTile.title} sub={h.askTile.sub} />

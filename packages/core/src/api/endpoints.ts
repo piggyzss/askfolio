@@ -133,6 +133,14 @@ export function createEndpoints(client: Client<paths>, { fresh }: { fresh?: "no-
     // 买完加油包: 交 StoreKit 2 交易的 JWS, 后端验过签名后加进「购买」(同一笔重复交只加一次)
     redeemStarPurchase: async (signedTransaction: string) =>
       unwrap(await client.POST("/me/stars/purchases", { body: { signed_transaction: signedTransaction } }), "Redeeming star pack"),
+    // - 间隔重复复习 (后端 app/modules/learn/review/) 和每日计划「今天」(app/modules/agenda/): 网页和手机共用 -
+    getReviewDeck: async (kbId: string) =>
+      unwrap(await client.GET("/knowledge-bases/{kb_id}/review", { params: { path: { kb_id: kbId } }, ...read }), "Loading review cards"),
+    reviewCard: async (cardId: string, body: components["schemas"]["ReviewAnswer"]) =>
+      unwrap(await client.POST("/review/cards/{card_id}", { params: { path: { card_id: cardId } }, body }), "Reviewing a card"),
+    /** 「今天」: 各知识库今天到期多少张复习卡片、大约几分钟、后台 Agent 写的一句提醒 */
+    getToday: async () => unwrap(await client.GET("/me/today", read), "Loading today"),
+    refreshToday: async () => unwrap(await client.POST("/me/today/refresh"), "Refreshing today"),
     getNextMilestones: async () => unwrap(await client.GET("/me/learn/milestones/next", read), "Loading next milestones"),
     deleteAccount: async () => unwrapEmpty(await client.DELETE("/me"), "Deleting account"),
 

@@ -117,6 +117,8 @@ function Pages({ signedIn, ready }: { signedIn: boolean; ready: boolean }) {
         <Stack.Screen name="public-libraries" />
         <Stack.Screen name="photos" options={{ ...transition.cover, gestureEnabled: false }} />
         <Stack.Screen name="practice" options={{ ...transition.cover, gestureEnabled: false }} />
+        {/* 复习 (间隔重复): 和做题一样从底下盖上来 */}
+        <Stack.Screen name="review" options={{ ...transition.cover, gestureEnabled: false }} />
         {/* 扫码登录网页: 扫码页 + 确认页 (用 iPhone 相机扫 askfolio://qr/<id> 也直接打开确认页) */}
         <Stack.Screen name="scan" options={transition.cover} />
         <Stack.Screen name="qr/[id]" options={transition.cover} />

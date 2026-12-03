@@ -103,6 +103,10 @@ export const {
   getLlmSettings,
   getUsage,
   getStars,
+  getReviewDeck,
+  reviewCard,
+  getToday,
+  refreshToday,
   getNextMilestones,
   deleteAccount,
   listMemories,
@@ -333,29 +337,6 @@ export type ReviewCard = components["schemas"]["ReviewCard"];
 export type ReviewOutcome = components["schemas"]["ReviewOutcome"];
 export type ReviewAnswer = components["schemas"]["ReviewAnswer"];
 export type Today = components["schemas"]["Today"];
-
-export async function getReviewDeck(kbId: string) {
-  return unwrap(
-    await client.GET("/knowledge-bases/{kb_id}/review", { params: { path: { kb_id: kbId } }, cache: "no-store" }),
-    "Loading review cards",
-  );
-}
-
-export async function reviewCard(cardId: string, body: ReviewAnswer) {
-  return unwrap(
-    await client.POST("/review/cards/{card_id}", { params: { path: { card_id: cardId } }, body }),
-    "Reviewing a card",
-  );
-}
-
-/** 首页「今天」: 各知识库今天到期多少张、大约几分钟、后台 Agent 写的一句提醒 */
-export async function getToday() {
-  return unwrap(await client.GET("/me/today", { cache: "no-store" }), "Loading today");
-}
-
-export async function refreshToday() {
-  return unwrap(await client.POST("/me/today/refresh"), "Refreshing today");
-}
 
 // - 按样卷出题 (后端 app/modules/learn/exams/, 和 Learn 同一道门) -
 

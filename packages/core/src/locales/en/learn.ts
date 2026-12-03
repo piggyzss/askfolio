@@ -396,6 +396,20 @@ export const learn = {
     doneTitle: "All caught up",
     doneBody: (n: number) => (n ? `You reviewed ${n} ${n === 1 ? "card" : "cards"}. The next ones will come back when they're due.` : "Nothing is due right now. Cards come back here when they're due."),
     backToKb: "Back to the library",
+    /** Phone: the purple hero on the Learn tab when cards are due (A2), and the review page */
+    hero: {
+      eyebrow: (minutes: number) => `Today · about ${minutes} min`,
+      title: (n: number) => (n === 1 ? "Review 1 card" : `Review ${n} cards`),
+      go: "Review",
+      thenNext: (section: string) => `Then the next section: ${section}`,
+    },
+    reps: (n: number) => (n <= 1 ? "Second look" : `Review #${n}`),
+    page: (kb: string) => `Review · ${kb}`,
+    todayDone: "Today's review is done",
+    tally: (n: number, forgot: number) => (forgot ? `${n} reviewed. The ${forgot} you forgot come back tomorrow.` : `${n} reviewed, all remembered.`),
+    remembered: "Remembered",
+    forgot: "Forgot · back tomorrow",
+    nextBatch: "Next batch",
   },
   today: {
     title: "Today",
