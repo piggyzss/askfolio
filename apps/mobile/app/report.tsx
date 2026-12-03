@@ -236,7 +236,7 @@ function Body({ report }: { report: LearnReport }) {
                   height={36}
                   icon={cost !== null ? <StarCost n={cost} color={ui.ink} /> : undefined}
                   onPress={() =>
-                    router.push({ pathname: "/practice", params: { kb: report.kb_id, level: "section", doc: n.doc_id, section: n.section_id, title: n.title } })
+                    router.push({ pathname: "/practice", params: { kb: report.kb_id, level: "section", doc: n.doc_id, section: n.section_id, state: n.state, title: n.title } })
                   }
                 />
               </View>

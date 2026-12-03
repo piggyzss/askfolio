@@ -65,7 +65,7 @@ function Hero({ hero: { library, hero } }: { hero: NonNullable<HomeHero> }) {
     hero.kind === "resume"
       ? router.push({ pathname: "/practice", params: { round: hero.unfinished.roundId, title } })
       : hero.kind === "next"
-        ? router.push({ pathname: "/practice", params: { kb: library.kb.id, level: "section", doc: hero.doc.id, section: hero.section.id, title } })
+        ? router.push({ pathname: "/practice", params: { kb: library.kb.id, level: "section", doc: hero.doc.id, section: hero.section.id, state: hero.section.state, title } })
         : router.push({ pathname: "/practice", params: { kb: library.kb.id, level: "mixed", title } });
   const eyebrow = u
     ? fromReport

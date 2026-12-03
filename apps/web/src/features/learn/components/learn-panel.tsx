@@ -140,7 +140,7 @@ function LearnViews({
         <Summary
           scope={view.scope}
           round={view.round}
-          next={next && { label: next.label, start: () => start(next.scope, view.from) }}
+          next={next && { scope: next.scope, start: () => start(next.scope, view.from) }}
           askAbout={askAbout}
           onAgain={() => start(view.scope, view.from)}
           onDone={() => setView(view.from)}

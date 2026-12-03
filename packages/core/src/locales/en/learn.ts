@@ -229,6 +229,27 @@ export const learn = {
     next: (section: string) => `Next: ${section}`,
     askMissed: "Ask about what you missed",
     done: "Done",
+    /** Result card on the round-end page (E2) */
+    result: {
+      up: "This section moved up",
+      same: (state: string) => `Still at “${state}”`,
+      down: "This section needs another look",
+      now: (state: string) => `This section is now “${state}”`,
+      none: "Round finished",
+      counts: (understood: number, review: number) => `${understood} cleared up · ${review} worth another look`,
+      next: {
+        familiar: "Get 60% right to reach “Familiar”",
+        star: "One more round all right (at least 5) is “Mastered”",
+        keep: "Mastered. A quick review now and then keeps it",
+      },
+    },
+    nextTile: "Next",
+    mixedTile: "Try mixing it up",
+    mixed: "Mixed practice",
+    askTile: "The bit you missed",
+    askGo: "Ask about it",
+    reportTile: "Practiced from your report",
+    again: "Another round",
   },
   /** Easter egg for a perfect round (web: a dialog over the summary; mobile: a full-screen burst). One line per scene */
   celebrate: {

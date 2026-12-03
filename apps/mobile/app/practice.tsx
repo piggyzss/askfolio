@@ -21,26 +21,30 @@
 import type { LearnRound, LearnRoundCreate } from "@askfolio/core/api";
 import { ErrorCode, isApiError, limitMessage, limitOf, toErrorBody } from "@askfolio/core/api";
 import { type RoundStage, watchRound } from "@askfolio/core/sse";
-import { type Celebration, goalsResult, isLastQuestion, isPerfectRound, modeOfKind, pickCelebration } from "@askfolio/core/learn";
+import { type Celebration, fromOverview, goalsResult, isLastQuestion, isPerfectRound, type LearnDocument, modeOfKind, pickCelebration, roundOutcome, type SectionState } from "@askfolio/core/learn";
+import { documentScope, mixedScope, nextAfter, sectionScope } from "@askfolio/core/learn/scope";
+import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { answerLearnRound, fixDictation, getLearnRound, roundEvents, startLearnRound } from "@/api/client";
+import { answerLearnRound, fixDictation, getLearnOverview, getLearnRound, roundEvents, startLearnRound } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { Art } from "@/art/art";
 import { GoalsStrip, LessonStep, PreparingNext, TutorNote } from "@/features/practice/adaptive";
 import { Celebrate } from "@/features/practice/celebrate";
 import { MilestoneCelebration } from "@/features/practice/milestone";
 import { StarSheet } from "@/features/stars/sheet";
-import { refreshStars, useStars } from "@/features/stars/store";
+import { refreshStars, useStarCost, useStars } from "@/features/stars/store";
 import { CardStep, ChoiceStep, ExplainStep, type Send } from "@/features/practice/steps";
 import { SourceQuote } from "@/features/practice/parts";
 import { noteRoundFinished, requestReview } from "@/features/review/prompt";
 import { keyboardTaps } from "@/ui/screen";
-import { ResultMark } from "@/ui/blocks";
+import { listCard, ResultMark, StatePill, Tile } from "@/ui/blocks";
+import { onTile } from "@/ui/on-tile";
+import { StarCost } from "@/ui/star";
 import { useLocale, useT } from "@/i18n";
-import { column, font, radius, space, typo, ui } from "@/theme";
+import { column, font, iconSize, radius, space, typo, ui } from "@/theme";
 import { Button } from "@/ui/button";
 import { Swap } from "@/ui/motion";
 import { T } from "@/ui/text";
@@ -55,6 +59,10 @@ type Params = {
   q?: string;
   /** 从学习报告开自适应的一轮: 报告 id (level=report) */
   report?: string;
+  /** 练一节时这一节开始前是哪一档 (结束页「在学 → 熟悉」用) */
+  state?: string;
+  /** 「再来一轮」: 同样的参数再开一轮时换一个值, 让下面的 effect 重新跑 */
+  n?: string;
   title?: string;
 };
 
@@ -104,7 +112,7 @@ export default function Practice() {
         }
       }
     })();
-  }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, p.report, t, locale]);
+  }, [attempt, p.round, p.kb, p.level, p.doc, p.section, p.q, p.report, p.n, t, locale]);
 
   // 自适应: 交完答案下一步在后台准备 (模型在想下一题), 返回里 preparing=true.
   // 用户看批改的时候它在跑; 订阅推送 (SSE): 准备到哪一步推过来 (stage), 好了推最终状态, 马上换上.
@@ -251,7 +259,7 @@ export default function Practice() {
           </>
         )}
         {round && !finished && !round.preparing && !round.lesson && <Step round={round} send={send} setRound={setRound} />}
-        {round && finished && <Summary round={round} title={title} />}
+        {round && finished && <Summary round={round} title={title} params={p} />}
         </Swap>
         {round && error && <T variant="small" color={ui.danger} style={{ marginTop: space[3] }}>{error.message}</T>}
       </ScrollView>
@@ -345,62 +353,154 @@ function Failed({ message, onRetry }: { message: string; onRetry?: () => void })
   );
 }
 
-/** 一轮结束: 这一轮的收获. 不是成绩单: 弄清楚的 (绿勾), 值得再看的 (黄色箭头, 带原文) */
-function Summary({ round, title }: { round: LearnRound; title: string }) {
-  const t = useT().learn;
+/**
+ * 一轮结束: 这一轮的收获 (2026-12-02 定稿 E2, 和网页 features/learn/components/round/summary.tsx 一样). 不是成绩单:
+ *   结果卡 (薄荷绿方块): 练的是一节时档位怎么变了 (在学 → 熟悉) + 下一档的门槛 (core 的 roundOutcome)
+ *   收获: 弄清楚的 (绿勾), 值得再看的 (黄色箭头, 带原文)
+ *   下一步两块方块: 下一节 (紫, 4★; core 的 nextAfter; 从报告开的一轮是「看更新后的报告」) / 去问问没弄清的 (黄)
+ *   最下面一行: 再来一轮 · 4★ / 完成
+ */
+function Summary({ round, title, params }: { round: LearnRound; title: string; params: Params }) {
+  const t = useT();
+  const l = t.learn;
+  const r = l.summary.result;
+  const cost = useStarCost("learn");
   const s = round.summary ?? { right: 0, total: 0, understood: [], review: [], section_state: null };
+  const section = params.level === "section";
+  const outcome = roundOutcome(section ? (params.state as SectionState | undefined) : null, section ? s.section_state : null);
   const goals = round.mode === "adaptive" ? goalsResult(round.goals) : null;
+  const adaptive = round.mode === "adaptive";
+
+  // 下一节: 学习总览取一次 (这一轮之后的状态), 规则和网页一样 (core 的 nextAfter)
+  const [docs, setDocs] = useState<LearnDocument[] | null>(null);
+  useEffect(() => {
+    getLearnOverview(round.kb_id)
+      .then((o) => setDocs(fromOverview(o).documents))
+      .catch(() => setDocs([]));
+  }, [round.kb_id]);
+  const doc = docs?.find((d) => d.id === params.doc);
+  const scope = doc && section && params.section ? sectionScope(doc, params.section) : doc && params.level === "document" ? documentScope(doc, l) : mixedScope(l);
+  const next = docs && !adaptive ? nextAfter(docs, scope, l) : undefined;
+
+  const headline =
+    outcome.kind === "up" ? r.up : outcome.kind === "same" ? r.same(l.states[outcome.after]) : outcome.kind === "down" ? r.down : outcome.kind === "now" ? r.now(l.states[outcome.after]) : r.none;
+  const sub =
+    outcome.kind !== "none"
+      ? r.next[outcome.next]
+      : goals
+        ? `${l.summary.goals(goals.known, goals.total)}${goals.later.length ? l.summary.goalsLater(goals.later.join(" · ")) : ""}`
+        : r.counts(s.understood.length, s.review.length);
+
+  const goNext = () => {
+    if (!next) return;
+    const n = next.scope;
+    router.replace({
+      pathname: "/practice",
+      params: n.level === "section" ? { kb: round.kb_id, level: "section", doc: n.documentId, section: n.sectionId, state: n.state, title: n.name } : { kb: round.kb_id, level: "mixed", title: n.name },
+    });
+  };
+  // 再来一轮: 同样的范围再开一轮 (开始前的档位就是现在的); 从别处接着做的一轮 (只有 round id) 不知道范围, 不给
+  const again = params.level && params.kb ? () => router.replace({ pathname: "/practice", params: { ...params, round: undefined, state: s.section_state ?? params.state, n: String(Date.now()) } }) : null;
+  const askMissed = s.review[0] ? () => router.navigate({ pathname: "/ask", params: { ask: l.ask.explainMore(s.review[0].takeaway) } }) : null;
+
   return (
     <View style={{ marginTop: space[3] }}>
-      <View style={{ alignItems: "center" }}>
-        <Art name="learnWow" width={140} />
-      </View>
-      <T variant="eyebrow" style={{ marginTop: space[4] }}>{t.summary.roundDone(title)}</T>
-      <T variant="display" style={{ marginTop: space[2] }}>{t.summary.title}</T>
-      {/* 自适应的一轮: 目标练熟了几个, 哪些下次再看 */}
-      {goals && (
-        <T variant="small" style={{ marginTop: space[2], ...typo[15] }}>
-          <T variant="small" color={ui.ink} style={{ ...typo[15] }}>{t.summary.goals(goals.known, goals.total)}</T>
-          {goals.later.length > 0 ? t.summary.goalsLater(goals.later.join(" · ")) : null}
-        </T>
-      )}
+      <T variant="display">{l.summary.title}</T>
 
-      <View style={{ marginTop: space[5], padding: space[4], borderRadius: radius.md, backgroundColor: ui.paper }}>
-        <View style={{ gap: space[3] }}>
-          {s.understood.map((takeaway, i) => (
-            <View key={`u${i}`} style={{ flexDirection: "row", gap: space[2] }}>
-              <ResultMark right />
-              <T variant="body" style={{ flex: 1 }}>{takeaway}</T>
+      {/* 结果卡 */}
+      <View style={{ marginTop: space[4] }}>
+        <Tile color="mint" padding={18}>
+          <T variant="small" color={onTile.sub} numberOfLines={1} style={{ ...typo[12], marginRight: 90 }}>{l.summary.roundDone(title)}</T>
+          {(outcome.kind === "up" || outcome.kind === "same" || outcome.kind === "down") && (
+            <View style={{ marginTop: space[3], flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
+              <StatePill state={outcome.before} />
+              <Feather name="arrow-right" size={iconSize[14]} color={onTile.ink} />
+              <StatePill state={outcome.after} />
             </View>
-          ))}
-          {s.review.map((item, i) => (
-            <View key={`r${i}`} style={{ flexDirection: "row", gap: space[2] }}>
-              <ResultMark right={false} />
-              <View style={{ flex: 1, gap: space[2] }}>
-                <T variant="body">
-                  <T variant="body" color={ui.graphite}>{t.summary.worthAnotherLook}</T>
-                  {item.takeaway}
-                </T>
-                {item.sources.slice(0, 1).map((src, j) => (
-                  <SourceQuote key={j} index={j + 1} source={src} />
-                ))}
-              </View>
+          )}
+          {outcome.kind === "now" && (
+            <View style={{ marginTop: space[3], flexDirection: "row" }}>
+              <StatePill state={outcome.after} />
             </View>
-          ))}
-        </View>
+          )}
+          <T variant="body" color={onTile.ink} style={{ marginTop: space[3], marginRight: 96, ...typo[22], fontFamily: font.regular }}>{headline}</T>
+          <T variant="small" color={onTile.sub} style={{ marginTop: space[1], marginRight: 96, ...typo[13] }}>{sub}</T>
+          <View pointerEvents="none" style={{ position: "absolute", right: -4, bottom: -10 }}>
+            <Art name={outcome.kind === "up" || outcome.kind === "now" ? "folio_mint_wow" : "folio_mint_happy"} width={92} />
+          </View>
+        </Tile>
       </View>
 
-      <View style={{ marginTop: space[5], flexDirection: "row", gap: space[2] }}>
-        {/* 从报告开的一轮: 练完后端已经生成了新报告, 主按钮去看它 */}
-        {round.mode === "adaptive" ? (
-          <>
-            <Button label={t.summary.seeReport} height={46} onPress={() => router.replace({ pathname: "/report", params: { kb: round.kb_id } })} />
-            <Button variant="outline" label={t.summary.done} height={46} onPress={() => router.back()} />
-          </>
+      {/* 收获 */}
+      <View style={{ marginTop: space[3], gap: space[2] }}>
+        {s.understood.map((takeaway, i) => (
+          <View key={`u${i}`} style={{ ...listCard, flexDirection: "row", gap: space[2], padding: space[3] }}>
+            <ResultMark right />
+            <T variant="body" style={{ flex: 1 }}>{takeaway}</T>
+          </View>
+        ))}
+        {s.review.map((item, i) => (
+          <View key={`r${i}`} style={{ ...listCard, flexDirection: "row", gap: space[2], padding: space[3] }}>
+            <ResultMark right={false} />
+            <View style={{ flex: 1, gap: space[2] }}>
+              <T variant="body">
+                <T variant="body" color={ui.graphite}>{l.summary.worthAnotherLook}</T>
+                {item.takeaway}
+              </T>
+              {item.sources.map((src, j) => (
+                <SourceQuote key={j} index={j + 1} source={src} />
+              ))}
+            </View>
+          </View>
+        ))}
+      </View>
+
+      {/* 下一步: 两块方块 */}
+      <View style={{ marginTop: space[3], flexDirection: "row", gap: space[3] }}>
+        {adaptive ? (
+          <NextTile color="lilac" art="learn" eyebrow={l.summary.reportTile} title={l.summary.seeReport} onPress={() => router.replace({ pathname: "/report", params: { kb: round.kb_id } })} />
         ) : (
-          <Button label={t.summary.done} height={46} onPress={() => router.back()} />
+          next && <NextTile color="lilac" art="learn" eyebrow={next.scope.level === "mixed" ? l.summary.mixedTile : l.summary.nextTile} title={next.scope.level === "mixed" ? l.summary.mixed : next.scope.name} cost={cost} onPress={goNext} />
         )}
+        {askMissed && <NextTile color="butter" art="ask" eyebrow={l.summary.askTile} title={l.summary.askGo} onPress={askMissed} />}
+      </View>
+
+      <View style={{ marginTop: space[3], flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space[1] }}>
+        {again && !adaptive ? (
+          <Pressable accessibilityRole="button" onPress={again} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+            <T variant="small" style={{ ...typo[15] }}>{l.summary.again}</T>
+            {cost !== null && <StarCost n={cost} color={ui.graphite} />}
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
+          <T variant="small" style={{ ...typo[15] }}>{l.summary.done}</T>
+        </Pressable>
       </View>
     </View>
+  );
+}
+
+/** 结束页的下一步方块: 小字 + 大字 + 左下角黑色圆箭头 (开新的一轮再标几颗星星) + 右下角插画 */
+function NextTile({ color, art, eyebrow, title, cost = null, onPress }: { color: "lilac" | "butter"; art: "learn" | "ask"; eyebrow: string; title: string; cost?: number | null; onPress: () => void }) {
+  return (
+    <Tile color={color} height={128} padding={14} style={{ flex: 1 }} onPress={onPress} accessibilityLabel={`${eyebrow} · ${title}`}>
+      <T variant="small" color={onTile.sub} numberOfLines={1} style={{ ...typo[12] }}>{eyebrow}</T>
+      <T variant="body" color={onTile.ink} numberOfLines={1} style={{ marginTop: space[0.5], ...typo[18] }}>{title}</T>
+      <View style={{ position: "absolute", left: 14, bottom: 14, flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
+        <View style={{ width: 34, height: 34, borderRadius: radius.pill, backgroundColor: onTile.fill, alignItems: "center", justifyContent: "center" }}>
+          <Feather name="arrow-right" size={iconSize[16]} color={onTile.onFill} />
+        </View>
+        {cost !== null && (
+          <View style={{ height: 24, justifyContent: "center", paddingHorizontal: space[2], borderRadius: radius.pill, backgroundColor: onTile.card }}>
+            <StarCost n={cost} color={onTile.ink} />
+          </View>
+        )}
+      </View>
+      <View pointerEvents="none" style={{ position: "absolute", right: -14, bottom: -12 }}>
+        <Art name={art} width={100} />
+      </View>
+    </Tile>
   );
 }

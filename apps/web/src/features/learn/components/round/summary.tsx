@@ -1,8 +1,11 @@
 "use client";
 
 /**
- * 一轮结束: "What you picked up". 不是成绩单 -
- * 列出这一轮弄清楚了什么 (绿色对勾), 哪里值得再看看 (黄色, 带原文), 主题的软状态怎么变了, 再给几个下一步.
+ * 一轮结束: "What you picked up". 不是成绩单 (2026-12-02 定稿 E2, 和手机 app/practice.tsx 一样):
+ *   结果卡 (薄荷绿方块): 练的是一节时档位怎么变了 (在学 → 熟悉) + 下一档的门槛; 不是一节时说弄清楚几点 / 自适应一轮的目标
+ *   收获清单: 弄清楚了什么 (绿色对勾), 哪里值得再看看 (黄色, 带原文)
+ *   下一步是彩色方块: 下一节 (紫, 4★; 从报告开的一轮是「看更新后的报告」) / 去问问没弄清的 (黄) / 再来一轮 (虚线)
+ * 规则在 core: roundOutcome (结果卡), nextAfter (下一节).
  * 全对通关时先弹一张庆祝卡 (彩蛋: 随机一段 Folio 动图 + 一句俏皮话), 点按钮或关掉再看收获.
  * 这一轮达成了里程碑 (round.milestone): 彩蛋之后再弹一张, 头图就是分享卡本身 (docs/ideas/learn/milestone-share.md).
  */
@@ -10,11 +13,13 @@
 import { StarGlyph } from "@/components/illustrations/star";
 import Link from "next/link";
 import { useState } from "react";
-import { type Celebration, goalsResult, isPerfectRound, milestoneText, pickCelebration } from "@askfolio/core/learn";
-import { LearnArt } from "@/components/illustrations/scenes";
+import { type Celebration, goalsResult, isPerfectRound, milestoneText, pickCelebration, roundOutcome, type RoundOutcome } from "@askfolio/core/learn";
+import { AskArt, FolioFaceArt, LearnArt } from "@/components/illustrations/scenes";
 import { KbTabLink } from "@/components/layout/kb-nav";
 import { useT } from "@/components/layout/locale-provider";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
+import { StarCostMark } from "../star-cost";
 import { Dialog } from "@/components/ui/dialog";
 import { SourceChip } from "@/components/markdown/source-chip";
 import type { LearnMilestone, LearnRound } from "@/lib/api/client";
@@ -33,8 +38,8 @@ export function Summary({
   scope: Scope;
   /** 做完的这一轮 (后端的收获在 round.summary 里: 弄清楚的, 值得再看的) */
   round: LearnRound;
-  /** 下一步练什么 (同一份文档里下一节还没熟的, 或者推荐里的); 没有就不显示 */
-  next?: { label: string; start: () => void };
+  /** 下一步练什么 (core 的 nextAfter: 同一份文档里下一节还没熟的, 否则混合练习); 没有就不显示 */
+  next?: { scope: Scope; start: () => void };
   askAbout: (text: string) => string;
   onAgain: () => void;
   /** 结束: 回到进来的地方 (首页或文档视图) */
@@ -46,6 +51,7 @@ export function Summary({
   const before = scope.state;
   const after = round.summary?.section_state ?? undefined;
   const missed = summary.review;
+  const outcome = roundOutcome(scope.level === "section" ? before : null, scope.level === "section" ? after : null);
   // 彩蛋只在做完的这一刻弹一次 (收获页挂载时), 场景挑定了就不变
   const [scene] = useState<Celebration>(() => pickCelebration());
   const [celebrating, setCelebrating] = useState(() => isPerfectRound(round.summary));
@@ -67,72 +73,148 @@ export function Summary({
         </div>
       </Dialog>
       <MilestoneDialog milestone={milestone} onClose={() => setMilestoneSeen(true)} />
-      <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-        <LearnArt mood="wow" className="w-36 shrink-0" />
-        <div>
-          <p className="font-mono text-xs text-brand">{t.summary.roundDone(scope.name)}</p>
-          <h2 className="mt-1 text-2xl tracking-[-0.02em] text-ink">{t.summary.title}</h2>
-          {round.mode === "adaptive" && <GoalsResult round={round} />}
-          {before && after && after !== before && (
-            <p className="mt-2 flex items-center justify-center gap-2 text-sm text-graphite sm:justify-start">
-              <StatePill state={before} />→<StatePill state={after} />
-            </p>
-          )}
-        </div>
-      </header>
-
-      {/* 先列弄清楚的 (收获一句话), 再列值得再看的 (带原文出处) */}
-      <ul className="mt-5 space-y-2">
-        {summary.understood.map((takeaway, i) => (
-          <li key={`ok-${i}`} className="flex gap-3 rounded-xl border border-line px-4 py-3">
-            <ResultMark right />
-            <p className="min-w-0 text-base text-ink">{takeaway}</p>
-          </li>
-        ))}
-        {summary.review.map((item) => (
-          <li key={item.question.id} className="flex gap-3 rounded-xl border border-line px-4 py-3">
-            <ResultMark right={false} />
-            <div className="min-w-0">
-              <p className="text-base text-ink">
-                <span className="text-graphite">{t.summary.worthAnotherLook}</span>
-                {item.takeaway}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {item.sources.map((s, i) => (
-                  <SourceChip key={s.name + i} index={i + 1} name={s.name} />
-                ))}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {/* 下一步: 接着学 (主按钮) / 下一节或混合 / 去问一问 (带着没弄清的那一点); 最右边 Done 回到进来的地方 */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        {/* 从报告开的一轮: 练完已经生成了新报告, 下一步是去看它 (再开一轮要从新报告开) */}
-        {round.mode === "adaptive" ? (
-          <Link href={routes.knowledgeBaseReport(round.kb_id)} className={buttonClasses("primary", "sm")}>
-            {t.summary.seeReport}
-          </Link>
-        ) : (
-          <Button size="sm" onClick={onAgain}>
-            {t.summary.keepGoing}
-          </Button>
-        )}
-        {next && (
-          <Button variant="secondary" size="sm" onClick={next.start}>
-            {next.label}
-          </Button>
-        )}
-        {missed.length > 0 && (
-          <KbTabLink href={askAbout(t.ask.explainMore(missed[0].takeaway))} className={buttonClasses("secondary", "sm")}>
-            {t.summary.askMissed}
-          </KbTabLink>
-        )}
-        <Button variant="ghost" size="sm" onClick={onDone} className="sm:ml-auto">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-2xl tracking-[-0.02em] text-ink">{t.summary.title}</h2>
+        <Button variant="ghost" size="sm" onClick={onDone}>
           {t.summary.done}
         </Button>
       </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
+        <ResultCard scope={scope} round={round} outcome={outcome} />
+        {/* 先列弄清楚的 (收获一句话), 再列值得再看的 (带原文出处) */}
+        <ul className="space-y-2">
+          {summary.understood.map((takeaway, i) => (
+            <li key={`ok-${i}`} className="flex gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+              <ResultMark right />
+              <p className="min-w-0 text-base text-ink">{takeaway}</p>
+            </li>
+          ))}
+          {summary.review.map((item) => (
+            <li key={item.question.id} className="flex gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+              <ResultMark right={false} />
+              <div className="min-w-0">
+                <p className="text-base text-ink">
+                  <span className="text-graphite">{t.summary.worthAnotherLook}</span>
+                  {item.takeaway}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {item.sources.map((s, i) => (
+                    <SourceChip key={s.name + i} index={i + 1} name={s.name} />
+                  ))}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* 下一步: 彩色方块. 从报告开的一轮: 练完已经生成了新报告, 主方块是去看它 (再开一轮要从新报告开) */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]">
+        {round.mode === "adaptive" ? (
+          <Link href={routes.knowledgeBaseReport(round.kb_id)} className={`${TILE} bg-tile-lilac`}>
+            <TileText eyebrow={t.summary.reportTile} title={t.summary.seeReport} />
+            <TileGo />
+            <LearnArt className="pointer-events-none absolute -right-3 -bottom-3 w-32" />
+          </Link>
+        ) : (
+          next && (
+            <button type="button" onClick={next.start} className={`${TILE} bg-tile-lilac text-left`}>
+              <TileText eyebrow={next.scope.level === "mixed" ? t.summary.mixedTile : t.summary.nextTile} title={next.scope.level === "mixed" ? t.summary.mixed : next.scope.name} />
+              <TileGo cost />
+              <LearnArt className="pointer-events-none absolute -right-3 -bottom-3 w-32" />
+            </button>
+          )
+        )}
+        {missed.length > 0 && (
+          <KbTabLink href={askAbout(t.ask.explainMore(missed[0].takeaway))} className={`${TILE} bg-tile-butter`}>
+            <TileText eyebrow={t.summary.askTile} title={t.summary.askGo} />
+            <TileGo />
+            <AskArt className="pointer-events-none absolute -right-3 -bottom-3 w-32" />
+          </KbTabLink>
+        )}
+        {round.mode !== "adaptive" && (
+          <button
+            type="button"
+            onClick={onAgain}
+            className="flex h-32 flex-col items-center justify-center gap-1 rounded-3xl border border-dashed border-line-strong text-base text-ink transition hover:border-brand/50 hover:bg-brand-wash focus-ring"
+          >
+            {t.summary.again}
+            <span className="text-sm text-graphite">
+              <StarCostMark />
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const TILE = "group relative block h-32 overflow-hidden rounded-3xl p-5 text-art-ink transition focus-ring";
+
+function TileText({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <>
+      <p className="text-xs text-art-ink/60">{eyebrow}</p>
+      <p className="mt-1 max-w-[60%] truncate text-xl">{title}</p>
+    </>
+  );
+}
+
+/** 方块左下角的黑色圆箭头 (开新的一轮再标几颗星星) */
+function TileGo({ cost = false }: { cost?: boolean }) {
+  return (
+    <span className="absolute bottom-4 left-5 flex items-center gap-2">
+      <span className="grid size-9 place-items-center rounded-full bg-art-ink text-white transition-transform group-hover:translate-x-0.5">
+        <ArrowRightIcon className="size-4" />
+      </span>
+      {cost && (
+        <span className="inline-flex h-6 items-center rounded-full bg-surface pr-2 pl-0.5 text-ink">
+          <StarCostMark />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 结果卡 (薄荷绿方块): 档位变化是主角; 规则在 core 的 roundOutcome */
+function ResultCard({ scope, round, outcome }: { scope: Scope; round: LearnRound; outcome: RoundOutcome }) {
+  const t = useT().learn;
+  const r = t.summary.result;
+  const summary = round.summary ?? { understood: [], review: [] };
+  const goals = round.mode === "adaptive" ? goalsResult(round.goals) : null;
+  const headline =
+    outcome.kind === "up"
+      ? r.up
+      : outcome.kind === "same"
+        ? r.same(t.states[outcome.after])
+        : outcome.kind === "down"
+          ? r.down
+          : outcome.kind === "now"
+            ? r.now(t.states[outcome.after])
+            : r.none;
+  const sub =
+    outcome.kind !== "none"
+      ? r.next[outcome.next]
+      : goals
+        ? `${t.summary.goals(goals.known, goals.total)}${goals.later.length ? t.summary.goalsLater(goals.later.join(" · ")) : ""}`
+        : r.counts(summary.understood.length, summary.review.length);
+  return (
+    <div className="relative min-h-44 overflow-hidden rounded-3xl bg-tile-mint p-5 text-art-ink">
+      <p className="max-w-[75%] truncate text-xs text-art-ink/60">{t.summary.roundDone(scope.name)}</p>
+      {(outcome.kind === "up" || outcome.kind === "same" || outcome.kind === "down") && (
+        <p className="mt-3 flex items-center gap-2 text-sm">
+          <StatePill state={outcome.before} />→<StatePill state={outcome.after} />
+        </p>
+      )}
+      {outcome.kind === "now" && (
+        <p className="mt-3">
+          <StatePill state={outcome.after} />
+        </p>
+      )}
+      <p className="mt-3 max-w-[70%] text-2xl tracking-[-0.01em] text-balance">{headline}</p>
+      <p className="mt-1 max-w-[70%] text-sm text-art-ink/65">{sub}</p>
+      <FolioFaceArt mood={outcome.kind === "up" || outcome.kind === "now" ? "wow" : "happy"} color="mint" className="pointer-events-none absolute -right-2 -bottom-3 w-24" />
     </div>
   );
 }
@@ -199,15 +281,3 @@ function MilestoneDialog({ milestone, onClose }: { milestone: LearnMilestone | n
   );
 }
 
-/** 自适应的一轮: 目标练熟了几个, 哪些下次再看 (新报告的入口是下面的主按钮) */
-function GoalsResult({ round }: { round: LearnRound }) {
-  const t = useT().learn.summary;
-  const goals = goalsResult(round.goals);
-  if (!goals) return null; // 没有目标时不显示这一行 (和手机一样)
-  return (
-    <p className="mt-2 text-sm text-graphite">
-      <span className="text-ink">{t.goals(goals.known, goals.total)}</span>
-      {goals.later.length > 0 && t.goalsLater(goals.later.join(" · "))}
-    </p>
-  );
-}

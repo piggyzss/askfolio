@@ -367,3 +367,26 @@ export function milestoneText(m: LearnMilestone, t: MilestoneCopy): { title: str
   if (m.kind === "days") return { title: t.title.days(m.count), line: t.line.days };
   return { title: t.title.document(m.document_title ?? null), line: t.line.document(m.count) };
 }
+
+/** 五档的好坏 (从低到高): 没开始 < 在学 = 待巩固 < 熟悉 < 已掌握. 「升了一档」看它 */
+const STATE_RANK: Record<SectionState, number> = { new: 0, learning: 1, review: 1, familiar: 2, star: 3 };
+
+/**
+ * 一轮结束页 (E2) 的结果卡写什么 (网页和手机一样):
+ *   up / same / down   练的是一节, 而且知道开始前是哪一档: 升了 / 没变 / 退了
+ *   now                练的是一节, 不知道开始前是哪一档 (从别处接着做的): 只说现在是哪一档
+ *   none               练的不是一节 (整份文档 / 混合 / 一问 / 按报告): 不说档位
+ * next: 下一档的门槛提示 (到「熟悉」要答对六成, 到「已掌握」要全对而且至少 5 题; 已掌握了就是 keep)
+ */
+export type RoundOutcome =
+  | { kind: "up" | "same" | "down"; before: SectionState; after: SectionState; next: "familiar" | "star" | "keep" }
+  | { kind: "now"; after: SectionState; next: "familiar" | "star" | "keep" }
+  | { kind: "none" };
+
+export function roundOutcome(before: SectionState | null | undefined, after: SectionState | null | undefined): RoundOutcome {
+  if (!after) return { kind: "none" };
+  const next = after === "star" ? "keep" : after === "familiar" ? "star" : "familiar";
+  if (!before) return { kind: "now", after, next };
+  const d = STATE_RANK[after] - STATE_RANK[before];
+  return { kind: d > 0 ? "up" : d < 0 ? "down" : "same", before, after, next };
+}

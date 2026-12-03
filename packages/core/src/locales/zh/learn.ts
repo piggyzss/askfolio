@@ -208,6 +208,26 @@ export const learn: Dictionary["learn"] = {
     next: (section) => `下一节：${section}`,
     askMissed: "去问问没弄清的地方",
     done: "完成",
+    result: {
+      up: "这一节升了一档",
+      same: (state) => `这一节还在「${state}」`,
+      down: "这一节要再巩固一下",
+      now: (state) => `这一节现在是「${state}」`,
+      none: "这一轮做完了",
+      counts: (understood, review) => `弄清楚 ${understood} 点 · ${review} 点值得再看看`,
+      next: {
+        familiar: "答对六成以上就到「熟悉」",
+        star: "再练一轮全对（至少 5 题）就是「已掌握」",
+        keep: "已经掌握了，偶尔复习一下就好",
+      },
+    },
+    nextTile: "下一节",
+    mixedTile: "换个练法",
+    mixed: "混合练习",
+    askTile: "没弄清的那一点",
+    askGo: "去问问",
+    reportTile: "按报告练完了",
+    again: "再来一轮",
   },
   /** 全对通关的彩蛋 (网页: 收获页上弹一张卡; 手机: 整屏冲出来). 每个场景一句 */
   celebrate: {

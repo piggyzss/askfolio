@@ -63,7 +63,7 @@ export default function DocumentPage() {
     if (!next) return;
     const title = next.section.title;
     if (next.resume && unfinished) router.push({ pathname: "/practice", params: { round: unfinished.roundId, title } });
-    else router.push({ pathname: "/practice", params: { kb: kbId, level: "section", doc: doc!.id, section: next.section.id, title } });
+    else router.push({ pathname: "/practice", params: { kb: kbId, level: "section", doc: doc!.id, section: next.section.id, state: next.section.state, title } });
   }
   const practiceWhole = () => router.push({ pathname: "/practice", params: { kb: kbId, level: "document", doc: doc.id, title: doc.title } });
 

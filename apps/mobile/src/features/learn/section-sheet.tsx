@@ -70,7 +70,7 @@ export function SectionSheet({
   function practice() {
     onClose();
     if (open) router.push({ pathname: "/practice", params: { round: open.roundId, title: section!.title } });
-    else router.push({ pathname: "/practice", params: { kb: kbId, level: "section", doc: doc.id, section: section!.id, title: section!.title } });
+    else router.push({ pathname: "/practice", params: { kb: kbId, level: "section", doc: doc.id, section: section!.id, state: section!.state, title: section!.title } });
   }
 
   return (

@@ -15,6 +15,7 @@ import {
   libraryStatus,
   milestoneText,
   reportFigures,
+  roundOutcome,
   sectionNumber,
   type Unfinished,
   documentState,
@@ -250,5 +251,18 @@ describe("一轮里的小规则", () => {
   it("里程碑的标题和说明", () => {
     const m = { kind: "days", count: 30, stats: { sections_mastered: 4 } } as never;
     expect(milestoneText(m, learn.milestone)).toEqual({ title: learn.milestone.title.days(30), line: learn.milestone.line.days });
+  });
+});
+
+describe("一轮结束的结果卡", () => {
+  it("升了 / 没变 / 退了, 带下一档的门槛", () => {
+    expect(roundOutcome("learning", "familiar")).toEqual({ kind: "up", before: "learning", after: "familiar", next: "star" });
+    expect(roundOutcome("review", "learning")).toMatchObject({ kind: "same", next: "familiar" });
+    expect(roundOutcome("familiar", "review")).toMatchObject({ kind: "down" });
+    expect(roundOutcome("star", "star")).toMatchObject({ kind: "same", next: "keep" });
+  });
+  it("不知道开始前 / 练的不是一节", () => {
+    expect(roundOutcome(undefined, "familiar")).toEqual({ kind: "now", after: "familiar", next: "star" });
+    expect(roundOutcome("learning", null)).toEqual({ kind: "none" });
   });
 });
