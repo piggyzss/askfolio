@@ -5,6 +5,7 @@
  * 内容和手机的星星抽屉 (apps/mobile/src/features/stars/sheet.tsx) 一样: 我的星星 / 怎么花 / 怎么多拿; 网页买不了加油包,
  * 最下面换成「在 iPhone App 里每天送 20 颗」.
  *
+ * 方块上的东西两种模式都用浅色 (和手机的 onTile 一样): 字是 art-ink, 小卡是色板的 paper-50 (不跟着深色模式变).
  *   左栏 (奶油黄)  大圆环 = 今天送的还剩多少 (0 点回满), 中间是一共能花几颗 + 「今天送的 6/10」小胶囊; 下面奖励 / 购买两张小卡
  *   左栏 (用完了)  淡紫的夜, 星星睡着了 + 「今天的星星用完了」+ 倒计时 (发问 / 开练习时星星不够也直接弹它)
  *   右栏           怎么花 (问一次 / 练一轮 / 拍照) · 怎么多拿 (下一个答题、天数里程碑, 练熟一份资料) · App 提示
@@ -109,7 +110,7 @@ function Ring({ balance }: { balance: StarBalance }) {
           [t.web.rewarded, balance.rewarded],
           [t.web.bought, balance.bought],
         ].map(([label, n]) => (
-          <div key={String(label)} className="rounded-xl bg-surface/70 px-3 py-2.5">
+          <div key={String(label)} className="rounded-xl bg-paper-50/80 px-3 py-2.5">
             <p className="text-xs text-art-ink/60">{label}</p>
             <p className="mt-0.5 font-mono text-xl tabular-nums">{n}</p>
           </div>
@@ -137,7 +138,7 @@ function Resting({ balance, needed }: { balance: StarBalance; needed?: number })
         {needed ? `${t.out.needs(needed, 0)} ` : ""}
         {t.out.line(balance.daily_limit)}
       </p>
-      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-3 py-1 font-mono text-xs">
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-paper-50/80 px-3 py-1 font-mono text-xs">
         <ClockIcon className="size-3.5" />
         {t.out.countdown(left.hours, left.minutes)}
       </p>
@@ -185,6 +186,8 @@ function Right({ balance, next, onClose }: { balance: StarBalance; next: Next[];
           {balance.rewards.document > 0 && <Reward n={balance.rewards.document} />}
         </Row>
       </ul>
+      {/* 只用网页的人 (每天赠送比 App 用户少): 提示在 App 里每天更多、加油包也在 App 里 */}
+      {balance.daily_limit < balance.app_daily_limit && (
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-brand-wash-strong px-4 py-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-ink">
           <PhoneIcon className="size-[18px]" />
@@ -199,6 +202,7 @@ function Right({ balance, next, onClose }: { balance: StarBalance; next: Next[];
           </a>
         )}
       </div>
+      )}
     </div>
   );
 }

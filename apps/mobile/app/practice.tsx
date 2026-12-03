@@ -423,10 +423,10 @@ function Summary({ round, title, params }: { round: LearnRound; title: string; p
               <StatePill state={outcome.after} />
             </View>
           )}
-          <T variant="body" color={onTile.ink} style={{ marginTop: space[3], marginRight: 96, ...typo[22], fontFamily: font.regular }}>{headline}</T>
-          <T variant="small" color={onTile.sub} style={{ marginTop: space[1], marginRight: 96, ...typo[13] }}>{sub}</T>
-          <View pointerEvents="none" style={{ position: "absolute", right: -4, bottom: -10 }}>
-            <Art name={outcome.kind === "up" || outcome.kind === "now" ? "folio_mint_wow" : "folio_mint_happy"} width={92} />
+          <T variant="body" color={onTile.ink} style={{ marginTop: space[3], marginRight: 76, ...typo[22], fontFamily: font.regular }}>{headline}</T>
+          <T variant="small" color={onTile.sub} style={{ marginTop: space[1], marginRight: 76, ...typo[13] }}>{sub}</T>
+          <View pointerEvents="none" style={{ position: "absolute", right: space[4], bottom: space[3] }}>
+            <Art name={outcome.kind === "up" || outcome.kind === "now" ? "folio_mint_wow" : "folio_mint_happy"} width={60} />
           </View>
         </Tile>
       </View>
