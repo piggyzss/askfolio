@@ -67,7 +67,13 @@ from app.modules.learn.review.repositories import logs as review_logs
 from app.modules.learner_profile import repository as learner_profiles
 from app.modules.memory import repository as memories
 from app.modules.profile import repository as avatars
-from app.modules.settings.repositories import answer_slots, llm_usage, quota, star_purchases, star_wallets
+from app.modules.settings.repositories import (
+    answer_slots,
+    llm_usage,
+    quota,
+    star_purchases,
+    star_wallets,
+)
 
 # 账本里被抹掉身份的用户: 统计成本时还在, 但看不出是谁
 DELETED_USER = "deleted"
