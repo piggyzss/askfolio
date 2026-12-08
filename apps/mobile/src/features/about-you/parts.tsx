@@ -1,9 +1,10 @@
 /**
  * 「关于你」的三种零件 (样子是作者在设计稿里挑的: 身份 R3 贴纸卡, 用途 P1 胶囊):
  *   RoleCards      三张微微歪着的贴纸卡 (天蓝 / 奶油黄 / 薄荷绿, 和上手引导的三步贴纸同一种);
- *                  选中的颜色深一档、浮起来, 右上角盖一个 Folio 小章; 没选中的左上角写 01 / 02 / 03
+ *                  C1: 卡上是戴学士帽 / 领带 / 眼镜和小芽的 Folio, 编号不再显示; 选中的颜色深一档、浮起来,
+ *                  Folio 换成「哇」并轻轻歪一下, 右上角一个黑色小对勾
  *   DetailPills    选了身份后展开的细分 (哪个阶段 / 做什么的 / 对什么感兴趣): 小胶囊, 选中用 selectable
- *   PurposeChips   用途胶囊: 没选中白底细边 + 彩色图标方块; 选中整颗变成这一项自己的颜色, 图标方块变白, 轻轻浮起.
+ *   PurposeChips   用途胶囊 (B1): 没选中白底细边 + 彩色圆形图标底; 选中整颗变成这一项自己的颜色, 图标圆底变白, 轻轻浮起.
  *                  注册页里多选, 知识库表单里单选 (multiple)
  * 用在 app/about-you.tsx (先认识一下你 / 修改) 和 features/libraries/library-form.tsx (用来做什么).
  */
@@ -11,7 +12,7 @@
 import { DETAILS, type LearnerDetail, type LearnerRole, PURPOSES, type Purpose, ROLES } from "@askfolio/core/learner-profile";
 import { Feather } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
-import { Art } from "@/art/art";
+import { Art, roleFolio } from "@/art/art";
 import { useT } from "@/i18n";
 import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { selectable, tint } from "@/ui/blocks";
@@ -42,7 +43,7 @@ export function RoleCards({ value, onPick }: { value: LearnerRole | null; onPick
             onPress={() => onPick(r.key)}
             style={({ pressed }) => ({
               flex: 1,
-              height: 104,
+              height: 124,
               borderRadius: radius.lg,
               padding: space[3],
               justifyContent: "flex-end",
@@ -55,13 +56,14 @@ export function RoleCards({ value, onPick }: { value: LearnerRole | null; onPick
             <OnTile>
               <T variant="body" style={{ ...typo[15], fontFamily: font.medium }}>{t.roles[r.key]}</T>
             </OnTile>
+            <View pointerEvents="none" style={{ position: "absolute", top: space[1.5], left: space[2], transform: [{ rotate: on ? "-6deg" : "0deg" }, { scale: on ? 1.06 : 1 }] }}>
+              <Art name={roleFolio(r.key, on ? "wow" : "happy")} width={58} />
+            </View>
             {on ? (
-              <View style={{ position: "absolute", top: -space[2], right: -space[2], width: 36, height: 36, borderRadius: radius.pill, backgroundColor: ui.card, boxShadow: shadow.badge, alignItems: "center", justifyContent: "center" }}>
-                <Art name="folio_lilac_happy" width={20} />
+              <View style={{ position: "absolute", top: -space[2], right: -space[2], width: 26, height: 26, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center" }}>
+                <Feather name="check" size={iconSize[14]} color={ui.onFill} />
               </View>
-            ) : (
-              <T variant="small" color={alpha(onTile.ink, alphas[45])} style={{ position: "absolute", top: space[3], left: space[3], fontFamily: font.mono, ...typo[12] }}>{`0${i + 1}`}</T>
-            )}
+            ) : null}
           </Pressable>
         );
       })}
@@ -119,7 +121,7 @@ export function PurposeChips({ value, onToggle, multiple }: { value: readonly Pu
               opacity: pressed ? pressedOpacity : 1,
             })}
           >
-            <View style={{ width: 28, height: 28, borderRadius: radius.sm, backgroundColor: on ? alpha("#ffffff", alphas[90]) : tint(p.color, 0.45), alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 30, height: 30, borderRadius: radius.pill, backgroundColor: on ? alpha("#ffffff", alphas[90]) : tint(p.color, 0.45), alignItems: "center", justifyContent: "center" }}>
               <Feather name={ICONS[p.key]} size={iconSize[14]} color={onTile.ink} />
             </View>
             {/* 选中时整颗是粉彩 (两种模式一样亮), 字用浅色模式的墨色; 没选中跟着页面 */}

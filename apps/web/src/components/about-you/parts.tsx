@@ -2,17 +2,18 @@
 
 /**
  * 「关于你」的三种零件, 和手机端 apps/mobile/src/features/about-you/parts.tsx 同一套样子 (作者在设计稿里挑的: 身份 R3 贴纸卡, 用途 P1 胶囊):
- *   RoleCards      三张微微歪着的贴纸卡 (天蓝 / 奶油黄 / 薄荷绿); 选中的颜色深一档、浮起来, 右上角盖一个 Folio 小章; 没选中的写 01 / 02 / 03
+ *   RoleCards      三张微微歪着的贴纸卡 (天蓝 / 奶油黄 / 薄荷绿), 卡上是按身份换装的 Folio (C1); 选中的颜色深一档、浮起来,
+ *                  Folio 变成「哇」, 右上角盖黑色小对勾
  *   DetailPills    选了身份后展开的细分: 小胶囊, 选中淡紫底 + 品牌紫边
- *   PurposeChips   用途胶囊: 没选中白底细边 + 彩色图标方块; 选中整颗变成这一项自己的颜色, 图标方块变白, 轻轻浮起.
+ *   PurposeChips   用途胶囊 (B1): 没选中白底细边 + 彩色圆形图标底; 选中整颗变成这一项自己的颜色, 图标圆底变白, 轻轻浮起.
  *                  「先认识一下你」里多选, 知识库表单里单选 (multiple)
  * 选项的键和颜色在 @askfolio/core/learner-profile, 文案在 locales 的 learnerProfile.
  */
 
 import { DETAILS, type LearnerDetail, type LearnerRole, PURPOSES, type Purpose, ROLES } from "@askfolio/core/learner-profile";
 import { useT } from "@/components/layout/locale-provider";
-import { FolioFaceArt } from "@/components/illustrations/scenes";
-import { AwardIcon, BookIcon, ChatIcon, SearchIcon } from "@/components/ui/icons";
+import { RoleFolioArt } from "@/components/illustrations/scenes";
+import { AwardIcon, BookIcon, ChatIcon, CheckIcon, SearchIcon } from "@/components/ui/icons";
 
 // Tailwind 要看到完整的类名: 颜色 → 类名写死在这里
 const CARD = {
@@ -48,17 +49,16 @@ export function RoleCards({ value, onPick }: { value: LearnerRole | null; onPick
             role="radio"
             aria-checked={on}
             onClick={() => onPick(r.key)}
-            className={`relative flex h-24 items-end rounded-2xl p-3 text-left text-[15px] font-medium text-art-ink transition focus-ring ${TILT[i]} ${
+            className={`relative flex h-32 items-end rounded-2xl p-3 text-left text-[15px] font-medium text-art-ink transition focus-ring ${TILT[i]} ${
               on ? `${CARD[r.color].on} -translate-y-1.5 shadow-composer-focus` : `${CARD[r.color].off} shadow-card hover:-translate-y-0.5`
             }`}
           >
+            <RoleFolioArt role={r.key} color={r.color} mood={on ? "wow" : "happy"} className={`absolute top-1.5 left-2 w-[58px] transition-transform ${on ? "-rotate-6 scale-105" : ""}`} />
             {on ? (
-              <span className="absolute -top-2.5 -right-2.5 grid size-9 place-items-center rounded-full bg-surface shadow-card">
-                <FolioFaceArt mood="happy" className="w-5" />
+              <span className="absolute -top-2 -right-2 grid size-[26px] place-items-center rounded-full bg-primary text-on-fill">
+                <CheckIcon className="size-3.5" />
               </span>
-            ) : (
-              <span className="absolute top-3 left-3 font-mono text-xs text-art-ink/45">0{i + 1}</span>
-            )}
+            ) : null}
             {t.roles[r.key]}
           </button>
         );
@@ -110,7 +110,7 @@ export function PurposeChips({ value, onToggle, multiple }: { value: readonly Pu
               on ? `border-transparent ${CHIP[p.color].on} font-medium text-art-ink shadow-card` : "border-line bg-surface text-ink hover:border-line-strong"
             }`}
           >
-            <span className={`grid size-7 place-items-center rounded-lg text-art-ink ${on ? "bg-white/90" : CHIP[p.color].tile}`}>
+            <span className={`grid size-[30px] place-items-center rounded-full text-art-ink ${on ? "bg-white/90" : CHIP[p.color].tile}`}>
               <Icon className="size-3.5" />
             </span>
             {t.purposes[p.key]}

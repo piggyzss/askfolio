@@ -180,6 +180,8 @@ export const mobile = {
     intro: "Snap textbook pages, handouts or handwritten notes. Askfolio reads the text, you check it against the photo, then it goes into your library.",
     scan: "Scan pages",
     album: "Choose from photos",
+    /** 有页以后和「Scan more」并排的那个, 半行放不下完整的 album */
+    albumShort: "From photos",
     more: "Scan more",
     noScanner: "This version of the app can't scan yet. Choose photos instead.",
     docTitle: "Name",
@@ -248,6 +250,11 @@ export const mobile = {
     perRound: (n: number) => `${n} per round`,
     /** 隐私政策 / 用户协议 / 帮助与支持 那一组的小标题 */
     aboutGroup: "About",
+    /** 「关于」那组第一行: 写邮件给我们 (没有邮件 App 时弹窗显示地址) */
+    feedback: "Send feedback",
+    feedbackSubject: "Askfolio feedback",
+    feedbackBody: (version: string, system: string) => `\n\n\n—\nAskfolio ${version} · ${system}`,
+    feedbackNoMail: (email: string) => `Write to us at ${email}`,
     freeTile: "free answers left today",
     title: "Me",
     signedIn: "Signed in",

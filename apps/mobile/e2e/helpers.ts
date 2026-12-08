@@ -24,5 +24,6 @@ export async function signIn(context: BrowserContext, request: APIRequestContext
     localStorage.setItem("askfolio.refresh_token", token);
     localStorage.setItem("askfolio.intro-seen", "1"); // 看过介绍页
     localStorage.setItem("askfolio.ai-consent", "3"); // 同意过 AI (版本号见 src/features/consent/ai-consent.tsx)
+    localStorage.setItem("askfolio.stars-intro-seen", "1"); // 看过星星的第一次介绍 (features/stars/intro.tsx)
   }, refresh_token);
 }

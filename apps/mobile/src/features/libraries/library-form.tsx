@@ -5,6 +5,7 @@
  * 提交做什么由调用方给 (onSubmit: 新建 / 保存), 这里只管表单本身和「提交中 / 出错」.
  * 样子和删除确认一样是底部抽屉 (ui/sheet.tsx; 2026-11-25 统一: 以前是 iOS 系统的整页卡片式弹层, 背景和删除确认对不上):
  *   淡紫圆底的插画 → 居中的标题和一句说明 → 名字 / 描述两个输入框 → 用来做什么 (用途胶囊, 单选) → 黑色主按钮 → 灰字「取消」
+ *   (主按钮和取消固定在抽屉底部 (Sheet 的 footer), 上面的内容比屏幕高时在中间滚)
  * 用来做什么: 新建时默认选「关于你」里的第一项用途 (取到之前先空着, 用户点过就不再改); 编辑时是这个知识库现在的.
  *   一个都不选 = 跟着「关于你」走 (以前建的知识库就是这样)
  *   键盘弹起时抽屉往上顶; 往下拖、点背景、点取消都能关. 关完 (抽屉滑下去以后) 才退回上一页 / 做完成后的跳转 (onDone)
@@ -101,6 +102,15 @@ export function LibraryForm({
       onClose={() => !busy && setOpen(false)}
       keyboard
       onClosed={() => (done.current && onDone ? onDone() : router.back())}
+      // 主按钮和「取消」固定在底部: 内容在上面滚 (小屏 + 用途胶囊排两行时, 整张表单比屏幕高)
+      footer={
+        <>
+          <Button label={busy ? pending : submit} busy={busy} height={52} onPress={send} />
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => setOpen(false)} style={{ marginTop: space[1.5], paddingVertical: space[2] }}>
+            <T variant="body" color={ui.graphite} style={{ textAlign: "center", ...typo[15] }}>{t.mobile.newLibrary.close}</T>
+          </Pressable>
+        </>
+      }
     >
       <View style={{ alignItems: "center", marginTop: space[4], paddingHorizontal: space[1] }}>
         <View style={{ width: 92, height: 92, borderRadius: radius.pill, backgroundColor: tint("lilac", 0.3), alignItems: "center", justifyContent: "center" }}>
@@ -122,12 +132,6 @@ export function LibraryForm({
       <Reveal show={!!error}>
         <T variant="small" color={ui.danger} style={{ marginTop: space[3], textAlign: "center" }}>{error}</T>
       </Reveal>
-      <View style={{ marginTop: space[5] }}>
-        <Button label={busy ? pending : submit} busy={busy} height={52} onPress={send} />
-      </View>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => setOpen(false)} style={{ marginTop: space[1.5], paddingVertical: space[2] }}>
-        <T variant="body" color={ui.graphite} style={{ textAlign: "center", ...typo[15] }}>{t.mobile.newLibrary.close}</T>
-      </Pressable>
     </Sheet>
   );
 }

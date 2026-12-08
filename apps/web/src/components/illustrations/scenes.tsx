@@ -390,6 +390,50 @@ export function FolioFaceArt({
   );
 }
 
+/** 「关于你」的身份贴纸卡 (2026-12-07 作者选定 C1): Folio 按身份戴学士帽 / 领带 / 眼镜和一棵小芽; 选中时用 wow 表情 */
+export function RoleFolioArt({
+  role,
+  mood = "happy",
+  color,
+  className,
+}: {
+  role: "student" | "worker" | "explorer";
+  mood?: "happy" | "wow";
+  color: ArtColor;
+  className?: string;
+}) {
+  return (
+    <Art viewBox="-2 -18 88 112" className={`overflow-visible ${className ?? ""}`}>
+      <Folio mood={mood} color={color} />
+      {role === "student" ? (
+        <g transform="rotate(-10 42 4)">
+          <path d="M27 8v9q15 7 30 0V8z" className="fill-art-ink/85" />
+          <path d="M42 -8 74 4 42 16 10 4z" className="fill-art-ink" />
+          <path d="M42 4 68 6v13" className="fill-none stroke-art-butter" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="68" cy="21" r="3.6" className="fill-art-butter" />
+        </g>
+      ) : null}
+      {role === "worker" ? (
+        <>
+          <path d="M36 70h12l-2.5 5h-7z" className="fill-art-coral" />
+          <path d="M39.5 75h5l4 13-6.5 5-6.5-5z" className="fill-art-coral" />
+          <path d="M39.5 75h5l1.2 4h-7.4z" className="fill-art-ink/15" />
+        </>
+      ) : null}
+      {role === "explorer" ? (
+        <>
+          <circle cx="32" cy="49" r="9" className="fill-art-paper/35 stroke-art-ink" strokeWidth="2.6" />
+          <circle cx="52" cy="49" r="9" className="fill-art-paper/35 stroke-art-ink" strokeWidth="2.6" />
+          <path d="M41 48q1-2 2 0" className="fill-none stroke-art-ink" strokeWidth="2.6" />
+          <path d="M42 5V-6" className="fill-none stroke-ok" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M42 -4q-12-1-13-11 11 0 13 11z" className="fill-ok/70" />
+          <path d="M42 -6q9-8 17-3-5 9-17 3z" className="fill-ok" />
+        </>
+      ) : null}
+    </Art>
+  );
+}
+
 /** 题卡: 一张纸, 顶上一条色带, 中间一个和色带同色的大字 (A / ?), 下面两行横线 */
 function QuizCard({ x, y, rotate, stripe, mark }: { x: number; y: number; rotate: number; stripe: string; mark: string }) {
   return (

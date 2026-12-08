@@ -123,7 +123,7 @@ export default function Photos() {
           {room > 0 && (
             <View style={{ flexDirection: "row", gap: space[2], marginTop: space[3] }}>
               {scanAvailable && <Button flex variant="outline" label={p.more} height={44} leading={<Feather name="camera" size={iconSize[16]} color={ui.ink} />} onPress={scan} />}
-              <Button flex variant="outline" label={p.album} height={44} leading={<Feather name="image" size={iconSize[16]} color={ui.ink} />} onPress={album} />
+              <Button flex variant="outline" label={p.albumShort} height={44} leading={<Feather name="image" size={iconSize[16]} color={ui.ink} />} onPress={album} />
             </View>
           )}
 

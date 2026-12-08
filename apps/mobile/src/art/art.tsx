@@ -101,3 +101,5 @@ export type FolioColor = "lilac" | "butter" | "peach" | "mint" | "sky";
 export type FolioMood = "happy" | "wow" | "calm" | "sad";
 export const folio = (color: FolioColor, mood: FolioMood) => `folio_${color}_${mood}` as ArtName;
 export const folder = (color: FolioColor, count: number) => `folder_${color}_${Math.min(count, 3)}` as ArtName;
+export type FolioRole = "student" | "worker" | "explorer";
+export const roleFolio = (role: FolioRole, mood: "happy" | "wow") => `role_${role}_${mood}` as ArtName;

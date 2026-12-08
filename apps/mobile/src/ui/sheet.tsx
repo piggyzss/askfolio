@@ -6,6 +6,8 @@
  * tall: 固定占屏幕的大半 (内容会变多的列表, 比如问答历史); 不传就按内容高度, 最多 75%.
  * keyboard: 里面有输入框 (新建 / 编辑知识库、网页导入): 键盘弹起时抽屉跟着往上顶, 不被挡住;
  *   点抽屉里的空白处收起键盘 (抽屉里没有滚动区, 系统不会自己收). 整页的输入见 screen.tsx, 两处一起保证「点空白收键盘」.
+ * footer: 固定在抽屉底部的按钮 (表单的主按钮 + 取消). 传了它, 内容放进滚动区: 内容比屏幕高时 (新建知识库: 插画 + 两个输入框 + 用途胶囊)
+ *   内容在中间滚, 按钮一直看得见; 抽屉最多占 90%. 没传就和以前一样按内容高度, 最多 75% (2026-12-06: 以前「创建」被挤到屏幕下面, 只露出一半).
  * onClosed: 抽屉完全滑下去、卸掉以后再通知 (整页就是一个抽屉的路由, 等动画播完再退回上一页).
  * 动效 (motion.tsx 的 usePresence): 暗色背景淡入, 抽屉用和 iOS 一样不过冲的弹簧升上来; 关上时先滑下去、背景淡掉, 播完才卸掉.
  * 和 iOS 的抽屉一样能往下拖: 按住顶部 (小横条和标题那一截) 往下拖, 抽屉跟着手走、背景跟着变淡;
@@ -14,10 +16,11 @@
  */
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alpha, alphas, column, radius, space, typo, ui } from "@/theme";
 import { usePresence } from "./motion";
+import { keyboardTaps } from "./screen";
 import { T } from "./text";
 
 export function Sheet({
@@ -28,6 +31,7 @@ export function Sheet({
   tall = false,
   keyboard = false,
   onClosed,
+  footer,
   children,
 }: {
   open: boolean;
@@ -38,6 +42,7 @@ export function Sheet({
   tall?: boolean;
   keyboard?: boolean;
   onClosed?: () => void;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -97,7 +102,7 @@ export function Sheet({
           onLayout={(e) => setPanelH(e.nativeEvent.layout.height)}
           style={{
             transform: [{ translateY: slide }],
-            ...(tall ? { height: "88%" } : { maxHeight: "75%" }),
+            ...(tall ? { height: "88%" } : { maxHeight: footer ? "90%" : "75%" }),
             ...column, // iPad 上抽屉也是居中的一栏
             backgroundColor: ui.paper,
             borderTopLeftRadius: radius.xl,
@@ -120,9 +125,19 @@ export function Sheet({
           {/* 有输入框时, 点内容区的空白处 (没被按钮、输入框接住的点按) 收起键盘.
               只包内容、不包上面能拖的那一截: 外层一旦接住点按, 里面的拖动手势就收不到了.
               accessible=false: 读屏不把整块当成一个按钮 */}
-          <Pressable accessible={false} disabled={!keyboard} onPress={Keyboard.dismiss} style={tall ? { flex: 1 } : undefined}>
-            {children}
-          </Pressable>
+          {footer ? (
+            <>
+              {/* 滚动区自己会收键盘 (点空白处 / 往下拖), 不用外面再包一层点按 */}
+              <ScrollView {...keyboardTaps} style={{ flexGrow: 0, flexShrink: 1 }} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
+                {children}
+              </ScrollView>
+              <View style={{ paddingTop: space[3] }}>{footer}</View>
+            </>
+          ) : (
+            <Pressable accessible={false} disabled={!keyboard} onPress={Keyboard.dismiss} style={tall ? { flex: 1 } : undefined}>
+              {children}
+            </Pressable>
+          )}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

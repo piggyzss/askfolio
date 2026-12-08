@@ -78,7 +78,8 @@ export function Button({ label, onPress, variant = "primary", icon, leading, bus
     >
       {busy ? <ActivityIndicator color={fg} /> : null}
       {!busy && leading ? <View>{leading}</View> : null}
-      {!busy && label ? <Text style={{ ...typo[15], fontFamily: font.medium, color: fg }}>{label}</Text> : null}
+      {/* 一行放不下时缩成省略号, 不折成两行顶出胶囊 (两个按钮并排时最容易出现) */}
+      {!busy && label ? <Text numberOfLines={1} style={{ flexShrink: 1, ...typo[15], fontFamily: font.medium, color: fg }}>{label}</Text> : null}
       {!busy && icon ? <View>{icon}</View> : null}
     </Pressable>
   );

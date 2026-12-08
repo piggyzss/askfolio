@@ -6,7 +6,7 @@
  *   关着时: 两块小方块: 今天还剩几次免费回答 (点进模型和用量), 几个知识库 (去知识库标签)
  *   设置卡: 昵称 (点开就地改), 模型和用量 (点进 app/model.tsx: 免费回答, 自己的 key, 本月用量),
  *           回答语言 / 回答长度 (存到后端, 网页同一个设置), 界面语言 (只存本机). 模型参数 (温度等) 只在网页上改
- *   关于卡: 隐私政策 / 用户协议 / 帮助与支持 (网页上的公开页面, 在 App 里的浏览器打开)
+ *   关于卡: 发送反馈 (写邮件到 hello@, 信里带好版本号和系统) + 隐私政策 / 用户协议 / 帮助与支持 (网页上的公开页面, 在 App 里的浏览器打开)
  *   最下面: 退出登录; 再下面一行浅红小字「注销账号」→ 确认抽屉 → 删掉全部数据, 回到登录页
  *           (App Store 审核指南 5.1.1(v): 能在 App 里注册, 就要能在 App 里注销)
  * 个人资料和网页设置页同一套接口、同一套文案 (settings.profile / settings.answerPrefs).
@@ -16,6 +16,7 @@
  */
 
 import type { AnswerPreferences, LlmSettings, ProfileSettings } from "@askfolio/core/api";
+import { CONTACT_EMAIL, mailto } from "@askfolio/core/contact";
 import { freeLeft, quotaSummary } from "@askfolio/core/quota";
 import { nicknameToSave, shownName } from "@askfolio/core/user";
 import { Feather } from "@expo/vector-icons";
@@ -23,13 +24,13 @@ import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { deleteAccount, getLearnSettings, getLlmSettings, getProfile, resetAvatar, setAnswerPreferences, setNickname, signOut, uploadAvatar } from "@/api/client";
 import { errorText } from "@/api/error-text";
 import { useLoad } from "@/api/use-load";
 import { displayName, useSession } from "@/auth/session";
-import { WEB_URL } from "@/config";
+import { APP_VERSION, WEB_URL } from "@/config";
 import { useLibraryData } from "@/features/libraries/store";
 import { type LocaleChoice, useLocaleChoice, useLocaleSwitch, useT } from "@/i18n";
 import { alpha, alphas, border, font, iconSize, pressedOpacity, radius, space, typo, ui } from "@/theme";
@@ -96,6 +97,11 @@ export default function Me() {
   const t = useT();
   const localeSwitch = useLocaleSwitch();
   const m = t.mobile.me;
+  // 发送反馈: 打开邮件 App, 信里预先写好版本号和系统 (第一周的问题靠它收上来); 没设邮箱账号就把地址告诉用户
+  function sendFeedback() {
+    const body = m.feedbackBody(APP_VERSION, `${Platform.OS === "ios" ? "iOS" : "Android"} ${Platform.Version}`);
+    Linking.openURL(mailto(m.feedbackSubject, body)).catch(() => Alert.alert(m.feedback, m.feedbackNoMail(CONTACT_EMAIL)));
+  }
   const p = t.settings.profile;
   const session = useSession();
   const { choice, choose } = useLocaleChoice();
@@ -353,10 +359,11 @@ export default function Me() {
 
         {note && <T variant="small" color={note.error ? ui.danger : ui.graphite} style={{ marginTop: space[3], textAlign: "center" }}>{note.text}</T>}
 
-        {/* 隐私政策 / 用户协议 / 帮助与支持: 网页上的公开页面 (App Store Connect 填的也是这三个网址) */}
+        {/* 发送反馈 (写邮件) + 隐私政策 / 用户协议 / 帮助与支持: 网页上的公开页面 (App Store Connect 填的也是这三个网址) */}
         <T variant="eyebrow" style={{ marginTop: space[5], marginBottom: space[2], marginLeft: space[1] }}>{m.aboutGroup}</T>
         <View style={listCard}>
           <View style={{ paddingHorizontal: space[4] }}>
+            <Row label={m.feedback} value="" onPress={sendFeedback} navigate />
             {(["privacy", "terms", "support"] as const).map((page, i) => (
               <Row key={page} label={legal[page]} value="" onPress={() => WebBrowser.openBrowserAsync(`${WEB_URL}/${page}`)} navigate last={i === 2} />
             ))}

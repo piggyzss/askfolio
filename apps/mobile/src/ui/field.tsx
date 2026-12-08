@@ -1,5 +1,6 @@
 /**
- * 输入框: 纸色底 + 细边框 + 14 圆角, 聚焦时边框换品牌紫.
+ * 输入框: 白底 (ui.card) + 细边框 + 圆角 radius.md, 聚焦时边框换品牌紫.
+ *   (2026-12-06 从纸色底改成白底: 纸色页面 / 抽屉上纸色的框只剩一圈细线, 真机上看不清哪里能输入)
  * prefix: 框里左边的固定文字 (手机号的 +86); trailing: 框里右边的按钮 (获取验证码).
  * multiline: 长一点的文字 (知识库描述、记忆): 框跟着内容长高, 最多 MAX_LINES 行, 再多在框里滚动;
  *   按键盘的「完成」收起键盘, 不换行 (这些内容本来就是一段话).
@@ -25,7 +26,7 @@ export function Field({ prefix, trailing, multiline, ...input }: TextInputProps 
         borderRadius: radius.md,
         borderWidth: border.hair,
         borderColor: focused ? ui.brand : ui.line,
-        backgroundColor: ui.paper,
+        backgroundColor: ui.card,
         paddingLeft: space[4],
         paddingRight: trailing ? space[1.5] : space[4],
         gap: space[2],

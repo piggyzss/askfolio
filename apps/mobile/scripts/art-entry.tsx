@@ -16,6 +16,10 @@ const pieces: Record<string, React.ReactElement> = {
   newFolder: <S.NewFolderArt />,
 };
 for (const c of COLORS) for (const m of MOODS) pieces[`folio_${c}_${m}`] = <S.FolioFaceArt mood={m} color={c} />;
+// 「关于你」的身份贴纸卡 (C1): 三种身份各一张普通表情、一张选中时的「哇」
+for (const [role, color] of [["student", "sky"], ["worker", "butter"], ["explorer", "mint"]] as const) {
+  for (const mood of ["happy", "wow"] as const) pieces[`role_${role}_${mood}`] = <S.RoleFolioArt role={role} color={color} mood={mood} />;
+}
 for (const c of COLORS) for (const n of [0, 1, 2, 3]) pieces[`folder_${c}_${n}`] = <S.FolderArt count={n} color={c} folio={c === "lilac" ? "butter" : "lilac"} />;
 // 手机端 (彩色方块) 用到的: 文档的文件小图块, 小星星, Folio 小头像 (对话里 Folio 那一边)
 // 文件小图块: 每种格式一张 (扩展名和颜色来自共用的格式表 @askfolio/core/formats, 和网页一样), 再加一张不认识的格式

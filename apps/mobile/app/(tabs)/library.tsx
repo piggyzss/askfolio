@@ -4,7 +4,8 @@
  *         抽屉最下面「+ 新建知识库」); 右上角扫码. 卡片和标题的间距和学习页一样 (space[5])
  *   当前知识库的一张卡 (features/libraries/library-card.tsx): 名字、简介、几份文档, 右上角「···」→ 抽屉里编辑 / 删除 (ui/menu-sheet.tsx)
  *   下面「文档」小标题 + 文档列表
- *   还在上手阶段 (一份文档都没有, @askfolio/core/documents 的 onboardingStep): 三步进度
+ *   还在上手阶段 (一份文档都没有, @askfolio/core/documents 的 onboardingStep): 三步进度;
+ *   后端开了公共知识库时, 空状态下面有同一张「浏览公共知识库」卡 (A1, 和切换抽屉共用)
  *   文档: 每份一行 (文件小图块 + 文件名 + 大小 + 右边上传和索引的状态胶囊: 排队中 / 处理中 / 已就绪 / 失败); 刚上传的每 2 秒刷新一次.
  *         不显示学习状态 (在学 / 熟悉 / 已掌握): 那是学习页关心的事, 知识库这里只关心文件传上去、能用了没有
  *   奶油黄的上传方块: 空知识库时占一大块, 有文档时矮一点放在最下面; 下面两行: 拍照上传, 从网页导入 (点了弹出贴网址的抽屉)
@@ -38,7 +39,7 @@ import { leftToday } from "@askfolio/core/api";
 import { useFeatures } from "@/features/app-config/app-config";
 import { useStarCost } from "@/features/stars/store";
 import { WebImportSheet } from "@/features/libraries/web-import-sheet";
-import { SourceCard } from "@/features/libraries/public";
+import { BrowseCard, SourceCard } from "@/features/libraries/public";
 import { Item, Layout, Reveal, Swap } from "@/ui/motion";
 import { ConfirmSheet } from "@/ui/confirm-sheet";
 import { TabHeader } from "@/ui/tab-header";
@@ -54,9 +55,11 @@ export default function Library() {
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [webOpen, setWebOpen] = useState(false);
-  const photoUpload = useFeatures().photo_upload;
+  const features = useFeatures();
+  const photoUpload = features.photo_upload;
+  const publicLibraries = features.public_libraries;
   // 开着星星: 拍照花星星, 不再有每天几页的上限, 入口上不写「今天还剩 7 / 10」, 写每页花几颗
-  const starsOn = useFeatures().stars;
+  const starsOn = features.stars;
   const photoCost = useStarCost("photo"); // 开着星星: 入口写「每页 1 颗星星」
   // 拍照、网页导入今天还剩多少: 入口上显示, 用完之前就知道
   const quotas = useImportQuotas();
@@ -133,6 +136,12 @@ export default function Library() {
 
       <Reveal show={step === 0}>
         <EmptyState art="newFolder" title={t.mobile.empty.library.title} body={t.mobile.empty.library.body} action={t.kb.create.button} onAction={() => router.push("/new-library")} step={0} />
+        {/* A1: 新用户还没有知识库时也能直接逛公共库; 和切换抽屉里用同一张 BrowseCard (后端开关关着时不显示) */}
+        {publicLibraries && (
+          <View style={{ marginTop: space[3] }}>
+            <BrowseCard onPress={() => router.push("/public-libraries")} />
+          </View>
+        )}
       </Reveal>
 
       {current && (
@@ -192,6 +201,8 @@ export default function Library() {
                 />
               )}
               <WebEntry onPress={() => setWebOpen(true)} />
+              {/* 建好了知识库、还没传文件时也给出另一条路 (A1) */}
+              {publicLibraries && current.documents.length === 0 && <BrowseCard onPress={() => router.push("/public-libraries")} />}
             </Layout>}
             <Reveal show={!!note}>
               <T variant="small" color={ui.danger}>{note}</T>

@@ -38,7 +38,7 @@ const L = colors.light;
 const NAMED = {
   "art-lilac": L.artLilac, "art-lilac-deep": L.artLilacDeep, "art-butter": L.artButter, "art-peach": L.artPeach,
   "art-coral": L.artCoral, "art-mint": L.artMint, "art-sky": L.artSky, "art-ink": L.artInk, "art-paper": L.artPaper,
-  "art-rule": L.artRule, white: "#ffffff", surface: L.surface,
+  "art-rule": L.artRule, white: "#ffffff", surface: L.surface, ok: L.ok,
 };
 // globals.css 里 :root 的两个插画浓淡 (浅色模式)
 const VARS = { "--art-tint-light": "86%", "--art-tint-mid": "100%" };
