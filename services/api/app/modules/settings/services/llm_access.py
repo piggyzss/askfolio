@@ -23,6 +23,7 @@
 什么时候退回扣掉的次数: 只有在拿到第一块内容之前失败时 (ask/services/ask.py 的 start_answer).
 回答已经开始输出, 中途才失败的不退: 用户已经拿到了一部分回答, 服务商也已经按 token 计费了.
 """
+from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -413,7 +414,7 @@ class UsageRecorder:
         kb_id: str,
         lease: Lease,
         after_each: Callable[[], Awaitable[None]] | None = None,
-    ) -> "UsageRecorder":
+    ) -> UsageRecorder:
         """用这次拿到的 key 记账 (平台的还是用户自己的, 哪家服务商, 都从 lease 上取)."""
         return cls(db, user_id, kb_id, lease.source, lease.provider, after_each)
 
