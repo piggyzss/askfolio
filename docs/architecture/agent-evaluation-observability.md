@@ -1,6 +1,6 @@
 # Askfolio Agent Evaluation & Observability 实施方案
 
-> 目标：在现有 Agent 轨迹评测与 OpenTelemetry Trace 基础上，逐步建立可重复的离线评测、线上问题定位和 Bad Case 回归机制。除“当前已有”明确标注外，其余均为建设计划。
+> 目标：在现有 Agent 轨迹评测与 OpenTelemetry Trace 基础上，逐步建立完整的 Agent 质量工程体系：可重复的离线评测、Logging / Tracing 可观测性、必要的 Checkpoint 状态恢复，以及线上 Bad Case 回归闭环。除“当前已有”明确标注外，其余均为建设计划。
 
 ## 1. 当前基础与缺口
 
@@ -230,9 +230,9 @@ services/api/eval/agent/
 
 ## 8. 实施优先级
 
-推荐顺序：**先把已有轨迹评测做扎实 → 再补决策与证据质量 → 接入最终答案评测 → 完善线上 Metrics / 告警 → 建立 Bad Case 与 CI 回归闭环。**
+推荐顺序：**先把已有轨迹评测做扎实 → 补决策与证据质量 → 接入最终答案评测 → 完善 Logging / Tracing 与 Metrics → 按真实需求建设 Checkpoint / Recovery → 建立 Bad Case 与 CI 回归闭环。**
 
-当前最值得先做的是 Phase 0 和 Phase 1。它们依赖现有代码最多、成本最低，也能先让 Askfolio 的 Agent 质量有可重复的度量标准。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
+当前仍优先完成 Phase 0–2，先建立可靠的评测标准和质量判断能力。之后再做轻量 Logging / Tracing 增强；Checkpoint 则先做需求分析和最小验证，确认确有长任务恢复价值后再落地。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
 
 ## 10. 评测知识学习入口与口径约定
 
