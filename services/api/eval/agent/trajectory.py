@@ -108,6 +108,7 @@ def _failure(
     *,
     tool_steps: list[dict[str, Any]],
     tool_errors: int,
+    executed_tools: int,
     repeat_calls: int,
     limit_hit: bool,
     should_abstain: bool,
@@ -117,7 +118,7 @@ def _failure(
         return "unexpected_evidence"
     if not tool_steps and not should_abstain:
         return "no_tools"
-    if tool_steps and tool_errors * 2 >= len(tool_steps):
+    if executed_tools and tool_errors * 2 >= executed_tools:
         return "tool_errors"
     if repeat_calls:
         return "looping"
