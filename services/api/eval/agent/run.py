@@ -26,7 +26,15 @@ from app.modules.ask.agent import graph as agent
 from app.modules.documents import api as documents
 from app.modules.tools import api as tools
 
-from eval.agent.decisions import DecisionScore, score_decisions, summarize_decisions
+from eval.agent.decisions import (
+    ArgumentScore,
+    DecisionScore,
+    StopScore,
+    score_argument_validity,
+    score_decisions,
+    score_stop_decision,
+    summarize_decisions,
+)
 from eval.agent.trajectory import Score, score, summarize
 from eval.pipeline import OWNER, build_index
 from eval.run import install_cached_embedder
@@ -41,7 +49,7 @@ async def _no_usage(_: Completion) -> None:
 
 async def run_one(
     db: database.Database, kb_id: str, q: dict[str, object]
-) -> tuple[Score, DecisionScore, list[dict[str, object]]]:
+) -> tuple[Score, DecisionScore, ArgumentScore, StopScore, list[dict[str, object]]]:
     gateway = get_llm()
     assert gateway is not None, "the agent eval needs the platform model (ASKFOLIO_LLM_API_KEY)"
     question = str(q["question"])
@@ -60,7 +68,14 @@ async def run_one(
             else:
                 steps.append(asdict(item))
     docs = [e.filename for e in (found.evidence if found else [])]
-    return score(steps, docs, q), score_decisions(steps, q), steps
+    stop_reason = found.stop_reason if found else "model_error"
+    return (
+        score(steps, docs, q),
+        score_decisions(steps, q),
+        score_argument_validity(steps),
+        score_stop_decision(docs, q, stop_reason),
+        steps,
+    )
 
 
 async def main() -> None:
@@ -80,10 +95,14 @@ async def main() -> None:
     rows = []
     scores = []
     decision_scores = []
+    argument_scores = []
+    stop_scores = []
     for q in questions:
-        sc, decision, steps = await run_one(db, kb_id, q)
+        sc, decision, arguments, stop, steps = await run_one(db, kb_id, q)
         scores.append(sc)
         decision_scores.append(decision)
+        argument_scores.append(arguments)
+        stop_scores.append(stop)
         path = " → ".join(f"{st.get('tool') or st['kind']}" for st in steps)
         rows.append(
             f"| {q['id']} | {'✓' if sc.success else '✗'} | {sc.tools} | "
@@ -92,7 +111,7 @@ async def main() -> None:
             f"{'✓' if decision.compliance else '✗' if decision.compliance is False else '—'} | {path} |"
         )
     summary = summarize(scores)
-    summary["decisions"] = summarize_decisions(decision_scores)
+    summary["decisions"] = summarize_decisions(decision_scores, argument_scores, stop_scores)
     (HERE / "baseline.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     doc_recall = summary["doc_recall"]
     doc_recall_label = "N/A" if doc_recall is None else f"{doc_recall:.0%}"
@@ -105,7 +124,9 @@ async def main() -> None:
         f"- 工具错误率 {summary['tool_error_rate']:.1%}，重复调用率 "
         f"{summary['repeat_call_rate']:.1%}，触发上限比例 {summary['limit_rate']:.1%}",
         f"- 工具策略符合率 {summary['decisions']['tool_policy_compliance_rate']}, "
-        f"工具调用符合率 {summary['decisions']['tool_policy_call_rate']}",
+        f"工具调用符合率 {summary['decisions']['tool_policy_call_rate']}, "
+        f"参数 Schema 有效率 {summary['decisions']['argument_schema_validity_rate']}, "
+        f"停止决策准确率 {summary['decisions']['stop_decision_accuracy']}",
         f"- 失败原因：{summary['failures']}",
         "",
         "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
