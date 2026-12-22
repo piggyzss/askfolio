@@ -72,6 +72,7 @@ class Step:
     text: str = ""
     error: bool = False
     repeated: bool = False
+    arguments_valid: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class Found:
 
     evidence: list[tools.Evidence]
     limited: bool
+    stop_reason: Literal["model_finished", "tool_limit", "model_error"]
 
 
 class AgentState(TypedDict):
@@ -91,6 +93,7 @@ class AgentState(TypedDict):
     seen: Annotated[list[str], operator.add]
     planned: bool  # 计划那一句发过没有 (之后模型说的话算自查)
     limited: bool
+    stop_reason: str
 
 
 def _schemas() -> list[ToolSchema]:
@@ -156,7 +159,7 @@ async def agent(
     except LLMError:
         # 查到一半模型出错: 已经找到原文的, 带着它去回答 (总比整个问答失败好); 一段都没有才报错
         if state["evidence"] and state["calls"] > 0:
-            return {"pending": []}
+            return {"pending": [], "stop_reason": "model_error"}
         raise
     ms = round((time.perf_counter() - started) * 1000)
     # 不流式: 首字和写完是同一刻. 记成「智能体」这一步, 成本统计里和回答分开
@@ -170,6 +173,7 @@ async def agent(
         "messages": [turn.turn],
         "pending": turn.calls,
         "planned": state["planned"] or bool(text),
+        "stop_reason": "model_finished" if not turn.calls else "",
     }
 
 
@@ -201,7 +205,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
             # (省一次检索; 事件带 repeated 标记供评测, 前端不展示), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
-            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True))
+            spec = tools.REGISTRY.get(call.name)\n            arguments_valid = _arguments_valid(call, spec) if spec else None\n            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True, arguments_valid=arguments_valid))
             continue
         seen.add(signature)
         new_seen.append(signature)
@@ -216,11 +220,11 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
     outcomes = await asyncio.gather(*(_call(ctx, call, spec) for _, call, spec in runnable))
 
     taken_all: list[tools.Evidence] = []
-    for (slot, call, _), out in zip(runnable, outcomes, strict=True):
+    for (slot, call, spec), out in zip(runnable, outcomes, strict=True):
         target = _target(call)
         if isinstance(out, tools.ToolError):
             results[slot] = ToolResult(call.id, str(out), is_error=True)
-            write(Step(kind="tool", tool=call.name, target=target, error=True))
+            write(Step(kind="tool", tool=call.name, target=target, error=True, arguments_valid=_arguments_valid(call, spec)))
             continue
         taken, full = _admit([*pool, *taken_all], out.evidence)
         start = len(pool) + len(taken_all) + 1
@@ -233,7 +237,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         if full:
             body += "\n(The evidence pool is full; stop searching and finish.)"
         results[slot] = ToolResult(call.id, body)
-        write(_tool_step(call, target, out, taken))
+        write(replace(_tool_step(call, target, out, taken), arguments_valid=_arguments_valid(call, spec)))
     limited = calls >= MAX_TOOL_CALLS
     if limited:
         write(Step(kind="limit"))
@@ -244,6 +248,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         "seen": new_seen,
         "pending": [],
         "limited": limited,
+        "stop_reason": "tool_limit" if limited else "",
     }
 
 
@@ -271,7 +276,7 @@ REPEATED_CALL_NOTE = (
 )
 
 
-def _signature(call: ToolCall) -> str:
+def _arguments_valid(call: ToolCall, spec: tools.ToolSpec) -> bool:\n    """只检查工具参数的结构化 Schema，不代表引用的资源存在或业务语义正确。"""\n    try:\n        spec.args.model_validate(call.arguments)\n    except Exception:\n        return False\n    return True\n\n\ndef _signature(call: ToolCall) -> str:
     """一次工具调用的「指纹」: 工具名 + 参数. 文字参数去掉首尾空白、不分大小写 ("Pricing " 和 "pricing" 算同一个)."""
     args = {
         k: (" ".join(v.split()).lower() if isinstance(v, str) else v)
@@ -355,6 +360,7 @@ async def research(
         "seen": [],
         "planned": False,
         "limited": False,
+        "stop_reason": "",
     }
     final: dict[str, Any] = dict(state)
     # 每一轮 agent + tools 是两步; 上限 6 次工具调用, 留足余量
@@ -366,4 +372,4 @@ async def research(
             yield chunk
         else:
             final = chunk
-    yield Found(evidence=list(final["evidence"]), limited=bool(final["limited"]))
+    stop_reason = final.get("stop_reason") or ("tool_limit" if final["limited"] else "model_finished")\n    yield Found(\n        evidence=list(final["evidence"]),\n        limited=bool(final["limited"]),\n        stop_reason=stop_reason,\n    )
