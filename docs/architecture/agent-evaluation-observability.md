@@ -233,3 +233,33 @@ services/api/eval/agent/
 推荐顺序：**先把已有轨迹评测做扎实 → 再补决策与证据质量 → 接入最终答案评测 → 完善线上 Metrics / 告警 → 建立 Bad Case 与 CI 回归闭环。**
 
 当前最值得先做的是 Phase 0 和 Phase 1。它们依赖现有代码最多、成本最低，也能先让 Askfolio 的 Agent 质量有可重复的度量标准。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
+
+## 10. 评测知识学习入口与口径约定
+
+本文件负责记录 Askfolio 的**项目现状、架构设计和实施路线**。如果需要系统学习 Agent Evaluation 的原理、指标公式、数据集设计、评估器和 Bad Case 分析，请先阅读：
+
+- [Agent Evaluation：原理、指标与实践指南](../learning/agent-evaluation.md)
+
+两份文档的分工：
+
+| 文档 | 主要回答的问题 |
+| --- | --- |
+| `docs/learning/agent-evaluation.md` | Agent 评测是什么、为什么这样评、指标如何计算、评测结果如何解释 |
+| 本文 | Askfolio 当前有什么、缺什么、代码在哪里、下一步如何实施 |
+| `docs/interview/mainshi/Askfolio_Agent.md` | 面试时如何简洁解释概念并结合项目实践 |
+
+### 指标口径补充
+
+后续增加指标时，必须同时记录：指标定义、计算公式、分子、分母、统计粒度（step / task / dataset）、空值语义、适用任务范围和已知局限。尤其注意：
+
+- Document Recall 不等于 Fact Coverage；
+- Research Agent 的证据检索成功不等于最终答案正确；
+- 工具调用尝试数不等于实际执行数；
+- 被拦截的重复调用不应计入工具执行错误；
+- 触发预算上限不一定等于任务失败，需要结合任务是否完成判断；
+- LLM Judge 分数必须与 Rubric、模型版本和人工校准结果一起解释。
+
+### 当前验证状态
+
+本分支对应的 CI run `51019044065` 中，Frontend 和 API Contract job 通过；API job 的 Tests step 失败，后续 Redis / Lint / Types / Layers steps 因前置测试失败而跳过。尚不能将本次 API 变更标记为 CI 全绿。真实模型评测也尚未执行，因此没有可用于质量结论的正式 baseline。
+
