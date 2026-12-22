@@ -88,7 +88,7 @@ LLM-as-a-Judge 需要固定 Rubric、记录 Judge 模型版本，并用人工抽
 
 - **Trajectory Evaluator**：扩展现有 trajectory.py，增加重复调用率、工具错误率、达到上限率、平均 / 最大步骤数等聚合指标。
 - **Evidence Evaluator**：比较预期文档、必需事实与最终证据池，区分文档命中和事实覆盖。
-- **Decision Evaluator**：当前先用样本级 `allowed_tools` 检查工具选择是否违反可接受工具策略；不要求唯一工具路径。工具参数有效性和继续 / 停止决策尚未纳入评分，需在轨迹事件提供可靠数据后再实现。
+- **Decision Evaluator**：分别评估样本级 `allowed_tools` 策略符合率、工具参数 Pydantic Schema 有效率，以及自然结束时的证据覆盖情况。参数 Schema 有效不代表资源 ID 存在或业务语义正确；停止决策准确率是基于预期文档覆盖的代理指标，不等同于对所有探索策略的最优性判断。
 - **Answer Evaluator**：接入外层问答链路后，评价正确性、完整性、Faithfulness 和引用准确性。Research Agent 只返回 Evidence，不能直接当作最终答案评测对象。
 - **LLM Judge**：仅用于难以规则化的开放式质量维度；使用结构化 Rubric，记录 Judge 模型和版本，并定期人工抽样。
 
@@ -157,7 +157,7 @@ ask (root)
 ### Phase 2：补充决策与最终答案评测
 
 1. 为代表性样本标注可接受工具集合；允许多种合理检索路径，不把某一条工具序列当作唯一标准。
-2. 先实现规则型 Decision Evaluator，再逐步补充关键参数有效性和继续 / 停止决策评测。
+2. 实现规则型 Decision Evaluator：工具选择策略、参数 Schema 有效性和基于证据覆盖的停止决策分别统计。
 3. 接入外层问答 service，保存最终答案与引用信息。
 4. 为 Correctness、Completeness、Faithfulness、Citation Accuracy 建立评分 Rubric。
 5. 只在规则无法覆盖的维度引入 LLM Judge，并做人工校准。
@@ -170,8 +170,9 @@ ask (root)
 - [x] 为现有 10 条 Research Agent 样本增加可接受工具集合，避免要求唯一工具路径。
 - [x] 将工具策略符合率和调用级符合率写入离线评测 JSON / Markdown 报告。
 - [x] 新增纯函数测试，覆盖允许 / 不允许工具、重复调用、未标注样本和空汇总。
-- [ ] 参数有效性评测：当前 Step 事件没有完整、可靠的参数验证结果，暂不把工具错误简单等同于参数错误。
-- [ ] 停止决策评测：需要补充明确的最终决策 / 结束原因事件，并结合证据是否充分判断，不能仅凭最终工具列表猜测。
+- [x] 参数 Schema 有效性评测：工具 Step 记录 `arguments_valid`，基于工具定义中的 Pydantic Schema 校验；未知工具不进入分母。
+- [x] 停止决策评测：Found 结果记录 `stop_reason`，区分模型自然结束、工具预算耗尽和模型异常；只对自然结束的任务按预期文档覆盖评估是否过早停止。
+- [ ] 更细粒度的参数语义评测：例如引用的 doc_id / section_id 是否来自当前知识库的有效上下文；当前工具执行错误仍单独记录，不与 Schema 无效混为一谈。
 - [ ] 最终答案评测：Research Agent 只返回 Evidence，需继续定位外层问答执行链路后再接入。
 
 **指标边界：** `allowed_tools` 只代表人工标注的可接受工具范围。符合策略不等于工具选择在所有维度上最优，也不代表参数正确、证据充分或最终答案正确；不符合策略表示违反当前样本约束，仍需结合 Bad Case 人工复核。
@@ -216,9 +217,8 @@ services/api/eval/agent/
 ├── questions.jsonl       # 测试样本与标注
 ├── run.py                # 运行真实 Agent
 ├── trajectory.py         # 轨迹确定性评分（已有）
-├── decisions.py          # 工具选择策略评分（已实现初版）
-├── evidence.py           # 证据覆盖评分（后续）
-├── decisions.py          # 决策质量评分（后续）
+├── decisions.py          # 工具策略、参数 Schema、停止决策评分（已实现初版）
+├── evidence.py           # 事实级证据覆盖评分（后续）
 ├── answers.py            # 最终答案评分（接入 QA 后）
 ├── report.py             # 结构化报告（后续）
 ├── baseline.json         # 基线结果
@@ -236,8 +236,11 @@ services/api/eval/agent/
 - Research Agent 对被拦截的重复调用发出 `repeated=true` 轨迹事件；Web 端过滤该事件，不把未执行的工具调用展示成已执行步骤。
 - 扩展汇总指标：增加总工具调用数、工具错误率、重复调用率、触发上限比例；空评测集和无文档召回分母时安全返回。
 - 明确无答案样本契约：`should_abstain=true` 且 `expected_docs=[]`，要求最终证据池为空；该逻辑已用纯函数单元测试覆盖。
-- 新增初版 `decisions.py`：根据样本标注的 `allowed_tools` 统计工具选择策略符合率；评测结果纳入 `baseline.json` 和 `report.md`。
-- 10 条 Research Agent 样本已增加可接受工具集合；新增 `tests/test_agent_decisions.py` 覆盖策略符合与异常路径。
+- 新增 `decisions.py`：根据样本标注的 `allowed_tools` 统计工具选择策略符合率；评测结果纳入 `baseline.json` 和 `report.md`。
+- 工具 Step 增加 `arguments_valid`，记录工具参数是否通过对应 Pydantic Schema 校验；不记录原始参数内容。
+- Found 结果增加 `stop_reason`，区分模型自然结束、工具预算耗尽和模型异常。
+- 离线报告增加参数 Schema 有效率、停止决策准确率、过早停止数和跳过评测数。
+- 10 条 Research Agent 样本已增加可接受工具集合；`tests/test_agent_decisions.py` 覆盖策略、参数 Schema、停止决策和各指标分母。
 - 扩充评测样本到 10 条，并为样本增加 tags，便于按场景分组。
 - 扩展运行报告，展示工具错误、重复调用和预算上限指标。
 - 新增 `tests/test_agent_trajectory.py`，覆盖成功/效率、重复调用、工具错误、上限、缺失文档、无答案和汇总边界。
@@ -251,8 +254,8 @@ services/api/eval/agent/
 
   ```bash
   cd services/api
-  uv run pytest -q tests/test_agent_trajectory.py tests/test_tracing.py
-  uv run ruff check eval/agent/trajectory.py eval/agent/decisions.py eval/agent/run.py tests/test_agent_trajectory.py tests/test_agent_decisions.py
+  uv run pytest -q tests/test_agent_trajectory.py tests/test_agent_decisions.py tests/test_tracing.py
+  uv run ruff check app/modules/ask/agent/graph.py eval/agent/trajectory.py eval/agent/decisions.py eval/agent/run.py tests/test_agent_trajectory.py tests/test_agent_decisions.py
   uv run mypy eval
   ```
 
@@ -289,5 +292,5 @@ services/api/eval/agent/
 
 ### 当前验证状态
 
-上一轮 Phase 0 / Phase 1 提交的 CI 已通过（按本轮继续实施前确认的状态）。当前 Phase 2 新增提交尚待 CI 验证。真实模型评测脚本仍未运行，因此尚无真实模型生成的正式质量 baseline；CI 单测通过也不等同于线上模型评测通过。
+上一轮 Phase 0 / Phase 1 提交的 CI 已通过（按本轮继续实施前确认的状态）。Phase 2 的工具策略、参数 Schema 和停止决策评测已提交，当前最新提交尚待 CI 验证。真实模型评测脚本仍未运行，因此尚无真实模型生成的正式质量 baseline；CI 单测通过也不等同于线上模型评测通过。
 
