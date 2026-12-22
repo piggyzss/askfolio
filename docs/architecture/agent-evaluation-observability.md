@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Research Agent 轨迹事件 | 已有 plan / tool / check / limit 等事件 | services/api/app/modules/ask/agent/graph.py |
 | Agent 轨迹离线评测 | 真实运行 Research Agent，按预期文档、工具次数和失败原因评分 | services/api/eval/agent/run.py、trajectory.py |
-| Agent 评测样本 | 已有 8 条检索任务样本 | services/api/eval/agent/questions.jsonl |
+| Agent 评测样本 | 已有 10 条检索任务样本 | services/api/eval/agent/questions.jsonl |
 | OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性 | services/api/app/core/tracing.py、Agent graph |
 | Trace 内容控制 | 可配置是否记录问题、Prompt、回答等内容 | tracing 配置与 ASKFOLIO_TRACE_CONTENT |
 | 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py |
@@ -137,7 +137,7 @@ ask (root)
 
 ### Phase 0：基线与契约（先做）
 
-1. 固定当前代码版本、模型配置、评测语料和 8 条基线样本。
+1. 固定当前代码版本、模型配置、评测语料和 10 条基线样本。
 2. 为每个指标写清楚定义、计算方式、分母和失败语义。
 3. 记录一次可重复的基线报告。
 4. 明确 Research Agent 的评测边界：评估检索与证据轨迹，不等同于最终答案质量。
