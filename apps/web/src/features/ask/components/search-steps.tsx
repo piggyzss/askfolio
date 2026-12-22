@@ -55,12 +55,14 @@ function describe(step: AskStep, t: Copy): { label: string; detail: string } {
 
 export function SearchSteps({ steps, writing }: { steps: AskStep[]; writing: boolean }) {
   const t = useT().ask.steps;
-  const tools = steps.filter((s) => s.kind === "tool").length;
+  // Repeated calls are emitted for evaluation, but they were blocked and never executed.
+  const visibleSteps = steps.filter((step) => !step.repeated);
+  const tools = visibleSteps.filter((s) => s.kind === "tool").length;
   return (
     <div className="mb-3 rounded-2xl border border-line bg-surface">
       <Collapsible defaultOpen summary={<span className="flex-1 text-graphite">{t.title(tools)}</span>}>
         <ol className="space-y-1.5 px-3 pt-1 pb-3 text-sm">
-          {steps.map((step, i) => {
+          {visibleSteps.map((step, i) => {
             const { label, detail } = describe(step, t);
             const tool = step.kind === "tool";
             return (
