@@ -198,7 +198,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         signature = _signature(call)
         if signature in seen:
             # 原地打转: 和之前某一次 (或者这一轮前面的某一个) 一模一样, 结果也会一模一样. 不执行
-            # (省一次检索, 不重复显示一步), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
+            # (省一次检索; 事件带 repeated 标记供评测, 前端不展示), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
             write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True))
