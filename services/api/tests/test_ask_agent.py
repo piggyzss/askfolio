@@ -186,6 +186,8 @@ async def test_a_bad_tool_call_is_reported_back_to_the_model(
     r = await ask(client, kb_id, "Summarize the documents")
     steps = [data for name, data in parse_sse(r.text) if name == "step"]
     assert steps[1]["error"] is True
+    # doc_id 格式通过 Schema，但知识库里不存在：结构有效和业务语义错误分开记录
+    assert steps[1]["arguments_valid"] is True
     result = fake.seen[1][-1]
     assert isinstance(result, ToolResults) and result.results[0].is_error
     assert "list_documents" in result.results[0].content  # 告诉模型怎么改
@@ -276,3 +278,20 @@ async def test_several_calls_in_one_turn_run_at_the_same_time_but_keep_their_ord
     assert isinstance(result, ToolResults)
     assert [x.call_id for x in result.results] == ["c1", "c2", "c3"]
     assert [x.is_error for x in result.results] == [False, True, False]
+
+
+
+async def test_invalid_tool_argument_schema_is_marked_separately(
+    client, db, use_llm, use_embedder, agent_on
+) -> None:
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    bad = ToolCall("c1", "search", {"query": ""})
+    fake = use_llm(ScriptedAgent([("Need: search", [bad])], ["I cannot search with an empty query."]))
+    r = await ask(client, kb_id, "Compare order states and refund steps")
+    steps = [data for name, data in parse_sse(r.text) if name == "step"]
+    tool_step = next(step for step in steps if step.get("tool") == "search")
+
+    assert tool_step["error"] is True
+    assert tool_step["arguments_valid"] is False
+    result = fake.seen[1][-1]
+    assert isinstance(result, ToolResults) and result.results[0].is_error
