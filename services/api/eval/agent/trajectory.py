@@ -25,6 +25,7 @@ class Score:
     found_docs: int
     expected_docs: int
     tool_errors: int
+    executed_tools: int
     repeat_calls: int
     limit_hit: bool
     success: bool
@@ -58,10 +59,15 @@ def score(
     tool_steps = [step for step in steps if step.get("kind") == "tool"]
     found_docs = len(want & set(evidence_docs))
     limit_hit = any(step.get("kind") == "limit" for step in steps)
-    tool_errors = sum(bool(step.get("error")) for step in tool_steps)
+    tool_errors = sum(
+        bool(step.get("error")) and not step.get("repeated", False) for step in tool_steps
+    )
 
     calls = Counter((step.get("tool"), _normalized_target(step)) for step in tool_steps)
-    repeat_calls = sum(count - 1 for count in calls.values() if count > 1)
+    inferred_repeats = sum(count - 1 for count in calls.values() if count > 1)
+    marked_repeats = sum(bool(step.get("repeated")) for step in tool_steps)
+    repeat_calls = max(inferred_repeats, marked_repeats)
+    executed_tools = len(tool_steps) - repeat_calls
 
     if should_abstain:
         success = not evidence_docs and not limit_hit and tool_errors == 0
@@ -78,6 +84,7 @@ def score(
     failure = None if success else _failure(
         tool_steps=tool_steps,
         tool_errors=tool_errors,
+        executed_tools=executed_tools,
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
         should_abstain=should_abstain,
@@ -88,6 +95,7 @@ def score(
         found_docs=found_docs,
         expected_docs=len(want),
         tool_errors=tool_errors,
+        executed_tools=executed_tools,
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
         success=success,
@@ -122,6 +130,7 @@ def summarize(scores: Sequence[Score]) -> dict[str, Any]:
     """汇总成功率、效率、证据召回和执行稳定性指标。"""
     count = len(scores)
     total_tools = sum(item.tools for item in scores)
+    total_executed_tools = sum(item.executed_tools for item in scores)
     total_errors = sum(item.tool_errors for item in scores)
     total_repeats = sum(item.repeat_calls for item in scores)
     total_expected_docs = sum(item.expected_docs for item in scores)
@@ -139,7 +148,10 @@ def summarize(scores: Sequence[Score]) -> dict[str, Any]:
         if total_expected_docs
         else None,
         "total_tools": total_tools,
-        "tool_error_rate": round(total_errors / total_tools, 3) if total_tools else 0.0,
+        "executed_tools": total_executed_tools,
+        "tool_error_rate": round(total_errors / total_executed_tools, 3)
+        if total_executed_tools
+        else 0.0,
         "repeat_call_rate": round(total_repeats / total_tools, 3) if total_tools else 0.0,
         "limit_rate": round(sum(item.limit_hit for item in scores) / count, 3)
         if count
