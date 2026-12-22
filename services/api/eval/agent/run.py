@@ -83,7 +83,9 @@ async def main() -> None:
         scores.append(sc)
         path = " → ".join(f"{st.get('tool') or st['kind']}" for st in steps)
         rows.append(
-            f"| {q['id']} | {'✓' if sc.success else '✗'} | {sc.tools} | {sc.found_docs}/{sc.expected_docs} | {sc.failure or ''} | {path} |"
+            f"| {q['id']} | {'✓' if sc.success else '✗'} | {sc.tools} | "
+            f"{sc.found_docs}/{sc.expected_docs} | {sc.tool_errors} | "
+            f"{sc.repeat_calls} | {sc.failure or ''} | {path} |"
         )
     summary = summarize(scores)
     (HERE / "baseline.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
@@ -95,8 +97,8 @@ async def main() -> None:
         f"平均工具次数 {summary['avg_tools']}，文档召回 {summary['doc_recall']:.0%}",
         f"- 失败原因：{summary['failures']}",
         "",
-        "| 题 | 成功 | 工具次数 | 找到的文档 | 失败原因 | 路线 |",
-        "|---|---|---|---|---|---|",
+        "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 路线 |",
+        "|---|---|---|---|---|---|---|---|",
         *rows,
         "",
     ]
