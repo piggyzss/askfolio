@@ -1,7 +1,6 @@
 """Research Agent 轨迹评测的纯函数测试，不调用模型或数据库。"""
 
 import pytest
-
 from eval.agent.trajectory import score, summarize
 
 
