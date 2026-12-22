@@ -26,6 +26,7 @@ from app.modules.ask.agent import graph as agent
 from app.modules.documents import api as documents
 from app.modules.tools import api as tools
 
+from eval.agent.decisions import DecisionScore, score_decisions, summarize_decisions
 from eval.agent.trajectory import Score, score, summarize
 from eval.pipeline import OWNER, build_index
 from eval.run import install_cached_embedder
@@ -40,7 +41,7 @@ async def _no_usage(_: Completion) -> None:
 
 async def run_one(
     db: database.Database, kb_id: str, q: dict[str, object]
-) -> tuple[Score, list[dict[str, object]]]:
+) -> tuple[Score, DecisionScore, list[dict[str, object]]]:
     gateway = get_llm()
     assert gateway is not None, "the agent eval needs the platform model (ASKFOLIO_LLM_API_KEY)"
     question = str(q["question"])
@@ -59,7 +60,7 @@ async def run_one(
             else:
                 steps.append(asdict(item))
     docs = [e.filename for e in (found.evidence if found else [])]
-    return score(steps, docs, q), steps
+    return score(steps, docs, q), score_decisions(steps, q), steps
 
 
 async def main() -> None:
@@ -78,16 +79,20 @@ async def main() -> None:
 
     rows = []
     scores = []
+    decision_scores = []
     for q in questions:
-        sc, steps = await run_one(db, kb_id, q)
+        sc, decision, steps = await run_one(db, kb_id, q)
         scores.append(sc)
+        decision_scores.append(decision)
         path = " → ".join(f"{st.get('tool') or st['kind']}" for st in steps)
         rows.append(
             f"| {q['id']} | {'✓' if sc.success else '✗'} | {sc.tools} | "
             f"{sc.found_docs}/{sc.expected_docs} | {sc.tool_errors} | "
-            f"{sc.repeat_calls} | {sc.failure or ''} | {path} |"
+            f"{sc.repeat_calls} | {sc.failure or ''} | "
+            f"{'✓' if decision.compliance else '✗' if decision.compliance is False else '—'} | {path} |"
         )
     summary = summarize(scores)
+    summary["decisions"] = summarize_decisions(decision_scores)
     (HERE / "baseline.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     doc_recall = summary["doc_recall"]
     doc_recall_label = "N/A" if doc_recall is None else f"{doc_recall:.0%}"
@@ -99,10 +104,12 @@ async def main() -> None:
         f"平均工具次数 {summary['avg_tools']}，文档召回 {doc_recall_label}",
         f"- 工具错误率 {summary['tool_error_rate']:.1%}，重复调用率 "
         f"{summary['repeat_call_rate']:.1%}，触发上限比例 {summary['limit_rate']:.1%}",
+        f"- 工具策略符合率 {summary['decisions']['tool_policy_compliance_rate']}, "
+        f"工具调用符合率 {summary['decisions']['tool_policy_call_rate']}",
         f"- 失败原因：{summary['failures']}",
         "",
-        "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 路线 |",
-        "|---|---|---|---|---|---|---|---|",
+        "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
+        "|---|---|---|---|---|---|---|---|---|",
         *rows,
         "",
     ]
