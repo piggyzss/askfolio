@@ -47,6 +47,7 @@ def score(
 
     普通任务要求 expected_docs 非空，且最终证据包含所有期望文档。
     无答案任务显式设置 should_abstain=true、expected_docs=[]，并要求最终证据池为空。
+    重复调用会作为 repeated=true 的 Step 事件记录，但不会真正执行；执行次数与尝试次数分开统计。
     初始 RAG 检索不计入 steps；因此无答案任务允许 Agent 不再调用额外工具。
     """
     want = set(expected.get("expected_docs", []))
