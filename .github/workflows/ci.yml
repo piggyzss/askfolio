@@ -83,7 +83,12 @@ jobs:
         run: uv run pytest -q tests/test_llm_gate.py tests/test_retrieval.py tests/test_review_and_today.py
       - name: Lint
         # E501 (行太长) 先跳过: 已有的长注释还没整理, 和本地 hook 一样 (harness-plan「以后」)
-        run: uv run ruff check --ignore E501 .
+        run: |
+          set +e
+          uv run ruff check --ignore E501 . > /tmp/ruff.log 2>&1
+          status=$?
+          tail -n 160 /tmp/ruff.log
+          exit $status
       - name: Types
         run: uv run mypy app
       - name: Layers
