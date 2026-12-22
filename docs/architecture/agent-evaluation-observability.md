@@ -13,7 +13,7 @@
 | Agent 评测样本 | 已有 10 条检索任务样本 | services/api/eval/agent/questions.jsonl |
 | OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性 | services/api/app/core/tracing.py、Agent graph |
 | Trace 内容控制 | 可配置是否记录问题、Prompt、回答等内容 | tracing 配置与 ASKFOLIO_TRACE_CONTENT |
-| 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py |
+| 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py、test_agent_trajectory.py |
 
 ### 主要缺口
 
