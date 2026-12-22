@@ -81,7 +81,6 @@ def score(
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
         found_docs=found_docs,
-        expected_docs=len(want),
         should_abstain=should_abstain,
         has_evidence=bool(evidence_docs),
     )
@@ -105,7 +104,6 @@ def _failure(
     repeat_calls: int,
     limit_hit: bool,
     found_docs: int,
-    expected_docs: int,
     should_abstain: bool,
     has_evidence: bool,
 ) -> str:
