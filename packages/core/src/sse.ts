@@ -62,6 +62,8 @@ export type AskStep = {
   sections: number | null;
   text: string;
   error: boolean;
+  /** Agent blocked an identical call; emitted for evaluation but hidden from the user-facing step list. */
+  repeated?: boolean;
 };
 
 export type AskEvent =
