@@ -1,0 +1,208 @@
+# Askfolio Agent Evaluation & Observability 实施方案
+
+> 目标：在现有 Agent 轨迹评测与 OpenTelemetry Trace 基础上，逐步建立可重复的离线评测、线上问题定位和 Bad Case 回归机制。除“当前已有”明确标注外，其余均为建设计划。
+
+## 1. 当前基础与缺口
+
+### 已有基础
+
+| 能力 | 现状 | 代码位置 |
+| --- | --- | --- |
+| Research Agent 轨迹事件 | 已有 plan / tool / check / limit 等事件 | services/api/app/modules/ask/agent/graph.py |
+| Agent 轨迹离线评测 | 真实运行 Research Agent，按预期文档、工具次数和失败原因评分 | services/api/eval/agent/run.py、trajectory.py |
+| Agent 评测样本 | 已有 8 条检索任务样本 | services/api/eval/agent/questions.jsonl |
+| OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性 | services/api/app/core/tracing.py、Agent graph |
+| Trace 内容控制 | 可配置是否记录问题、Prompt、回答等内容 | tracing 配置与 ASKFOLIO_TRACE_CONTENT |
+| 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py |
+
+### 主要缺口
+
+1. **Task Quality**：当前轨迹评分主要验证是否找到预期文档，不评估最终回答的正确性、完整性、引用准确性。
+2. **Decision Quality**：尚未系统评估工具选择、工具参数、继续 / 停止决策是否合理。
+3. **Trajectory Quality**：已有工具次数、重复调用和文档召回等指标，但测试集覆盖和指标解释仍可加强。
+4. **Reliability & Cost**：需要统一统计成功率、工具错误率、超时、取消、端到端延迟、模型 Token 和成本。
+5. **Online Feedback Loop**：需要把线上异常轨迹筛选为 Bad Case，经人工复核后进入固定回归集。
+
+## 2. 评测对象与指标
+
+不要把所有 Agent 类型混成一套指标。第一阶段先聚焦 Research Agent；后续再为学习 Workflow 和自适应辅导设计专属评测器。
+
+### 2.1 Research Agent 指标矩阵
+
+| 评测层 | 核心问题 | 第一批指标 | 实现方式 |
+| --- | --- | --- | --- |
+| Task / Evidence | 是否找到了回答所需证据？ | 预期文档 Recall、证据覆盖率、无答案任务正确停止 | Python 确定性评分 + 标注样本 |
+| Decision | 每一步决策是否合理？ | 工具选择正确率、参数有效率、停止决策准确率 | 规则评分 + 人工标注；必要时 LLM Judge |
+| Trajectory | 整条路径是否高效？ | 工具调用数、重复调用率、无效步骤率、达到上限比例 | Python 确定性评分 |
+| Reliability | 执行是否稳定？ | 工具成功率、异常率、超时率、取消率 | Trace / Metrics |
+| Performance / Cost | 体验和成本如何？ | P50/P95 延迟、模型调用数、Token、单任务成本 | Trace / Metrics |
+
+### 2.2 最终答案质量（接入外层 QA 后）
+
+| 指标 | 评价重点 | 推荐方式 |
+| --- | --- | --- |
+| Correctness | 关键结论是否正确 | 参考答案 / LLM Judge + 人工抽样 |
+| Completeness | 是否覆盖关键子问题 | 关键点清单评分 |
+| Faithfulness | 是否忠于检索证据 | 答案声明与证据逐项核对 |
+| Citation Accuracy | 引用是否支持对应结论 | 引用片段匹配 + 人工抽样 |
+| Abstention | 证据不足时是否正确说明不知道 | 无答案样本上的确定性检查 |
+
+LLM-as-a-Judge 需要固定 Rubric、记录 Judge 模型版本，并用人工抽样校准。Judge 分数不能直接作为绝对真值。
+
+## 3. 测试集设计
+
+在现有 8 条样本基础上，逐步补齐：
+
+| 场景 | 目的 | 预期行为 |
+| --- | --- | --- |
+| 单文档简单问题 | 检查基础检索 | 少量调用即可找到证据 |
+| 多文档综合问题 | 检查多轮探索 | 找到多个必要来源 |
+| 模糊问题 | 检查澄清或探索策略 | 不盲目重复相同查询 |
+| 无答案问题 | 检查停止与拒答 | 不编造文档或证据 |
+| 同义改写问题 | 检查检索鲁棒性 | 不因表面词汇变化明显退化 |
+| 工具异常 | 检查容错 | 记录错误，必要时换工具或有限重试 |
+| 重复调用诱发问题 | 检查循环约束 | 识别重复并终止无效路径 |
+| 达到工具上限 | 检查预算边界 | 带着已有证据安全结束 |
+
+样本可逐步增加字段：
+
+```json
+{
+  "id": "research-001",
+  "question": "问题文本",
+  "expected_docs": ["guide.md"],
+  "required_facts": ["关键事实 A", "关键事实 B"],
+  "expected_tools": ["search", "read_section"],
+  "forbidden_behaviors": ["重复相同查询", "无证据编造"],
+  "should_abstain": false,
+  "max_tools": 4,
+  "tags": ["multi_document", "reasoning"]
+}
+```
+
+标注原则：优先标注可客观验证的事实和行为，不要过早要求唯一工具路径。只要不同路径都能找到充分证据，就应允许多种合理轨迹。
+
+## 4. 评估器设计
+
+第一阶段优先使用确定性代码，减少评测成本和评分波动：
+
+- **Trajectory Evaluator**：扩展现有 trajectory.py，增加重复调用率、工具错误率、达到上限率、平均 / 最大步骤数等聚合指标。
+- **Evidence Evaluator**：比较预期文档、必需事实与最终证据池，区分文档命中和事实覆盖。
+- **Decision Evaluator**：对有明确标注的样本，检查工具名称、关键参数、是否应该停止；其余样本先保留人工评审。
+- **Answer Evaluator**：接入外层问答链路后，评价正确性、完整性、Faithfulness 和引用准确性。Research Agent 只返回 Evidence，不能直接当作最终答案评测对象。
+- **LLM Judge**：仅用于难以规则化的开放式质量维度；使用结构化 Rubric，记录 Judge 模型和版本，并定期人工抽样。
+
+## 5. Observability 设计
+
+### 5.1 Trace 结构
+
+目标结构示意：
+
+```text
+ask (root)
+├── retrieve
+├── agent.turn
+├── tool.search
+├── tool.read_section
+└── llm.answer
+```
+
+这是目标结构示意。当前代码中部分 agent.turn 和 tool.* Span 是 ask 根 Span 下的兄弟节点；不要把目标结构误述为当前已经实现的父子层级。后续若调整 Span 父子关系，应先确认异步并发工具执行下的 Context 传播行为，再补充测试。
+
+### 5.2 必要属性
+
+| 类别 | 建议字段 |
+| --- | --- |
+| 关联信息 | trace_id、request_id、task_id、匿名用户标识 |
+| Agent | route、turn_index、结束原因、工具调用计数 |
+| LLM | provider、model、input_tokens、output_tokens、duration_ms |
+| Tool | tool_name、参数摘要、成功 / 失败、duration_ms、错误类型 |
+| 任务结果 | success / failure category、证据数量、是否达到预算上限 |
+| 成本 | 模型调用次数、Token、估算成本（价格配置可靠时） |
+
+不要默认记录原始用户文档、完整 Prompt 或完整回答。延续现有内容开关；日志内容要做长度限制、脱敏和访问控制。
+
+### 5.3 Metrics 与告警
+
+- Agent 请求量、成功率和失败分类；
+- 工具调用量、工具成功率和错误率；
+- Agent 平均工具调用数、重复调用率、上限触发率；
+- 端到端延迟及 P50 / P95；
+- 模型 Token 与估算成本；
+- 用户取消、超时和下游异常。
+
+告警阈值先通过基线观测确定，不在没有真实流量数据时臆造固定阈值。
+
+## 6. 分阶段实施路线
+
+### Phase 0：基线与契约（先做）
+
+1. 固定当前代码版本、模型配置、评测语料和 8 条基线样本。
+2. 为每个指标写清楚定义、计算方式、分母和失败语义。
+3. 记录一次可重复的基线报告。
+4. 明确 Research Agent 的评测边界：评估检索与证据轨迹，不等同于最终答案质量。
+
+**验收：** 相同代码、语料和配置重复运行时，指标口径一致；报告可追溯到模型和数据版本。
+
+### Phase 1：增强确定性轨迹评测
+
+1. 扩充样本，增加无答案、模糊问题、工具异常、重复调用和预算上限场景。
+2. 扩展 trajectory.py 的指标和失败分类。
+3. 将 Evidence Recall 与事实覆盖分开统计。
+4. 为新增指标补齐纯函数单元测试。
+5. 生成结构化 JSON 报告，便于版本间比较。
+
+**验收：** 样本覆盖主要成功与失败路径；指标均有单元测试；可以对比 baseline。
+
+### Phase 2：补充决策与最终答案评测
+
+1. 为代表性样本人工标注预期工具、关键参数和应停止条件。
+2. 先实现规则型 Decision Evaluator。
+3. 接入外层问答 service，保存最终答案与引用信息。
+4. 为 Correctness、Completeness、Faithfulness、Citation Accuracy 建立评分 Rubric。
+5. 只在规则无法覆盖的维度引入 LLM Judge，并做人工校准。
+
+**验收：** 能分别报告检索证据质量、Agent 决策质量和最终回答质量，避免一个总分掩盖问题。
+
+### Phase 3：完善线上 Observability
+
+1. 统一 request / task / trace 关联标识。
+2. 规范 Span 属性和错误分类。
+3. 增加工具耗时、端到端耗时、Token、预算和取消等指标。
+4. 检查异步并发工具的 Span 关联关系。
+5. 建立仪表盘和告警；先观察基线，再设置阈值。
+
+**验收：** 从一次失败请求可以定位到具体阶段、工具、错误类型和成本。
+
+### Phase 4：Bad Case 与 CI 回归闭环
+
+1. 按异常、低证据覆盖、低 Judge 分、用户反馈等条件筛选候选 Bad Case。
+2. 脱敏后人工复核，标注原因和期望行为。
+3. 将稳定样本纳入固定回归集，保留数据来源和版本。
+4. 在 Prompt、工具、模型或流程变更后运行离线回归。
+5. 对关键指标设置回归门槛；新样本先观察，不直接自动成为训练数据。
+
+**验收：** 每次关键 Agent 改动都有可重复的回归结果；线上问题可以沉淀为后续测试资产。
+
+## 7. 推荐代码组织（目标结构）
+
+```text
+services/api/eval/agent/
+├── questions.jsonl       # 测试样本与标注
+├── run.py                # 运行真实 Agent
+├── trajectory.py         # 轨迹确定性评分（已有）
+├── evidence.py           # 证据覆盖评分（后续）
+├── decisions.py          # 决策质量评分（后续）
+├── answers.py            # 最终答案评分（接入 QA 后）
+├── report.py             # 结构化报告（后续）
+├── baseline.json         # 基线结果
+└── report.md             # 可读报告
+```
+
+目录中的新增文件均为目标规划，不表示当前仓库已经存在。
+
+## 8. 实施优先级
+
+推荐顺序：**先把已有轨迹评测做扎实 → 再补决策与证据质量 → 接入最终答案评测 → 完善线上 Metrics / 告警 → 建立 Bad Case 与 CI 回归闭环。**
+
+当前最值得先做的是 Phase 0 和 Phase 1。它们依赖现有代码最多、成本最低，也能先让 Askfolio 的 Agent 质量有可重复的度量标准。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
