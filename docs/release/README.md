@@ -16,6 +16,7 @@
 ## 上架（App Store）
 
 | 文档 | 讲什么 |
+| [`app-release.md`](app-release.md) | Expo / EAS：iOS 生产构建、上传 App Store Connect、TestFlight 测试、版本递增与常见错误 |
 |---|---|
 | [`testflight.md`](testflight.md) | TestFlight：自己先装（内部测试）、再发给朋友试用（外部测试 + 公开链接），含要填的文字和发给朋友的话 |
 | [`checklist.md`](checklist.md) | 上线清单：账号、签名、打包、审核、真机测试、手机 App 以后的更新，办完一项打勾 |
