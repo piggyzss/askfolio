@@ -1,11 +1,27 @@
-"""Research Agent 决策策略评测的纯函数测试。"""
+"""Research Agent 决策评测的纯函数测试。"""
 
 import pytest
-from eval.agent.decisions import score_decisions, summarize_decisions
+
+from eval.agent.decisions import (
+    score_argument_validity,
+    score_decisions,
+    score_stop_decision,
+    summarize_decisions,
+)
 
 
-def tool(name: str, *, repeated: bool = False) -> dict[str, object]:
-    return {"kind": "tool", "tool": name, "repeated": repeated}
+def tool(
+    name: str,
+    *,
+    repeated: bool = False,
+    arguments_valid: bool | None = True,
+) -> dict[str, object]:
+    return {
+        "kind": "tool",
+        "tool": name,
+        "repeated": repeated,
+        "arguments_valid": arguments_valid,
+    }
 
 
 def test_allowed_tool_choices_pass_without_requiring_one_exact_path() -> None:
@@ -51,18 +67,88 @@ def test_invalid_allowed_tools_contract_is_rejected() -> None:
         score_decisions([], {"allowed_tools": ["search", 1]})
 
 
-def test_decision_summary_uses_only_evaluable_tasks() -> None:
-    scores = [
-        score_decisions([tool("search")], {"allowed_tools": ["search"]}),
-        score_decisions([tool("other")], {"allowed_tools": ["search"]}),
-        score_decisions([], {}),
-    ]
-    summary = summarize_decisions(scores)
+def test_argument_schema_validity_ignores_unobservable_calls() -> None:
+    result = score_argument_validity(
+        [
+            tool("search", arguments_valid=True),
+            tool("search", arguments_valid=False),
+            tool("unknown", arguments_valid=None),
+        ]
+    )
 
-    assert summary["evaluated_questions"] == 2
+    assert result.checked == 2
+    assert result.valid == 1
+    assert result.invalid == 1
+
+
+def test_stop_decision_is_correct_when_required_evidence_is_found() -> None:
+    result = score_stop_decision(
+        ["guide.md", "errors.md"],
+        {"expected_docs": ["guide.md", "errors.md"]},
+        "model_finished",
+    )
+
+    assert result.evaluated is True
+    assert result.appropriate is True
+    assert result.missing_docs == 0
+
+
+def test_stop_decision_detects_premature_stop() -> None:
+    result = score_stop_decision(
+        ["guide.md"],
+        {"expected_docs": ["guide.md", "errors.md"]},
+        "model_finished",
+    )
+
+    assert result.evaluated is True
+    assert result.appropriate is False
+    assert result.missing_docs == 1
+
+
+@pytest.mark.parametrize("reason", ["tool_limit", "model_error"])
+def test_budget_or_model_error_is_not_scored_as_model_stop(reason: str) -> None:
+    result = score_stop_decision(
+        ["guide.md"],
+        {"expected_docs": ["guide.md", "errors.md"]},
+        reason,
+    )
+
+    assert result.evaluated is False
+    assert result.appropriate is None
+
+
+def test_abstention_stop_is_correct_only_with_empty_evidence() -> None:
+    expected = {"expected_docs": [], "should_abstain": True}
+
+    assert score_stop_decision([], expected, "model_finished").appropriate is True
+    assert score_stop_decision(["unexpected.md"], expected, "model_finished").appropriate is False
+
+
+def test_decision_summary_uses_each_metric_own_denominator() -> None:
+    summary = summarize_decisions(
+        [
+            score_decisions([tool("search")], {"allowed_tools": ["search"]}),
+            score_decisions([tool("other")], {"allowed_tools": ["search"]}),
+            score_decisions([], {}),
+        ],
+        [
+            score_argument_validity([tool("search", arguments_valid=True)]),
+            score_argument_validity([tool("search", arguments_valid=False)]),
+        ],
+        [
+            score_stop_decision(["guide.md"], {"expected_docs": ["guide.md"]}, "model_finished"),
+            score_stop_decision(
+                ["guide.md"], {"expected_docs": ["guide.md", "errors.md"]}, "model_finished"
+            ),
+            score_stop_decision([], {"expected_docs": ["guide.md"]}, "tool_limit"),
+        ],
+    )
+
     assert summary["tool_policy_compliance_rate"] == 0.5
-    assert summary["tool_policy_call_rate"] == 0.5
-    assert summary["unexpected_tool_calls"] == 1
+    assert summary["argument_schema_validity_rate"] == 0.5
+    assert summary["stop_decision_accuracy"] == 0.5
+    assert summary["premature_stops"] == 1
+    assert summary["stop_decisions_skipped"] == 1
 
 
 def test_empty_decision_summary_has_null_rates() -> None:
@@ -70,3 +156,5 @@ def test_empty_decision_summary_has_null_rates() -> None:
 
     assert summary["tool_policy_compliance_rate"] is None
     assert summary["tool_policy_call_rate"] is None
+    assert summary["argument_schema_validity_rate"] is None
+    assert summary["stop_decision_accuracy"] is None
