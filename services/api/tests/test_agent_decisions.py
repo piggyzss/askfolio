@@ -1,7 +1,6 @@
-"""Research Agent 决策评测的纯函数测试。"""
+""""Research Agent 决策评测的纯函数测试。"""
 
 import pytest
-
 from app.llm.types import ToolCall
 from app.modules.ask.agent.graph import _arguments_valid
 from app.modules.tools import api as tool_api
@@ -161,7 +160,6 @@ def test_empty_decision_summary_has_null_rates() -> None:
     assert summary["tool_policy_call_rate"] is None
     assert summary["argument_schema_validity_rate"] is None
     assert summary["stop_decision_accuracy"] is None
-
 
 
 def test_agent_records_tool_argument_schema_validity() -> None:
