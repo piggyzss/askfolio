@@ -48,7 +48,21 @@ def test_duplicate_calls_are_counted_after_first_occurrence() -> None:
     )
 
     assert result.repeat_calls == 2
+    assert result.executed_tools == 1
     assert not result.efficient
+
+
+def test_runtime_repeat_marker_is_counted_even_when_frontend_hides_it() -> None:
+    expected = {"expected_docs": ["guide.md"], "max_tools": 5}
+    result = score(
+        [tool("search", "Refund"), {**tool("search", "Refund"), "repeated": True}],
+        ["guide.md"],
+        expected,
+    )
+
+    assert result.tools == 2
+    assert result.executed_tools == 1
+    assert result.repeat_calls == 1
 
 
 def test_tool_errors_and_error_rate_are_reported() -> None:
@@ -112,19 +126,26 @@ def test_summary_reports_quality_and_reliability_metrics() -> None:
     expected = {"expected_docs": ["guide.md"]}
     good = score([tool("search", "guide")], ["guide.md"], expected)
     bad = score(
-        [tool("search", "same"), tool("search", " SAME ", error=True)],
+        [tool("search", "same"), tool("read_section", "section", error=True)],
         [],
         expected,
     )
-    summary = summarize([good, bad])
+    looping = score(
+        [tool("search", "same"), {**tool("search", "same"), "repeated": True}],
+        [],
+        expected,
+    )
+    summary = summarize([good, bad, looping])
 
-    assert summary["questions"] == 2
-    assert summary["success_rate"] == 0.5
-    assert summary["doc_recall"] == 0.5
-    assert summary["total_tools"] == 3
-    assert summary["tool_error_rate"] == 0.333
-    assert summary["repeat_call_rate"] == 0.333
+    assert summary["questions"] == 3
+    assert summary["success_rate"] == 0.333
+    assert summary["doc_recall"] == 0.333
+    assert summary["total_tools"] == 5
+    assert summary["executed_tools"] == 4
+    assert summary["tool_error_rate"] == 0.25
+    assert summary["repeat_call_rate"] == 0.2
     assert summary["failures"]["tool_errors"] == 1
+    assert summary["failures"]["looping"] == 1
 
 
 def test_empty_summary_has_safe_zero_values() -> None:
