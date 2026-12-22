@@ -1,4 +1,4 @@
-""""Research Agent 决策评测的纯函数测试。"""
+"""Research Agent 决策评测的纯函数测试。"""
 
 import pytest
 from app.llm.types import ToolCall
