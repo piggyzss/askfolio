@@ -453,3 +453,22 @@ Agent 自主性越强，越可能处理开放式任务，但执行路径越难�
 | 完整线上 Agent 评测数据闭环 | 作为扩展方案，除非已有对应代码和流程，不表述为已完整落地 |
 
 **核心表达：** Askfolio 不是把所有任务都交给一个完全自主的 Agent，而是根据任务确定性选择不同的编排方式：确定性强的流程用 Workflow，需要动态探索的环节用 Agent；再通过工具边界、状态持久化、预算限制和轨迹评测，让 Agent 能够在真实应用中稳定运行。
+
+
+---
+
+## 10. Agent Evaluation 延伸学习
+
+本节用于面试复习的知识导航，不替代系统学习材料。
+
+- **系统原理、指标公式、数据集标注、Deterministic Evaluator、LLM Judge、Bad Case 分析：** [Agent Evaluation 学习指南](../../learning/agent-evaluation.md)
+- **Askfolio 当前实现、代码路径和分阶段计划：** [Agent Evaluation & Observability 实施方案](../../architecture/agent-evaluation-observability.md)
+
+面试时建议记住四层关系：
+
+1. **Task / Answer：** 任务有没有完成，答案是否正确、完整、有依据。
+2. **Evidence：** 是否找到了足够且相关的证据；文档命中不等于事实覆盖。
+3. **Decision / Trajectory：** 工具、参数、继续 / 停止是否合理，整条路径是否高效。
+4. **Reliability / Cost：** 工具是否稳定，延迟、Token 和成本是否可控。
+
+项目表述要严格区分当前已实现与后续计划：Askfolio 已有 Research Agent 基础轨迹和初版确定性轨迹评分，但 Decision Evaluator、Fact Coverage、最终答案 Judge、完整线上 Metrics 与 Bad Case 回流仍属于后续建设方向。
