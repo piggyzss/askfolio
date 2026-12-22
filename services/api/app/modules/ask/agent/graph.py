@@ -205,7 +205,9 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
             # (省一次检索; 事件带 repeated 标记供评测, 前端不展示), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
-            spec = tools.REGISTRY.get(call.name)\n            arguments_valid = _arguments_valid(call, spec) if spec else None\n            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True, arguments_valid=arguments_valid))
+            spec = tools.REGISTRY.get(call.name)
+            arguments_valid = _arguments_valid(call, spec) if spec else None
+            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True, arguments_valid=arguments_valid))
             continue
         seen.add(signature)
         new_seen.append(signature)
@@ -276,7 +278,16 @@ REPEATED_CALL_NOTE = (
 )
 
 
-def _arguments_valid(call: ToolCall, spec: tools.ToolSpec) -> bool:\n    """只检查工具参数的结构化 Schema，不代表引用的资源存在或业务语义正确。"""\n    try:\n        spec.args.model_validate(call.arguments)\n    except Exception:\n        return False\n    return True\n\n\ndef _signature(call: ToolCall) -> str:
+def _arguments_valid(call: ToolCall, spec: tools.ToolSpec) -> bool:
+    """只检查工具参数的结构化 Schema，不代表引用的资源存在或业务语义正确。"""
+    try:
+        spec.args.model_validate(call.arguments)
+    except Exception:
+        return False
+    return True
+
+
+def _signature(call: ToolCall) -> str:
     """一次工具调用的「指纹」: 工具名 + 参数. 文字参数去掉首尾空白、不分大小写 ("Pricing " 和 "pricing" 算同一个)."""
     args = {
         k: (" ".join(v.split()).lower() if isinstance(v, str) else v)
@@ -372,4 +383,5 @@ async def research(
             yield chunk
         else:
             final = chunk
-    stop_reason = final.get("stop_reason") or ("tool_limit" if final["limited"] else "model_finished")\n    yield Found(\n        evidence=list(final["evidence"]),\n        limited=bool(final["limited"]),\n        stop_reason=stop_reason,\n    )
+    stop_reason = final.get("stop_reason") or ("tool_limit" if final["limited"] else "model_finished")
+    yield Found(\n        evidence=list(final["evidence"]),\n        limited=bool(final["limited"]),\n        stop_reason=stop_reason,\n    )
