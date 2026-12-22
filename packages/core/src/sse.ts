@@ -64,6 +64,8 @@ export type AskStep = {
   error: boolean;
   /** Agent blocked an identical call; emitted for evaluation but hidden from the user-facing step list. */
   repeated?: boolean;
+  /** Tool arguments passed the backend Pydantic schema validation; null/omitted when unknown. */
+  arguments_valid?: boolean | null;
 };
 
 export type AskEvent =
