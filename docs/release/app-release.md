@@ -184,11 +184,17 @@ iPhone 按 **Bundle ID** 认 App。开发版和正式包的 Bundle ID 一样，�
 
 ## 六、Expo / EAS：iOS 构建、上传与 TestFlight
 
-这一节是 Askfolio 日常发布 iOS 测试包时的操作手册。以后改完代码，需要把新版本发到 TestFlight，直接看本节即可。
+这一节是 Askfolio 日常发布 iOS 测试包时的操作手册。以下 EAS 命令均在仓库的 `apps/mobile` 目录执行；以后改完代码，需要把新版本发到 TestFlight，直接看本节即可。
 
 ### 1. 一次性准备
 
-在项目根目录执行：
+先进入 Expo App 目录，再执行：
+
+```bash
+cd apps/mobile
+```
+
+以下命令均以当前目录为 `apps/mobile` 为前提。
 
 ```bash
 # 安装命令行工具（也可以一直使用 npx eas-cli@latest）
@@ -212,7 +218,6 @@ eas init
 Askfolio 的生产构建配置是 `production`：
 
 ```bash
-# 在仓库根目录执行
 npx eas-cli@latest build --platform ios --profile production
 ```
 
