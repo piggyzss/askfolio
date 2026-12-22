@@ -26,6 +26,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
 
 from app.core import tracing
 from app.core.errors import LLMError
@@ -282,7 +283,7 @@ def _arguments_valid(call: ToolCall, spec: tools.ToolSpec) -> bool:
     """只检查工具参数的结构化 Schema，不代表引用的资源存在或业务语义正确。"""
     try:
         spec.args.model_validate(call.arguments)
-    except Exception:
+    except ValidationError:
         return False
     return True
 
