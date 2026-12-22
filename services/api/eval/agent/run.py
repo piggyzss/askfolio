@@ -89,12 +89,16 @@ async def main() -> None:
         )
     summary = summarize(scores)
     (HERE / "baseline.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    doc_recall = summary["doc_recall"]
+    doc_recall_label = "N/A" if doc_recall is None else f"{doc_recall:.0%}"
     report = [
         "# 智能体轨迹评测报告",
         "",
         f"- 模型：`{s.llm_model}`，题数 {summary['questions']}",
         f"- 成功率 {summary['success_rate']:.0%}，高效率 {summary['efficient_rate']:.0%}，"
-        f"平均工具次数 {summary['avg_tools']}，文档召回 {summary['doc_recall']:.0%}",
+        f"平均工具次数 {summary['avg_tools']}，文档召回 {doc_recall_label}",
+        f"- 工具错误率 {summary['tool_error_rate']:.1%}，重复调用率 "
+        f"{summary['repeat_call_rate']:.1%}，触发上限比例 {summary['limit_rate']:.1%}",
         f"- 失败原因：{summary['failures']}",
         "",
         "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 路线 |",
