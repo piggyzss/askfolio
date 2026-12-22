@@ -80,7 +80,6 @@ def score(
         tool_errors=tool_errors,
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
-        found_docs=found_docs,
         should_abstain=should_abstain,
         has_evidence=bool(evidence_docs),
     )
@@ -103,7 +102,6 @@ def _failure(
     tool_errors: int,
     repeat_calls: int,
     limit_hit: bool,
-    found_docs: int,
     should_abstain: bool,
     has_evidence: bool,
 ) -> str:
@@ -146,5 +144,7 @@ def summarize(scores: Sequence[Score]) -> dict[str, Any]:
         "limit_rate": round(sum(item.limit_hit for item in scores) / count, 3)
         if count
         else 0.0,
-        "failures": {failure: sum(item.failure == failure for item in scores) for failure in FAILURES},
+        "failures": {
+            failure: sum(item.failure == failure for item in scores) for failure in FAILURES
+        },
     }
