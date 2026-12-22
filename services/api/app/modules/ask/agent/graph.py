@@ -60,6 +60,7 @@ class Step:
     passages, docs, sections  工具的结果: 找到几段、来自几份文档 / 目录有几节
     text   计划、自查的那一句 (模型写的, 和问题同一种语言)
     error  工具调用出错 (参数不对、文档不在这个知识库): 模型会换个调用
+    repeated  是否为重复调用 (已拦截, 没有真正执行)
     """
 
     kind: Literal["plan", "tool", "check", "limit"]
@@ -70,6 +71,7 @@ class Step:
     sections: int | None = None
     text: str = ""
     error: bool = False
+    repeated: bool = False
 
 
 @dataclass(frozen=True)
@@ -199,6 +201,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
             # (省一次检索, 不重复显示一步), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
+            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True))
             continue
         seen.add(signature)
         new_seen.append(signature)
