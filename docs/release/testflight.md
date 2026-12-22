@@ -1,6 +1,6 @@
 # TestFlight：自己先装、再发给朋友试用
 
-> 2026-12-01 写。用审核通过的**构建版本 7**（和 12/8 上架的是同一个包）。TestFlight 是什么、为什么正式包要经过它，见 [`../learning/mobile/app-release.md`](../learning/mobile/app-release.md)；上架节点见 [`marketing.md`](marketing.md)。
+> 2026-12-01 写。用审核通过的**构建版本 7**（和 12/8 上架的是同一个包）。TestFlight 是什么、为什么正式包要经过它，见 [`app-release.md`](app-release.md)；上架节点见 [`marketing.md`](marketing.md)。
 
 **前提**：要登录 App Store Connect。如果开发者账号正在 Apple 的账号恢复审核中，**等恢复了再登**，中途登录可能取消恢复请求、重新计时。登录时用 Mac 的 Safari、关掉代理（直连）。
 
