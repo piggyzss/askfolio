@@ -309,10 +309,10 @@ Agent 的安全边界应由程序控制，而不是只依赖 Prompt：
 | 能力 | 当前状态 | 代码依据 / 边界 |
 | --- | --- | --- |
 | Agent 运行轨迹 | 已实现基础能力 | Research Agent 会输出 plan、tool、check、limit 等步骤事件 |
-| Agent 离线轨迹评测 | 已实现初版 | eval/agent/run.py 真实运行 Research Agent；trajectory.py 统计工具次数、预期文档命中、效率和失败原因 |
+| Agent 离线轨迹评测 | 已实现初版 | eval/agent/run.py 真实运行 Research Agent；trajectory.py 统计工具次数、文档召回、工具错误、重复调用、上限触发和效率 |
 | Trace | 已实现基础能力 | app/core/tracing.py 基于 OpenTelemetry；支持 Console、Langfuse 或 OTLP 导出 |
 | Trace 内容隐私开关 | 已实现 | ASKFOLIO_TRACE_CONTENT 控制是否记录 Prompt、问题和回答等内容 |
-| Trace 自动化测试 | 已实现部分测试 | tests/test_tracing.py 覆盖 Span、Token、错误、内容开关和轨迹评分 |
+| Trace 自动化测试 | 已实现部分测试 | tests/test_tracing.py 与 tests/test_agent_trajectory.py 覆盖 Span、Token、错误、内容开关和轨迹指标 |
 | 最终答案质量评测 | 尚未形成完整闭环 | 当前轨迹评测主要针对检索证据，不等同于最终答案正确性、完整性和忠实度评测 |
 | 决策质量评测 | 有待扩展 | 尚未系统评价工具选择、参数质量、停止时机和证据充分性 |
 | 在线质量监控与 Bad Case 回流 | 有待核实和建设 | Trace 是基础，仍需补充质量指标、筛选标注、回归集和告警流程 |
