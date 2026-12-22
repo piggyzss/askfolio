@@ -218,7 +218,14 @@ services/api/eval/agent/
 - 尚未运行真实模型评测脚本：`uv run python -m eval.agent.run` 会调用配置的 LLM、向量模型并产生费用；需要在具备测试环境凭据时执行，生成新的 `baseline.json` 和 `report.md`。
 - 尚未接入最终答案质量评测；Research Agent 当前仍以证据检索为职责。
 - 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
-- 本次代码变更需要在项目环境运行 pytest、ruff 和 mypy 后才能视为验证通过。
+- 本次代码变更需要在项目环境运行 pytest、ruff 和 mypy 后才能视为验证通过。建议先执行：
+
+  ```bash
+  cd services/api
+  uv run pytest -q tests/test_agent_trajectory.py tests/test_tracing.py
+  uv run ruff check eval/agent/trajectory.py eval/agent/run.py tests/test_agent_trajectory.py
+  uv run mypy eval
+  ```
 
 ## 8. 实施优先级
 
