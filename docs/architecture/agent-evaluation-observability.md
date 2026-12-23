@@ -178,8 +178,8 @@ ask (root)
 - [x] 为全部 10 条问答样本（a1–a10）补充人工标注的 `expected_answer`、`required_facts` 和逐事实 `supporting_docs`。
 - [x] 新增 `judge.py`：定义 Correctness、Completeness、Faithfulness、语义级 Citation Accuracy 的 1–5 分 Rubric，并校验 Judge 输出中的必需事实和引用编号。
 - [x] 运行器新增显式 `--judge` 模式：只对已标注样本生成答案并调用 Judge，输出各维度分数与答案事实覆盖率；默认运行不产生额外 Judge 调用。
-- [x] 新增 `evidence.py`：按 `supporting_docs` 统计文档级覆盖；新增可选 `supporting_spans`，按原文字符区间检查标注片段是否被最终 Evidence 完整覆盖，当前先在 a9 三条事实上试点。
-- [ ] 扩大证据片段标注覆盖，并进一步建设语义蕴含评估；区间命中只能证明目标原文被取回，不证明它在语义上足以支持事实。
+- [x] 新增 `evidence.py`：按 `supporting_docs` 统计文档级覆盖；新增 `supporting_spans`，按原文字符区间检查标注片段是否被最终 Evidence 完整覆盖；目前 10 道题均有区间标注，共覆盖 32 条事实。
+- [ ] 进一步建设语义蕴含评估；区间命中只能证明目标原文被取回，不证明它在语义上足以支持事实。
 - [ ] 用人工评分校准 Judge，分析一致性与系统性偏差；校准完成前，Judge 分数仅作为辅助信号。
 
 **指标边界：** `allowed_tools` 只代表人工标注的可接受工具范围。符合策略不等于工具选择在所有维度上最优，也不代表参数正确、证据充分或最终答案正确；不符合策略表示违反当前样本约束，仍需结合 Bad Case 人工复核。
@@ -228,13 +228,13 @@ services/api/eval/
     ├── trajectory.py     # 轨迹确定性评分（已有）
     ├── decisions.py      # 工具策略、参数 Schema、停止决策评分
     ├── answers.py        # 最终答案引用结构检查与汇总
-    ├── evidence.py       # 文档覆盖 + 可选原文区间覆盖（a9 试点）
+    ├── evidence.py       # 文档覆盖 + 原文区间覆盖（10 题 / 32 条事实已标注）
     ├── report.py         # 结构化报告（后续）
     ├── baseline.json     # 基线结果
     └── report.md         # 可读报告
 ```
 
-目录中的 `evidence.py` 已实现文档级覆盖，并增加原文区间覆盖试点（目前仅 a9 三条事实提供 supporting_spans）；语义蕴含评估仍未实现。`report.py` 与 `datasets/` 仍为后续规划。
+目录中的 `evidence.py` 已实现文档级覆盖和原文区间覆盖；a1–a10 均有区间标注，共 32 条事实。运行报告已按问题列出区间覆盖率，并有测试校验所有标注区间与规范语料的字符位置一致。语义蕴含评估仍未实现。`report.py` 与 `datasets/` 仍为后续规划。
 
 
 ## 9. 本分支实施记录
@@ -261,9 +261,9 @@ services/api/eval/
 - 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
 - 为 a1–a10 增加人工参考答案、必需事实和支持文档标注，覆盖文档处理、错误处理、RAG 上下文、认证、架构、Prompt Injection、Worker 重试与 SSE。
 - 新增 `eval/agent/judge.py`：定义四个独立评分维度、逐事实答案覆盖判断、未支持声明记录和结构化结果校验；`--judge` 显式触发额外 Judge 模型调用，默认流程不调用 Judge。
-- 新增 `eval/agent/evidence.py`：默认运行时统计支持文档覆盖；新增原文区间覆盖率，a9 的三条围栏令牌事实已标注来源字符区间并参与试点评估。报告明确区分文档级覆盖、区间覆盖与语义蕴含。
+- 新增 `eval/agent/evidence.py`：默认运行时统计支持文档覆盖；新增原文区间覆盖率，a1–a10 共 32 条事实已标注来源字符区间；单测会校验字符区间仍指向规范语料，并覆盖每题的评分接入。报告明确区分文档级覆盖、区间覆盖与语义蕴含。
 - Judge 尚未与人工评分做一致性校准；目前 10 条样本均有答案标注，但样本规模和主题覆盖仍有限，尚不能据此形成有代表性的模型质量基线。
-- 文档级 Evidence 覆盖仍是粗粒度代理；原文区间覆盖目前仅覆盖 a9 三条事实，后续需扩大 supporting_spans 标注。两种确定性指标都不等同于语义蕴含；a1–a10 均已补齐必需事实与支持文档标注。
+- 文档级 Evidence 覆盖仍是粗粒度代理；原文区间覆盖目前覆盖 a1–a10 的 32 条事实；后续仍需扩展题目规模，并通过真实检索运行验证覆盖表现。两种确定性指标都不等同于语义蕴含；a1–a10 均已补齐必需事实与支持文档标注。
 - 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
 - CI 已由用户确认全部通过。后续本轮 Evidence Evaluator 与相关测试仍需 CI 验证；真实模型评测脚本尚未运行，不产生真实 Agent 质量基线。建议执行：
 
