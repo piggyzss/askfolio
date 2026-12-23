@@ -157,7 +157,7 @@ async def judge_answer(
         raw,
         [str(fact["id"]) for fact in required_facts],
         [int(source["n"]) for source in sources],
-        [int(number) for number in re.findall(r"\\[(\\d+)\\]", answer)],
+        [int(number) for number in re.findall(r"\[(\d+)\]", answer)],
     )
 
 
