@@ -217,7 +217,8 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 # 平台模型限速：避免连续请求触发限流
                 await asyncio.sleep(4)
             elif with_answers:
-                answer_rows.append(f"| {question['id']} | — | — | — | — | 未生成答案 |")
+                reason = "未标注，跳过 Judge" if with_judge and not annotated else "Agent 未返回证据"
+                answer_rows.append(f"| {question['id']} | — | — | — | — | {reason} |")
 
         summary = summarize(scores)
         summary["decisions"] = summarize_decisions(
