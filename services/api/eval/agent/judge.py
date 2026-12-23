@@ -6,6 +6,7 @@ it is intentionally not invoked by the default evaluation runner.
 """
 
 import json
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -76,6 +77,7 @@ def parse_judge_result(
     raw: str,
     required_fact_ids: Sequence[str],
     source_numbers: Sequence[int],
+    answer_citation_numbers: Sequence[int] | None = None,
 ) -> AnswerJudgeResult:
     """Parse and validate model output against the annotation and source contract."""
     result = AnswerJudgeResult.model_validate_json(raw)
@@ -85,9 +87,16 @@ def parse_judge_result(
         raise ValueError("judge facts must contain every required fact exactly once")
 
     available_sources = set(source_numbers)
+    cited_in_answer = (
+        set(answer_citation_numbers) if answer_citation_numbers is not None else None
+    )
     for fact in result.facts:
         if any(number not in available_sources for number in fact.supporting_citations):
             raise ValueError(f"judge returned an unknown source for fact {fact.fact_id}")
+        if cited_in_answer is not None and any(
+            number not in cited_in_answer for number in fact.supporting_citations
+        ):
+            raise ValueError(f"judge returned a citation not present in the answer for fact {fact.fact_id}")
     return result
 
 
@@ -148,6 +157,7 @@ async def judge_answer(
         raw,
         [str(fact["id"]) for fact in required_facts],
         [int(source["n"]) for source in sources],
+        [int(number) for number in re.findall(r"\\[(\\d+)\\]", answer)],
     )
 
 
