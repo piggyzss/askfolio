@@ -483,7 +483,7 @@ Rubric 应写清评分对象和证据要求，避免“回答质量高吗”这�
 2. **引用覆盖率**：正文段落和列表项是否按要求带有至少一个有效引用。这同样可以做确定性检查，但它只检查“有没有标”，不检查“标得对不对”。
 3. **引用支持关系**：引用的原文是否真的支持它前面的论断。这需要结合论断和原文做语义判断，通常由人工或经过校准的 LLM Judge 评估。
 
-因此，Askfolio 当前的 `answers.py` 只报告引用编号有效性和正文覆盖率，不把它们命名为完整的 Citation Accuracy。类似地，字符串匹配不能可靠判断答案是否正确或事实是否完整。
+因此，Askfolio 当前的 `answers.py` 报告引用编号有效性和正文覆盖率，不把它们命名为完整的 Citation Accuracy。它已接入 `uv run python -m eval.agent.run --answers`：在 Research Agent 收集完 Evidence 后，使用同一份线上 Prompt 构造生成单轮答案，再按这次答案实际提供的 Sources 编号评分。该模式会增加模型调用和费用；它不经过用户额度、缓存、对话历史和问答历史写入，也不等于完整线上请求回放。类似地，字符串匹配不能可靠判断答案是否正确或事实是否完整。
 
 最终答案评测还需要人工标注的参考标准，例如：
 
@@ -621,9 +621,9 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 | UI 隐藏拦截事件 | 已实现 | `apps/web/src/features/ask/components/search-steps.tsx` 过滤未执行事件 |
 | 确定性轨迹评分 | 已实现初版 | `services/api/eval/agent/trajectory.py` |
 | 测试样本 | 已有 10 条 | `services/api/eval/agent/questions.jsonl` |
-| 评测运行器 | 已实现初版 | `services/api/eval/agent/run.py`，运行真实 Research Agent |
+| 评测运行器 | 已实现初版 | `services/api/eval/agent/run.py`，运行真实 Research Agent；`--answers` 可选生成最终答案并评估引用结构 |
 | Trace | 已实现基础能力 | `services/api/app/core/tracing.py`，基于 OpenTelemetry |
-| 最终答案质量评测 | 尚未形成闭环 | 需要接入外层 QA 的答案、引用和参考标准 |
+| 最终答案引用结构评测 | 已实现初版 | `services/api/eval/agent/answers.py`，通过 `eval.agent.run --answers` 生成答案并检查编号有效性 / 正文覆盖；语义支持关系仍未评估 |
 | Decision Evaluator | 尚未系统实现 | 需要补充可接受工具、参数和停止条件标注 |
 | Fact Coverage | 尚未实现 | 当前文档 Recall 不能代替事实覆盖 |
 | LLM Judge 校准流程 | 尚未实现 | 需要 Rubric、人工标注集和一致性分析 |
