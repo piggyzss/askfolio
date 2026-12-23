@@ -176,6 +176,7 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
         judge_scores: list[AnswerJudgeResult] = []
         evidence_scores: list[EvidenceScore] = []
         evidence_rows: list[str] = []
+        evidence_span_rows: list[str] = []
         evidence_details: dict[str, list[dict[str, object]]] = {}
         answer_rows: list[str] = []
         judge_rows: list[str] = []
@@ -206,6 +207,15 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 evidence_rows.append(
                     f"| {question['id']} | {evidence.supported_facts}/{evidence.required_facts} | "
                     f"{coverage} | {evidence.unsupported_facts} |"
+                )
+                span_coverage = (
+                    "N/A"
+                    if evidence.span_coverage_rate is None
+                    else f"{evidence.span_coverage_rate:.0%}"
+                )
+                evidence_span_rows.append(
+                    f"| {question['id']} | {evidence.span_supported_facts}/"
+                    f"{evidence.span_annotated_facts} | {span_coverage} |"
                 )
             path = " → ".join(
                 str(step.get("tool") or step["kind"]) for step in steps
@@ -298,6 +308,10 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             "",
             "- 仅统计提供 supporting_spans 人工标注的事实；当最终 Evidence 中同一文档的字符区间完整包含标注区间时，视为覆盖。该指标验证原文片段是否被取回，不代表语义蕴含或答案正确。",
             f"- 已标注事实：{evidence_summary['span_annotated_facts']}，已覆盖：{evidence_summary['span_supported_facts']}，区间覆盖率：{evidence_summary['evidence_span_coverage_rate']}",
+            "",
+            "| 题 | 已覆盖区间事实 | 覆盖率 |",
+            "|---|---:|---:|",
+            *evidence_span_rows,
             "",
         ]
         if with_answers:
