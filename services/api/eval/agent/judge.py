@@ -13,6 +13,7 @@ from typing import Any
 from app.llm import ChatMessage, LLMGateway, TextDelta
 from pydantic import BaseModel, Field
 
+
 class DimensionScore(BaseModel):
     """A rubric dimension scored from 1 (poor) to 5 (excellent)."""
 
