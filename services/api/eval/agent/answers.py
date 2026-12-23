@@ -92,3 +92,23 @@ def score_citations(answer: str, source_numbers: Sequence[int]) -> CitationScore
         reference_validity_rate=round(valid / total, 3) if total else None,
         coverage_rate=round(cited_units / len(units), 3) if units else None,
     )
+
+
+
+def summarize_citations(scores: Sequence[CitationScore]) -> dict[str, int | float | None]:
+    """按引用总数和正文单元总数汇总，避免对每题百分比做简单平均。"""
+    citations = sum(item.citations for item in scores)
+    valid = sum(item.valid_citations for item in scores)
+    units = sum(item.citation_units for item in scores)
+    cited_units = sum(item.cited_units for item in scores)
+    return {
+        "answers_evaluated": len(scores),
+        "citations_checked": citations,
+        "valid_citations": valid,
+        "invalid_citations": citations - valid,
+        "reference_validity_rate": round(valid / citations, 3) if citations else None,
+        "citation_units": units,
+        "cited_units": cited_units,
+        "uncited_units": units - cited_units,
+        "coverage_rate": round(cited_units / units, 3) if units else None,
+    }
