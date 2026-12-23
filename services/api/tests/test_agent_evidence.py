@@ -78,6 +78,9 @@ def test_evidence_summary_aggregates_fact_counts_not_sample_rates() -> None:
         "supported_facts": 3,
         "unsupported_facts": 1,
         "supporting_doc_coverage_rate": 0.75,
+        "span_annotated_facts": 0,
+        "span_supported_facts": 0,
+        "evidence_span_coverage_rate": None,
     }
 
 
