@@ -8,6 +8,7 @@ import pytest
 from eval.agent.judge import parse_judge_result, summarize_judges
 from pydantic import ValidationError
 
+
 def _payload() -> dict[str, object]:
     return {
         "correctness": {"score": 5, "rationale": "The conclusion matches the reference."},
