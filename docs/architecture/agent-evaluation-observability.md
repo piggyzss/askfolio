@@ -253,7 +253,8 @@ services/api/eval/
 ### 尚未执行 / 后续工作
 
 - 尚未运行真实模型评测脚本：`uv run python -m eval.agent.run` 会调用配置的 LLM、向量模型并产生费用；`uv run python -m eval.agent.run --answers` 会在此基础上为每道成功完成检索的题额外生成一次答案并评估引用结构。
-- 已新增 `answers.py` 纯函数、汇总指标和单测，并接入 `eval.agent.run --answers`：Research Agent 结束后，使用其最终 Evidence 生成最终答案，检查引用编号有效性与正文引用覆盖率。答案生成复用线上 `build_system_prompt` / `build_user_message`，但使用默认回答偏好，不经过用户额度、缓存、对话历史和问答历史写入；这是离线单轮评测，不是完整线上请求回放。该检查也不等于语义级 Citation Accuracy。\n- 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
+- 已新增 `answers.py` 纯函数、汇总指标和单测，并接入 `eval.agent.run --answers`：Research Agent 结束后，使用其最终 Evidence 生成最终答案，检查引用编号有效性与正文引用覆盖率。答案生成复用线上 `build_system_prompt` / `build_user_message`，但使用默认回答偏好，不经过用户额度、缓存、对话历史和问答历史写入；这是离线单轮评测，不是完整线上请求回放。该检查也不等于语义级 Citation Accuracy。
+- 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
 - 尚未建立 `expected_answer` / `required_facts` 的人工标注集，也未评估 Correctness、Completeness、Faithfulness 或引用是否真正支持论断；LLM Judge 尚未接入。
 - 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
 - 用户已确认此前一轮 CI 全部通过。本轮新增 runner 接入、答案生成 helper 与测试尚待本次 CI 验证。建议执行：
@@ -298,5 +299,5 @@ services/api/eval/
 
 ### 当前验证状态
 
-最新基线提交 `2ac1ece` 的 CI 与 Eval workflow 已通过；之后新增的答案引用评测提交尚未出现关联 workflow run，仍待 CI 验证。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI 单测通过也不等同于线上模型评测通过。
+此前基线提交 `2ac1ece` 的 CI 与 Eval workflow 已通过，用户也确认上一轮 CI 全部通过。本轮新增的 `eval/answering.py`、Agent runner `--answers` 接入及相关测试尚待新一轮 CI 验证。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI 单测通过也不等同于真实模型评测通过。
 
