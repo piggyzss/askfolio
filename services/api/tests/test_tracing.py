@@ -79,24 +79,36 @@ async def test_agent_turns_and_tools_are_spans(
     monkeypatch.setattr(get_settings(), "retrieval_min_score", 0.0)
     kb, ids = await ready_kb(client, db, use_embedder)
     bad = ToolCall("c2", "get_outline", {"doc_id": "nope"})
-    use_llm(ScriptedAgent([("Need: refunds", [search("refund")]), ("", [bad])], ["Done [1]."]))
+    use_llm(
+        ScriptedAgent(
+            [
+                ("Need: refunds", [search("refund")]),
+                ("", [search("refund")]),  # 重复调用被拦截，不执行
+                ("", [bad]),
+            ],
+            ["Done [1]."],
+        )
+    )
     await ask(client, kb, "How do refunds work?")
     got = by_name(spans)
     [root] = got["ask"]
     assert root.attributes["ask.route"] == "agent"
-    assert root.attributes["agent.turns"] == 3
-    assert root.attributes["agent.tool_calls"] == 2
+    assert root.attributes["agent.turns"] == 4
+    assert root.attributes["agent.tool_calls"] == 3
     assert root.attributes["agent.tool_calls.executed"] == 2
-    assert root.attributes["agent.tool_calls.repeated"] == 0
+    assert root.attributes["agent.tool_calls.repeated"] == 1
     assert root.attributes["agent.tool_errors"] == 1
     assert root.attributes["agent.evidence.count"] >= 1
     assert root.attributes["agent.evidence.chars"] > 0
     assert root.attributes["agent.stop_reason"] == "model_finished"
     assert root.attributes["agent.limited"] is False
-    assert len(got["agent.turn"]) == 3  # 搜索 → 看目录 (出错) → 不再调工具
-    [tool_ok] = got["tool.search"]
+    assert len(got["agent.turn"]) == 4  # 搜索 → 重复调用 → 目录出错 → 停止
+    tool_search = got["tool.search"]
+    [tool_ok] = [s for s in tool_search if not s.attributes.get("tool.repeated")]
+    [tool_repeat] = [s for s in tool_search if s.attributes.get("tool.repeated")]
     [tool_bad] = got["tool.get_outline"]
     assert tool_ok.attributes["tool.evidence"] >= 1 and "tool.error" not in tool_ok.attributes
+    assert tool_repeat.attributes["tool.repeated"] is True
     assert tool_bad.attributes["tool.error"] is True
     turn_ids = {t.context.span_id for t in got["agent.turn"]}
     assert all(t.parent.span_id == root.context.span_id for t in got["agent.turn"])
