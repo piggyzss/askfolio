@@ -22,6 +22,7 @@ from app.llm.types import Completion
 from app.modules.ask.agent import graph as agent
 from app.modules.documents import api as documents
 from app.modules.documents.schemas import AnswerSource
+from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
 from eval.agent.decisions import (
@@ -65,10 +66,10 @@ async def run_one(
     question = str(q["question"])
     context = await documents.retrieve(db, OWNER, kb_id, question)
     first = [
-        agent.Evidence(s.doc_id, s.filename, s.char_start, s.char_end, t)
+        tools.Evidence(s.doc_id, s.filename, s.char_start, s.char_end, t)
         for s, t in zip(context.sources, context.texts, strict=True)
     ]
-    ctx = await documents.open_context(db, OWNER, kb_id)
+    ctx = await tools.open_context(db, OWNER, kb_id)
     steps: list[dict[str, object]] = []
     found: agent.Found | None = None
     with tracing.span("eval.agent", **{"eval.question_id": str(q["id"])}):
