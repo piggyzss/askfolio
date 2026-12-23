@@ -1,11 +1,12 @@
 """Structured answer-judge contract tests; no model or database calls."""
 
 import json
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from eval.agent.judge import parse_judge_result
+from eval.agent.judge import parse_judge_result, summarize_judges
 
 
 def _payload() -> dict[str, object]:
@@ -73,3 +74,39 @@ def test_parse_judge_result_enforces_dimension_score_range() -> None:
 
     with pytest.raises(ValidationError):
         parse_judge_result(json.dumps(payload), ["a9-f1", "a9-f2"], [1])
+
+
+
+def test_judge_summary_keeps_dimensions_separate_and_aggregates_fact_coverage() -> None:
+    result = parse_judge_result(json.dumps(_payload()), ["a9-f1", "a9-f2"], [1])
+
+    summary = summarize_judges([result])
+
+    assert summary["answers_judged"] == 1
+    assert summary["dimension_scores"] == {
+        "correctness": 5.0,
+        "completeness": 4.0,
+        "faithfulness": 5.0,
+        "citation_accuracy": 4.0,
+    }
+    assert summary["required_facts"] == 2
+    assert summary["covered_facts"] == 2
+    assert summary["fact_coverage_rate"] == 1.0
+    assert summary["unsupported_claims"] == 0
+
+
+def test_answer_annotations_are_well_formed_and_reference_expected_documents() -> None:
+    dataset = Path(__file__).parents[1] / "eval" / "agent" / "questions.jsonl"
+    questions = [json.loads(line) for line in dataset.read_text().splitlines() if line.strip()]
+    annotated = [item for item in questions if "required_facts" in item]
+
+    assert {item["id"] for item in annotated} == {"a7", "a8", "a9", "a10"}
+    for item in annotated:
+        assert item["expected_answer"]
+        fact_ids = [fact["id"] for fact in item["required_facts"]]
+        assert len(fact_ids) == len(set(fact_ids))
+        assert item["required_facts"]
+        assert all(
+            set(fact["supporting_docs"]).issubset(set(item["expected_docs"]))
+            for fact in item["required_facts"]
+        )
