@@ -1,6 +1,6 @@
 """最终答案引用结构评测的纯函数测试。"""
 
-from eval.agent.answers import score_citations
+from eval.agent.answers import score_citations, summarize_citations
 
 
 def test_all_citations_reference_available_sources() -> None:
@@ -73,3 +73,29 @@ def test_non_positive_source_numbers_are_not_valid_references() -> None:
 
     assert score.invalid_citations == 1
     assert score.reference_validity_rate == 0.0
+
+
+
+def test_summary_aggregates_counts_before_calculating_rates() -> None:
+    scores = [
+        score_citations("A [1]. B [1].", [1]),
+        score_citations("C [2]. D without citation.", [2]),
+    ]
+
+    summary = summarize_citations(scores)
+
+    assert summary["answers_evaluated"] == 2
+    assert summary["citations_checked"] == 3
+    assert summary["valid_citations"] == 3
+    assert summary["reference_validity_rate"] == 1.0
+    assert summary["citation_units"] == 4
+    assert summary["cited_units"] == 3
+    assert summary["coverage_rate"] == 0.75
+
+
+def test_empty_summary_keeps_rates_undefined() -> None:
+    summary = summarize_citations([])
+
+    assert summary["answers_evaluated"] == 0
+    assert summary["reference_validity_rate"] is None
+    assert summary["coverage_rate"] is None
