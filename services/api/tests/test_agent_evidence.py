@@ -206,7 +206,7 @@ def test_dataset_supporting_spans_match_canonical_corpus_ranges() -> None:
                 start = span["char_start"]
                 end = span["char_end"]
                 assert 0 <= start < end <= len(source)
-                assert source[start:end].strip()
+                assert source[start:end] == span["quote"]
                 evidence_spans.append(span)
 
         assert annotated_facts > 0, question["id"]
