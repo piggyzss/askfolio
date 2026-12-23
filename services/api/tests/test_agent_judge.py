@@ -108,7 +108,7 @@ def test_answer_annotations_are_well_formed_and_reference_expected_documents() -
     questions = [json.loads(line) for line in dataset.read_text().splitlines() if line.strip()]
     annotated = [item for item in questions if "required_facts" in item]
 
-    assert {item["id"] for item in annotated} == {"a7", "a8", "a9", "a10"}
+    assert {item["id"] for item in annotated} == {item["id"] for item in questions}
     for item in annotated:
         assert item["expected_answer"]
         fact_ids = [fact["id"] for fact in item["required_facts"]]
