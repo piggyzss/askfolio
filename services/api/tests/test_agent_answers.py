@@ -1,7 +1,5 @@
 """最终答案引用结构评测的纯函数测试。"""
 
-import pytest
-
 from eval.agent.answers import score_citations
 
 
