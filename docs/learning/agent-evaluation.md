@@ -661,7 +661,7 @@ services/api/eval/agent/
 证据覆盖评估在默认 `eval.agent.run` 中执行，分为两个不同口径：
 
 - **Supporting-document coverage**：检查每个事实标注的 `supporting_docs` 是否至少有一份出现在 Agent 最终 Evidence 中。它是文档级代理指标。
-- **Evidence-span coverage**：对提供 `supporting_spans` 的事实，检查人工标注的原文字符区间是否被同一文档的最终 Evidence 区间完整包含。目前 a1–a10 的 32 条事实有区间标注；报告同时展示整体与逐题覆盖率，单测校验标注区间仍指向规范语料。
+- **Evidence-span coverage**：对提供 `supporting_spans` 的事实，检查人工标注的原文字符区间是否被同一文档的最终 Evidence 区间完整包含。目前 a1–a10 的 32 条事实有区间标注；`char_start` / `char_end` 使用规范文本的 Python 字符索引，`quote` 保存对应原文，单测逐字校验区间与原文一致；报告同时展示整体与逐题覆盖率。
 
 区间覆盖能证明指定原文片段被取回，但不能证明该片段在语义上足以支持事实；语义蕴含评估仍需人工或经过校准的 Judge。当前标注覆盖 10 道题、32 条事实，尚未通过真实 Agent 检索运行得到覆盖率基线。当前 a1–a10 均有事实与支持文档标注；Judge 尚未经过人工校准，且样本规模仍有限。
 
