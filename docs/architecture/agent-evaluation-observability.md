@@ -175,8 +175,10 @@ ask (root)
 - [ ] 更细粒度的参数语义评测：例如引用的 doc_id / section_id 是否来自当前知识库的有效上下文；当前工具执行错误仍单独记录，不与 Schema 无效混为一谈。
 - [x] 初版引用结构评测纯函数与单测：`answers.py` 检查答案引用编号是否存在于本次 `Sources`，并统计正文段落 / 列表项的有效引用覆盖；不判断来源是否真正支持论断。
 - [x] 将引用结构评测接入 Research Agent 离线运行器的可选 `--answers` 模式：使用 Agent 最终 Evidence 生成答案，按实际 `Sources` 编号评分，并写入 JSON / Markdown 报告。
-- [ ] 为代表性问答样本补充人工标注的 `expected_answer`、`required_facts` 和 `supporting_docs`。
-- [ ] Correctness、Completeness、Faithfulness 与语义级 Citation Accuracy：定义 Rubric，接入可选 LLM Judge，并通过人工样本校准。
+- [x] 为 4 条代表性问答样本（a7–a10）补充人工标注的 `expected_answer`、`required_facts` 和逐事实 `supporting_docs`；其余 6 条仍待标注。
+- [x] 新增 `judge.py`：定义 Correctness、Completeness、Faithfulness、语义级 Citation Accuracy 的 1–5 分 Rubric，并校验 Judge 输出中的必需事实和引用编号。
+- [x] 运行器新增显式 `--judge` 模式：只对已标注样本生成答案并调用 Judge，输出各维度分数与事实覆盖率；默认运行不产生额外 Judge 调用。
+- [ ] 用人工评分校准 Judge，分析一致性与系统性偏差；校准完成前，Judge 分数仅作为辅助信号。
 
 **指标边界：** `allowed_tools` 只代表人工标注的可接受工具范围。符合策略不等于工具选择在所有维度上最优，也不代表参数正确、证据充分或最终答案正确；不符合策略表示违反当前样本约束，仍需结合 Bad Case 人工复核。
 
@@ -255,14 +257,16 @@ services/api/eval/
 - 尚未运行真实模型评测脚本：`uv run python -m eval.agent.run` 会调用配置的 LLM、向量模型并产生费用；`uv run python -m eval.agent.run --answers` 会在此基础上为每道成功完成检索的题额外生成一次答案并评估引用结构。
 - 已新增 `answers.py` 纯函数、汇总指标和单测，并接入 `eval.agent.run --answers`：Research Agent 结束后，使用其最终 Evidence 生成最终答案，检查引用编号有效性与正文引用覆盖率。答案生成复用线上 `build_system_prompt` / `build_user_message`，但使用默认回答偏好，不经过用户额度、缓存、对话历史和问答历史写入；这是离线单轮评测，不是完整线上请求回放。该检查也不等于语义级 Citation Accuracy。
 - 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
-- 尚未建立 `expected_answer` / `required_facts` 的人工标注集，也未评估 Correctness、Completeness、Faithfulness 或引用是否真正支持论断；LLM Judge 尚未接入。
+- 为 a7–a10 增加人工参考答案、必需事实和支持文档标注，覆盖 Worker 重试、SSE 选择、fencing token 和网络 chunk 边界。
+- 新增 `eval/agent/judge.py`：定义四个独立评分维度、逐事实覆盖判断、未支持声明记录和结构化结果校验；`--judge` 显式触发额外 Judge 模型调用，默认流程不调用 Judge。
+- Judge 尚未与人工评分做一致性校准；目前只有 4 条样本有答案标注，尚不能据此形成有代表性的模型质量基线。
 - 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
-- 用户已确认此前一轮 CI 全部通过。本轮新增 runner 接入、答案生成 helper 与测试尚待本次 CI 验证。建议执行：
+- 用户已确认此前一轮 CI 全部通过。本轮新增人工答案标注、Judge 评分契约、`--judge` 运行器接入与测试，尚待新一轮 CI 验证。建议执行：
 
   ```bash
   cd services/api
-  uv run pytest -q tests/test_agent_trajectory.py tests/test_agent_decisions.py tests/test_agent_answers.py tests/test_eval_answering.py tests/test_tracing.py
-  uv run ruff check app/modules/ask/agent/graph.py eval/agent/trajectory.py eval/agent/decisions.py eval/agent/answers.py eval/agent/run.py eval/answering.py tests/test_agent_trajectory.py tests/test_agent_decisions.py tests/test_agent_answers.py tests/test_eval_answering.py
+  uv run pytest -q tests/test_agent_trajectory.py tests/test_agent_decisions.py tests/test_agent_answers.py tests/test_agent_judge.py tests/test_eval_answering.py tests/test_tracing.py
+  uv run ruff check app/modules/ask/agent/graph.py eval/agent/trajectory.py eval/agent/decisions.py eval/agent/answers.py eval/agent/judge.py eval/agent/run.py eval/answering.py tests/test_agent_trajectory.py tests/test_agent_decisions.py tests/test_agent_answers.py tests/test_agent_judge.py tests/test_eval_answering.py
   uv run mypy eval
   ```
 
