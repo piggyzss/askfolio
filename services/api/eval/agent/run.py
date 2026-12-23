@@ -3,8 +3,9 @@
 运行 (在 services/api 下):
     uv run python -m eval.agent.run
     uv run python -m eval.agent.run --answers  # 额外生成最终答案并评估引用结构，会增加模型调用和费用
+    uv run python -m eval.agent.run --judge    # 仅对人工标注样本生成答案并额外调用 Judge
 
-默认运行真实 Research Agent；--answers 才会额外调用最终答案模型。
+默认运行真实 Research Agent；--answers / --judge 才会额外调用最终答案模型。--judge 还会调用 Judge 模型。
 离线答案使用线上相同的 Prompt 构造，但采用默认回答偏好，不扣用户额度、不写问答历史。
 """
 
