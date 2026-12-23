@@ -134,7 +134,18 @@ async def run_one(
         steps,
         citation_score,
         judge_score,
-        score_evidence(docs, q),
+        score_evidence(
+            docs,
+            q,
+            evidence_spans=[
+                {
+                    "filename": item.filename,
+                    "char_start": item.char_start,
+                    "char_end": item.char_end,
+                }
+                for item in evidence
+            ],
+        ),
     )
 
 
@@ -282,6 +293,11 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             "| 题 | 已覆盖事实 | 覆盖率 | 未覆盖事实 |",
             "|---|---:|---:|---:|",
             *evidence_rows,
+            "",
+            "## Evidence Span Coverage（原文区间覆盖试点）",
+            "",
+            "- 仅统计提供 supporting_spans 人工标注的事实；当最终 Evidence 中同一文档的字符区间完整包含标注区间时，视为覆盖。该指标验证原文片段是否被取回，不代表语义蕴含或答案正确。",
+            f"- 已标注事实：{evidence_summary['span_annotated_facts']}，已覆盖：{evidence_summary['span_supported_facts']}，区间覆盖率：{evidence_summary['evidence_span_coverage_rate']}",
             "",
         ]
         if with_answers:
