@@ -75,7 +75,7 @@ def score_evidence(
                 or not all(
                     isinstance(span, dict)
                     and isinstance(span.get("filename"), str)
-                    and span["filename"]
+                    and span["filename"] in supporting_docs
                     and isinstance(span.get("char_start"), int)
                     and isinstance(span.get("char_end"), int)
                     and span["char_start"] >= 0
