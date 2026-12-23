@@ -17,7 +17,7 @@
 
 ### 主要缺口
 
-1. **Task Quality**：已接入最终答案引用结构检查和试点 LLM Judge；仅 4 条样本有人工答案标注，Judge 尚未校准，不能作为正式质量基线。
+1. **Task Quality**：已接入最终答案引用结构检查和试点 LLM Judge；10 条样本均已补充人工参考答案与必需事实标注；Judge 尚未校准，不能作为正式质量基线。
 2. **Decision Quality**：已实现工具策略、参数 Schema 和停止决策的初版确定性评估；参数业务语义仍待补充。
 3. **Trajectory Quality**：已有工具次数、重复调用和文档召回等指标，但测试集覆盖和指标解释仍可加强。
 4. **Reliability & Cost**：需要统一统计成功率、工具错误率、超时、取消、端到端延迟、模型 Token 和成本。
@@ -175,7 +175,7 @@ ask (root)
 - [ ] 更细粒度的参数语义评测：例如引用的 doc_id / section_id 是否来自当前知识库的有效上下文；当前工具执行错误仍单独记录，不与 Schema 无效混为一谈。
 - [x] 初版引用结构评测纯函数与单测：`answers.py` 检查答案引用编号是否存在于本次 `Sources`，并统计正文段落 / 列表项的有效引用覆盖；不判断来源是否真正支持论断。
 - [x] 将引用结构评测接入 Research Agent 离线运行器的可选 `--answers` 模式：使用 Agent 最终 Evidence 生成答案，按实际 `Sources` 编号评分，并写入 JSON / Markdown 报告。
-- [x] 为 4 条代表性问答样本（a7–a10）补充人工标注的 `expected_answer`、`required_facts` 和逐事实 `supporting_docs`；其余 6 条仍待标注。
+- [x] 为全部 10 条问答样本（a1–a10）补充人工标注的 `expected_answer`、`required_facts` 和逐事实 `supporting_docs`。
 - [x] 新增 `judge.py`：定义 Correctness、Completeness、Faithfulness、语义级 Citation Accuracy 的 1–5 分 Rubric，并校验 Judge 输出中的必需事实和引用编号。
 - [x] 运行器新增显式 `--judge` 模式：只对已标注样本生成答案并调用 Judge，输出各维度分数与答案事实覆盖率；默认运行不产生额外 Judge 调用。
 - [x] 新增 `evidence.py`：按每个必需事实标注的 `supporting_docs`，确定性检查至少一份可接受文档是否进入最终 Evidence，并汇总证据支持文档覆盖率；默认运行即可评估，不调用模型。
@@ -259,11 +259,11 @@ services/api/eval/
 - 尚未运行真实模型评测脚本：`uv run python -m eval.agent.run` 会调用配置的 LLM、向量模型并产生费用；`uv run python -m eval.agent.run --answers` 会在此基础上为每道成功完成检索的题额外生成一次答案并评估引用结构。
 - 已新增 `answers.py` 纯函数、汇总指标和单测，并接入 `eval.agent.run --answers`：Research Agent 结束后，使用其最终 Evidence 生成最终答案，检查引用编号有效性与正文引用覆盖率。答案生成复用线上 `build_system_prompt` / `build_user_message`，但使用默认回答偏好，不经过用户额度、缓存、对话历史和问答历史写入；这是离线单轮评测，不是完整线上请求回放。该检查也不等于语义级 Citation Accuracy。
 - 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
-- 为 a7–a10 增加人工参考答案、必需事实和支持文档标注，覆盖 Worker 重试、SSE 选择、fencing token 和网络 chunk 边界。
+- 为 a1–a10 增加人工参考答案、必需事实和支持文档标注，覆盖文档处理、错误处理、RAG 上下文、认证、架构、Prompt Injection、Worker 重试与 SSE。
 - 新增 `eval/agent/judge.py`：定义四个独立评分维度、逐事实答案覆盖判断、未支持声明记录和结构化结果校验；`--judge` 显式触发额外 Judge 模型调用，默认流程不调用 Judge。
 - 新增 `eval/agent/evidence.py`：默认运行时对已标注样本统计必需事实的支持文档是否进入最终证据池；报告明确标注为文档级代理指标，不冒充语义级事实蕴含。
-- Judge 尚未与人工评分做一致性校准；目前只有 4 条样本有答案标注，尚不能据此形成有代表性的模型质量基线。
-- Evidence 覆盖目前只判断每个事实的至少一份标注支持文档是否进入最终证据池，是文档级代理指标，不等同于证据片段语义支持；a1–a6 尚未补齐事实标注。
+- Judge 尚未与人工评分做一致性校准；目前 10 条样本均有答案标注，但样本规模和主题覆盖仍有限，尚不能据此形成有代表性的模型质量基线。
+- Evidence 覆盖目前只判断每个事实的至少一份标注支持文档是否进入最终证据池，是文档级代理指标，不等同于证据片段语义支持；a1–a10 均已补齐必需事实与支持文档标注；覆盖指标仍是文档级代理。
 - 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
 - CI 已由用户确认全部通过。后续本轮 Evidence Evaluator 与相关测试仍需 CI 验证；真实模型评测脚本尚未运行，不产生真实 Agent 质量基线。建议执行：
 
