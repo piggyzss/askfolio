@@ -173,7 +173,8 @@ ask (root)
 - [x] 参数 Schema 有效性评测：工具 Step 记录 `arguments_valid`，基于工具定义中的 Pydantic Schema 校验；未知工具不进入分母。
 - [x] 停止决策评测：Found 结果记录 `stop_reason`，区分模型自然结束、工具预算耗尽和模型异常；只对自然结束的任务按预期文档覆盖评估是否过早停止。
 - [ ] 更细粒度的参数语义评测：例如引用的 doc_id / section_id 是否来自当前知识库的有效上下文；当前工具执行错误仍单独记录，不与 Schema 无效混为一谈。
-- [x] 初版引用结构评测纯函数与单测：`answers.py` 检查答案引用编号是否存在于本次 `Sources`，并统计正文段落 / 列表项的有效引用覆盖；不判断来源是否真正支持论断。\n- [ ] 将引用评测接入外层 QA 离线运行器，采集真实生成的答案文本和 `Sources`，输出可追溯报告。
+- [x] 初版引用结构评测纯函数与单测：`answers.py` 检查答案引用编号是否存在于本次 `Sources`，并统计正文段落 / 列表项的有效引用覆盖；不判断来源是否真正支持论断。
+- [ ] 将引用评测接入外层 QA 离线运行器，采集真实生成的答案文本和 `Sources`，输出可追溯报告。
 - [ ] 为代表性问答样本补充人工标注的 `expected_answer`、`required_facts` 和 `supporting_docs`。
 - [ ] Correctness、Completeness、Faithfulness 与语义级 Citation Accuracy：定义 Rubric，接入可选 LLM Judge，并通过人工样本校准。
 
