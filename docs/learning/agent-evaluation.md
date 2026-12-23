@@ -646,17 +646,17 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 ```text
 services/api/eval/agent/
 ├── questions.jsonl       # 版本化样本和标注
-├── run.py                # 运行真实 Agent
-├── trajectory.py         # 轨迹确定性评分（已有）
-├── evidence.py           # 文档 / 事实证据评分（后续）
-├── decisions.py          # 工具、参数、停止决策评分（后续）
-├── answers.py            # 最终答案与引用评分（后续）
+├── run.py                # 运行真实 Agent；--answers 可选生成最终答案
+├── trajectory.py         # 轨迹确定性评分（已实现初版）
+├── evidence.py           # 事实级证据覆盖评分（后续）
+├── decisions.py          # 工具策略、参数 Schema、停止决策评分（已实现初版）
+├── answers.py            # 引用编号有效性与正文引用覆盖（已实现初版）
 ├── judge.py              # LLM Judge 适配与结构化结果（后续）
 ├── report.py             # JSON / Markdown 报告（后续）
 └── datasets/             # 数据集版本和标注说明（后续）
 ```
 
-新增模块是目标结构，不表示当前仓库已经存在。应按需求逐步拆分，不必为了目录完整而提前创建空文件。
+离线答案生成 helper 位于 `services/api/eval/answering.py`，复用线上 `build_system_prompt` / `build_user_message`。`--answers` 使用默认回答偏好，不回放线上用户额度、缓存和对话历史。其余标注、Judge 与事实覆盖模块仍是后续工作。
 
 ## 10. 建议学习顺序与自测问题
 
