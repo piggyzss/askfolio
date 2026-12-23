@@ -84,6 +84,15 @@ async def test_agent_turns_and_tools_are_spans(
     got = by_name(spans)
     [root] = got["ask"]
     assert root.attributes["ask.route"] == "agent"
+    assert root.attributes["agent.turns"] == 3
+    assert root.attributes["agent.tool_calls"] == 2
+    assert root.attributes["agent.tool_calls.executed"] == 2
+    assert root.attributes["agent.tool_calls.repeated"] == 0
+    assert root.attributes["agent.tool_errors"] == 1
+    assert root.attributes["agent.evidence.count"] >= 1
+    assert root.attributes["agent.evidence.chars"] > 0
+    assert root.attributes["agent.stop_reason"] == "model_finished"
+    assert root.attributes["agent.limited"] is False
     assert len(got["agent.turn"]) == 3  # 搜索 → 看目录 (出错) → 不再调工具
     [tool_ok] = got["tool.search"]
     [tool_bad] = got["tool.get_outline"]
