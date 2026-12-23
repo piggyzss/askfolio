@@ -207,7 +207,7 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 )
                 if judge is not None:
                     judge_scores.append(judge)
-                    answer_details[str(question["id"])]["judge"] = asdict(judge)
+                    answer_details[str(question["id"])]["judge"] = judge.model_dump()
                     judge_rows.append(
                         f"| {question['id']} | {judge.correctness.score} | "
                         f"{judge.completeness.score} | {judge.faithfulness.score} | "
