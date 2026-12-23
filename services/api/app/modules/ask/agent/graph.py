@@ -384,7 +384,13 @@ async def research(
             yield chunk
         else:
             final = chunk
-    stop_reason = final.get("stop_reason") or ("tool_limit" if final["limited"] else "model_finished")
+    raw_stop_reason = final.get("stop_reason")
+    if raw_stop_reason == "model_error":
+        stop_reason: Literal["model_finished", "tool_limit", "model_error"] = "model_error"
+    elif raw_stop_reason == "tool_limit" or final["limited"]:
+        stop_reason = "tool_limit"
+    else:
+        stop_reason = "model_finished"
     yield Found(
         evidence=list(final["evidence"]),
         limited=bool(final["limited"]),
