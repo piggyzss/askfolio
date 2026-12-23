@@ -26,6 +26,7 @@ from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
+from eval.agent.evidence import EvidenceScore, score_evidence, summarize_evidence
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -64,6 +65,7 @@ async def run_one(
     list[dict[str, object]],
     CitationScore | None,
     AnswerJudgeResult | None,
+    EvidenceScore | None,
 ]:
     gateway = get_llm()
     assert gateway is not None, "the agent eval needs the platform model (ASKFOLIO_LLM_API_KEY)"
@@ -132,6 +134,7 @@ async def run_one(
         steps,
         citation_score,
         judge_score,
+        score_evidence(docs, q),
     )
 
 
@@ -160,6 +163,9 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
         stop_scores: list[StopScore] = []
         citation_scores: list[CitationScore] = []
         judge_scores: list[AnswerJudgeResult] = []
+        evidence_scores: list[EvidenceScore] = []
+        evidence_rows: list[str] = []
+        evidence_details: dict[str, list[dict[str, object]]] = {}
         answer_rows: list[str] = []
         judge_rows: list[str] = []
         answer_details: dict[str, dict[str, object]] = {}
@@ -169,7 +175,7 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 question.get("required_facts"), list
             )
             include_answer = with_answers and (not with_judge or annotated)
-            sc, decision, arguments, stop, steps, citation, judge = await run_one(
+            sc, decision, arguments, stop, steps, citation, judge, evidence = await run_one(
                 db,
                 kb_id,
                 question,
@@ -180,6 +186,14 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             decision_scores.append(decision)
             argument_scores.append(arguments)
             stop_scores.append(stop)
+            if evidence is not None:
+                evidence_scores.append(evidence)
+                evidence_details[str(question["id"])] = list(evidence.fact_details)
+                coverage = "N/A" if evidence.coverage_rate is None else f"{evidence.coverage_rate:.0%}"
+                evidence_rows.append(
+                    f"| {question['id']} | {evidence.supported_facts}/{evidence.required_facts} | "
+                    f"{coverage} | {evidence.unsupported_facts} |"
+                )
             path = " → ".join(
                 str(step.get("tool") or step["kind"]) for step in steps
             )
@@ -221,6 +235,8 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 answer_rows.append(f"| {question['id']} | — | — | — | — | {reason} |")
 
         summary = summarize(scores)
+        summary["evidence"] = summarize_evidence(evidence_scores)
+        summary["evidence_details"] = evidence_details
         summary["decisions"] = summarize_decisions(
             decision_scores, argument_scores, stop_scores
         )
@@ -252,6 +268,18 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
             "|---|---|---|---|---|---|---|---|---|",
             *rows,
+            "",
+        ]
+        evidence_summary = summary["evidence"]
+        report += [
+            "## Evidence / Fact Coverage（支持文档覆盖代理指标）",
+            "",
+            "- 对每个必需事实，检查其人工标注的 supporting_docs 中是否至少有一份进入 Agent 最终证据池。该指标是文档级代理，不证明具体证据片段在语义上蕴含该事实。",
+            f"- 已评估事实：{evidence_summary['supported_facts']}/{evidence_summary['required_facts']}，支持文档覆盖率：{evidence_summary['supporting_doc_coverage_rate']}",
+            "",
+            "| 题 | 已覆盖事实 | 覆盖率 | 未覆盖事实 |",
+            "|---|---:|---:|---:|",
+            *evidence_rows,
             "",
         ]
         if with_answers:
