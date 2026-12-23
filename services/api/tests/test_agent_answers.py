@@ -67,6 +67,7 @@ def test_non_positive_source_numbers_are_not_valid_references() -> None:
     assert score.invalid_citations == 1
     assert score.reference_validity_rate == 0.0
 
+
 def test_summary_aggregates_counts_before_calculating_rates() -> None:
     scores = [
         score_citations("A [1]. B [1].", [1]),
