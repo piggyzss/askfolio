@@ -622,7 +622,7 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 | 确定性轨迹评分 | 已实现初版 | `services/api/eval/agent/trajectory.py` |
 | 测试样本 | 已有 10 条 | `services/api/eval/agent/questions.jsonl` |
 | 评测运行器 | 已实现初版 | `services/api/eval/agent/run.py`，运行真实 Research Agent；`--answers` 可选生成最终答案并评估引用结构 |
-| Trace | 已实现基础能力 | `services/api/app/core/tracing.py`，基于 OpenTelemetry |
+| Trace | 已实现基础能力 | `tracing.py` 使用 OpenTelemetry；Research Agent 结束时将轮数、工具尝试 / 执行 / 重复 / 错误数、证据量和停止原因汇总到 `ask` 根 Span。它们是 Span 属性，尚非独立 Metrics 时序数据或 Dashboard |
 | 最终答案引用结构评测 | 已实现初版 | `answers.py` + `--answers` 检查引用编号有效性和正文引用覆盖 |
 | Decision Evaluator | 已实现初版 | `decisions.py` 评估可接受工具策略、参数 Schema 和停止决策 |
 | 证据支持文档覆盖 | 已实现初版 | `evidence.py` 检查每个必需事实的 `supporting_docs` 是否至少有一份进入最终 Evidence；是文档级代理，不证明证据片段语义上蕴含事实 |
