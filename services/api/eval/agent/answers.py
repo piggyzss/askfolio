@@ -90,6 +90,7 @@ def score_citations(answer: str, source_numbers: Sequence[int]) -> CitationScore
         coverage_rate=round(cited_units / len(units), 3) if units else None,
     )
 
+
 def summarize_citations(scores: Sequence[CitationScore]) -> dict[str, int | float | None]:
     """按引用总数和正文单元总数汇总，避免对每题百分比做简单平均。"""
     citations = sum(item.citations for item in scores)
