@@ -70,8 +70,8 @@ def test_non_positive_source_numbers_are_not_valid_references() -> None:
 
 def test_summary_aggregates_counts_before_calculating_rates() -> None:
     scores = [
-        score_citations("A [1]. B [1].", [1]),
-        score_citations("C [2]. D without citation.", [2]),
+        score_citations("A [1].\n\nB [1].", [1]),
+        score_citations("C [2].\n\nD without citation.", [2]),
     ]
 
     summary = summarize_citations(scores)
