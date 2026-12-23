@@ -1,5 +1,8 @@
 """Evidence coverage evaluator tests; no model or database calls."""
 
+import json
+from pathlib import Path
+
 import pytest
 from eval.agent.evidence import score_evidence, summarize_evidence
 
@@ -175,3 +178,43 @@ def test_evidence_summary_aggregates_annotated_span_counts() -> None:
     assert summary["span_annotated_facts"] == 1
     assert summary["span_supported_facts"] == 1
     assert summary["evidence_span_coverage_rate"] == 1.0
+
+
+
+def test_dataset_supporting_spans_match_canonical_corpus_ranges() -> None:
+    api_root = Path(__file__).resolve().parents[1]
+    dataset = api_root / "eval" / "agent" / "questions.jsonl"
+    corpus = api_root / "eval" / "corpus"
+    questions = [
+        json.loads(line)
+        for line in dataset.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+    assert questions
+    for question in questions:
+        evidence_spans: list[dict[str, object]] = []
+        annotated_facts = 0
+        for fact in question["required_facts"]:
+            spans = fact.get("supporting_spans")
+            if spans is None:
+                continue
+            annotated_facts += 1
+            for span in spans:
+                assert span["filename"] in fact["supporting_docs"]
+                source = (corpus / span["filename"]).read_text(encoding="utf-8")
+                start = span["char_start"]
+                end = span["char_end"]
+                assert 0 <= start < end <= len(source)
+                assert source[start:end].strip()
+                evidence_spans.append(span)
+
+        assert annotated_facts > 0, question["id"]
+        result = score_evidence(
+            [span["filename"] for span in evidence_spans],
+            question,
+            evidence_spans=evidence_spans,
+        )
+        assert result is not None
+        assert result.span_annotated_facts == annotated_facts
+        assert result.span_supported_facts == annotated_facts
