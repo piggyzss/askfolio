@@ -625,7 +625,8 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 | Trace | 已实现基础能力 | `services/api/app/core/tracing.py`，基于 OpenTelemetry |
 | 最终答案引用结构评测 | 已实现初版 | `answers.py` + `--answers` 检查引用编号有效性和正文引用覆盖 |
 | Decision Evaluator | 已实现初版 | `decisions.py` 评估可接受工具策略、参数 Schema 和停止决策 |
-| 答案必需事实覆盖 | 已实现试点 | `judge.py` 对 4 条人工标注样本逐项评估；这是答案覆盖，不等同于检索证据级 Fact Coverage |
+| 证据支持文档覆盖 | 已实现初版 | `evidence.py` 检查每个必需事实的 `supporting_docs` 是否至少有一份进入最终 Evidence；是文档级代理，不证明证据片段语义上蕴含事实 |
+| 答案必需事实覆盖 | 已实现试点 | `judge.py` 对 4 条人工标注样本逐项评估最终答案是否覆盖事实；不等同于检索证据覆盖 |
 | LLM Judge | 已接入初版，未校准 | `judge.py` 定义四维 Rubric，`--judge` 显式运行；仍需人工评分对照与一致性分析 |
 | 在线 Metrics / Dashboard / Alerts | 尚未形成完整闭环 | 需要指标导出、仪表盘和基线阈值 |
 | Bad Case 自动回流 | 尚未实现完整流程 | 需要筛选、脱敏、人工复核和回归集管理 |
@@ -648,7 +649,7 @@ services/api/eval/agent/
 ├── questions.jsonl       # 版本化样本和标注
 ├── run.py                # 运行真实 Agent；--answers 可选生成最终答案
 ├── trajectory.py         # 轨迹确定性评分（已实现初版）
-├── evidence.py           # 事实级证据覆盖评分（后续）
+├── evidence.py           # 基于 supporting_docs 的证据覆盖代理（已实现初版）
 ├── decisions.py          # 工具策略、参数 Schema、停止决策评分（已实现初版）
 ├── answers.py            # 引用编号有效性与正文引用覆盖（已实现初版）
 ├── judge.py              # LLM Judge Rubric、结构化结果校验与汇总（初版已实现）
@@ -656,7 +657,9 @@ services/api/eval/agent/
 └── datasets/             # 数据集版本和标注说明（后续）
 ```
 
-离线答案生成 helper 位于 `services/api/eval/answering.py`，复用线上 `build_system_prompt` / `build_user_message`。`--answers` 使用默认回答偏好，不回放线上用户额度、缓存和对话历史；`--judge` 仅对含 `expected_answer` / `required_facts` 的样本额外调用 Judge。当前 a7–a10 已有标注，Judge 尚未经过人工校准；证据级 Fact Coverage 仍待实现。
+证据覆盖评估在默认 `eval.agent.run` 中执行：对含 `required_facts` 的样本，检查每个事实标注的 `supporting_docs` 是否至少有一份出现在 Agent 最终 Evidence 中，并按事实总数汇总。它是文档级代理指标，不能证明检索到的具体文本真正蕴含该事实；更严格的证据片段级或语义蕴含评估仍待实现。当前仅 a7–a10 有事实标注，Judge 尚未经过人工校准。
+
+离线答案生成 helper 位于 `services/api/eval/answering.py`，复用线上 `build_system_prompt` / `build_user_message`。`--answers` 使用默认回答偏好，不回放线上用户额度、缓存和对话历史；`--judge` 仅对含 `expected_answer` / `required_facts` 的样本额外调用 Judge。
 
 ## 10. 建议学习顺序与自测问题
 
