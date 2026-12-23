@@ -11,7 +11,7 @@
 | Research Agent 轨迹事件 | 已有 plan / tool / check / limit 等事件 | services/api/app/modules/ask/agent/graph.py |
 | Agent 轨迹离线评测 | 真实运行 Research Agent，按预期文档、工具次数和失败原因评分 | services/api/eval/agent/run.py、trajectory.py |
 | Agent 评测样本 | 已有 10 条检索任务样本 | services/api/eval/agent/questions.jsonl |
-| OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性 | services/api/app/core/tracing.py、Agent graph |
+| OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性；ask 根 Span 汇总 Agent 轮数、工具尝试 / 执行 / 重复 / 错误数、证据量和停止原因 | services/api/app/core/tracing.py、Agent graph |
 | Trace 内容控制 | 可配置是否记录问题、Prompt、回答等内容 | tracing 配置与 ASKFOLIO_TRACE_CONTENT |
 | 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py、test_agent_trajectory.py |
 
@@ -243,6 +243,7 @@ services/api/eval/
 
 - 扩展 `trajectory.py`：增加工具错误数、重复调用数、是否触发上限等单题指标；区分工具调用尝试数和实际执行数。
 - Research Agent 对被拦截的重复调用发出 `repeated=true` 轨迹事件；Web 端过滤该事件，不把未执行的工具调用展示成已执行步骤。
+- Research Agent 结束时将聚合属性写入 `ask` 根 Span：`agent.turns`、`agent.tool_calls`、`agent.tool_calls.executed`、`agent.tool_calls.repeated`、`agent.tool_errors`、`agent.evidence.count`、`agent.evidence.chars`、`agent.stop_reason`、`agent.limited`；这些是 Trace 属性，不是独立的 Metrics 时序存储、Dashboard 或告警。
 - 扩展汇总指标：增加总工具调用数、工具错误率、重复调用率、触发上限比例；空评测集和无文档召回分母时安全返回。
 - 明确无答案样本契约：`should_abstain=true` 且 `expected_docs=[]`，要求最终证据池为空；该逻辑已用纯函数单元测试覆盖。
 - 新增 `decisions.py`：根据样本标注的 `allowed_tools` 统计工具选择策略符合率；评测结果纳入 `baseline.json` 和 `report.md`。
