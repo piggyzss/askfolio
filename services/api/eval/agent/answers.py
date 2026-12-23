@@ -13,7 +13,6 @@ _LIST_ITEM = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
 
-
 @dataclass(frozen=True)
 class CitationScore:
     """引用编号有效性与正文引用覆盖率；不代表语义上的引用支持关系。"""
@@ -26,7 +25,6 @@ class CitationScore:
     uncited_units: int
     reference_validity_rate: float | None
     coverage_rate: float | None
-
 
 def _prose_units(answer: str) -> list[str]:
     """提取待检查的正文段落和列表项，忽略标题、空行及 fenced code。"""
@@ -62,7 +60,6 @@ def _prose_units(answer: str) -> list[str]:
     flush_paragraph()
     return units
 
-
 def score_citations(answer: str, source_numbers: Sequence[int]) -> CitationScore:
     """检查引用编号是否对应本次回答的 Sources，并统计正文引用覆盖。
 
@@ -92,8 +89,6 @@ def score_citations(answer: str, source_numbers: Sequence[int]) -> CitationScore
         reference_validity_rate=round(valid / total, 3) if total else None,
         coverage_rate=round(cited_units / len(units), 3) if units else None,
     )
-
-
 
 def summarize_citations(scores: Sequence[CitationScore]) -> dict[str, int | float | None]:
     """按引用总数和正文单元总数汇总，避免对每题百分比做简单平均。"""
