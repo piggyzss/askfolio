@@ -25,7 +25,6 @@ from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
-from eval.agent.judge import AnswerJudgeResult, judge_answer, summarize_judges
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -35,6 +34,7 @@ from eval.agent.decisions import (
     score_stop_decision,
     summarize_decisions,
 )
+from eval.agent.judge import AnswerJudgeResult, judge_answer, summarize_judges
 from eval.agent.trajectory import Score, score, summarize
 from eval.answering import generate_answer
 from eval.pipeline import OWNER, build_index
