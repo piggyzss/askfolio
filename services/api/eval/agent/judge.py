@@ -149,3 +149,27 @@ async def judge_answer(
         [str(fact["id"]) for fact in required_facts],
         [int(source["n"]) for source in sources],
     )
+
+
+
+def summarize_judges(scores: Sequence[AnswerJudgeResult]) -> dict[str, Any]:
+    """Aggregate rubric dimensions and fact coverage without inventing one total score."""
+    dimensions = ("correctness", "completeness", "faithfulness", "citation_accuracy")
+    dimension_scores = {
+        name: (
+            round(sum(getattr(item, name).score for item in scores) / len(scores), 3)
+            if scores
+            else None
+        )
+        for name in dimensions
+    }
+    facts = [fact for item in scores for fact in item.facts]
+    covered = sum(fact.covered for fact in facts)
+    return {
+        "answers_judged": len(scores),
+        "dimension_scores": dimension_scores,
+        "required_facts": len(facts),
+        "covered_facts": covered,
+        "fact_coverage_rate": round(covered / len(facts), 3) if facts else None,
+        "unsupported_claims": sum(len(item.unsupported_claims) for item in scores),
+    }
