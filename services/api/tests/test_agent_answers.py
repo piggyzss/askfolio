@@ -2,6 +2,7 @@
 
 from eval.agent.answers import score_citations, summarize_citations
 
+
 def test_all_citations_reference_available_sources() -> None:
     score = score_citations("Refunds take three days [1][2].", [1, 2])
 
