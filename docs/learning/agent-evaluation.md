@@ -626,7 +626,7 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 | 最终答案引用结构评测 | 已实现初版 | `answers.py` + `--answers` 检查引用编号有效性和正文引用覆盖 |
 | Decision Evaluator | 已实现初版 | `decisions.py` 评估可接受工具策略、参数 Schema 和停止决策 |
 | 证据支持文档覆盖 | 已实现初版 | `evidence.py` 检查每个必需事实的 `supporting_docs` 是否至少有一份进入最终 Evidence；是文档级代理，不证明证据片段语义上蕴含事实 |
-| 证据原文区间覆盖 | 已实现试点 | `supporting_spans` 标注文档字符区间；检查该区间是否完整落入最终 Evidence；目前仅 a9 三条事实有标注，不代表语义蕴含 |
+| 证据原文区间覆盖 | 已实现初版 | `supporting_spans` 标注文档字符区间；检查该区间是否完整落入最终 Evidence；a1–a10 共 32 条事实有标注，不代表语义蕴含 |
 | 答案必需事实覆盖 | 已实现试点 | `judge.py` 对 10 条人工标注样本逐项评估最终答案是否覆盖事实；不等同于检索证据覆盖 |
 | LLM Judge | 已接入初版，未校准 | `judge.py` 定义四维 Rubric，`--judge` 显式运行；仍需人工评分对照与一致性分析 |
 | 在线 Metrics / Dashboard / Alerts | 尚未形成完整闭环 | 需要指标导出、仪表盘和基线阈值 |
@@ -650,7 +650,7 @@ services/api/eval/agent/
 ├── questions.jsonl       # 版本化样本和标注
 ├── run.py                # 运行真实 Agent；--answers 可选生成最终答案
 ├── trajectory.py         # 轨迹确定性评分（已实现初版）
-├── evidence.py           # supporting_docs 文档覆盖 + supporting_spans 原文区间覆盖（试点）
+├── evidence.py           # supporting_docs 文档覆盖 + supporting_spans 原文区间覆盖
 ├── decisions.py          # 工具策略、参数 Schema、停止决策评分（已实现初版）
 ├── answers.py            # 引用编号有效性与正文引用覆盖（已实现初版）
 ├── judge.py              # LLM Judge Rubric、结构化结果校验与汇总（初版已实现）
@@ -661,9 +661,9 @@ services/api/eval/agent/
 证据覆盖评估在默认 `eval.agent.run` 中执行，分为两个不同口径：
 
 - **Supporting-document coverage**：检查每个事实标注的 `supporting_docs` 是否至少有一份出现在 Agent 最终 Evidence 中。它是文档级代理指标。
-- **Evidence-span coverage**：对提供 `supporting_spans` 的事实，检查人工标注的原文字符区间是否被同一文档的最终 Evidence 区间完整包含。目前仅 a9 的三条围栏令牌事实有区间标注，属于试点。
+- **Evidence-span coverage**：对提供 `supporting_spans` 的事实，检查人工标注的原文字符区间是否被同一文档的最终 Evidence 区间完整包含。目前 a1–a10 的 32 条事实有区间标注；报告同时展示整体与逐题覆盖率，单测校验标注区间仍指向规范语料。
 
-区间覆盖能证明指定原文片段被取回，但不能证明该片段在语义上足以支持事实；语义蕴含评估仍需人工或经过校准的 Judge。当前 a1–a10 均有事实与支持文档标注；Judge 尚未经过人工校准，且样本规模仍有限。
+区间覆盖能证明指定原文片段被取回，但不能证明该片段在语义上足以支持事实；语义蕴含评估仍需人工或经过校准的 Judge。当前标注覆盖 10 道题、32 条事实，尚未通过真实 Agent 检索运行得到覆盖率基线。当前 a1–a10 均有事实与支持文档标注；Judge 尚未经过人工校准，且样本规模仍有限。
 
 离线答案生成 helper 位于 `services/api/eval/answering.py`，复用线上 `build_system_prompt` / `build_user_message`。`--answers` 使用默认回答偏好，不回放线上用户额度、缓存和对话历史；`--judge` 仅对含 `expected_answer` / `required_facts` 的样本额外调用 Judge。
 
