@@ -626,7 +626,7 @@ Span 的父子关系要反映真实执行上下文。异步并发工具调用要
 | 最终答案引用结构评测 | 已实现初版 | `answers.py` + `--answers` 检查引用编号有效性和正文引用覆盖 |
 | Decision Evaluator | 已实现初版 | `decisions.py` 评估可接受工具策略、参数 Schema 和停止决策 |
 | 证据支持文档覆盖 | 已实现初版 | `evidence.py` 检查每个必需事实的 `supporting_docs` 是否至少有一份进入最终 Evidence；是文档级代理，不证明证据片段语义上蕴含事实 |
-| 答案必需事实覆盖 | 已实现试点 | `judge.py` 对 4 条人工标注样本逐项评估最终答案是否覆盖事实；不等同于检索证据覆盖 |
+| 答案必需事实覆盖 | 已实现试点 | `judge.py` 对 10 条人工标注样本逐项评估最终答案是否覆盖事实；不等同于检索证据覆盖 |
 | LLM Judge | 已接入初版，未校准 | `judge.py` 定义四维 Rubric，`--judge` 显式运行；仍需人工评分对照与一致性分析 |
 | 在线 Metrics / Dashboard / Alerts | 尚未形成完整闭环 | 需要指标导出、仪表盘和基线阈值 |
 | Bad Case 自动回流 | 尚未实现完整流程 | 需要筛选、脱敏、人工复核和回归集管理 |
@@ -657,7 +657,7 @@ services/api/eval/agent/
 └── datasets/             # 数据集版本和标注说明（后续）
 ```
 
-证据覆盖评估在默认 `eval.agent.run` 中执行：对含 `required_facts` 的样本，检查每个事实标注的 `supporting_docs` 是否至少有一份出现在 Agent 最终 Evidence 中，并按事实总数汇总。它是文档级代理指标，不能证明检索到的具体文本真正蕴含该事实；更严格的证据片段级或语义蕴含评估仍待实现。当前仅 a7–a10 有事实标注，Judge 尚未经过人工校准。
+证据覆盖评估在默认 `eval.agent.run` 中执行：对含 `required_facts` 的样本，检查每个事实标注的 `supporting_docs` 是否至少有一份出现在 Agent 最终 Evidence 中，并按事实总数汇总。它是文档级代理指标，不能证明检索到的具体文本真正蕴含该事实；更严格的证据片段级或语义蕴含评估仍待实现。当前 a1–a10 均有事实标注；Judge 尚未经过人工校准，且样本规模仍有限。
 
 离线答案生成 helper 位于 `services/api/eval/answering.py`，复用线上 `build_system_prompt` / `build_user_message`。`--answers` 使用默认回答偏好，不回放线上用户额度、缓存和对话历史；`--judge` 仅对含 `expected_answer` / `required_facts` 的样本额外调用 Judge。
 
