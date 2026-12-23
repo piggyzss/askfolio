@@ -25,6 +25,7 @@ from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
+from eval.agent.judge import AnswerJudgeResult, judge_answer, summarize_judges
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -53,6 +54,7 @@ async def run_one(
     q: dict[str, object],
     *,
     include_answer: bool = False,
+    include_judge: bool = False,
 ) -> tuple[
     Score,
     DecisionScore,
@@ -60,6 +62,7 @@ async def run_one(
     StopScore,
     list[dict[str, object]],
     CitationScore | None,
+    AnswerJudgeResult | None,
 ]:
     gateway = get_llm()
     assert gateway is not None, "the agent eval needs the platform model (ASKFOLIO_LLM_API_KEY)"
@@ -83,6 +86,7 @@ async def run_one(
     docs = [item.filename for item in evidence]
     stop_reason = found.stop_reason if found else "model_error"
     citation_score: CitationScore | None = None
+    judge_score: AnswerJudgeResult | None = None
     if include_answer and found is not None:
         answer_context = documents.Context(
             sources=[
@@ -101,6 +105,23 @@ async def run_one(
         citation_score = score_citations(
             answer_text, [source.n for source in answer_context.sources]
         )
+        if include_judge:
+            expected_answer = q.get("expected_answer")
+            required_facts = q.get("required_facts")
+            if isinstance(expected_answer, str) and isinstance(required_facts, list):
+                judge_score = await judge_answer(
+                    gateway=gateway,
+                    question=question,
+                    expected_answer=expected_answer,
+                    required_facts=required_facts,
+                    answer=answer_text,
+                    sources=[
+                        {"n": source.n, "filename": source.filename, "text": source_text}
+                        for source, source_text in zip(
+                            answer_context.sources, answer_context.texts, strict=True
+                        )
+                    ],
+                )
 
     return (
         score(steps, docs, q),
@@ -109,10 +130,11 @@ async def run_one(
         score_stop_decision(docs, q, stop_reason),
         steps,
         citation_score,
+        judge_score,
     )
 
 
-async def main(with_answers: bool = False) -> None:
+async def main(with_answers: bool = False, with_judge: bool = False) -> None:
     s = get_settings()
     tracing.setup()
     await database.connect(s.mongo_url, "askfolio_eval")
@@ -136,12 +158,22 @@ async def main(with_answers: bool = False) -> None:
         argument_scores: list[ArgumentScore] = []
         stop_scores: list[StopScore] = []
         citation_scores: list[CitationScore] = []
+        judge_scores: list[AnswerJudgeResult] = []
         answer_rows: list[str] = []
-        answer_details: dict[str, dict[str, int | float | None]] = {}
+        judge_rows: list[str] = []
+        answer_details: dict[str, dict[str, object]] = {}
 
         for question in questions:
-            sc, decision, arguments, stop, steps, citation = await run_one(
-                db, kb_id, question, include_answer=with_answers
+            annotated = isinstance(question.get("expected_answer"), str) and isinstance(
+                question.get("required_facts"), list
+            )
+            include_answer = with_answers and (not with_judge or annotated)
+            sc, decision, arguments, stop, steps, citation, judge = await run_one(
+                db,
+                kb_id,
+                question,
+                include_answer=include_answer,
+                include_judge=with_judge,
             )
             scores.append(sc)
             decision_scores.append(decision)
@@ -172,6 +204,15 @@ async def main(with_answers: bool = False) -> None:
                     f"{citation.invalid_citations} | {validity} | "
                     f"{citation.cited_units}/{citation.citation_units} | {coverage} |"
                 )
+                if judge is not None:
+                    judge_scores.append(judge)
+                    answer_details[str(question["id"])]["judge"] = asdict(judge)
+                    judge_rows.append(
+                        f"| {question['id']} | {judge.correctness.score} | "
+                        f"{judge.completeness.score} | {judge.faithfulness.score} | "
+                        f"{judge.citation_accuracy.score} | "
+                        f"{sum(fact.covered for fact in judge.facts)}/{len(judge.facts)} |"
+                    )
                 # 平台模型限速：避免连续请求触发限流
                 await asyncio.sleep(4)
             elif with_answers:
@@ -184,6 +225,8 @@ async def main(with_answers: bool = False) -> None:
         if with_answers:
             summary["answers"] = summarize_citations(citation_scores)
             summary["answer_details"] = answer_details
+        if with_judge:
+            summary["answer_judges"] = summarize_judges(judge_scores)
 
         (HERE / "baseline.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
@@ -225,6 +268,20 @@ async def main(with_answers: bool = False) -> None:
                 "",
             ]
 
+        if with_judge:
+            judge_summary = summary["answer_judges"]
+            report += [
+                "## LLM Judge 语义评测",
+                "",
+                "- 仅对带有人工 expected_answer / required_facts 标注的样本评分；各维度 1–5 分，不合成为总分。",
+                f"- 已评答案：{judge_summary['answers_judged']}，事实覆盖率：{judge_summary['fact_coverage_rate']}，未支持声明数：{judge_summary['unsupported_claims']}",
+                "",
+                "| 题 | Correctness | Completeness | Faithfulness | Citation Accuracy | 必需事实覆盖 |",
+                "|---|---:|---:|---:|---:|---:|",
+                *judge_rows,
+                "",
+            ]
+
         (HERE / "report.md").write_text("\n".join(report))
         print("\n".join(report))
     finally:
@@ -239,4 +296,10 @@ if __name__ == "__main__":
         action="store_true",
         help="also generate final answers and evaluate citation structure (additional model cost)",
     )
-    asyncio.run(main(parser.parse_args().answers))
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="also run LLM Judge on annotated answers (two additional model calls per annotated question)",
+    )
+    args = parser.parse_args()
+    asyncio.run(main(args.answers or args.judge, args.judge))
