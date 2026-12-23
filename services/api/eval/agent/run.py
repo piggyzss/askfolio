@@ -26,7 +26,6 @@ from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
-from eval.agent.evidence import EvidenceScore, score_evidence, summarize_evidence
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -36,6 +35,7 @@ from eval.agent.decisions import (
     score_stop_decision,
     summarize_decisions,
 )
+from eval.agent.evidence import EvidenceScore, score_evidence, summarize_evidence
 from eval.agent.judge import AnswerJudgeResult, judge_answer, summarize_judges
 from eval.agent.trajectory import Score, score, summarize
 from eval.answering import generate_answer
@@ -189,7 +189,9 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             if evidence is not None:
                 evidence_scores.append(evidence)
                 evidence_details[str(question["id"])] = list(evidence.fact_details)
-                coverage = "N/A" if evidence.coverage_rate is None else f"{evidence.coverage_rate:.0%}"
+                coverage = (
+                    "N/A" if evidence.coverage_rate is None else f"{evidence.coverage_rate:.0%}"
+                )
                 evidence_rows.append(
                     f"| {question['id']} | {evidence.supported_facts}/{evidence.required_facts} | "
                     f"{coverage} | {evidence.unsupported_facts} |"
