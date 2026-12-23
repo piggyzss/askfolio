@@ -84,6 +84,7 @@ def test_summary_aggregates_counts_before_calculating_rates() -> None:
     assert summary["cited_units"] == 3
     assert summary["coverage_rate"] == 0.75
 
+
 def test_empty_summary_keeps_rates_undefined() -> None:
     summary = summarize_citations([])
 
