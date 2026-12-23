@@ -1,7 +1,6 @@
 """Evidence coverage evaluator tests; no model or database calls."""
 
 import pytest
-
 from eval.agent.evidence import score_evidence, summarize_evidence
 
 
