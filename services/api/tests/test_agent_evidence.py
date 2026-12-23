@@ -79,3 +79,96 @@ def test_evidence_summary_aggregates_fact_counts_not_sample_rates() -> None:
         "unsupported_facts": 1,
         "supporting_doc_coverage_rate": 0.75,
     }
+
+
+
+def test_evidence_span_coverage_requires_full_annotated_range() -> None:
+    sample = {
+        "required_facts": [
+            {
+                "id": "f1",
+                "supporting_docs": ["day02.md"],
+                "supporting_spans": [
+                    {"filename": "day02.md", "char_start": 100, "char_end": 120}
+                ],
+            }
+        ]
+    }
+
+    covered = score_evidence(
+        ["day02.md"],
+        sample,
+        evidence_spans=[
+            {"filename": "day02.md", "char_start": 90, "char_end": 125}
+        ],
+    )
+    partial = score_evidence(
+        ["day02.md"],
+        sample,
+        evidence_spans=[
+            {"filename": "day02.md", "char_start": 105, "char_end": 125}
+        ],
+    )
+
+    assert covered is not None and partial is not None
+    assert covered.span_annotated_facts == 1
+    assert covered.span_supported_facts == 1
+    assert covered.span_coverage_rate == 1.0
+    assert covered.fact_details[0]["span_covered"] is True
+    assert partial.span_supported_facts == 0
+    assert partial.span_coverage_rate == 0.0
+
+
+def test_span_coverage_ignores_facts_without_span_annotations() -> None:
+    result = score_evidence(["day02.md"], _sample())
+
+    assert result is not None
+    assert result.span_annotated_facts == 0
+    assert result.span_supported_facts == 0
+    assert result.span_coverage_rate is None
+
+
+def test_invalid_supporting_span_is_rejected() -> None:
+    with pytest.raises(ValueError, match="supporting_spans"):
+        score_evidence(
+            ["day02.md"],
+            {
+                "required_facts": [
+                    {
+                        "id": "f1",
+                        "supporting_docs": ["day02.md"],
+                        "supporting_spans": [
+                            {"filename": "day02.md", "char_start": 20, "char_end": 10}
+                        ],
+                    }
+                ]
+            },
+        )
+
+
+def test_evidence_summary_aggregates_annotated_span_counts() -> None:
+    result = score_evidence(
+        ["day02.md"],
+        {
+            "required_facts": [
+                {
+                    "id": "f1",
+                    "supporting_docs": ["day02.md"],
+                    "supporting_spans": [
+                        {"filename": "day02.md", "char_start": 100, "char_end": 120}
+                    ],
+                },
+                {"id": "f2", "supporting_docs": ["day02.md"]},
+            ]
+        },
+        evidence_spans=[
+            {"filename": "day02.md", "char_start": 90, "char_end": 125}
+        ],
+    )
+    assert result is not None
+
+    summary = summarize_evidence([result])
+
+    assert summary["span_annotated_facts"] == 1
+    assert summary["span_supported_facts"] == 1
+    assert summary["evidence_span_coverage_rate"] == 1.0
