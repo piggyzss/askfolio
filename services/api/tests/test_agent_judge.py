@@ -68,6 +68,16 @@ def test_parse_judge_result_rejects_unknown_citation_number() -> None:
         parse_judge_result(json.dumps(payload), ["a9-f1", "a9-f2"], [1])
 
 
+def test_parse_judge_result_rejects_citation_not_present_in_answer() -> None:
+    with pytest.raises(ValueError, match="citation not present in the answer"):
+        parse_judge_result(
+            json.dumps(_payload()),
+            ["a9-f1", "a9-f2"],
+            [1],
+            answer_citation_numbers=[],
+        )
+
+
 def test_parse_judge_result_enforces_dimension_score_range() -> None:
     payload = _payload()
     payload["faithfulness"] = {"score": 6, "rationale": "Out of range."}
