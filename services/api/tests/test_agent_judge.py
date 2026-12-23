@@ -86,7 +86,6 @@ def test_parse_judge_result_enforces_dimension_score_range() -> None:
         parse_judge_result(json.dumps(payload), ["a9-f1", "a9-f2"], [1])
 
 
-
 def test_judge_summary_keeps_dimensions_separate_and_aggregates_fact_coverage() -> None:
     result = parse_judge_result(json.dumps(_payload()), ["a9-f1", "a9-f2"], [1])
 
