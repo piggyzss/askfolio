@@ -307,5 +307,5 @@ services/api/eval/
 
 ### 当前验证状态
 
-此前基线提交 `2ac1ece` 的 CI 与 Eval workflow 已通过，用户也确认上一轮 CI 全部通过。本轮新增的 `eval/answering.py`、Agent runner `--answers` 接入及相关测试尚待新一轮 CI 验证。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI 单测通过也不等同于真实模型评测通过。
+用户已确认前一轮 CI 全部通过。当前分支新增了文档级 Evidence 覆盖代理及其运行器报告接入；这些改动仍需本轮 CI 验证。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI 单测通过也不等同于真实模型评测通过。
 
