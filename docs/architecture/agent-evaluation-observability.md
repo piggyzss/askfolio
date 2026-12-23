@@ -216,17 +216,18 @@ ask (root)
 ## 7. 推荐代码组织（目标结构）
 
 ```text
-services/api/eval/agent/
-├── questions.jsonl       # 测试样本与标注
-├── run.py                # 运行真实 Agent
-├── trajectory.py         # 轨迹确定性评分（已有）
-├── decisions.py          # 工具策略、参数 Schema、停止决策评分（已实现初版）
-├── answers.py            # 最终答案引用结构检查（纯函数已实现，待接入 runner）
-├── evidence.py           # 事实级证据覆盖评分（后续）
-├── answers.py            # 最终答案引用结构检查（纯函数已实现，待接入 runner）
-├── report.py             # 结构化报告（后续）
-├── baseline.json         # 基线结果
-└── report.md             # 可读报告
+services/api/eval/
+├── answering.py          # 复用线上 Prompt 的离线答案生成
+└── agent/
+    ├── questions.jsonl   # 测试样本与标注
+    ├── run.py            # Research Agent 轨迹评测；--answers 可选评估最终答案引用
+    ├── trajectory.py     # 轨迹确定性评分（已有）
+    ├── decisions.py      # 工具策略、参数 Schema、停止决策评分
+    ├── answers.py        # 最终答案引用结构检查与汇总
+    ├── evidence.py       # 事实级证据覆盖评分（后续）
+    ├── report.py         # 结构化报告（后续）
+    ├── baseline.json     # 基线结果
+    └── report.md         # 可读报告
 ```
 
 目录中的新增文件均为目标规划，不表示当前仓库已经存在。
