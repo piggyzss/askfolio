@@ -13,7 +13,10 @@
 import argparse
 import asyncio
 import json
+import os
+import re
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 from app.core import db as database
@@ -28,6 +31,7 @@ from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
 from eval.agent.bad_cases import load_bad_cases
+from eval.agent.dataset import select_samples
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -151,8 +155,35 @@ async def run_one(
     )
 
 
-async def main(with_answers: bool = False, with_judge: bool = False) -> None:
+async def main(
+    with_answers: bool = False,
+    with_judge: bool = False,
+    dataset: str = "all",
+    max_samples: int | None = None,
+    output_dir: Path | None = None,
+) -> None:
     s = get_settings()
+    output_dir = output_dir or Path("artifacts/research-agent-eval")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    baseline_questions = [
+        json.loads(line)
+        for line in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    bad_cases = load_bad_cases(
+        HERE / "bad_cases.json",
+        existing_ids={str(question["id"]) for question in baseline_questions},
+    )
+    questions = select_samples(
+        baseline_questions,
+        bad_cases,
+        dataset=dataset,
+        max_samples=max_samples,
+    )
+    if not questions:
+        raise ValueError(f"no samples selected for dataset={dataset!r}")
+
     tracing.setup()
     await database.connect(s.mongo_url, "askfolio_eval")
     try:
@@ -163,18 +194,10 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             for path in sorted(CORPUS.glob("*.md"))
         }
         kb_id = await build_index(db, corpus)
-        questions = [
-            json.loads(line)
-            for line in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        bad_cases = load_bad_cases(
-            HERE / "bad_cases.json",
-            existing_ids={str(question["id"]) for question in questions},
-        )
-        questions.extend(bad_cases)
-
         rows: list[str] = []
+        case_results: list[dict[str, object]] = []
+        case_output_dir = output_dir / "cases"
+        case_output_dir.mkdir(parents=True, exist_ok=True)
         scores: list[Score] = []
         decision_scores: list[DecisionScore] = []
         argument_scores: list[ArgumentScore] = []
@@ -201,6 +224,30 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 question,
                 include_answer=include_answer,
                 include_judge=with_judge,
+            )
+            case_metadata = question.get("_bad_case")
+            dataset_label = (
+                f"Bad Case · {case_metadata['failure_mode']}"
+                if isinstance(case_metadata, dict)
+                else "Baseline"
+            )
+            case_id = str(question["id"])
+            case_record: dict[str, object] = {
+                "id": case_id,
+                "dataset": dataset_label,
+                "question": str(question["question"]),
+                "score": asdict(sc),
+                "decisions": asdict(decision),
+                "arguments": asdict(arguments),
+                "stop": asdict(stop),
+                "evidence": asdict(evidence) if evidence is not None else None,
+                "trajectory": steps,
+            }
+            case_results.append(case_record)
+            safe_case_id = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)
+            (case_output_dir / f"{safe_case_id}.json").write_text(
+                json.dumps(case_record, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
             )
             scores.append(sc)
             if question.get("_bad_case") is not None:
@@ -274,6 +321,27 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 answer_rows.append(f"| {question['id']} | — | — | — | — | {reason} |")
 
         summary = summarize(scores)
+        summary["metadata"] = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "commit": os.environ.get("GITHUB_SHA"),
+            "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "dataset": dataset,
+            "max_samples": max_samples,
+            "model_provider": s.llm_provider,
+            "model": s.llm_model,
+            "embedding_provider": s.embedding_provider,
+            "embedding_model": s.embedding_model,
+            "answers_enabled": with_answers,
+            "judge_enabled": with_judge,
+        }
+        summary["case_files"] = [
+            {
+                "id": str(case["id"]),
+                "dataset": str(case["dataset"]),
+                "path": f"cases/{re.sub(r'[^A-Za-z0-9._-]', '_', str(case['id']))}.json",
+            }
+            for case in case_results
+        ]
         summary["bad_cases"] = {
             "count": len(bad_case_scores),
             "metrics": summarize(bad_case_scores),
@@ -289,13 +357,20 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
         if with_judge:
             summary["answer_judges"] = summarize_judges(judge_scores)
 
-        (HERE / "baseline.json").write_text(
-            json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
-        )
+        summary_json = json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
+        (output_dir / "summary.json").write_text(summary_json, encoding="utf-8")
+        # Keep the historical filename for scripts that consumed the old report.
+        (output_dir / "baseline.json").write_text(summary_json, encoding="utf-8")
         doc_recall = summary["doc_recall"]
         doc_recall_label = "N/A" if doc_recall is None else f"{doc_recall:.0%}"
         report = [
-            "# 智能体轨迹评测报告",
+            "# Research Agent 回归评测报告",
+            "",
+            f"- 运行时间：`{summary['metadata']['generated_at']}`",
+            f"- Commit：`{summary['metadata']['commit'] or 'local'}`",
+            f"- 数据集：`{dataset}`，样本数 {summary['questions']}，模型：`{s.llm_provider}/{s.llm_model}`",
+            f"- Embedding：`{s.embedding_provider}/{s.embedding_model}`",
+            f"- 最终答案生成：{'开启' if with_answers else '关闭'}；LLM Judge：{'开启' if with_judge else '关闭'}",
             "",
             f"- 模型：`{s.llm_model}`，题数 {summary['questions']}",
             f"- 成功率 {summary['success_rate']:.0%}，高效率 {summary['efficient_rate']:.0%}，"
@@ -367,8 +442,9 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 "",
             ]
 
-        (HERE / "report.md").write_text("\n".join(report))
-        print("\n".join(report))
+        report_text = "\n".join(report) + "\n"
+        (output_dir / "report.md").write_text(report_text, encoding="utf-8")
+        print(report_text)
     finally:
         tracing.shutdown()
         await database.disconnect()
@@ -386,5 +462,31 @@ if __name__ == "__main__":
         action="store_true",
         help="also run LLM Judge on annotated answers (two additional model calls per annotated question)",
     )
+    parser.add_argument(
+        "--dataset",
+        choices=("baseline", "bad_cases", "all"),
+        default="all",
+        help="which Research Agent regression dataset to run",
+    )
+    parser.add_argument(
+        "--max-samples",
+        type=int,
+        default=None,
+        help="optional positive limit; selects the first N samples in dataset order",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("artifacts/research-agent-eval"),
+        help="directory for summary.json, report.md, and per-case trajectory files",
+    )
     args = parser.parse_args()
-    asyncio.run(main(args.answers or args.judge, args.judge))
+    asyncio.run(
+        main(
+            args.answers or args.judge,
+            args.judge,
+            args.dataset,
+            args.max_samples,
+            args.output_dir,
+        )
+    )
