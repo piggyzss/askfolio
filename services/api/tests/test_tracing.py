@@ -126,8 +126,16 @@ async def test_errors_mark_the_span(spans) -> None:
 # ----------------------------------------------------------------------------- 轨迹评测 (纯函数)
 
 
-def tool(name: str, target: str = "", error: bool = False) -> dict:
-    return {"kind": "tool", "tool": name, "target": target, "error": error}
+def tool(
+    name: str, target: str = "", error: bool = False, repeated: bool = False
+) -> dict:
+    return {
+        "kind": "tool",
+        "tool": name,
+        "target": target,
+        "error": error,
+        "repeated": repeated,
+    }
 
 
 def test_trajectory_scores_and_failure_reasons() -> None:
@@ -178,7 +186,7 @@ def test_trajectory_metric_denominators() -> None:
     assert summary["tool_dispatch_attempts"] == 2
     assert summary["tool_errors"] == 1
     assert summary["tool_error_rate"] == 0.5  # 1 次错误 / 2 次非重复分发尝试
-    assert summary["repeat_call_rate"] == 1 / 3  # 1 次重复 / 3 次总尝试
+    assert summary["repeat_call_rate"] == 0.333  # 1 次重复 / 3 次总尝试
     assert summary["doc_recall"] == 1.0
 
 
