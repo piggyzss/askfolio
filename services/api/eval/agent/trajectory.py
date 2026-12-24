@@ -47,7 +47,7 @@ def score(
 
     普通任务要求 expected_docs 非空，且最终证据包含所有期望文档。
     无答案任务显式设置 should_abstain=true、expected_docs=[]，并要求最终证据池为空。
-    重复调用会作为 repeated=true 的 Step 事件记录，但不会真正执行；执行次数与尝试次数分开统计。
+    重复调用会作为 repeated=true 的 Step 事件记录；dispatch_attempts 统计扣除重复调用后的分发尝试，包含未知工具名。
     初始 RAG 检索不计入 steps；因此无答案任务允许 Agent 不再调用额外工具。
     """
     want = set(expected.get("expected_docs", []))
@@ -130,7 +130,7 @@ def _failure(
 
 def summarize(scores: Sequence[Score]) -> dict[str, Any]:
     """汇总指标。
-    
+
     工具错误率分母是非重复的工具分发尝试（包含未知工具名）；
     重复调用率分母是全部工具调用尝试；文档召回按所有 expected-doc 标注做 micro average。
     """
