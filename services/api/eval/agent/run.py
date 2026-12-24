@@ -1,4 +1,4 @@
-"""跑一遍 Research Agent 轨迹与最终答案引用评测。
+"""跑一遍 Research Agent 固定样本与人工复核 Bad Case 回归评测。
 
 运行 (在 services/api 下):
     uv run python -m eval.agent.run
@@ -7,6 +7,7 @@
 
 默认运行真实 Research Agent；--answers / --judge 才会额外调用最终答案模型。--judge 还会调用 Judge 模型。
 离线答案使用线上相同的 Prompt 构造，但采用默认回答偏好，不扣用户额度、不写问答历史。
+固定样本来自 questions.jsonl；bad_cases.json 中只有通过脱敏和人工复核校验的案例才会自动加入轨迹回归。
 """
 
 import argparse
