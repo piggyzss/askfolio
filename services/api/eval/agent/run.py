@@ -350,9 +350,12 @@ async def main(
             }
             for case in case_results
         ]
+        bad_case_metrics = summarize(bad_case_scores)
+        if not bad_case_scores:
+            bad_case_metrics["success_rate"] = None
         summary["bad_cases"] = {
             "count": len(bad_case_scores),
-            "metrics": summarize(bad_case_scores),
+            "metrics": bad_case_metrics,
         }
         summary["evidence"] = summarize_evidence(evidence_scores)
         summary["evidence_details"] = evidence_details
