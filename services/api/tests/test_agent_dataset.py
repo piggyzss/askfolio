@@ -3,7 +3,6 @@
 import pytest
 from eval.agent.dataset import select_samples
 
-
 BASELINE = [{"id": "a1"}, {"id": "a2"}]
 BAD_CASES = [{"id": "bc-001"}]
 
