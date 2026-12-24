@@ -25,6 +25,7 @@ import logging
 from enum import Enum
 
 import sentry_sdk
+from opentelemetry import trace
 
 logger = logging.getLogger("askfolio")
 
@@ -268,6 +269,12 @@ def log_event(event: LogEvent, *, exc_info: bool = False, **fields: object) -> N
     (在 except 里用, 意外的错误才需要).
     ERROR 级别的会被 Sentry 的日志集成自动上报; WARNING 里登记在 _ALSO_TO_SENTRY 的也会上报.
     """
+    # 将当前 Span 的上下文自动写进日志，方便从日志反查同一条 Trace。
+    # 没有活动 Span 时不添加字段，保持普通日志格式不变。
+    span_context = trace.get_current_span().get_span_context()
+    if span_context.is_valid:
+        fields.setdefault("trace_id", f"{span_context.trace_id:032x}")
+        fields.setdefault("span_id", f"{span_context.span_id:016x}")
     parts = [f"[{event.code} {event.name.lower()}] {event.summary}"]
     if fields:
         parts.append(" ".join(f"{key}={value!r}" for key, value in fields.items()))
