@@ -280,8 +280,9 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             f"- 模型：`{s.llm_model}`，题数 {summary['questions']}",
             f"- 成功率 {summary['success_rate']:.0%}，高效率 {summary['efficient_rate']:.0%}，"
             f"平均工具次数 {summary['avg_tools']}，文档召回 {doc_recall_label}",
-            f"- 工具错误率 {summary['tool_error_rate']:.1%}，重复调用率 "
-            f"{summary['repeat_call_rate']:.1%}，触发上限比例 {summary['limit_rate']:.1%}",
+            f"- 工具尝试 {summary['total_tools']} 次，非重复分发 {summary['tool_dispatch_attempts']} 次，"
+            f"工具错误 {summary['tool_errors']} 次（错误率 {summary['tool_error_rate']:.1%}），"
+            f"重复调用率 {summary['repeat_call_rate']:.1%}，触发上限比例 {summary['limit_rate']:.1%}",
             f"- 工具策略符合率 {summary['decisions']['tool_policy_compliance_rate']}, "
             f"工具调用符合率 {summary['decisions']['tool_policy_call_rate']}, "
             f"参数 Schema 有效率 {summary['decisions']['argument_schema_validity_rate']}, "
