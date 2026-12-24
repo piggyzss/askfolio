@@ -94,7 +94,7 @@ Workflow 文件：`.github/workflows/research-agent-eval.yml`。
 3. 点击 **Run workflow**，选择要运行的分支。
 4. 选择数据集：`baseline`、`bad_cases` 或 `all`。
 5. 设置 `max_samples`（1–20，默认 3）。
-6. 确认运行。该 Workflow 只有 `workflow_dispatch`，不会随普通 Push 或 PR 自动运行。
+6. 确认运行。该 Workflow 只有 `workflow_dispatch`，不会随普通 Push 或 PR 自动运行。 GitHub 只允许对默认分支中已存在的 `workflow_dispatch` Workflow 进行手动派发；因此当前 PR #33 仍是 Draft 且未合并时，可以先审查和验证这份 Workflow，但 Actions 页面上的手动运行入口要等它进入默认分支后才能使用。触发时仍可在 Run workflow 中选择要评测的分支。
 
 注意：运行真实 Agent 会调用 LLM；构建测试知识库时还可能调用 Embedding。Embedding 缓存可以减少重复调用，但首次运行或语料 / 模型变化后仍可能产生费用。样本数越多，模型调用成本和运行时间通常越高。
 
