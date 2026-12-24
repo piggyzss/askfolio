@@ -237,7 +237,7 @@ ask (root)
 #### 已实现：人工复核注册表与回归运行器接入
 
 - [x] 新增 `services/api/eval/agent/bad_cases.json`，作为人工复核样本注册表；初始为空，不虚构线上故障样本。
-- [x] 新增 `bad_cases.py` 加载与校验：只允许 `status=reviewed`、`sanitized=true) 的样本进入回归；校验来源、失败类型、日期、根因、期望行为、样本契约和 ID 唯一性。
+- [x] 新增 `bad_cases.py` 加载与校验：只允许 `status=reviewed`、`sanitized=true` 的样本进入回归；校验来源、失败类型、日期、根因、期望行为、样本契约和 ID 唯一性。
 - [x] Research Agent 运行器自动合并 `questions.jsonl` 与 Bad Case 注册表；报告区分 Baseline / Bad Case，并单独输出 Bad Case 数量和成功率。
 - [x] 新增纯函数测试，覆盖空注册表、有效样本、未复核 / 未脱敏样本、无效元数据、重复 ID 和拒答样本契约。
 - [ ] 尚无经过确认的线上 Bad Case 样本；注册表保持空，等待真实案例经脱敏和人工复核后加入。
@@ -248,7 +248,7 @@ ask (root)
 
 1. 从 Trace / 用户反馈中筛选候选问题，只保留完成定位所需的最少信息；删除 user_id、trace_id、原始对话、访问令牌和其他可识别信息。
 2. 人工复现并确认根因，写清 `failure_mode`、`root_cause` 和 `expected_behavior`；不能确认预期行为的案例暂不入集。
-3. 将可重复的最小问题写入 `bad_cases.json`，设置 `status=reviewed` 与 `sanitized=true)，样本 ID 使用 `bc-` 前缀。
+3. 将可重复的最小问题写入 `bad_cases.json`，设置 `status=reviewed` 与 `sanitized=true`，样本 ID 使用 `bc-` 前缀。
 4. 运行确定性单测与 CI；需要真实 Agent 检索验证时，显式运行 Agent eval。涉及最终答案或语义 Judge 时，必须单独授权模型调用和费用。
 5. 新增样本先观察指标变化；只有人工确认后，才考虑纳入硬性回归门槛。
 
