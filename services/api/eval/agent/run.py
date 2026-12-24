@@ -1,13 +1,15 @@
 """跑一遍 Research Agent 固定样本与人工复核 Bad Case 回归评测。
 
 运行 (在 services/api 下):
-    uv run python -m eval.agent.run
+    uv run python -m eval.agent.run --dataset baseline --max-samples 3
+    uv run python -m eval.agent.run --dataset all --output-dir artifacts/research-agent-eval
     uv run python -m eval.agent.run --answers  # 额外生成最终答案并评估引用结构，会增加模型调用和费用
     uv run python -m eval.agent.run --judge    # 仅对人工标注样本生成答案并额外调用 Judge
 
-默认运行真实 Research Agent；--answers / --judge 才会额外调用最终答案模型。--judge 还会调用 Judge 模型。
-离线答案使用线上相同的 Prompt 构造，但采用默认回答偏好，不扣用户额度、不写问答历史。
+默认运行真实 Research Agent，并执行确定性轨迹 / 决策 / 证据评测。
+--answers / --judge 才会额外调用最终答案模型；--judge 还会调用 Judge 模型。
 固定样本来自 questions.jsonl；bad_cases.json 中只有通过脱敏和人工复核校验的案例才会自动加入轨迹回归。
+summary.json / report.md 和每个样本的 cases/*.json 写入 output-dir。
 """
 
 import argparse
@@ -165,6 +167,14 @@ async def main(
     s = get_settings()
     output_dir = output_dir or Path("artifacts/research-agent-eval")
     output_dir.mkdir(parents=True, exist_ok=True)
+    case_output_dir = output_dir / "cases"
+    case_output_dir.mkdir(parents=True, exist_ok=True)
+    for stale_case in case_output_dir.glob("*.json"):
+        stale_case.unlink()
+    for stale_report in ("summary.json", "baseline.json", "report.md"):
+        stale_path = output_dir / stale_report
+        if stale_path.exists():
+            stale_path.unlink()
 
     baseline_questions = [
         json.loads(line)
@@ -196,8 +206,6 @@ async def main(
         kb_id = await build_index(db, corpus)
         rows: list[str] = []
         case_results: list[dict[str, object]] = []
-        case_output_dir = output_dir / "cases"
-        case_output_dir.mkdir(parents=True, exist_ok=True)
         scores: list[Score] = []
         decision_scores: list[DecisionScore] = []
         argument_scores: list[ArgumentScore] = []
@@ -372,8 +380,7 @@ async def main(
             f"- Embedding：`{s.embedding_provider}/{s.embedding_model}`",
             f"- 最终答案生成：{'开启' if with_answers else '关闭'}；LLM Judge：{'开启' if with_judge else '关闭'}",
             "",
-            f"- 模型：`{s.llm_model}`，题数 {summary['questions']}",
-            f"- 成功率 {summary['success_rate']:.0%}，高效率 {summary['efficient_rate']:.0%}，"
+            f"- 统计：成功率 {summary['success_rate']:.0%}，高效率 {summary['efficient_rate']:.0%}，"
             f"平均工具次数 {summary['avg_tools']}，文档召回 {doc_recall_label}",
             f"- 工具尝试 {summary['total_tools']} 次，非重复分发 {summary['tool_dispatch_attempts']} 次，"
             f"工具错误 {summary['tool_errors']} 次（错误率 {summary['tool_error_rate']:.1%}），"
