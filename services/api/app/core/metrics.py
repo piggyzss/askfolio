@@ -15,6 +15,7 @@ from app.core.config import get_settings
 _provider: MeterProvider | None = None
 _runs: Any = None
 _tool_attempts: Any = None
+_tool_dispatch_attempts: Any = None
 _tool_executed: Any = None
 _tool_repeated: Any = None
 _tool_errors: Any = None
@@ -28,7 +29,7 @@ StopReason = Literal["model_finished", "tool_limit", "model_error"]
 
 def setup(reader: MetricReader | None = None) -> None:
     """按配置启动指标导出；reader 仅供测试注入内存读取器。"""
-    global _provider, _runs, _tool_attempts, _tool_executed, _tool_repeated
+    global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
     shutdown()
     settings = get_settings()
@@ -58,6 +59,7 @@ def setup(reader: MetricReader | None = None) -> None:
     meter = _provider.get_meter("askfolio")
     _runs = meter.create_counter("askfolio.agent.runs", unit="{run}")
     _tool_attempts = meter.create_counter("askfolio.agent.tool.call.attempts", unit="{call}")
+    _tool_dispatch_attempts = meter.create_counter("askfolio.agent.tool.dispatch.attempts", unit="{call}")
     _tool_executed = meter.create_counter("askfolio.agent.tool.call.executed", unit="{call}")
     _tool_repeated = meter.create_counter("askfolio.agent.tool.call.repeated", unit="{call}")
     _tool_errors = meter.create_counter("askfolio.agent.tool.errors", unit="{error}")
@@ -69,13 +71,13 @@ def setup(reader: MetricReader | None = None) -> None:
 
 def shutdown() -> None:
     """导出剩余指标并释放 Provider。"""
-    global _provider, _runs, _tool_attempts, _tool_executed, _tool_repeated
+    global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
     if _provider is not None:
         _provider.force_flush()
         _provider.shutdown()
     _provider = None
-    _runs = _tool_attempts = _tool_executed = _tool_repeated = _tool_errors = None
+    _runs = _tool_attempts = _tool_dispatch_attempts = _tool_executed = _tool_repeated = _tool_errors = None
     _duration_ms = _tool_calls_per_run = _evidence_count = _evidence_chars = None
 
 
@@ -96,6 +98,7 @@ def record_research_run(
     attributes = {"stop_reason": stop_reason}
     _runs.add(1, attributes)
     _tool_attempts.add(tool_calls, attributes)
+    _tool_dispatch_attempts.add(max(0, tool_calls - repeated_tool_calls), attributes)
     _tool_executed.add(executed_tool_calls, attributes)
     _tool_repeated.add(repeated_tool_calls, attributes)
     _tool_errors.add(tool_errors, attributes)
