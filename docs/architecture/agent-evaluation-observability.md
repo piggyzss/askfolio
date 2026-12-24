@@ -189,7 +189,7 @@ ask (root)
 1. 梳理现有应用日志，统一结构化字段、级别和错误分类；避免重复记录敏感内容。
 2. 已为活动 Span 内的应用日志自动附加 trace_id 和 span_id；异步任务 task_id 与 Trace 的跨生命周期关联仍需按具体任务链路补充。
 3. 规范现有 OpenTelemetry Span 属性和 Span 父子关系。
-4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、工具调用计数及运行耗时 / 工具数 / 证据量分布；通过 `ASKFOLIO_METRICS` 独立启用。当前尚未覆盖所有 API、模型 Token 成本、取消与超时。
+4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、总工具调用尝试数、非重复分发尝试数、实际分发数、重复调用数、工具错误数，以及运行耗时 / 工具数 / 证据量分布；通过 `ASKFOLIO_METRICS` 独立启用。工具错误率的分母使用非重复分发尝试数（包含未知工具名），重复调用率的分母使用全部调用尝试数。Histogram 的聚合由 Metrics 后端完成；当前尚未覆盖所有 API、模型 Token 成本、取消与超时，也没有仪表盘或告警。
 5. 检查异步并发工具的 Span 关联关系。
 6. 在有真实流量和稳定数据后，再建立仪表盘和告警阈值。
 
@@ -315,7 +315,7 @@ services/api/eval/
 
 ### Phase 3 Metrics 实施记录
 
-- [x] 新增 `app/core/metrics.py`，用 OpenTelemetry Counter / Histogram 记录 Research Agent 运行数、工具调用尝试 / 实际执行 / 重复 / 错误计数，以及单次运行耗时、工具调用数、证据段数和证据字符数。
+- [x] 新增 `app/core/metrics.py`，用 OpenTelemetry Counter / Histogram 记录 Research Agent 运行数、工具调用尝试 / 非重复分发尝试 / 实际分发 / 重复 / 错误计数，以及单次运行耗时、工具调用数、证据段数和证据字符数。非重复分发尝试数 = 总调用尝试数 - 重复调用数，包含未知工具名；错误率可据此使用与离线评测一致的分母。
 - [x] Metrics 使用独立的 `ASKFOLIO_METRICS=off|console|otlp` 开关；默认关闭，不会因为启用 Trace 而自动导出指标。OTLP 指标地址通过 `ASKFOLIO_OTLP_METRICS_ENDPOINT` 单独配置，避免误用 Trace endpoint。
 - [x] 指标属性仅使用有限集合的 `stop_reason`；不包含 user_id、task_id、trace_id、文档名或原始工具参数，避免高基数与隐私泄露。
 - [x] 增加内存 MetricReader 测试，验证指标名称、计数和属性；尚未接入 Dashboard、告警，也未覆盖所有请求 / 模型成本 / 取消与超时指标。
