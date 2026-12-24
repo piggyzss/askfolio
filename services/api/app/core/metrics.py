@@ -1,6 +1,6 @@
 """低基数 OpenTelemetry Metrics。与 Trace 独立启用，默认不导出任何指标。"""
 
-from typing import Literal
+from typing import Any, Literal
 
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import (
@@ -13,15 +13,15 @@ from opentelemetry.sdk.resources import Resource
 from app.core.config import get_settings
 
 _provider: MeterProvider | None = None
-_runs = None
-_tool_attempts = None
-_tool_executed = None
-_tool_repeated = None
-_tool_errors = None
-_duration_ms = None
-_tool_calls_per_run = None
-_evidence_count = None
-_evidence_chars = None
+_runs: Any = None
+_tool_attempts: Any = None
+_tool_executed: Any = None
+_tool_repeated: Any = None
+_tool_errors: Any = None
+_duration_ms: Any = None
+_tool_calls_per_run: Any = None
+_evidence_count: Any = None
+_evidence_chars: Any = None
 
 StopReason = Literal["model_finished", "tool_limit", "model_error"]
 
