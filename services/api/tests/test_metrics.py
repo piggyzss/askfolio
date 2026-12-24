@@ -1,8 +1,7 @@
 """Research Agent OpenTelemetry Metrics 的低基数与聚合行为测试。"""
 
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
-
 from app.core import metrics
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 
 def test_research_metrics_are_recorded_with_bounded_attributes() -> None:
