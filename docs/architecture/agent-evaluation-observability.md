@@ -113,7 +113,7 @@ ask (root)
 
 | 类别 | 建议字段 |
 | --- | --- |
-| 关联信息 | trace_id、request_id、task_id、匿名用户标识 |
+| 关联信息 | OpenTelemetry trace_id / span_id（日志自动附加）；异步任务另带 task_id；用户标识匿名化 |
 | Agent | route、turn_index、结束原因、工具调用计数 |
 | LLM | provider、model、input_tokens、output_tokens、duration_ms |
 | Tool | tool_name、参数摘要、成功 / 失败、duration_ms、错误类型 |
@@ -187,7 +187,7 @@ ask (root)
 ### Phase 3：完善 Logging & Tracing（Observability）
 
 1. 梳理现有应用日志，统一结构化字段、级别和错误分类；避免重复记录敏感内容。
-2. 统一 request / task / trace 关联标识，让日志可以关联到对应 Trace。
+2. 已为活动 Span 内的应用日志自动附加 trace_id 和 span_id；异步任务 task_id 与 Trace 的跨生命周期关联仍需按具体任务链路补充。
 3. 规范现有 OpenTelemetry Span 属性和 Span 父子关系。
 4. 增加工具耗时、端到端耗时、Token、预算和取消等 Metrics。
 5. 检查异步并发工具的 Span 关联关系。
@@ -244,7 +244,8 @@ services/api/eval/
 - 扩展 `trajectory.py`：增加工具错误数、重复调用数、是否触发上限等单题指标；区分工具调用尝试数和实际执行数。
 - Research Agent 对被拦截的重复调用发出 `repeated=true` 轨迹事件；Web 端过滤该事件，不把未执行的工具调用展示成已执行步骤。
 - Research Agent 结束时将聚合属性写入 `ask` 根 Span：`agent.turns`、`agent.tool_calls`、`agent.tool_calls.executed`、`agent.tool_calls.repeated`、`agent.tool_errors`、`agent.evidence.count`、`agent.evidence.chars`、`agent.stop_reason`、`agent.limited`；这些是 Trace 属性，不是独立的 Metrics 时序存储、Dashboard 或告警。
-- 扩展汇总指标：增加总工具调用数、工具错误率、重复调用率、触发上限比例；空评测集和无文档召回分母时安全返回。
+- `log_event()` 在当前 Span 有效时自动追加 32 位 `trace_id` 与 16 位 `span_id`；无活动 Span 的日志保持原格式。一次 ask 的根 Trace 可作为请求级关联键，不额外生成重复的 request_id。
+- 扩展汇总指标并明确分母：`tool_error_rate = 非重复分发尝试中的错误数 / 非重复分发尝试数`（包含未知工具名）；`repeat_call_rate = 重复调用数 / 全部工具调用尝试数`；`doc_recall` 按全部 expected-doc 标注做 micro average；空评测集和无文档召回分母时安全返回。
 - 明确无答案样本契约：`should_abstain=true` 且 `expected_docs=[]`，要求最终证据池为空；该逻辑已用纯函数单元测试覆盖。
 - 新增 `decisions.py`：根据样本标注的 `allowed_tools` 统计工具选择策略符合率；评测结果纳入 `baseline.json` 和 `report.md`。
 - 工具 Step 增加 `arguments_valid`，记录工具参数是否通过对应 Pydantic Schema 校验；不记录原始参数内容。
