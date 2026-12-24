@@ -20,7 +20,7 @@
 1. **Task Quality**：已接入最终答案引用结构检查和试点 LLM Judge；10 条样本均已补充人工参考答案与必需事实标注；Judge 尚未校准，不能作为正式质量基线。
 2. **Decision Quality**：已实现工具策略、参数 Schema 和停止决策的初版确定性评估；参数业务语义仍待补充。
 3. **Trajectory Quality**：已有工具次数、重复调用和文档召回等指标，但测试集覆盖和指标解释仍可加强。
-4. **Reliability & Cost**：需要统一统计成功率、工具错误率、超时、取消、端到端延迟、模型 Token 和成本。
+4. **Reliability & Cost**：学习流程已有 MongoDB Checkpoint 与中断恢复；Research Agent 是单请求短流程，暂不需要持久化。统一统计超时、取消、端到端延迟、模型 Token 和成本仍待补齐。
 5. **Online Feedback Loop**：需要把线上异常轨迹筛选为 Bad Case，经人工复核后进入固定回归集。
 
 ## 2. 评测对象与指标
@@ -197,15 +197,40 @@ ask (root)
 
 ### Phase 4：Checkpoint & Recovery（状态持久化与恢复）
 
-1. 梳理需要恢复的场景：进程重启、长任务中断、人工暂停 / 恢复，以及工具执行后的状态一致性。
-2. 区分任务队列的 lease / heartbeat / fencing 与 Agent 工作流 Checkpoint：前者管理任务所有权和并发执行，后者保存图执行状态以便恢复。
-3. 评估现有 LangGraph 持久化能力是否满足需求，优先复用已有机制，不重复造轮子。
-4. 定义 Checkpoint 边界、保存频率、状态版本、过期清理和敏感数据策略。
-5. 增加中断恢复、重复执行防护、状态过期和并发恢复测试。
+<badge label="核心能力已实现" color="success" />
 
-**实施原则：** 不为了概念完整而强行引入 Checkpoint。如果现有任务短、可安全重试且没有人工中断需求，可以先完成设计与验证，不急于增加生产复杂度。
+#### 当前实现
 
-**验收：** 对明确需要恢复的任务，能够从持久化状态继续执行；恢复不会造成不受控的重复副作用，状态和任务所有权语义清晰。
+- [x] 学习流程使用官方 MongoDBSaver，将 LangGraph 状态写入 MongoDB 的 `learn_checkpoints` / `learn_checkpoint_writes` 集合。
+- [x] 固定练习和自适应练习都在编译图时注入 Checkpointer；以一轮练习的 `round_id` 作为 `thread_id`。
+- [x] 在等待用户作答 / 确认的位置使用 interrupt；后续请求通过同一个 `thread_id` 和 `Command(resume=...)` 恢复。
+- [x] Checkpoint 设置 30 天 TTL；删除知识库、文档或用户数据时同步清理关联存档。
+- [x] 使用独立同步 MongoClient 和专用线程池执行 MongoDBSaver 的同步 I/O，避免占用应用默认线程池。
+- [x] 学习轮次索引卡通过原子 claim 防止同一步被重复提交；认领过期后会重新对照 Checkpoint 判断真实等待位置，避免把旧答案提交到新题目。
+- [x] 自适应流程在交答案后将下一步放到后台准备；进程重启后，读取状态时可以重新认领并继续准备。
+- [x] 集成测试覆盖：重启后继续作答、busy 认领过期后恢复、过期认领的旧步骤冲突、Checkpoint 过期、知识库 / 文档删除时清理存档。
+
+主要代码：
+- `services/api/app/modules/learn/graph/checkpoint.py`：MongoDBSaver 生命周期、TTL 和专用线程池。
+- `services/api/app/modules/learn/graph/graph.py`、`adaptive.py`：图构建与 Checkpointer 注入。
+- `services/api/app/modules/learn/rounds/services/setup.py`：统一装配和 `thread_id` 配置。
+- `services/api/app/modules/learn/rounds/services/round.py`：作答恢复、状态读取与冲突处理。
+- `services/api/app/modules/learn/repositories/rounds.py`：轮次索引卡、原子认领、过期恢复和存档清理。
+- `services/api/tests/test_learn_api.py`、`test_learn_graph.py`：持久化与恢复测试。
+
+#### 不同 Agent 流程的持久化边界
+
+- **学习 Workflow：需要 Checkpoint。** 一轮跨多个 HTTP 请求，中间要等待用户输入，进程也可能重启；持久化是业务正确性的一部分。
+- **Research Agent：当前不需要 Checkpoint。** 它在一次问答请求内运行，工具调用上限为 6，工具只读，结束后只返回证据池；没有人工暂停 / 恢复需求。进程中断时本次请求失败，由用户重新发起即可。若未来变成长时间后台研究任务，再重新评估持久化。
+
+#### 已知风险与后续验证
+
+- 轮次认领目前使用 120 秒的 `busy_until` 过期时间；作答执行期间没有独立 heartbeat。若一次模型调用或下游操作超过认领期限，理论上可能出现旧执行者仍在运行、另一个请求重新认领的并发窗口。
+- 当前恢复逻辑会在认领后重新读取 Checkpoint 并校验题号 / 等待步骤，但这不等同于完整的 fencing token。后续应评估为长操作续租，或引入单调递增的认领版本，并验证旧执行者不能覆盖新执行者的状态。
+- 还应验证 Checkpoint 写入与作答记录、复习卡片等外部副作用之间的幂等性；Checkpoint 只能恢复图状态，不能自动保证跨 MongoDB 集合的业务副作用恰好执行一次。
+- 当前未实现 Checkpoint schema 迁移 / 版本兼容策略；若未来改变 `RoundState` 结构，需要明确旧存档的兼容或失效策略。
+
+**结论：** Phase 4 的核心持久化与基础恢复能力已经落地，不应重复建设。剩余工作集中在长操作认领续租 / fencing、跨集合副作用幂等和状态版本兼容；这些风险应结合真实运行时长与故障场景逐项验证。
 
 ### Phase 5：Bad Case 与 CI 回归闭环
 
@@ -266,7 +291,7 @@ services/api/eval/
 - 新增 `eval/agent/evidence.py`：默认运行时统计支持文档覆盖；新增原文区间覆盖率，a1–a10 共 39 条事实已标注来源字符区间；单测会校验字符区间仍指向规范语料，并覆盖每题的评分接入。报告明确区分文档级覆盖、区间覆盖与语义蕴含。
 - Judge 尚未与人工评分做一致性校准；目前 10 条样本均有答案标注，但样本规模和主题覆盖仍有限，尚不能据此形成有代表性的模型质量基线。
 - 文档级 Evidence 覆盖仍是粗粒度代理；原文区间覆盖目前覆盖 a1–a10 的 39 条事实；后续仍需扩展题目规模，并通过真实检索运行验证覆盖表现。两种确定性指标都不等同于语义蕴含；a1–a10 均已补齐必需事实与支持文档标注。
-- 尚未完成在线 Metrics、仪表盘、告警和 Bad Case 自动回流。
+- Metrics 已覆盖 Research Agent 基础运行量、工具调用和证据 / 耗时分布；仪表盘、告警、全 API / Token 成本 / 取消 / 超时覆盖仍未完成。Bad Case 自动回流也尚未实现。学习流程的 Checkpoint / Recovery 已实现，剩余风险见 Phase 4。
 - CI 已由用户确认全部通过。后续本轮 Evidence Evaluator 与相关测试仍需 CI 验证；真实模型评测脚本尚未运行，不产生真实 Agent 质量基线。建议执行：
 
   ```bash
@@ -280,7 +305,7 @@ services/api/eval/
 
 推荐顺序：**先把已有轨迹评测做扎实 → 补决策与证据质量 → 接入最终答案评测 → 完善 Logging / Tracing 与 Metrics → 按真实需求建设 Checkpoint / Recovery → 建立 Bad Case 与 CI 回归闭环。**
 
-当前仍优先完成 Phase 0–2，先建立可靠的评测标准和质量判断能力。之后再做轻量 Logging / Tracing 增强；Checkpoint 则先做需求分析和最小验证，确认确有长任务恢复价值后再落地。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
+Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程 Checkpoint / Recovery 核心能力也已存在；当前不应重复实现存档器。下一阶段优先推进 Phase 5：把线上 Bad Case 人工复核后沉淀为固定回归样本。同时择机补齐 Phase 4 的认领续租 / fencing 与副作用幂等性验证，以及 Phase 3 尚缺的超时、取消、Token 成本指标。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
 
 ## 10. 评测知识学习入口与口径约定
 
@@ -309,7 +334,7 @@ services/api/eval/
 
 ### 当前验证状态
 
-用户已确认前一轮 CI 全部通过。当前分支新增了文档级 Evidence 覆盖代理及其运行器报告接入；这些改动仍需本轮 CI 验证。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI 单测通过也不等同于真实模型评测通过。
+截至提交 `3388e41`，CI 的 Frontend / Contract / API 三个 Job 均通过，Eval Workflow 也通过。真实模型评测脚本尚未运行，因此没有真实模型生成的正式质量 baseline；CI / Eval Workflow 通过不等同于真实模型质量评测通过。
 
 
 
