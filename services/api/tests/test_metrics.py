@@ -28,6 +28,7 @@ def test_research_metrics_are_recorded_with_bounded_attributes() -> None:
         }
         assert values["askfolio.agent.runs"].value == 1
         assert values["askfolio.agent.tool.call.attempts"].value == 6
+        assert values["askfolio.agent.tool.dispatch.attempts"].value == 4
         assert values["askfolio.agent.tool.call.executed"].value == 4
         assert values["askfolio.agent.tool.call.repeated"].value == 2
         assert values["askfolio.agent.tool.errors"].value == 1
