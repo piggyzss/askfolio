@@ -28,7 +28,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from app.core import tracing
+from app.core import metrics, tracing
 from app.core.errors import LLMError
 from app.llm import (
     AgentMessage,
@@ -376,6 +376,7 @@ async def research(
 
     first: 先检索一次找到的原文 (判断难度时已经检索过了): 直接放进证据池当 E1…, 智能体从这里接着查.
     """
+    run_started = time.perf_counter()
     pool, _ = _admit([], first)
     state: AgentState = {
         "messages": [
@@ -412,6 +413,16 @@ async def research(
         stop_reason = "model_finished"
     evidence = list(final["evidence"])
     # 汇总到外层 ask 根 Span，避免只能通过拼接多个子 Span 才能理解一次 Agent 运行。
+    metrics.record_research_run(
+        stop_reason=stop_reason,
+        duration_ms=(time.perf_counter() - run_started) * 1000,
+        tool_calls=int(final["calls"]),
+        executed_tool_calls=int(final["executed_tool_calls"]),
+        repeated_tool_calls=int(final["repeated_calls"]),
+        tool_errors=int(final["tool_errors"]),
+        evidence_count=len(evidence),
+        evidence_chars=sum(len(item.text) for item in evidence),
+    )
     tracing.annotate(
         **{
             "agent.turns": int(final["turns"]),

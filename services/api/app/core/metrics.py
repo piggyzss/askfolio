@@ -1,0 +1,105 @@
+"""低基数 OpenTelemetry Metrics。与 Trace 独立启用，默认不导出任何指标。"""
+
+from typing import Literal
+
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import (
+    ConsoleMetricExporter,
+    MetricReader,
+    PeriodicExportingMetricReader,
+)
+from opentelemetry.sdk.resources import Resource
+
+from app.core.config import get_settings
+
+_provider: MeterProvider | None = None
+_runs = None
+_tool_attempts = None
+_tool_executed = None
+_tool_repeated = None
+_tool_errors = None
+_duration_ms = None
+_tool_calls_per_run = None
+_evidence_count = None
+_evidence_chars = None
+
+StopReason = Literal["model_finished", "tool_limit", "model_error"]
+
+
+def setup(reader: MetricReader | None = None) -> None:
+    """按配置启动指标导出；reader 仅供测试注入内存读取器。"""
+    global _provider, _runs, _tool_attempts, _tool_executed, _tool_repeated
+    global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
+    shutdown()
+    settings = get_settings()
+    if reader is None:
+        if settings.metrics == "off":
+            return
+        if settings.metrics == "console":
+            reader = PeriodicExportingMetricReader(ConsoleMetricExporter())
+        elif settings.metrics == "otlp":
+            if not settings.otlp_metrics_endpoint:
+                raise ValueError(
+                    "ASKFOLIO_OTLP_METRICS_ENDPOINT is required when ASKFOLIO_METRICS=otlp"
+                )
+            from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+
+            reader = PeriodicExportingMetricReader(
+                OTLPMetricExporter(endpoint=settings.otlp_metrics_endpoint)
+            )
+    if reader is None:
+        return
+    _provider = MeterProvider(
+        resource=Resource.create(
+            {"service.name": "askfolio-api", "deployment.environment": settings.environment}
+        ),
+        metric_readers=[reader],
+    )
+    meter = _provider.get_meter("askfolio")
+    _runs = meter.create_counter("askfolio.agent.runs", unit="{run}")
+    _tool_attempts = meter.create_counter("askfolio.agent.tool.call.attempts", unit="{call}")
+    _tool_executed = meter.create_counter("askfolio.agent.tool.call.executed", unit="{call}")
+    _tool_repeated = meter.create_counter("askfolio.agent.tool.call.repeated", unit="{call}")
+    _tool_errors = meter.create_counter("askfolio.agent.tool.errors", unit="{error}")
+    _duration_ms = meter.create_histogram("askfolio.agent.duration", unit="ms")
+    _tool_calls_per_run = meter.create_histogram("askfolio.agent.tool.calls.per_run", unit="{call}")
+    _evidence_count = meter.create_histogram("askfolio.agent.evidence.count", unit="{passage}")
+    _evidence_chars = meter.create_histogram("askfolio.agent.evidence.chars", unit="By")
+
+
+def shutdown() -> None:
+    """导出剩余指标并释放 Provider。"""
+    global _provider, _runs, _tool_attempts, _tool_executed, _tool_repeated
+    global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
+    if _provider is not None:
+        _provider.force_flush()
+        _provider.shutdown()
+    _provider = None
+    _runs = _tool_attempts = _tool_executed = _tool_repeated = _tool_errors = None
+    _duration_ms = _tool_calls_per_run = _evidence_count = _evidence_chars = None
+
+
+def record_research_run(
+    *,
+    stop_reason: StopReason,
+    duration_ms: float,
+    tool_calls: int,
+    executed_tool_calls: int,
+    repeated_tool_calls: int,
+    tool_errors: int,
+    evidence_count: int,
+    evidence_chars: int,
+) -> None:
+    """记录一次完成的 Research Agent 运行；不附加用户、任务、Trace 或文档标识。"""
+    if _provider is None:
+        return
+    attributes = {"stop_reason": stop_reason}
+    _runs.add(1, attributes)
+    _tool_attempts.add(tool_calls, attributes)
+    _tool_executed.add(executed_tool_calls, attributes)
+    _tool_repeated.add(repeated_tool_calls, attributes)
+    _tool_errors.add(tool_errors, attributes)
+    _duration_ms.record(duration_ms, attributes)
+    _tool_calls_per_run.record(tool_calls, attributes)
+    _evidence_count.record(evidence_count, attributes)
+    _evidence_chars.record(evidence_chars, attributes)
