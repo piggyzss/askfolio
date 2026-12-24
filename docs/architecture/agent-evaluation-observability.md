@@ -241,8 +241,13 @@ ask (root)
 - [x] Research Agent 运行器自动合并 `questions.jsonl` 与 Bad Case 注册表；报告区分 Baseline / Bad Case，并单独输出 Bad Case 数量和成功率。
 - [x] 新增纯函数测试，覆盖空注册表、有效样本、未复核 / 未脱敏样本、无效元数据、重复 ID 和拒答样本契约。
 - [ ] 尚无经过确认的线上 Bad Case 样本；注册表保持空，等待真实案例经脱敏和人工复核后加入。
-- [ ] 当前 Eval Workflow 仍以检索评测为主；Research Agent Bad Case 运行器接入了固定数据集，但尚未配置独立的 Agent 评测凭据 / 专用 CI Job。
-- [ ] 关键指标的回归阈值、失败报告归档和 PR 评论反馈尚未建设。
+- [x] 新增 `dataset.py`：支持 baseline / bad_cases / all 选择与 max_samples 限制，并有纯函数测试。
+- [x] 扩展真实 Research Agent Runner：支持数据集选择、样本数限制、输出目录；每题保存评分、Evidence 覆盖详情和工具轨迹 JSON，生成 summary.json 与 report.md。
+- [x] 新增独立的 `.github/workflows/research-agent-eval.yml`：仅 `workflow_dispatch` 手动触发，不挂在 push / pull_request / schedule；使用专用 Secrets、MongoDB 服务和 Embedding 缓存，上传 14 天 Artifact。
+- [x] 新增 `docs/learning/research-agent-regression-eval.md` 与 `services/api/eval/agent/README.md`，说明数据集契约、指标公式、费用边界、手动操作和报告结构。
+- [ ] 尚无经过确认的线上 Bad Case 样本；注册表保持空，等待真实案例经脱敏和人工复核后加入。
+- [ ] 尚未执行手动 Workflow 的真实模型评测；CI 只能验证代码和确定性测试，不代表 Agent 质量基线已经运行。
+- [ ] 关键指标的回归阈值、PR 评论反馈尚未建设；首版先积累可比较结果，不设置未经校准的硬门槛。
 
 #### 新增案例的准入流程
 
@@ -263,6 +268,8 @@ services/api/eval/
     ├── questions.jsonl   # 固定测试样本与标注
     ├── bad_cases.json    # 人工复核、已脱敏的回归案例注册表
     ├── bad_cases.py      # 注册表校验与加载
+    ├── dataset.py        # baseline / bad_cases / all 选择
+    ├── README.md         # 数据集说明
     ├── run.py            # Research Agent 轨迹评测；自动合并 Bad Case
     ├── trajectory.py     # 轨迹确定性评分（已有）
     ├── decisions.py      # 工具策略、参数 Schema、停止决策评分
@@ -319,13 +326,14 @@ services/api/eval/
 
 推荐顺序：**先把已有轨迹评测做扎实 → 补决策与证据质量 → 接入最终答案评测 → 完善 Logging / Tracing 与 Metrics → 按真实需求建设 Checkpoint / Recovery → 建立 Bad Case 与 CI 回归闭环。**
 
-Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程 Checkpoint / Recovery 核心能力也已存在；当前不应重复实现存档器。下一阶段优先推进 Phase 5：把线上 Bad Case 人工复核后沉淀为固定回归样本。同时择机补齐 Phase 4 的认领续租 / fencing 与副作用幂等性验证，以及 Phase 3 尚缺的超时、取消、Token 成本指标。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
+Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程 Checkpoint / Recovery 核心能力也已存在；当前不应重复实现存档器。Phase 5 已具备专用数据集选择、真实 Agent Runner、确定性指标、手动 Workflow 和 Artifact 报告；下一步是配置仓库 Secrets 后由用户手动触发一次真实评测，并将确认过的线上 Bad Case 沉淀为固定回归样本。同时择机补齐 Phase 4 的认领续租 / fencing 与副作用幂等性验证，以及 Phase 3 尚缺的超时、取消、Token 成本指标。不要一开始就引入多套 Observability 平台或复杂的多 Agent 评测框架。
 
 ## 10. 评测知识学习入口与口径约定
 
 本文件负责记录 Askfolio 的**项目现状、架构设计和实施路线**。如果需要系统学习 Agent Evaluation 的原理、指标公式、数据集设计、评估器和 Bad Case 分析，请先阅读：
 
 - [Agent Evaluation：原理、指标与实践指南](../learning/agent-evaluation.md)
+- [Research Agent 手动回归评测：数据集、指标、Workflow 与报告](../learning/research-agent-regression-eval.md)
 
 两份文档的分工：
 
