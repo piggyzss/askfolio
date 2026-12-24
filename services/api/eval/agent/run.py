@@ -371,6 +371,11 @@ async def main(
         (output_dir / "baseline.json").write_text(summary_json, encoding="utf-8")
         doc_recall = summary["doc_recall"]
         doc_recall_label = "N/A" if doc_recall is None else f"{doc_recall:.0%}"
+        bad_case_success_rate = (
+            "N/A"
+            if not bad_case_scores
+            else f"{summary['bad_cases']['metrics']['success_rate']:.0%}"
+        )
         report = [
             "# Research Agent 回归评测报告",
             "",
@@ -391,7 +396,7 @@ async def main(
             f"停止决策准确率 {summary['decisions']['stop_decision_accuracy']}",
             f"- 失败原因：{summary['failures']}",
             f"- Bad Case 回归：{summary['bad_cases']['count']} 条，"
-            f"成功率 {summary['bad_cases']['metrics']['success_rate']:.0%}",
+            f"成功率 {bad_case_success_rate}",
             "",
             "| 题 | 样本集 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
             "|---|---|---|---|---|---|---|---|---|---|",
