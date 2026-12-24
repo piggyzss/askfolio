@@ -158,3 +158,34 @@ def test_trajectory_summary() -> None:
     scores = [score([tool("search", "x")], ["a.md"], q), score([], [], q)]
     s = summarize(scores)
     assert s["success_rate"] == 0.5 and s["doc_recall"] == 0.5 and s["failures"]["no_tools"] == 1
+
+
+def test_trajectory_metric_denominators() -> None:
+    q = {"expected_docs": ["a.md"], "max_tools": 4}
+    result = score(
+        [
+            tool("search", "refund"),
+            {**tool("search", "REFUND ", repeated=True)},
+            tool("unknown", "bad-tool", error=True),
+        ],
+        ["a.md"],
+        q,
+    )
+    summary = summarize([result])
+    assert result.tools == 3
+    assert result.dispatch_attempts == 2  # 排除重复调用，但包含未知工具名
+    assert result.tool_errors == 1
+    assert summary["tool_dispatch_attempts"] == 2
+    assert summary["tool_errors"] == 1
+    assert summary["tool_error_rate"] == 0.5  # 1 次错误 / 2 次非重复分发尝试
+    assert summary["repeat_call_rate"] == 1 / 3  # 1 次重复 / 3 次总尝试
+    assert summary["doc_recall"] == 1.0
+
+
+def test_empty_trajectory_summary_has_no_doc_recall() -> None:
+    summary = summarize([])
+    assert summary["questions"] == 0
+    assert summary["doc_recall"] is None
+    assert summary["tool_dispatch_attempts"] == 0
+    assert summary["tool_error_rate"] == 0.0
+    assert summary["repeat_call_rate"] == 0.0
