@@ -26,6 +26,7 @@ from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
+from eval.agent.bad_cases import load_bad_cases
 from eval.agent.decisions import (
     ArgumentScore,
     DecisionScore,
@@ -163,9 +164,14 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
         kb_id = await build_index(db, corpus)
         questions = [
             json.loads(line)
-            for line in (HERE / "questions.jsonl").read_text().splitlines()
+            for line in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
+        bad_cases = load_bad_cases(
+            HERE / "bad_cases.json",
+            existing_ids={str(question["id"]) for question in questions},
+        )
+        questions.extend(bad_cases)
 
         rows: list[str] = []
         scores: list[Score] = []
@@ -175,6 +181,7 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
         citation_scores: list[CitationScore] = []
         judge_scores: list[AnswerJudgeResult] = []
         evidence_scores: list[EvidenceScore] = []
+        bad_case_scores: list[Score] = []
         evidence_rows: list[str] = []
         evidence_span_rows: list[str] = []
         evidence_details: dict[str, list[dict[str, object]]] = {}
@@ -195,6 +202,8 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 include_judge=with_judge,
             )
             scores.append(sc)
+            if question.get("_bad_case") is not None:
+                bad_case_scores.append(sc)
             decision_scores.append(decision)
             argument_scores.append(arguments)
             stop_scores.append(stop)
@@ -220,8 +229,14 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             path = " → ".join(
                 str(step.get("tool") or step["kind"]) for step in steps
             )
+            case_metadata = question.get("_bad_case")
+            dataset_label = (
+                f"Bad Case · {case_metadata['failure_mode']}"
+                if isinstance(case_metadata, dict)
+                else "Baseline"
+            )
             rows.append(
-                f"| {question['id']} | {'✓' if sc.success else '✗'} | {sc.tools} | "
+                f"| {question['id']} | {dataset_label} | {'✓' if sc.success else '✗'} | {sc.tools} | "
                 f"{sc.found_docs}/{sc.expected_docs} | {sc.tool_errors} | "
                 f"{sc.repeat_calls} | {sc.failure or ''} | "
                 f"{'✓' if decision.compliance else '✗' if decision.compliance is False else '—'} | {path} |"
@@ -258,6 +273,10 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
                 answer_rows.append(f"| {question['id']} | — | — | — | — | {reason} |")
 
         summary = summarize(scores)
+        summary["bad_cases"] = {
+            "count": len(bad_case_scores),
+            "metrics": summarize(bad_case_scores),
+        }
         summary["evidence"] = summarize_evidence(evidence_scores)
         summary["evidence_details"] = evidence_details
         summary["decisions"] = summarize_decisions(
@@ -288,9 +307,11 @@ async def main(with_answers: bool = False, with_judge: bool = False) -> None:
             f"参数 Schema 有效率 {summary['decisions']['argument_schema_validity_rate']}, "
             f"停止决策准确率 {summary['decisions']['stop_decision_accuracy']}",
             f"- 失败原因：{summary['failures']}",
+            f"- Bad Case 回归：{summary['bad_cases']['count']} 条，"
+            f"成功率 {summary['bad_cases']['metrics']['success_rate']:.0%}",
             "",
-            "| 题 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "| 题 | 样本集 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
+            "|---|---|---|---|---|---|---|---|---|---|",
             *rows,
             "",
         ]
