@@ -68,7 +68,7 @@ ask (root)
 
 常见 Span 字段：
 
-- 关联字段：trace_id、request_id、task_id；
+- 关联字段：trace_id、span_id；异步任务按需要附加 task_id。Askfolio 的 `log_event()` 会在活动 Span 内自动附加 trace_id / span_id，一次 ask 的根 Trace 即请求级关联键；
 - 操作字段：span name、parent span、start time、duration；
 - 组件字段：模型名称、工具名称、节点名称；
 - 结果字段：status、error.type、retry count；
@@ -389,14 +389,18 @@ Schema 合法不代表语义正确。例如 query 字段是字符串，但内容
 Askfolio 当前的 `services/api/eval/agent/trajectory.py` 就是一个初版确定性轨迹评估器：输入步骤事件、最终证据文档名和样本期望，输出单题 Score，再通过 summarize 汇总。
 
 当前实现的口径：
-- `tools`：轨迹中的工具调用尝试数，包含被标记为重复的事件；
-- `executed_tools`：从尝试数中扣除重复调用后的执行数；
-- `tool_errors`：只统计非重复事件中的错误；
+- `tools`：轨迹中的工具调用尝试数，包含重复调用事件；
+- `dispatch_attempts`：从总尝试数中扣除重复调用后的非重复分发尝试，包含未知工具名（它会产生工具错误，但没有进入实际工具函数）；
+- `tool_errors`：非重复分发尝试中的错误数，包括未知工具名和工具执行错误；
+- `tool_error_rate`：`tool_errors / dispatch_attempts`；分母是非重复分发尝试，不是实际成功执行数；
 - `repeat_calls`：综合显式 repeated 标记和 tool + normalized target 的重复推断；
-- `doc_recall`：命中的 expected_docs / expected_docs 总数；
+- `repeat_call_rate`：`repeat_calls / tools`，分母是全部工具调用尝试；
+- `doc_recall`：命中的 expected_docs 数 / 全部 expected_docs 标注数（micro average）；
 - `limit_hit`：轨迹中是否出现 limit 事件；
 - `success`：普通样本要求命中所有预期文档且未触发 limit；无答案样本要求最终证据池为空、未触发 limit 且没有工具错误；
 - `efficient`：成功、工具调用数不超过样本预算、没有工具错误和重复调用。
+
+注意：离线 Trajectory Step 不区分“非重复分发尝试”和“工具函数确实被调用”的所有边界；线上 Trace 的 `agent.tool_calls.executed` 是运行时实际进入工具函数的计数，两者不要混为同一个口径。
 
 **当前限制：**
 1. `expected_docs` 只验证文档命中，不等于事实覆盖。
