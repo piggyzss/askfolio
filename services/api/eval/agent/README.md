@@ -1,0 +1,64 @@
+# Research Agent Evaluation Dataset
+
+This directory contains the dedicated regression dataset for the real Research Agent. It is separate from the RAG retrieval-only dataset under `services/api/eval/questions.jsonl`.
+
+## Files
+
+- `questions.jsonl`: fixed, human-annotated baseline scenarios.
+- `bad_cases.json`: reviewed regression cases admitted only after sanitization and root-cause review.
+- `bad_cases.py`: validates the Bad Case admission contract.
+- `dataset.py`: deterministic dataset selection for local and GitHub Actions runs.
+- `run.py`: invokes the production Research Agent implementation and evaluates its evidence trajectory.
+
+## Current baseline
+
+The baseline contains 10 scenarios (`a1`–`a10`) over the checked-in evaluation corpus. Samples annotate expected supporting documents, acceptable tool families where appropriate, and (for fact-annotated cases) required facts and source spans.
+
+The dataset is intentionally not prescriptive about one exact tool sequence. Different valid research paths should pass when they retrieve the required evidence without violating sample constraints.
+
+The Bad Case registry is initially empty. Do not invent incidents to populate it. Add a case only after a real Trace, user report, or reproducible manual scenario has been sanitized, reproduced, and reviewed.
+
+## Sample contract
+
+A baseline sample uses fields such as:
+
+```json
+{
+  "id": "a1",
+  "question": "Research question",
+  "expected_docs": ["guide.md"],
+  "allowed_tools": ["search", "read_section"],
+  "max_tools": 4,
+  "tags": ["multi_step"],
+  "required_facts": [
+    {
+      "id": "a1-f1",
+      "fact": "A verifiable expected fact",
+      "supporting_docs": ["guide.md"],
+      "supporting_spans": [
+        {
+          "filename": "guide.md",
+          "char_start": 100,
+          "char_end": 140,
+          "quote": "Exact source text"
+        }
+      ]
+    }
+  ]
+}
+```
+
+For a legitimate no-answer case, use `should_abstain: true` and `expected_docs: []`. Ordinary answerable cases must declare at least one expected document.
+
+## Local execution
+
+Run from `services/api`:
+
+```bash
+uv run python -m eval.agent.run --dataset baseline --max-samples 3 \
+  --output-dir artifacts/research-agent-eval
+```
+
+This executes the real Research Agent and therefore calls the configured LLM. Index construction may also call the configured embedding provider. It is not a free unit test.
+
+Use `--dataset baseline|bad_cases|all` to select the dataset. `--max-samples` selects the first N samples in stable file order. A selected empty Bad Case dataset fails before connecting to MongoDB or calling a provider.
