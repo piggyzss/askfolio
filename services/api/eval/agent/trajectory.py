@@ -25,7 +25,7 @@ class Score:
     found_docs: int
     expected_docs: int
     tool_errors: int
-    executed_tools: int
+    dispatch_attempts: int
     repeat_calls: int
     limit_hit: bool
     success: bool
@@ -68,7 +68,7 @@ def score(
     inferred_repeats = sum(count - 1 for count in calls.values() if count > 1)
     marked_repeats = sum(bool(step.get("repeated")) for step in tool_steps)
     repeat_calls = max(inferred_repeats, marked_repeats)
-    executed_tools = len(tool_steps) - repeat_calls
+    dispatch_attempts = len(tool_steps) - repeat_calls
 
     if should_abstain:
         success = not evidence_docs and not limit_hit and tool_errors == 0
@@ -85,7 +85,7 @@ def score(
     failure = None if success else _failure(
         tool_steps=tool_steps,
         tool_errors=tool_errors,
-        executed_tools=executed_tools,
+        dispatch_attempts=dispatch_attempts,
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
         should_abstain=should_abstain,
@@ -96,7 +96,7 @@ def score(
         found_docs=found_docs,
         expected_docs=len(want),
         tool_errors=tool_errors,
-        executed_tools=executed_tools,
+        dispatch_attempts=dispatch_attempts,
         repeat_calls=repeat_calls,
         limit_hit=limit_hit,
         success=success,
@@ -109,7 +109,7 @@ def _failure(
     *,
     tool_steps: list[dict[str, Any]],
     tool_errors: int,
-    executed_tools: int,
+    dispatch_attempts: int,
     repeat_calls: int,
     limit_hit: bool,
     should_abstain: bool,
@@ -119,7 +119,7 @@ def _failure(
         return "unexpected_evidence"
     if not tool_steps and not should_abstain:
         return "no_tools"
-    if executed_tools and tool_errors * 2 >= executed_tools:
+    if dispatch_attempts and tool_errors * 2 >= dispatch_attempts:
         return "tool_errors"
     if repeat_calls:
         return "looping"
@@ -129,10 +129,14 @@ def _failure(
 
 
 def summarize(scores: Sequence[Score]) -> dict[str, Any]:
-    """汇总成功率、效率、证据召回和执行稳定性指标。"""
+    """汇总指标。
+    
+    工具错误率分母是非重复的工具分发尝试（包含未知工具名）；
+    重复调用率分母是全部工具调用尝试；文档召回按所有 expected-doc 标注做 micro average。
+    """
     count = len(scores)
     total_tools = sum(item.tools for item in scores)
-    total_executed_tools = sum(item.executed_tools for item in scores)
+    total_dispatch_attempts = sum(item.dispatch_attempts for item in scores)
     total_errors = sum(item.tool_errors for item in scores)
     total_repeats = sum(item.repeat_calls for item in scores)
     total_expected_docs = sum(item.expected_docs for item in scores)
@@ -150,9 +154,10 @@ def summarize(scores: Sequence[Score]) -> dict[str, Any]:
         if total_expected_docs
         else None,
         "total_tools": total_tools,
-        "executed_tools": total_executed_tools,
-        "tool_error_rate": round(total_errors / total_executed_tools, 3)
-        if total_executed_tools
+        "tool_dispatch_attempts": total_dispatch_attempts,
+        "tool_errors": total_errors,
+        "tool_error_rate": round(total_errors / total_dispatch_attempts, 3)
+        if total_dispatch_attempts
         else 0.0,
         "repeat_call_rate": round(total_repeats / total_tools, 3) if total_tools else 0.0,
         "limit_rate": round(sum(item.limit_hit for item in scores) / count, 3)
