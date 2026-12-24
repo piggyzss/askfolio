@@ -18,7 +18,7 @@ import json
 import os
 import re
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core import db as database
@@ -330,7 +330,7 @@ async def main(
 
         summary = summarize(scores)
         summary["metadata"] = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "commit": os.environ.get("GITHUB_SHA"),
             "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
             "dataset": dataset,
