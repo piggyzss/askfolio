@@ -234,13 +234,25 @@ ask (root)
 
 ### Phase 5：Bad Case 与 CI 回归闭环
 
-1. 按异常、低证据覆盖、低 Judge 分、用户反馈等条件筛选候选 Bad Case。
-2. 脱敏后人工复核，标注原因和期望行为。
-3. 将稳定样本纳入固定回归集，保留数据来源和版本。
-4. 在 Prompt、工具、模型或流程变更后运行离线回归。
-5. 对关键指标设置回归门槛；新样本先观察，不直接自动成为训练数据。
+#### 已实现：人工复核注册表与回归运行器接入
 
-**验收：** 每次关键 Agent 改动都有可重复的回归结果；线上问题可以沉淀为后续测试资产。
+- [x] 新增 `services/api/eval/agent/bad_cases.json`，作为人工复核样本注册表；初始为空，不虚构线上故障样本。
+- [x] 新增 `bad_cases.py` 加载与校验：只允许 `status=reviewed`、`sanitized=true) 的样本进入回归；校验来源、失败类型、日期、根因、期望行为、样本契约和 ID 唯一性。
+- [x] Research Agent 运行器自动合并 `questions.jsonl` 与 Bad Case 注册表；报告区分 Baseline / Bad Case，并单独输出 Bad Case 数量和成功率。
+- [x] 新增纯函数测试，覆盖空注册表、有效样本、未复核 / 未脱敏样本、无效元数据、重复 ID 和拒答样本契约。
+- [ ] 尚无经过确认的线上 Bad Case 样本；注册表保持空，等待真实案例经脱敏和人工复核后加入。
+- [ ] 当前 Eval Workflow 仍以检索评测为主；Research Agent Bad Case 运行器接入了固定数据集，但尚未配置独立的 Agent 评测凭据 / 专用 CI Job。
+- [ ] 关键指标的回归阈值、失败报告归档和 PR 评论反馈尚未建设。
+
+#### 新增案例的准入流程
+
+1. 从 Trace / 用户反馈中筛选候选问题，只保留完成定位所需的最少信息；删除 user_id、trace_id、原始对话、访问令牌和其他可识别信息。
+2. 人工复现并确认根因，写清 `failure_mode`、`root_cause` 和 `expected_behavior`；不能确认预期行为的案例暂不入集。
+3. 将可重复的最小问题写入 `bad_cases.json`，设置 `status=reviewed` 与 `sanitized=true)，样本 ID 使用 `bc-` 前缀。
+4. 运行确定性单测与 CI；需要真实 Agent 检索验证时，显式运行 Agent eval。涉及最终答案或语义 Judge 时，必须单独授权模型调用和费用。
+5. 新增样本先观察指标变化；只有人工确认后，才考虑纳入硬性回归门槛。
+
+**验收：** 已复核案例能被评测运行器自动加载，并与固定基线分开报告；未经复核、未脱敏或标注不完整的案例无法进入回归集。
 
 ## 7. 推荐代码组织（目标结构）
 
@@ -248,8 +260,10 @@ ask (root)
 services/api/eval/
 ├── answering.py          # 复用线上 Prompt 的离线答案生成
 └── agent/
-    ├── questions.jsonl   # 测试样本与标注
-    ├── run.py            # Research Agent 轨迹评测；--answers 可选评估最终答案引用
+    ├── questions.jsonl   # 固定测试样本与标注
+    ├── bad_cases.json    # 人工复核、已脱敏的回归案例注册表
+    ├── bad_cases.py      # 注册表校验与加载
+    ├── run.py            # Research Agent 轨迹评测；自动合并 Bad Case
     ├── trajectory.py     # 轨迹确定性评分（已有）
     ├── decisions.py      # 工具策略、参数 Schema、停止决策评分
     ├── answers.py        # 最终答案引用结构检查与汇总
