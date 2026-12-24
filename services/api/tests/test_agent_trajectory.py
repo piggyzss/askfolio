@@ -47,7 +47,7 @@ def test_duplicate_calls_are_counted_after_first_occurrence() -> None:
     )
 
     assert result.repeat_calls == 2
-    assert result.executed_tools == 1
+    assert result.dispatch_attempts == 1
     assert not result.efficient
 
 
@@ -60,7 +60,7 @@ def test_runtime_repeat_marker_is_counted_even_when_frontend_hides_it() -> None:
     )
 
     assert result.tools == 2
-    assert result.executed_tools == 1
+    assert result.dispatch_attempts == 1
     assert result.repeat_calls == 1
 
 
@@ -140,7 +140,7 @@ def test_summary_reports_quality_and_reliability_metrics() -> None:
     assert summary["success_rate"] == 0.333
     assert summary["doc_recall"] == 0.333
     assert summary["total_tools"] == 5
-    assert summary["executed_tools"] == 4
+    assert summary["tool_dispatch_attempts"] == 4
     assert summary["tool_error_rate"] == 0.25
     assert summary["repeat_call_rate"] == 0.2
     assert summary["failures"]["tool_errors"] == 1
