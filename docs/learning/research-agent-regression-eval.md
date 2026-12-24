@@ -73,30 +73,103 @@
 
 Workflow 文件：`.github/workflows/research-agent-eval.yml`。
 
-### 配置 Secrets
+### 4.1 首次运行前：确认 Workflow 已进入默认分支
 
-在 GitHub 仓库 Settings → Secrets and variables → Actions → Repository secrets 中配置：
+GitHub 的 `workflow_dispatch` 有一个容易忽略的限制：**Workflow 文件必须先存在于仓库默认分支**，Actions 页面才会显示可手动启动的入口。
 
-- `AGENT_EVAL_LLM_API_KEY`：Research Agent 使用的模型 Provider API Key。
-- `AGENT_EVAL_EMBEDDING_API_KEY`：Embedding Provider API Key。若 LLM 与 Embedding 使用同一 Provider，可不单独设置，Workflow 会回退使用 LLM Key。
+因此，当前 PR 处于 Draft / 尚未合并时：
+- 可以在 PR 中审查 Workflow 文件和代码；
+- 不能指望从 Actions 页面直接启动这个尚未进入默认分支的 Workflow；
+- 等 PR 经审查并进入默认分支后，再按下面步骤操作。启动时仍可在分支下拉框中选择要评测的代码分支。
 
-可选 Repository variables：
+### 4.2 配置模型凭据（只需配置一次）
 
-- `AGENT_EVAL_LLM_PROVIDER`、`AGENT_EVAL_LLM_MODEL`
-- `AGENT_EVAL_EMBEDDING_PROVIDER`、`AGENT_EVAL_EMBEDDING_MODEL`
+进入 GitHub 仓库：
 
-默认配置为 Anthropic `claude-sonnet-5-5` 和 Gemini `gemini-embedding-001`。若使用不同 Provider，必须分别设置对应 Key。密钥只通过 Actions Secrets 注入环境变量，不写入仓库。
+`Settings → Secrets and variables → Actions → Repository secrets → New repository secret`
 
-### 启动步骤
+添加：
 
-1. 打开仓库 **Actions**。
-2. 选择 **Research Agent Regression Eval**。
-3. 点击 **Run workflow**，选择要运行的分支。
-4. 选择数据集：`baseline`、`bad_cases` 或 `all`。
-5. 设置 `max_samples`（1–20，默认 3）。
-6. 确认运行。该 Workflow 只有 `workflow_dispatch`，不会随普通 Push 或 PR 自动运行。 GitHub 只允许对默认分支中已存在的 `workflow_dispatch` Workflow 进行手动派发；因此当前 PR #33 仍是 Draft 且未合并时，可以先审查和验证这份 Workflow，但 Actions 页面上的手动运行入口要等它进入默认分支后才能使用。触发时仍可在 Run workflow 中选择要评测的分支。
+| Secret 名称 | 用途 | 是否必需 |
+|---|---|---|
+| `AGENT_EVAL_LLM_API_KEY` | Research Agent 调用 LLM 的 API Key | 必需 |
+| `AGENT_EVAL_EMBEDDING_API_KEY` | 构建评测知识库时调用 Embedding 的 API Key | 当 Embedding Provider 与 LLM Provider 不同时必需 |
 
-注意：运行真实 Agent 会调用 LLM；构建测试知识库时还可能调用 Embedding。Embedding 缓存可以减少重复调用，但首次运行或语料 / 模型变化后仍可能产生费用。样本数越多，模型调用成本和运行时间通常越高。
+如果两个 Provider 相同，可以只配置 LLM Key，Workflow 会将它回退用于 Embedding。若 Provider 不同，则必须分别配置各自兼容的 Key。
+
+可选配置位于同一页面的 **Variables** 标签页（Repository variables）：
+
+| Variable | 默认值 | 说明 |
+|---|---|---|
+| `AGENT_EVAL_LLM_PROVIDER` | `anthropic` | LLM Provider |
+| `AGENT_EVAL_LLM_MODEL` | `claude-sonnet-5-5` | LLM 模型名 |
+| `AGENT_EVAL_EMBEDDING_PROVIDER` | `gemini` | Embedding Provider |
+| `AGENT_EVAL_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding 模型名 |
+
+如果沿用默认 Provider，需要分别准备 Anthropic 和 Gemini 的 Key；如果使用同一个 Provider，则将两个 Provider Variable 设置成相同值，并确保该 Key 同时具备对应模型的调用权限。
+
+**不要把 Key 写进代码、Workflow 文件或提交到 Git。** GitHub Actions 会在运行时将 Secrets 注入环境变量。修改 Secret 后无需改代码。
+
+### 4.3 从 Actions 页面启动
+
+1. 打开 GitHub 仓库主页：`https://github.com/piggyzss/askfolio`。
+2. 点击顶部 **Actions**。
+3. 在左侧 Workflow 列表中选择 **Research Agent Regression Eval**。
+4. 点击右侧 **Run workflow**。
+5. 在分支下拉框中选择要评测的分支。通常选择本次准备验证的功能分支；不要误选其他开发分支。
+6. 设置两个输入项：
+
+| 输入项 | 可选值 | 建议 |
+|---|---|---|
+| `dataset` | `baseline` / `bad_cases` / `all` | 首次先选 `baseline` |
+| `max_samples` | 1–20，默认 3 | 首次用 3 条做小规模验证 |
+
+7. 再次确认分支、数据集和样本数，然后点击 **Run workflow**。
+
+建议的运行顺序：
+
+- **第一次验证：** `baseline` + `3`，确认凭据、数据库、模型调用和报告上传链路正常。
+- **正式基线：** `baseline` + `10`，运行完整固定数据集。
+- **加入 Bad Case 后：** 选择 `bad_cases` 或 `all`，并将样本数调整到覆盖所需案例的数量（上限 20）。
+
+`bad_cases` 当前为空，因此现在选择它不会产生有效的 Bad Case 样本评测；在加入经过脱敏和人工复核的案例后再使用。
+
+### 4.4 查看运行过程与结果
+
+1. 启动后，GitHub 会打开该次 Workflow Run 页面；也可以从 **Actions → Research Agent Regression Eval** 的运行列表中重新进入。
+2. 点击运行记录，进入 Job **Run Research Agent regression evaluation**。
+3. 展开步骤查看日志。重点关注：
+   - **Validate evaluation credentials and sample limit**：检查 Secret 是否配置、样本数是否在 1–20；
+   - **Install API dependencies**：依赖安装是否成功；
+   - **Run Research Agent and deterministic evaluators**：真实 Agent 是否完成逐题运行；
+   - **Upload report and per-case trajectories**：Artifact 是否上传成功。
+4. Job 结束后，在该次运行页面底部的 **Artifacts** 区域下载 `research-agent-eval-<run_id>`。
+5. 解压 Artifact，先阅读 `report.md` 看总体结果，再查看 `summary.json` 和 `cases/<sample_id>.json` 定位具体失败样本及工具调用轨迹。
+
+Artifact 默认保留 14 天。即使 Agent 在中途失败，Workflow 也会通过 `always()` 尝试上传已经生成的部分报告；如果没有生成任何文件，Artifact 可能不会出现，需要先查看失败步骤日志。
+
+### 4.5 如何判断一次运行是否有效
+
+不要只看 GitHub 的绿色勾选。确认以下条件：
+
+- Workflow 和 Agent 执行步骤成功完成；
+- 实际运行样本数与所选数据集 / `max_samples` 相符；
+- 报告中的 Provider、Model、Commit SHA、Workflow Run ID 与本次运行一致；
+- `report.md` 和逐题 JSON 已上传；
+- 对失败样本检查工具轨迹，区分模型决策问题、工具执行错误、数据集标注问题和环境 / 凭据问题。
+
+CI 通过只代表代码测试通过；一次真实 Agent 回归运行才会提供当前模型和配置下的行为数据。比较不同 Commit 时，应尽量固定数据集、模型、Embedding 模型和评测语料版本。
+
+### 4.6 费用与安全提醒
+
+这是真实模型评测，不是纯单元测试：
+- 每个样本会运行 Research Agent，产生 LLM 调用费用；
+- 首次构建评测知识库、Embedding 缓存未命中或语料 / 模型变化时，可能产生 Embedding 费用；
+- Workflow 有 45 分钟超时；样本数越多，通常耗时和费用越高；
+- 首次建议只跑 3 条，确认配置和报告正常后再跑完整 10 条；
+- 不要为了验证报告而重复触发完整评测。
+
+本 Workflow 不启用 `--answers` 或 `--judge`，所以不会额外生成最终答案或调用 Judge。需要评估答案语义时，应单独确认预算后再设计和触发相应流程。
 
 ## 5. 报告与 Artifact
 
