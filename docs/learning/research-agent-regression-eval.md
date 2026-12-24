@@ -17,7 +17,7 @@
 
 数据集位于 `services/api/eval/agent/`：
 
-- `questions.jsonl`：10 条固定 Baseline，覆盖跨文档、多步检索、无答案等场景，并带有文档、工具策略和事实 / 原文区间标注。
+- `questions.jsonl`：10 条固定 Baseline，覆盖跨文档研究、单文档定位、概念比较、错误处理、认证、异步任务重试、SSE 等场景，并带有文档、工具策略和事实 / 原文区间标注。当前这 10 条均为可回答样本；无答案 / 拒答场景尚未加入 Baseline。
 - `bad_cases.json`：真实问题经脱敏、复现、根因分析和人工复核后的回归注册表。当前为空，不使用虚构案例。
 - `dataset.py`：按 `baseline`、`bad_cases`、`all` 选择样本；样本顺序稳定，`max_samples` 取前 N 条。
 
