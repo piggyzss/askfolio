@@ -309,6 +309,7 @@ services/api/eval/
 - 新增 `eval/answering.py`，供离线评测复用线上 Prompt 构造；增加 `tests/test_eval_answering.py` 验证 Prompt 和流式文本拼接。
 - 为 a1–a10 增加人工参考答案、必需事实和支持文档标注，覆盖文档处理、错误处理、RAG 上下文、认证、架构、Prompt Injection、Worker 重试与 SSE。
 - 新增 `eval/agent/judge.py`：定义四个独立评分维度、逐事实答案覆盖判断、未支持声明记录和结构化结果校验；`--judge` 显式触发额外 Judge 模型调用，默认流程不调用 Judge。
+- 新增 `eval/agent/calibration.py` 与 `judge_calibration.json`：提供人工评分 / Judge 分数逐维度对照模板，统计 exact agreement、within-one agreement 和 MAE；当前模板为空，尚无人工校准结果，也未运行真实 Judge。
 - 新增 `eval/agent/evidence.py`：默认运行时统计支持文档覆盖；新增原文区间覆盖率，a1–a10 共 39 条事实已标注来源字符区间；单测会校验字符区间仍指向规范语料，并覆盖每题的评分接入。报告明确区分文档级覆盖、区间覆盖与语义蕴含。
 - Judge 尚未与人工评分做一致性校准；目前 10 条样本均有答案标注，但样本规模和主题覆盖仍有限，尚不能据此形成有代表性的模型质量基线。
 - 文档级 Evidence 覆盖仍是粗粒度代理；原文区间覆盖目前覆盖 a1–a10 的 39 条事实；后续仍需扩展题目规模，并通过真实检索运行验证覆盖表现。两种确定性指标都不等同于语义蕴含；a1–a10 均已补齐必需事实与支持文档标注。
