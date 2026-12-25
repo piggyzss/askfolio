@@ -1,5 +1,8 @@
 """Research Agent dataset selection tests; no database or model calls."""
 
+import json
+from pathlib import Path
+
 import pytest
 from eval.agent.dataset import select_samples
 
@@ -37,3 +40,14 @@ def test_unknown_dataset_is_rejected(dataset: str) -> None:
 def test_invalid_sample_limit_is_rejected(max_samples: int) -> None:
     with pytest.raises(ValueError, match="max_samples"):
         select_samples(BASELINE, BAD_CASES, max_samples=max_samples)
+
+
+def test_baseline_contains_a_contract_valid_abstention_case() -> None:
+    path = Path(__file__).parents[1] / "eval" / "agent" / "questions.jsonl"
+    samples = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    abstentions = [sample for sample in samples if sample.get("should_abstain") is True]
+
+    assert len(samples) == 11
+    assert len(abstentions) == 1
+    assert abstentions[0]["id"] == "a11"
+    assert abstentions[0]["expected_docs"] == []
