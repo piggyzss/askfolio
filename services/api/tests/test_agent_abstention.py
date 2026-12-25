@@ -1,6 +1,9 @@
 """Tests for deterministic abstention outcome metrics."""
 
+from dataclasses import asdict
+
 from eval.agent.abstention import summarize_abstention
+from eval.agent.decisions import score_stop_decision
 
 
 def case(
@@ -96,3 +99,43 @@ def test_empty_summary_uses_null_rates() -> None:
     assert result["abstention_cases"] == 0
     assert result["correct_abstention_rate"] is None
     assert result["premature_stop_rate"] is None
+
+
+
+def test_abstention_summary_uses_production_stop_decision_contract() -> None:
+    no_answer = {"expected_docs": [], "should_abstain": True}
+    answerable = {"expected_docs": ["guide.md"], "should_abstain": False}
+
+    correct_abstention = asdict(
+        score_stop_decision([], no_answer, "model_finished")
+    )
+    evidence_leakage = asdict(
+        score_stop_decision(["unrelated.md"], no_answer, "model_finished")
+    )
+    premature_stop = asdict(
+        score_stop_decision([], answerable, "model_finished")
+    )
+
+    result = summarize_abstention(
+        [
+            {
+                "should_abstain": True,
+                "evidence_docs": [],
+                "stop": correct_abstention,
+            },
+            {
+                "should_abstain": True,
+                "evidence_docs": ["unrelated.md"],
+                "stop": evidence_leakage,
+            },
+            {
+                "should_abstain": False,
+                "evidence_docs": [],
+                "stop": premature_stop,
+            },
+        ]
+    )
+
+    assert result["correct_abstentions"] == 1
+    assert result["abstentions_with_evidence"] == 1
+    assert result["answerable_premature_stops"] == 1
