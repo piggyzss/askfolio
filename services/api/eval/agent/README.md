@@ -50,6 +50,19 @@ A baseline sample uses fields such as:
 
 For a legitimate no-answer case, use `should_abstain: true` and `expected_docs: []`. Ordinary answerable cases must declare at least one expected document.
 
+## Judge calibration
+
+`judge.py` defines the optional four-dimension LLM Judge. It is not part of the default run and must be explicitly enabled with `--judge`; this adds answer-generation and Judge model usage.
+
+`judge_calibration.json` is an initially empty human-calibration template. After independently rating a sample and obtaining its Judge result, add a record with `sample_id`, `human_scores`, and `judge_scores`. Each score object must contain `correctness`, `completeness`, `faithfulness`, and `citation_accuracy`, each an integer from 1 to 5.
+
+Run the deterministic comparison from `services/api`:
+
+```bash
+uv run python -m eval.agent.calibration eval/agent/judge_calibration.json
+```
+
+The report provides exact agreement, within-one agreement, and mean absolute error per dimension. It intentionally does not produce a combined score. The template is empty until humans provide ratings and a real Judge run has been explicitly authorized; do not invent calibration data.
 ## Local execution
 
 Run from `services/api`:
