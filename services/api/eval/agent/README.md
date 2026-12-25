@@ -9,6 +9,7 @@ This directory contains the dedicated regression dataset for the real Research A
 - `bad_cases.py`: validates the Bad Case admission contract.
 - `dataset.py`: deterministic dataset selection for local and GitHub Actions runs.
 - `run.py`: invokes the production Research Agent implementation and evaluates its evidence trajectory.
+- `abstention.py`: classifies correct abstentions, evidence leakage on no-answer cases, and premature stops on answerable cases.
 
 ## Current baseline
 
@@ -75,3 +76,13 @@ uv run python -m eval.agent.run --dataset baseline --max-samples 3 \
 This executes the real Research Agent and therefore calls the configured LLM. Index construction may also call the configured embedding provider. It is not a free unit test.
 
 Use `--dataset baseline|bad_cases|all` to select the dataset. `--max-samples` selects the first N samples in stable file order. A selected empty Bad Case dataset fails before connecting to MongoDB or calling a provider.
+
+## Abstention report
+
+The run report includes an `abstention` section with:
+- correct abstentions: a no-answer case ends naturally with an empty evidence pool;
+- abstentions with evidence: a no-answer case unexpectedly accumulates evidence;
+- abstentions not completed: no evidence is present, but the Agent does not finish naturally;
+- premature stops: an answerable case naturally finishes while expected evidence is still missing.
+
+These are evidence / trajectory metrics only. They do not determine whether the final natural-language answer actually answered the question. That requires answer generation and semantic evaluation; do not infer answer quality from an empty evidence pool or a successful stop decision.
