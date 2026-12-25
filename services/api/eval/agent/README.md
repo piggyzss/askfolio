@@ -12,7 +12,7 @@ This directory contains the dedicated regression dataset for the real Research A
 
 ## Current baseline
 
-The baseline contains 10 scenarios (`a1`–`a10`) over the checked-in evaluation corpus. Samples annotate expected supporting documents, acceptable tool families where appropriate, and (for fact-annotated cases) required facts and source spans.
+The baseline contains 11 scenarios (`a1`–`a11`) over the checked-in evaluation corpus. It includes 10 answerable scenarios and one no-answer / abstention scenario (`a11`) asking about subscription payment-provider details that are absent from the corpus. Answerable samples annotate expected supporting documents, acceptable tool families where appropriate, and (for fact-annotated cases) required facts and source spans.
 
 The dataset is intentionally not prescriptive about one exact tool sequence. Different valid research paths should pass when they retrieve the required evidence without violating sample constraints.
 
@@ -48,7 +48,7 @@ A baseline sample uses fields such as:
 }
 ```
 
-For a legitimate no-answer case, use `should_abstain: true` and `expected_docs: []`. Ordinary answerable cases must declare at least one expected document.
+For a legitimate no-answer case, use `should_abstain: true` and `expected_docs: []`. The initial retrieval must return no evidence after the configured relevance gate, and the Agent must finish with an empty evidence pool. Ordinary answerable cases must declare at least one expected document. Do not use a merely difficult or weakly documented question as an abstention case.
 
 ## Judge calibration
 
