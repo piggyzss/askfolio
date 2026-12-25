@@ -72,6 +72,7 @@ async def run_one(
     ArgumentScore,
     StopScore,
     list[dict[str, object]],
+    list[str],
     CitationScore | None,
     AnswerJudgeResult | None,
     EvidenceScore | None,
@@ -141,6 +142,7 @@ async def run_one(
         score_argument_validity(steps),
         score_stop_decision(docs, q, stop_reason),
         steps,
+        docs,
         citation_score,
         judge_score,
         score_evidence(
@@ -227,7 +229,7 @@ async def main(
                 question.get("required_facts"), list
             )
             include_answer = with_answers and (not with_judge or annotated)
-            sc, decision, arguments, stop, steps, citation, judge, evidence = await run_one(
+            sc, decision, arguments, stop, steps, docs, citation, judge, evidence = await run_one(
                 db,
                 kb_id,
                 question,
