@@ -17,7 +17,7 @@
 
 数据集位于 `services/api/eval/agent/`：
 
-- `questions.jsonl`：11 条固定 Baseline，包含 10 条可回答样本，以及 1 条无答案 / 拒答样本（订阅支付服务商信息不在评测语料中）。可回答样本带有文档、工具策略和事实 / 原文区间标注；拒答样本使用 `should_abstain: true` 和空 `expected_docs`。
+- `questions.jsonl`：11 条固定 Baseline，包含 10 条可回答样本，以及 1 条无答案 / 拒答样本（2026 年世界杯信息不在评测语料中）。可回答样本带有文档、工具策略和事实 / 原文区间标注；拒答样本使用 `should_abstain: true` 和空 `expected_docs`。
 - `bad_cases.json`：真实问题经脱敏、复现、根因分析和人工复核后的回归注册表。当前为空，不使用虚构案例。
 - `dataset.py`：按 `baseline`、`bad_cases`、`all` 选择样本；样本顺序稳定，`max_samples` 取前 N 条。
 
