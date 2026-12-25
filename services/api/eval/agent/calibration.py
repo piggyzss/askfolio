@@ -5,6 +5,7 @@ entered only after reviewing the answer and evidence against the shared rubric.
 """
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 DIMENSIONS = ("correctness", "completeness", "faithfulness", "citation_accuracy")
@@ -66,3 +67,21 @@ def summarize_calibration(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
         }
 
     return {"samples": len(sample_ids), "dimensions": dimension_results}
+
+
+def main() -> None:
+    """Read human/Judge score pairs and print a calibration summary."""
+    parser = argparse.ArgumentParser(description="Compare human ratings with LLM Judge scores")
+    parser.add_argument("input", type=Path, help="JSON file containing a records array")
+    args = parser.parse_args()
+    payload = json.loads(args.input.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
+        raise ValueError("calibration input must be an object with a records array")
+    records = payload["records"]
+    if not all(isinstance(record, dict) for record in records):
+        raise ValueError("every calibration record must be an object")
+    print(json.dumps(summarize_calibration(records), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
