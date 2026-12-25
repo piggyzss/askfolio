@@ -31,6 +31,7 @@ from app.modules.documents import api as documents
 from app.modules.documents.schemas import AnswerSource
 from app.modules.tools import api as tools
 
+from eval.agent.abstention import summarize_abstention
 from eval.agent.answers import CitationScore, score_citations, summarize_citations
 from eval.agent.bad_cases import load_bad_cases
 from eval.agent.dataset import select_samples
@@ -244,6 +245,9 @@ async def main(
                 "id": case_id,
                 "dataset": dataset_label,
                 "question": str(question["question"]),
+                "should_abstain": bool(question.get("should_abstain", False)),
+                "expected_docs": list(question.get("expected_docs", [])),
+                "evidence_docs": docs,
                 "score": asdict(sc),
                 "decisions": asdict(decision),
                 "arguments": asdict(arguments),
@@ -358,6 +362,7 @@ async def main(
             "metrics": bad_case_metrics,
         }
         summary["evidence"] = summarize_evidence(evidence_scores)
+        summary["abstention"] = summarize_abstention(case_results)
         summary["evidence_details"] = evidence_details
         summary["decisions"] = summarize_decisions(
             decision_scores, argument_scores, stop_scores
@@ -404,6 +409,22 @@ async def main(
             "| 题 | 样本集 | 成功 | 工具次数 | 找到的文档 | 工具错误 | 重复调用 | 失败原因 | 工具策略 | 路线 |",
             "|---|---|---|---|---|---|---|---|---|---|",
             *rows,
+            "",
+        ]
+        abstention_summary = summary["abstention"]
+        report += [
+            "## Abstention / Premature Stop（拒答与提前停止）",
+            "",
+            "- 本节只评估证据检索与 Agent 停止决策，不判断最终自然语言答案是否真正回答问题。",
+            f"- 正确拒答：{abstention_summary['correct_abstentions']}/{abstention_summary['abstention_cases']}，"
+            f"正确拒答率：{abstention_summary['correct_abstention_rate']}",
+            f"- 拒答样本出现证据：{abstention_summary['abstentions_with_evidence']}；"
+            f"未能自然完成拒答：{abstention_summary['abstentions_not_completed']}",
+            f"- 可回答样本自然停止评估：{abstention_summary['answerable_stops_evaluated']}，"
+            f"证据完整：{abstention_summary['answerable_complete_stops']}，"
+            f"提前停止：{abstention_summary['answerable_premature_stops']}，"
+            f"提前停止率：{abstention_summary['premature_stop_rate']}",
+            "- “有证据但最终答案未回答”属于答案生成质量，当前确定性轨迹指标不评估该项；需结合显式答案生成 / Judge 评测。",
             "",
         ]
         evidence_summary = summary["evidence"]
