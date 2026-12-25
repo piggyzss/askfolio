@@ -69,6 +69,24 @@
 
 引用结构正确不代表引用语义支持论断；Judge 未经人工校准，不应作为绝对真值或直接合成为单一总分。启用这些模式会额外调用模型并产生费用。
 
+### 3.5 Judge 人工校准（独立于常规回归）
+
+Judge 的四维分数目前只是试点评分，不能直接当作质量基线。正式使用前，需要抽样进行人工对照：
+
+1. 先由人工阅读问题、参考答案、候选答案和 Evidence，按同一 Rubric 独立给四个维度打 1–5 分；尽量在看 Judge 分数前完成，减少锚定偏差。
+2. 在获得人工评分后，再对同一批样本运行 `--judge`，从每题结果中取出四个维度分数。
+3. 将一题一条记录写入 `services/api/eval/agent/judge_calibration.json` 的 `records` 数组。每条记录包含 `sample_id`、`human_scores` 和 `judge_scores`；两个分数字典都必须包含四个维度，取值为 1–5 的整数。
+4. 运行确定性对照脚本：
+
+```bash
+cd services/api
+uv run python -m eval.agent.calibration eval/agent/judge_calibration.json
+```
+
+脚本分别报告每个维度的 exact agreement、within-one agreement 和 mean absolute error，不合成为总分。样本不足或尚未填入人工 / Judge 评分时，不应声称 Judge 已校准。
+
+当前模板的 `records` 为空：没有人工分数，也没有真实 Judge 运行结果。不要自行填入推测分数。首次校准建议先选少量覆盖不同问题类型的样本，由人工独立评分，再显式授权并运行 Judge；`--judge` 会生成答案并额外调用 Judge，产生模型费用。校准结果应连同 Judge 模型、Rubric 版本和样本 ID 一起保存。
+
 ## 4. 手动触发 GitHub Actions
 
 Workflow 文件：`.github/workflows/research-agent-eval.yml`。
