@@ -106,9 +106,17 @@ def test_judge_summary_keeps_dimensions_separate_and_aggregates_fact_coverage() 
 def test_answer_annotations_are_well_formed_and_reference_expected_documents() -> None:
     dataset = Path(__file__).parents[1] / "eval" / "agent" / "questions.jsonl"
     questions = [json.loads(line) for line in dataset.read_text().splitlines() if line.strip()]
-    annotated = [item for item in questions if "required_facts" in item]
+    annotated = [
+        item
+        for item in questions
+        if not item.get("should_abstain")
+        and isinstance(item.get("expected_answer"), str)
+        and isinstance(item.get("required_facts"), list)
+    ]
+    answerable = [item for item in questions if not item.get("should_abstain")]
 
-    assert {item["id"] for item in annotated} == {item["id"] for item in questions}
+    assert {item["id"] for item in annotated} == {item["id"] for item in answerable}
+    assert all(item["expected_docs"] == [] for item in questions if item.get("should_abstain"))
     for item in annotated:
         assert item["expected_answer"]
         fact_ids = [fact["id"] for fact in item["required_facts"]]
