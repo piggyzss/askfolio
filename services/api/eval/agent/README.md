@@ -12,7 +12,7 @@ This directory contains the dedicated regression dataset for the real Research A
 
 ## Current baseline
 
-The baseline contains 11 scenarios (`a1`–`a11`) over the checked-in evaluation corpus. It includes 10 answerable scenarios and one no-answer / abstention scenario (`a11`) asking about subscription payment-provider details that are absent from the corpus. Answerable samples annotate expected supporting documents, acceptable tool families where appropriate, and (for fact-annotated cases) required facts and source spans.
+The baseline contains 11 scenarios (`a1`–`a11`) over the checked-in evaluation corpus. It includes 10 answerable scenarios and one no-answer / abstention scenario (`a11`) asking about the 2026 FIFA World Cup, a topic absent from the corpus. Answerable samples annotate expected supporting documents, acceptable tool families where appropriate, and (for fact-annotated cases) required facts and source spans.
 
 The dataset is intentionally not prescriptive about one exact tool sequence. Different valid research paths should pass when they retrieve the required evidence without violating sample constraints.
 
