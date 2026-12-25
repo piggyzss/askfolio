@@ -192,7 +192,12 @@ def test_dataset_supporting_spans_match_canonical_corpus_ranges() -> None:
     ]
 
     assert questions
-    for question in questions:
+    answerable_questions = [question for question in questions if not question.get("should_abstain")]
+    abstention_questions = [question for question in questions if question.get("should_abstain")]
+    assert answerable_questions
+    assert all(question.get("expected_docs") == [] for question in abstention_questions)
+
+    for question in answerable_questions:
         evidence_spans: list[dict[str, object]] = []
         annotated_facts = 0
         for fact in question["required_facts"]:
