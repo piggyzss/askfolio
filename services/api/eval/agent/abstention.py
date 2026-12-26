@@ -50,7 +50,13 @@ def summarize_abstention(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
         else None,
         "abstentions_with_evidence": abstentions_with_evidence,
         "abstentions_not_completed": abstentions_not_completed,
+        "answerable_cases": len(answerable_cases),
         "answerable_stops_evaluated": answerable_stops_evaluated,
+        "answerable_stop_evaluation_rate": round(
+            answerable_stops_evaluated / len(answerable_cases), 3
+        )
+        if answerable_cases
+        else None,
         "answerable_complete_stops": answerable_complete_stops,
         "answerable_premature_stops": answerable_premature_stops,
         "premature_stop_rate": round(
