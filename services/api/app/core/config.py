@@ -341,6 +341,10 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_host: str = "https://cloud.langfuse.com"  # 美国区是 https://us.cloud.langfuse.com
     otlp_endpoint: str | None = None
+    # Agent Metrics 独立开关: off / console / otlp. 默认关, 不因开启 Trace 而隐式发送指标
+    metrics: Literal["off", "console", "otlp"] = "off"
+    # 指标使用独立 OTLP endpoint (通常是 /v1/metrics), 不复用 Trace 的 /v1/traces 地址
+    otlp_metrics_endpoint: str | None = None
     # 轨迹里记不记内容 (提示词、回答、用户的提问). 不设: 开发环境记, 其他环境不记 (用户的文档不发给第三方)
     trace_content: bool | None = None
     # 语言切换: 界面能不能切中文、回答语言能不能按用户设置固定 (中 / 英), 两件事一个开关. 先只上海外、界面只有英文:

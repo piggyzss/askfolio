@@ -26,8 +26,9 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
 
-from app.core import tracing
+from app.core import metrics, tracing
 from app.core.errors import LLMError
 from app.llm import (
     AgentMessage,
@@ -60,6 +61,7 @@ class Step:
     passages, docs, sections  工具的结果: 找到几段、来自几份文档 / 目录有几节
     text   计划、自查的那一句 (模型写的, 和问题同一种语言)
     error  工具调用出错 (参数不对、文档不在这个知识库): 模型会换个调用
+    repeated  是否为重复调用 (已拦截, 没有真正执行)
     """
 
     kind: Literal["plan", "tool", "check", "limit"]
@@ -70,6 +72,8 @@ class Step:
     sections: int | None = None
     text: str = ""
     error: bool = False
+    repeated: bool = False
+    arguments_valid: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,7 @@ class Found:
 
     evidence: list[tools.Evidence]
     limited: bool
+    stop_reason: Literal["model_finished", "tool_limit", "model_error"]
 
 
 class AgentState(TypedDict):
@@ -85,10 +90,15 @@ class AgentState(TypedDict):
     evidence: Annotated[list[tools.Evidence], operator.add]
     pending: list[ToolCall]  # 模型这一轮要调的工具 (tools 节点执行它们)
     calls: int  # 已经调了几次工具
+    turns: int  # Agent 模型决策轮数
+    executed_tool_calls: int  # 实际进入工具函数的调用数
+    repeated_calls: int  # 被去重拦截的重复调用数
+    tool_errors: int  # 未知工具或工具执行错误数
     # 调过的工具调用 (工具名 + 参数, 见 _signature): 原样再调一次时不再执行 (原地打转)
     seen: Annotated[list[str], operator.add]
     planned: bool  # 计划那一句发过没有 (之后模型说的话算自查)
     limited: bool
+    stop_reason: str
 
 
 def _schemas() -> list[ToolSchema]:
@@ -132,6 +142,7 @@ async def agent(
 ) -> dict[str, object]:
     write = get_stream_writer()
     started = time.perf_counter()
+    turns = state["turns"] + 1
     try:
         # 轨迹: 智能体的一轮 = 一个 span, 记下用了多少 token、要调哪几个工具 (app/core/tracing.py)
         with tracing.span("agent.turn", **{"askfolio.step": "agent", "agent.calls_so_far": state["calls"]}) as span:
@@ -154,7 +165,7 @@ async def agent(
     except LLMError:
         # 查到一半模型出错: 已经找到原文的, 带着它去回答 (总比整个问答失败好); 一段都没有才报错
         if state["evidence"] and state["calls"] > 0:
-            return {"pending": []}
+            return {"pending": [], "stop_reason": "model_error", "turns": turns}
         raise
     ms = round((time.perf_counter() - started) * 1000)
     # 不流式: 首字和写完是同一刻. 记成「智能体」这一步, 成本统计里和回答分开
@@ -166,8 +177,10 @@ async def agent(
             write(Step(kind=kind, text=text[:300]))
     return {
         "messages": [turn.turn],
+        "turns": turns,
         "pending": turn.calls,
         "planned": state["planned"] or bool(text),
+        "stop_reason": "model_finished" if not turn.calls else "",
     }
 
 
@@ -184,6 +197,8 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
     calls = state["calls"]
     seen = set(state["seen"])
     new_seen: list[str] = []
+    repeated_calls = state["repeated_calls"]
+    tool_errors = state["tool_errors"]
     # 每个调用的结果先占一个位置 (按模型给的顺序): 不执行的现在就填好, 要执行的等第 2 步
     results: list[ToolResult | None] = []
     runnable: list[tuple[int, ToolCall, tools.ToolSpec]] = []
@@ -195,29 +210,36 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         calls += 1
         signature = _signature(call)
         if signature in seen:
+            repeated_calls += 1
             # 原地打转: 和之前某一次 (或者这一轮前面的某一个) 一模一样, 结果也会一模一样. 不执行
-            # (省一次检索, 不重复显示一步), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
+            # (省一次检索; 事件带 repeated 标记供评测, 前端不展示), 但照样算一次: 一直重复的话, 很快就到上限, 不会无限转下去
             with tracing.span(f"tool.{call.name}", **{"tool.name": call.name, "tool.repeated": True}):
                 results.append(ToolResult(call.id, REPEATED_CALL_NOTE))
+            spec = tools.REGISTRY.get(call.name)
+            arguments_valid = _arguments_valid(call, spec) if spec else None
+            write(Step(kind="tool", tool=call.name, target=_target(call), repeated=True, arguments_valid=arguments_valid))
             continue
         seen.add(signature)
         new_seen.append(signature)
         spec = tools.REGISTRY.get(call.name)
         if spec is None:
+            tool_errors += 1
             results.append(ToolResult(call.id, f"Unknown tool {call.name!r}.", is_error=True))
             write(Step(kind="tool", tool=call.name, target=_target(call), error=True))
             continue
         runnable.append((len(results), call, spec))
         results.append(None)
 
+    executed_tool_calls = state["executed_tool_calls"] + len(runnable)
     outcomes = await asyncio.gather(*(_call(ctx, call, spec) for _, call, spec in runnable))
 
     taken_all: list[tools.Evidence] = []
-    for (slot, call, _), out in zip(runnable, outcomes, strict=True):
+    for (slot, call, spec), out in zip(runnable, outcomes, strict=True):
         target = _target(call)
         if isinstance(out, tools.ToolError):
+            tool_errors += 1
             results[slot] = ToolResult(call.id, str(out), is_error=True)
-            write(Step(kind="tool", tool=call.name, target=target, error=True))
+            write(Step(kind="tool", tool=call.name, target=target, error=True, arguments_valid=_arguments_valid(call, spec)))
             continue
         taken, full = _admit([*pool, *taken_all], out.evidence)
         start = len(pool) + len(taken_all) + 1
@@ -230,7 +252,7 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         if full:
             body += "\n(The evidence pool is full; stop searching and finish.)"
         results[slot] = ToolResult(call.id, body)
-        write(_tool_step(call, target, out, taken))
+        write(replace(_tool_step(call, target, out, taken), arguments_valid=_arguments_valid(call, spec)))
     limited = calls >= MAX_TOOL_CALLS
     if limited:
         write(Step(kind="limit"))
@@ -238,9 +260,13 @@ async def run_tools(state: AgentState, *, ctx: tools.ToolContext) -> dict[str, o
         "messages": [ToolResults(tuple(r for r in results if r is not None))],
         "evidence": taken_all,
         "calls": calls,
+        "executed_tool_calls": executed_tool_calls,
+        "repeated_calls": repeated_calls,
+        "tool_errors": tool_errors,
         "seen": new_seen,
         "pending": [],
         "limited": limited,
+        "stop_reason": "tool_limit" if limited else "",
     }
 
 
@@ -266,6 +292,15 @@ REPEATED_CALL_NOTE = (
     "You already made this exact call; its results are above and would be the same. "
     "Try a different query or tool, or stop and answer with what you have."
 )
+
+
+def _arguments_valid(call: ToolCall, spec: tools.ToolSpec) -> bool:
+    """只检查工具参数的结构化 Schema，不代表引用的资源存在或业务语义正确。"""
+    try:
+        spec.args.model_validate(call.arguments)
+    except ValidationError:
+        return False
+    return True
 
 
 def _signature(call: ToolCall) -> str:
@@ -341,6 +376,7 @@ async def research(
 
     first: 先检索一次找到的原文 (判断难度时已经检索过了): 直接放进证据池当 E1…, 智能体从这里接着查.
     """
+    run_started = time.perf_counter()
     pool, _ = _admit([], first)
     state: AgentState = {
         "messages": [
@@ -349,9 +385,14 @@ async def research(
         "evidence": pool,
         "pending": [],
         "calls": 0,
+        "turns": 0,
+        "executed_tool_calls": 0,
+        "repeated_calls": 0,
+        "tool_errors": 0,
         "seen": [],
         "planned": False,
         "limited": False,
+        "stop_reason": "",
     }
     final: dict[str, Any] = dict(state)
     # 每一轮 agent + tools 是两步; 上限 6 次工具调用, 留足余量
@@ -363,4 +404,40 @@ async def research(
             yield chunk
         else:
             final = chunk
-    yield Found(evidence=list(final["evidence"]), limited=bool(final["limited"]))
+    raw_stop_reason = final.get("stop_reason")
+    if raw_stop_reason == "model_error":
+        stop_reason: Literal["model_finished", "tool_limit", "model_error"] = "model_error"
+    elif raw_stop_reason == "tool_limit" or final["limited"]:
+        stop_reason = "tool_limit"
+    else:
+        stop_reason = "model_finished"
+    evidence = list(final["evidence"])
+    # 汇总到外层 ask 根 Span，避免只能通过拼接多个子 Span 才能理解一次 Agent 运行。
+    metrics.record_research_run(
+        stop_reason=stop_reason,
+        duration_ms=(time.perf_counter() - run_started) * 1000,
+        tool_calls=int(final["calls"]),
+        executed_tool_calls=int(final["executed_tool_calls"]),
+        repeated_tool_calls=int(final["repeated_calls"]),
+        tool_errors=int(final["tool_errors"]),
+        evidence_count=len(evidence),
+        evidence_chars=sum(len(item.text) for item in evidence),
+    )
+    tracing.annotate(
+        **{
+            "agent.turns": int(final["turns"]),
+            "agent.tool_calls": int(final["calls"]),
+            "agent.tool_calls.executed": int(final["executed_tool_calls"]),
+            "agent.tool_calls.repeated": int(final["repeated_calls"]),
+            "agent.tool_errors": int(final["tool_errors"]),
+            "agent.evidence.count": len(evidence),
+            "agent.evidence.chars": sum(len(item.text) for item in evidence),
+            "agent.stop_reason": stop_reason,
+            "agent.limited": bool(final["limited"]),
+        }
+    )
+    yield Found(
+        evidence=evidence,
+        limited=bool(final["limited"]),
+        stop_reason=stop_reason,
+    )

@@ -79,15 +79,36 @@ async def test_agent_turns_and_tools_are_spans(
     monkeypatch.setattr(get_settings(), "retrieval_min_score", 0.0)
     kb, ids = await ready_kb(client, db, use_embedder)
     bad = ToolCall("c2", "get_outline", {"doc_id": "nope"})
-    use_llm(ScriptedAgent([("Need: refunds", [search("refund")]), ("", [bad])], ["Done [1]."]))
+    use_llm(
+        ScriptedAgent(
+            [
+                ("Need: refunds", [search("refund")]),
+                ("", [search("refund")]),  # 重复调用被拦截，不执行
+                ("", [bad]),
+            ],
+            ["Done [1]."],
+        )
+    )
     await ask(client, kb, "How do refunds work?")
     got = by_name(spans)
     [root] = got["ask"]
     assert root.attributes["ask.route"] == "agent"
-    assert len(got["agent.turn"]) == 3  # 搜索 → 看目录 (出错) → 不再调工具
-    [tool_ok] = got["tool.search"]
+    assert root.attributes["agent.turns"] == 4
+    assert root.attributes["agent.tool_calls"] == 3
+    assert root.attributes["agent.tool_calls.executed"] == 2
+    assert root.attributes["agent.tool_calls.repeated"] == 1
+    assert root.attributes["agent.tool_errors"] == 1
+    assert root.attributes["agent.evidence.count"] >= 1
+    assert root.attributes["agent.evidence.chars"] > 0
+    assert root.attributes["agent.stop_reason"] == "model_finished"
+    assert root.attributes["agent.limited"] is False
+    assert len(got["agent.turn"]) == 4  # 搜索 → 重复调用 → 目录出错 → 停止
+    tool_search = got["tool.search"]
+    [tool_ok] = [s for s in tool_search if not s.attributes.get("tool.repeated")]
+    [tool_repeat] = [s for s in tool_search if s.attributes.get("tool.repeated")]
     [tool_bad] = got["tool.get_outline"]
     assert tool_ok.attributes["tool.evidence"] >= 1 and "tool.error" not in tool_ok.attributes
+    assert tool_repeat.attributes["tool.repeated"] is True
     assert tool_bad.attributes["tool.error"] is True
     turn_ids = {t.context.span_id for t in got["agent.turn"]}
     assert all(t.parent.span_id == root.context.span_id for t in got["agent.turn"])
@@ -105,8 +126,16 @@ async def test_errors_mark_the_span(spans) -> None:
 # ----------------------------------------------------------------------------- 轨迹评测 (纯函数)
 
 
-def tool(name: str, target: str = "", error: bool = False) -> dict:
-    return {"kind": "tool", "tool": name, "target": target, "error": error}
+def tool(
+    name: str, target: str = "", error: bool = False, repeated: bool = False
+) -> dict:
+    return {
+        "kind": "tool",
+        "tool": name,
+        "target": target,
+        "error": error,
+        "repeated": repeated,
+    }
 
 
 def test_trajectory_scores_and_failure_reasons() -> None:
@@ -137,3 +166,34 @@ def test_trajectory_summary() -> None:
     scores = [score([tool("search", "x")], ["a.md"], q), score([], [], q)]
     s = summarize(scores)
     assert s["success_rate"] == 0.5 and s["doc_recall"] == 0.5 and s["failures"]["no_tools"] == 1
+
+
+def test_trajectory_metric_denominators() -> None:
+    q = {"expected_docs": ["a.md"], "max_tools": 4}
+    result = score(
+        [
+            tool("search", "refund"),
+            {**tool("search", "REFUND ", repeated=True)},
+            tool("unknown", "bad-tool", error=True),
+        ],
+        ["a.md"],
+        q,
+    )
+    summary = summarize([result])
+    assert result.tools == 3
+    assert result.dispatch_attempts == 2  # 排除重复调用，但包含未知工具名
+    assert result.tool_errors == 1
+    assert summary["tool_dispatch_attempts"] == 2
+    assert summary["tool_errors"] == 1
+    assert summary["tool_error_rate"] == 0.5  # 1 次错误 / 2 次非重复分发尝试
+    assert summary["repeat_call_rate"] == 0.333  # 1 次重复 / 3 次总尝试
+    assert summary["doc_recall"] == 1.0
+
+
+def test_empty_trajectory_summary_has_no_doc_recall() -> None:
+    summary = summarize([])
+    assert summary["questions"] == 0
+    assert summary["doc_recall"] is None
+    assert summary["tool_dispatch_attempts"] == 0
+    assert summary["tool_error_rate"] == 0.0
+    assert summary["repeat_call_rate"] == 0.0
