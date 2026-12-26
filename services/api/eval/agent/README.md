@@ -9,7 +9,7 @@ This directory contains the dedicated regression dataset for the real Research A
 - `bad_cases.py`: validates the Bad Case admission contract.
 - `dataset.py`: deterministic dataset selection for local and GitHub Actions runs.
 - `run.py`: invokes the production Research Agent implementation and evaluates its evidence trajectory.
-- `abstention.py`: classifies correct abstentions, evidence leakage on no-answer cases, and premature stops on answerable cases.
+- `abstention.py`: classifies correct abstentions, evidence leakage on no-answer cases, and premature stops on answerable cases; it also reports how many answerable cases had an evaluable natural stop.
 
 ## Current baseline
 
