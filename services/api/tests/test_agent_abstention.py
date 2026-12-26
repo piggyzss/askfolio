@@ -86,7 +86,9 @@ def test_summary_detects_premature_stop_on_answerable_cases() -> None:
         ]
     )
 
+    assert result["answerable_cases"] == 3
     assert result["answerable_stops_evaluated"] == 2
+    assert result["answerable_stop_evaluation_rate"] == 0.667
     assert result["answerable_complete_stops"] == 1
     assert result["answerable_premature_stops"] == 1
     assert result["premature_stop_rate"] == 0.5
@@ -99,6 +101,7 @@ def test_empty_summary_uses_null_rates() -> None:
     assert result["abstention_cases"] == 0
     assert result["correct_abstention_rate"] is None
     assert result["premature_stop_rate"] is None
+    assert result["answerable_stop_evaluation_rate"] is None
 
 
 
