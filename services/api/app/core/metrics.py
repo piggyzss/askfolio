@@ -26,6 +26,13 @@ _evidence_chars: Any = None
 _input_tokens: Any = None
 _output_tokens: Any = None
 _cached_input_tokens: Any = None
+_answer_completions: Any = None
+_answer_input_tokens: Any = None
+_answer_output_tokens: Any = None
+_answer_cached_input_tokens: Any = None
+_answer_duration_ms: Any = None
+_answer_first_token_ms: Any = None
+_answer_estimated_cost_usd: Any = None
 
 StopReason = Literal["model_finished", "tool_limit", "model_error"]
 
@@ -35,6 +42,8 @@ def setup(reader: MetricReader | None = None) -> None:
     global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
     global _input_tokens, _output_tokens, _cached_input_tokens
+    global _answer_completions, _answer_input_tokens, _answer_output_tokens, _answer_cached_input_tokens
+    global _answer_duration_ms, _answer_first_token_ms, _answer_estimated_cost_usd
     shutdown()
     settings = get_settings()
     if reader is None:
@@ -74,6 +83,13 @@ def setup(reader: MetricReader | None = None) -> None:
     _input_tokens = meter.create_counter("askfolio.agent.tokens.input", unit="{token}")
     _output_tokens = meter.create_counter("askfolio.agent.tokens.output", unit="{token}")
     _cached_input_tokens = meter.create_counter("askfolio.agent.tokens.cached_input", unit="{token}")
+    _answer_completions = meter.create_counter("askfolio.ask.answer.completions", unit="{completion}")
+    _answer_input_tokens = meter.create_counter("askfolio.ask.answer.tokens.input", unit="{token}")
+    _answer_output_tokens = meter.create_counter("askfolio.ask.answer.tokens.output", unit="{token}")
+    _answer_cached_input_tokens = meter.create_counter("askfolio.ask.answer.tokens.cached_input", unit="{token}")
+    _answer_duration_ms = meter.create_histogram("askfolio.ask.answer.duration", unit="ms")
+    _answer_first_token_ms = meter.create_histogram("askfolio.ask.answer.first_token", unit="ms")
+    _answer_estimated_cost_usd = meter.create_histogram("askfolio.ask.answer.estimated_cost", unit="USD")
 
 
 def shutdown() -> None:
@@ -81,6 +97,8 @@ def shutdown() -> None:
     global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
     global _input_tokens, _output_tokens, _cached_input_tokens
+    global _answer_completions, _answer_input_tokens, _answer_output_tokens, _answer_cached_input_tokens
+    global _answer_duration_ms, _answer_first_token_ms, _answer_estimated_cost_usd
     if _provider is not None:
         _provider.force_flush()
         _provider.shutdown()
@@ -88,6 +106,8 @@ def shutdown() -> None:
     _runs = _tool_attempts = _tool_dispatch_attempts = _tool_executed = _tool_repeated = _tool_errors = None
     _duration_ms = _tool_calls_per_run = _evidence_count = _evidence_chars = None
     _input_tokens = _output_tokens = _cached_input_tokens = None
+    _answer_completions = _answer_input_tokens = _answer_output_tokens = _answer_cached_input_tokens = None
+    _answer_duration_ms = _answer_first_token_ms = _answer_estimated_cost_usd = None
 
 
 def record_research_run(
@@ -121,3 +141,19 @@ def record_research_run(
     _input_tokens.add(max(0, input_tokens), attributes)
     _output_tokens.add(max(0, output_tokens), attributes)
     _cached_input_tokens.add(max(0, cached_input_tokens), attributes)
+
+
+def record_answer_generation(*, input_tokens: int, output_tokens: int, cached_input_tokens: int = 0, duration_ms: int | None = None, first_token_ms: int | None = None, estimated_cost_usd: float | None = None) -> None:
+    """记录一次最终答案生成；缓存命中会以 0 Token 记录，不虚增模型用量。"""
+    if _provider is None:
+        return
+    _answer_completions.add(1)
+    _answer_input_tokens.add(max(0, input_tokens))
+    _answer_output_tokens.add(max(0, output_tokens))
+    _answer_cached_input_tokens.add(max(0, cached_input_tokens))
+    if duration_ms is not None:
+        _answer_duration_ms.record(max(0, duration_ms))
+    if first_token_ms is not None:
+        _answer_first_token_ms.record(max(0, first_token_ms))
+    if estimated_cost_usd is not None:
+        _answer_estimated_cost_usd.record(max(0.0, estimated_cost_usd))
