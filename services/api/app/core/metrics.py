@@ -80,6 +80,7 @@ def shutdown() -> None:
     """导出剩余指标并释放 Provider。"""
     global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
+    global _input_tokens, _output_tokens, _cached_input_tokens
     if _provider is not None:
         _provider.force_flush()
         _provider.shutdown()
