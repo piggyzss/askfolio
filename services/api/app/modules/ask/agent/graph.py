@@ -377,6 +377,15 @@ async def research(
     first: 先检索一次找到的原文 (判断难度时已经检索过了): 直接放进证据池当 E1…, 智能体从这里接着查.
     """
     run_started = time.perf_counter()
+    input_tokens = output_tokens = cached_input_tokens = 0
+
+    async def track_usage(completion: Completion) -> None:
+        nonlocal input_tokens, output_tokens, cached_input_tokens
+        input_tokens += completion.input_tokens
+        output_tokens += completion.output_tokens
+        cached_input_tokens += completion.cached_input_tokens
+        await on_usage(completion)
+
     pool, _ = _admit([], first)
     state: AgentState = {
         "messages": [
@@ -397,7 +406,7 @@ async def research(
     final: dict[str, Any] = dict(state)
     # 每一轮 agent + tools 是两步; 上限 6 次工具调用, 留足余量
     config = {"recursion_limit": 4 * MAX_TOOL_CALLS + 4}
-    async for mode, chunk in build(gateway, ctx, on_usage).astream(
+    async for mode, chunk in build(gateway, ctx, track_usage).astream(
         state, config, stream_mode=["custom", "values"]
     ):
         if mode == "custom":
@@ -422,6 +431,9 @@ async def research(
         tool_errors=int(final["tool_errors"]),
         evidence_count=len(evidence),
         evidence_chars=sum(len(item.text) for item in evidence),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cached_input_tokens=cached_input_tokens,
     )
     tracing.annotate(
         **{
@@ -433,6 +445,9 @@ async def research(
             "agent.evidence.count": len(evidence),
             "agent.evidence.chars": sum(len(item.text) for item in evidence),
             "agent.stop_reason": stop_reason,
+            "agent.tokens.input": input_tokens,
+            "agent.tokens.output": output_tokens,
+            "agent.tokens.cached_input": cached_input_tokens,
             "agent.limited": bool(final["limited"]),
         }
     )
