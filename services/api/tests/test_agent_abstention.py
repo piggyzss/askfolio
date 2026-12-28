@@ -83,12 +83,24 @@ def test_summary_detects_premature_stop_on_answerable_cases() -> None:
                 evaluated=False,
                 appropriate=None,
             ),
+            case(
+                should_abstain=False,
+                evidence_docs=[],
+                stop_reason="tool_limit",
+                evaluated=False,
+                appropriate=None,
+            ),
         ]
     )
 
-    assert result["answerable_cases"] == 3
+    assert result["answerable_cases"] == 4
     assert result["answerable_stops_evaluated"] == 2
-    assert result["answerable_stop_evaluation_rate"] == 0.667
+    assert result["answerable_stops_skipped"] == 2
+    assert result["answerable_stops_skipped_by_reason"] == {
+        "model_error": 1,
+        "tool_limit": 1,
+    }
+    assert result["answerable_stop_evaluation_rate"] == 0.5
     assert result["answerable_complete_stops"] == 1
     assert result["answerable_premature_stops"] == 1
     assert result["premature_stop_rate"] == 0.5
