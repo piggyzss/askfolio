@@ -90,7 +90,7 @@ def test_answer_generation_metrics_include_tokens_latency_and_known_cost() -> No
         assert values['askfolio.ask.answer.tokens.input'].value == 900
         assert values['askfolio.ask.answer.tokens.output'].value == 210
         assert values['askfolio.ask.answer.tokens.cached_input'].value == 400
-        assert values['askfolio.ask.answer.duration"].sum == 820
+        assert values["askfolio.ask.answer.duration"].sum == 820
         assert values['askfolio.ask.answer.first_token'].sum == 190
         assert values['askfolio.ask.answer.estimated_cost'].sum == 0.00123
     finally:
