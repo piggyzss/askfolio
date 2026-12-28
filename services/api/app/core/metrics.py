@@ -33,8 +33,10 @@ _answer_cached_input_tokens: Any = None
 _answer_duration_ms: Any = None
 _answer_first_token_ms: Any = None
 _answer_estimated_cost_usd: Any = None
+_ask_stream_outcomes: Any = None
 
 StopReason = Literal["model_finished", "tool_limit", "model_error"]
+AskStreamOutcome = Literal["completed", "stopped", "failed", "timeout"]
 
 
 def setup(reader: MetricReader | None = None) -> None:
@@ -44,6 +46,7 @@ def setup(reader: MetricReader | None = None) -> None:
     global _input_tokens, _output_tokens, _cached_input_tokens
     global _answer_completions, _answer_input_tokens, _answer_output_tokens, _answer_cached_input_tokens
     global _answer_duration_ms, _answer_first_token_ms, _answer_estimated_cost_usd
+    global _ask_stream_outcomes
     shutdown()
     settings = get_settings()
     if reader is None:
@@ -90,6 +93,7 @@ def setup(reader: MetricReader | None = None) -> None:
     _answer_duration_ms = meter.create_histogram("askfolio.ask.answer.duration", unit="ms")
     _answer_first_token_ms = meter.create_histogram("askfolio.ask.answer.first_token", unit="ms")
     _answer_estimated_cost_usd = meter.create_histogram("askfolio.ask.answer.estimated_cost", unit="USD")
+    _ask_stream_outcomes = meter.create_counter("askfolio.ask.answer.stream.outcomes", unit="{stream}")
 
 
 def shutdown() -> None:
@@ -99,6 +103,7 @@ def shutdown() -> None:
     global _input_tokens, _output_tokens, _cached_input_tokens
     global _answer_completions, _answer_input_tokens, _answer_output_tokens, _answer_cached_input_tokens
     global _answer_duration_ms, _answer_first_token_ms, _answer_estimated_cost_usd
+    global _ask_stream_outcomes
     if _provider is not None:
         _provider.force_flush()
         _provider.shutdown()
@@ -108,6 +113,14 @@ def shutdown() -> None:
     _input_tokens = _output_tokens = _cached_input_tokens = None
     _answer_completions = _answer_input_tokens = _answer_output_tokens = _answer_cached_input_tokens = None
     _answer_duration_ms = _answer_first_token_ms = _answer_estimated_cost_usd = None
+    _ask_stream_outcomes = None
+
+
+def record_ask_stream_outcome(outcome: AskStreamOutcome) -> None:
+    """记录最终答案流的结束状态；仅使用固定枚举标签。"""
+    if _provider is None:
+        return
+    _ask_stream_outcomes.add(1, {"outcome": outcome})
 
 
 def record_research_run(
