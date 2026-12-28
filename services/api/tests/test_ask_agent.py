@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.errors import LLMUnavailableError
 from app.llm import AssistantTurn, Completion, ToolCall, ToolResults, ToolTurn
 from app.modules.ask.agent import graph
+from app.modules.ask.services import ask as ask_service
 from app.modules.ask.agent.route import route
 from tests.ask_helpers import ask, parse_sse
 from tests.conftest import FakeEmbedder, FakeLLM, make_kb, run_worker, upload
@@ -149,15 +150,27 @@ async def test_complex_question_is_researched_then_answered(
 
 
 async def test_simple_question_takes_the_quick_path(
-    client, db, use_llm, use_embedder, agent_on
+    client, db, use_llm, use_embedder, agent_on, monkeypatch
 ) -> None:
     kb_id, _ = await ready_kb(client, db, use_embedder)
     fake = use_llm(ScriptedAgent([], ["Billing."]))
+    answer_metrics: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_answer_generation",
+        lambda **values: answer_metrics.append(values),
+    )
     r = await ask(client, kb_id, "What does the billing module handle?")
     events = parse_sse(r.text)
     assert events[0][0] == "sources"
     assert "step" not in [name for name, _ in events]
     assert fake.seen == []  # 智能体没有被调用
+    assert len(answer_metrics) == 1
+    assert answer_metrics[0]["input_tokens"] == 12
+    assert answer_metrics[0]["output_tokens"] == 3
+    assert answer_metrics[0]["cached_input_tokens"] == 0
+    assert isinstance(answer_metrics[0]["duration_ms"], int)
+    assert answer_metrics[0]["estimated_cost_usd"] is None  # 未知模型不虚构价格
 
 
 async def test_the_search_stops_at_the_limit_and_says_so(
