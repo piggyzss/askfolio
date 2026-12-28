@@ -23,6 +23,9 @@ _duration_ms: Any = None
 _tool_calls_per_run: Any = None
 _evidence_count: Any = None
 _evidence_chars: Any = None
+_input_tokens: Any = None
+_output_tokens: Any = None
+_cached_input_tokens: Any = None
 
 StopReason = Literal["model_finished", "tool_limit", "model_error"]
 
@@ -31,6 +34,7 @@ def setup(reader: MetricReader | None = None) -> None:
     """按配置启动指标导出；reader 仅供测试注入内存读取器。"""
     global _provider, _runs, _tool_attempts, _tool_dispatch_attempts, _tool_executed, _tool_repeated
     global _tool_errors, _duration_ms, _tool_calls_per_run, _evidence_count, _evidence_chars
+    global _input_tokens, _output_tokens, _cached_input_tokens
     shutdown()
     settings = get_settings()
     if reader is None:
@@ -67,6 +71,9 @@ def setup(reader: MetricReader | None = None) -> None:
     _tool_calls_per_run = meter.create_histogram("askfolio.agent.tool.calls.per_run", unit="{call}")
     _evidence_count = meter.create_histogram("askfolio.agent.evidence.count", unit="{passage}")
     _evidence_chars = meter.create_histogram("askfolio.agent.evidence.chars", unit="By")
+    _input_tokens = meter.create_counter("askfolio.agent.tokens.input", unit="{token}")
+    _output_tokens = meter.create_counter("askfolio.agent.tokens.output", unit="{token}")
+    _cached_input_tokens = meter.create_counter("askfolio.agent.tokens.cached_input", unit="{token}")
 
 
 def shutdown() -> None:
@@ -79,6 +86,7 @@ def shutdown() -> None:
     _provider = None
     _runs = _tool_attempts = _tool_dispatch_attempts = _tool_executed = _tool_repeated = _tool_errors = None
     _duration_ms = _tool_calls_per_run = _evidence_count = _evidence_chars = None
+    _input_tokens = _output_tokens = _cached_input_tokens = None
 
 
 def record_research_run(
@@ -91,6 +99,9 @@ def record_research_run(
     tool_errors: int,
     evidence_count: int,
     evidence_chars: int,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cached_input_tokens: int = 0,
 ) -> None:
     """记录一次完成的 Research Agent 运行；不附加用户、任务、Trace 或文档标识。"""
     if _provider is None:
@@ -106,3 +117,6 @@ def record_research_run(
     _tool_calls_per_run.record(tool_calls, attributes)
     _evidence_count.record(evidence_count, attributes)
     _evidence_chars.record(evidence_chars, attributes)
+    _input_tokens.add(max(0, input_tokens), attributes)
+    _output_tokens.add(max(0, output_tokens), attributes)
+    _cached_input_tokens.add(max(0, cached_input_tokens), attributes)
