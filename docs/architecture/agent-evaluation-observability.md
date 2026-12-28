@@ -20,7 +20,7 @@
 1. **Task Quality**：已接入最终答案引用结构检查和试点 LLM Judge；10 条样本均已补充人工参考答案与必需事实标注；Judge 尚未校准，不能作为正式质量基线。
 2. **Decision Quality**：已实现工具策略、参数 Schema 和停止决策的初版确定性评估；参数业务语义仍待补充。
 3. **Trajectory Quality**：已有工具次数、重复调用和文档召回等指标，但测试集覆盖和指标解释仍可加强。
-4. **Reliability & Cost**：学习流程已有 MongoDB Checkpoint 与中断恢复；Research Agent 是单请求短流程，暂不需要持久化。统一统计超时、取消、端到端延迟、模型 Token 和成本仍待补齐。
+4. **Reliability & Cost**：学习流程已有 MongoDB Checkpoint 与中断恢复；Research Agent 是单请求短流程，暂不需要持久化。Research Agent 与最终答案阶段已分别统计 Token；最终答案支持首字 / 总耗时及基于已知单价表的估算费用。全 API 统一成本、超时、取消仍待补齐。
 5. **Online Feedback Loop**：需要把线上异常轨迹筛选为 Bad Case，经人工复核后进入固定回归集。
 
 ## 2. 评测对象与指标
@@ -189,7 +189,7 @@ ask (root)
 1. 梳理现有应用日志，统一结构化字段、级别和错误分类；避免重复记录敏感内容。
 2. 已为活动 Span 内的应用日志自动附加 trace_id 和 span_id；异步任务 task_id 与 Trace 的跨生命周期关联仍需按具体任务链路补充。
 3. 规范现有 OpenTelemetry Span 属性和 Span 父子关系。
-4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、总工具调用尝试数、非重复分发尝试数、实际分发数、重复调用数、工具错误数，以及运行耗时 / 工具数 / 证据量分布；本轮补充 Agent 单次运行输入、输出和缓存输入 Token 总量。通过 `ASKFOLIO_METRICS` 独立启用。工具错误率的分母使用非重复分发尝试数（包含未知工具名），重复调用率的分母使用全部工具调用尝试数。Token 统计覆盖 Research Agent 的模型决策调用，不包含后续最终答案生成；最终答案生成阶段也会独立统计 Token、首字 / 总耗时，并在模型单价表存在时记录估算费用；缓存回答以 0 Token 计入，不重复计算模型成本。估算费用仅依赖手动维护的模型价格表，未知模型不估价。当前仍未覆盖全 API 成本、取消与超时，也没有仪表盘或告警。
+4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、总工具调用尝试数、非重复分发尝试数、实际分发数、重复调用数、工具错误数，以及运行耗时 / 工具数 / 证据量分布；同时记录 Agent 单次运行输入、输出和缓存输入 Token 总量。最终答案生成阶段独立记录 Token、首字 / 总耗时，并在模型单价表存在时记录估算费用；缓存回答以 0 Token 计入，不重复计算模型成本。估算费用仅依赖手动维护的模型价格表，未知模型不估价。通过 `ASKFOLIO_METRICS` 独立启用。工具错误率的分母使用非重复分发尝试数（包含未知工具名），重复调用率的分母使用全部工具调用尝试数。当前仍未覆盖全 API 成本、取消与超时，也没有仪表盘或告警。
 5. 检查异步并发工具的 Span 关联关系。
 6. 在有真实流量和稳定数据后，再建立仪表盘和告警阈值。
 
@@ -313,7 +313,7 @@ services/api/eval/
 - 新增 `eval/agent/evidence.py`：默认运行时统计支持文档覆盖；新增原文区间覆盖率，a1–a10 共 39 条事实已标注来源字符区间；单测会校验字符区间仍指向规范语料，并覆盖每题的评分接入。报告明确区分文档级覆盖、区间覆盖与语义蕴含。
 - Judge 尚未与人工评分做一致性校准；目前 10 条样本均有答案标注，但样本规模和主题覆盖仍有限，尚不能据此形成有代表性的模型质量基线。
 - 文档级 Evidence 覆盖仍是粗粒度代理；原文区间覆盖目前覆盖 a1–a10 的 39 条事实；后续仍需扩展题目规模，并通过真实检索运行验证覆盖表现。两种确定性指标都不等同于语义蕴含；a1–a10 均已补齐必需事实与支持文档标注。
-- Metrics 已覆盖 Research Agent 基础运行量、工具调用和证据 / 耗时分布；仪表盘、告警、全 API / Token 成本 / 取消 / 超时覆盖仍未完成。Bad Case 自动回流也尚未实现。学习流程的 Checkpoint / Recovery 已实现，剩余风险见 Phase 4。
+- Metrics 已覆盖 Research Agent 基础运行量、工具调用、证据 / 耗时 / Token，以及最终答案阶段 Token、延迟和已知模型的估算费用；仪表盘、告警、全 API 成本、取消 / 超时覆盖仍未完成。Bad Case 自动回流也尚未实现。学习流程的 Checkpoint / Recovery 已实现，剩余风险见 Phase 4。
 - CI 已由用户确认全部通过。后续本轮 Evidence Evaluator 与相关测试仍需 CI 验证；真实模型评测脚本尚未运行，不产生真实 Agent 质量基线。建议执行：
 
   ```bash
@@ -366,4 +366,4 @@ Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程
 - [x] 新增 `app/core/metrics.py`，用 OpenTelemetry Counter / Histogram 记录 Research Agent 运行数、工具调用尝试 / 非重复分发尝试 / 实际分发 / 重复 / 错误计数，以及单次运行耗时、工具调用数、证据段数和证据字符数；本轮补充每次 Agent 运行的输入 Token、输出 Token 和缓存输入 Token 总量。Token 通过 Agent 的 UsageHook 汇总，不记录用户、任务或文档标识。非重复分发尝试数 = 总调用尝试数 - 重复调用数，包含未知工具名；错误率可据此使用与离线评测一致的分母。
 - [x] Metrics 使用独立的 `ASKFOLIO_METRICS=off|console|otlp` 开关；默认关闭，不会因为启用 Trace 而自动导出指标。OTLP 指标地址通过 `ASKFOLIO_OTLP_METRICS_ENDPOINT` 单独配置，避免误用 Trace endpoint。
 - [x] 指标属性仅使用有限集合的 `stop_reason`；不包含 user_id、task_id、trace_id、文档名或原始工具参数，避免高基数与隐私泄露。
-- [x] 增加内存 MetricReader 测试，验证工具、证据、耗时和 Token 指标的数值及低基数属性；尚未接入 Dashboard、告警，也未覆盖最终答案生成、全 API 模型成本、取消与超时指标。
+- [x] 增加内存 MetricReader 测试，验证 Agent 与最终答案生成阶段的 Token、耗时、已知价格估算及未知模型 / 缺失耗时的处理；尚未接入 Dashboard、告警，也未覆盖全 API 成本、取消与超时指标。
