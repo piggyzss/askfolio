@@ -9,8 +9,8 @@ from app.core.config import get_settings
 from app.core.errors import LLMUnavailableError
 from app.llm import AssistantTurn, Completion, ToolCall, ToolResults, ToolTurn
 from app.modules.ask.agent import graph
-from app.modules.ask.services import ask as ask_service
 from app.modules.ask.agent.route import route
+from app.modules.ask.services import ask as ask_service
 from tests.ask_helpers import ask, parse_sse
 from tests.conftest import FakeEmbedder, FakeLLM, make_kb, run_worker, upload
 
