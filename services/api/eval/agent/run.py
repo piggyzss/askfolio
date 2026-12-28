@@ -424,6 +424,8 @@ async def main(
             f"未能自然完成拒答：{abstention_summary['abstentions_not_completed']}",
             f"- 可回答样本：{abstention_summary['answerable_cases']}，停止决策评估覆盖率：{abstention_summary['answerable_stop_evaluation_rate']}；"
             f"自然停止评估数：{abstention_summary['answerable_stops_evaluated']}，"
+            f"未评估：{abstention_summary['answerable_stops_skipped']} "
+            f"（原因：{abstention_summary['answerable_stops_skipped_by_reason']}），"
             f"证据完整：{abstention_summary['answerable_complete_stops']}，"
             f"提前停止：{abstention_summary['answerable_premature_stops']}，"
             f"提前停止率：{abstention_summary['premature_stop_rate']}",
