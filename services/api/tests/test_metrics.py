@@ -64,3 +64,37 @@ def test_metrics_are_noop_when_not_configured() -> None:
         output_tokens=0,
         cached_input_tokens=0,
     )
+
+
+def test_answer_generation_metrics_include_tokens_latency_and_known_cost() -> None:
+    reader = InMemoryMetricReader()
+    metrics.setup(reader)
+    try:
+        metrics.record_answer_generation(input_tokens=900, output_tokens=210, cached_input_tokens=400, duration_ms=820, first_token_ms=190, estimated_cost_usd=0.00123)
+        data = reader.get_metrics_data()
+        assert data is not None
+        values = {metric.name: metric.data.data_points[0] for resource in data.resource_metrics for scope in resource.scope_metrics for metric in scope.metrics}
+        assert values['askfolio.ask.answer.completions'].value == 1
+        assert values['askfolio.ask.answer.tokens.input'].value == 900
+        assert values['askfolio.ask.answer.tokens.output'].value == 210
+        assert values['askfolio.ask.answer.tokens.cached_input'].value == 400
+        assert values['askfolio.ask.answer.duration'].sum == 820
+        assert values['askfolio.ask.answer.first_token'].sum == 190
+        assert values['askfolio.ask.answer.estimated_cost'].sum == 0.00123
+    finally:
+        metrics.shutdown()
+
+
+def test_answer_generation_metrics_skip_unknown_cost_and_missing_timings() -> None:
+    reader = InMemoryMetricReader()
+    metrics.setup(reader)
+    try:
+        metrics.record_answer_generation(input_tokens=0, output_tokens=0, duration_ms=None, first_token_ms=None, estimated_cost_usd=None)
+        data = reader.get_metrics_data()
+        assert data is not None
+        names = {metric.name for resource in data.resource_metrics for scope in resource.scope_metrics for metric in scope.metrics}
+        assert 'askfolio.ask.answer.estimated_cost' not in names
+        assert 'askfolio.ask.answer.duration' not in names
+        assert 'askfolio.ask.answer.first_token' not in names
+    finally:
+        metrics.shutdown()
