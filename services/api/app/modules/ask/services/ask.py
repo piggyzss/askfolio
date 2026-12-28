@@ -20,7 +20,6 @@ from datetime import UTC, datetime
 
 import anyio
 
-from app.core import tracing
 from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import (
@@ -31,7 +30,6 @@ from app.core.errors import (
 )
 from app.core import metrics, tracing
 from app.core.logs import LogEvent, log_event
-from app.llm.pricing import cost_usd
 from app.llm import (
     Completion,
     GatewayFactory,
@@ -40,6 +38,7 @@ from app.llm import (
     TextDelta,
     timed,
 )
+from app.llm.pricing import cost_usd
 from app.modules.ask import repository as history_repo
 from app.modules.ask.agent import graph as agent
 from app.modules.ask.agent import prompts as agent_prompts
