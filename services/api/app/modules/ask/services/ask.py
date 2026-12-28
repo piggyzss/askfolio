@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 
 import anyio
 
+from app.core import metrics, tracing
 from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import (
@@ -28,7 +29,6 @@ from app.core.errors import (
     LLMError,
     LLMUnavailableError,
 )
-from app.core import metrics, tracing
 from app.core.logs import LogEvent, log_event
 from app.llm import (
     Completion,
@@ -408,9 +408,30 @@ async def _forward(
                 parts.append(event.text)
                 pace.delta(event.text)
             elif isinstance(event, Completion):
-                estimated_cost = cost_usd(event.model, event.input_tokens, event.output_tokens, event.cached_input_tokens)
-                metrics.record_answer_generation(input_tokens=event.input_tokens, output_tokens=event.output_tokens, cached_input_tokens=event.cached_input_tokens, duration_ms=event.total_ms, first_token_ms=event.first_token_ms, estimated_cost_usd=estimated_cost)
-                tracing.annotate(**{"ask.answer.tokens.input": event.input_tokens, "ask.answer.tokens.output": event.output_tokens, "ask.answer.tokens.cached_input": event.cached_input_tokens, "ask.answer.duration_ms": event.total_ms, "ask.answer.first_token_ms": event.first_token_ms, "ask.answer.estimated_cost_usd": estimated_cost})
+                estimated_cost = cost_usd(
+                    event.model,
+                    event.input_tokens,
+                    event.output_tokens,
+                    event.cached_input_tokens,
+                )
+                metrics.record_answer_generation(
+                    input_tokens=event.input_tokens,
+                    output_tokens=event.output_tokens,
+                    cached_input_tokens=event.cached_input_tokens,
+                    duration_ms=event.total_ms,
+                    first_token_ms=event.first_token_ms,
+                    estimated_cost_usd=estimated_cost,
+                )
+                tracing.annotate(
+                    **{
+                        "ask.answer.tokens.input": event.input_tokens,
+                        "ask.answer.tokens.output": event.output_tokens,
+                        "ask.answer.tokens.cached_input": event.cached_input_tokens,
+                        "ask.answer.duration_ms": event.total_ms,
+                        "ask.answer.first_token_ms": event.first_token_ms,
+                        "ask.answer.estimated_cost_usd": estimated_cost,
+                    }
+                )
                 now = datetime.now(UTC)
                 usage_id = await llm_access.record_usage(
                     db,
