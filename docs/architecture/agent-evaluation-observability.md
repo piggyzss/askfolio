@@ -367,3 +367,8 @@ Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程
 - [x] Metrics 使用独立的 `ASKFOLIO_METRICS=off|console|otlp` 开关；默认关闭，不会因为启用 Trace 而自动导出指标。OTLP 指标地址通过 `ASKFOLIO_OTLP_METRICS_ENDPOINT` 单独配置，避免误用 Trace endpoint。
 - [x] 指标属性仅使用有限集合的 `stop_reason`；不包含 user_id、task_id、trace_id、文档名或原始工具参数，避免高基数与隐私泄露。
 - [x] 增加内存 MetricReader 测试，验证 Agent 与最终答案生成阶段的 Token、耗时、已知价格估算及未知模型 / 缺失耗时的处理；尚未接入 Dashboard、告警，也未覆盖全 API 成本、取消与超时指标。
+
+
+### Answer stream outcome metrics
+
+最终答案流新增 `askfolio.ask.answer.stream.outcomes` Counter，以固定的 `outcome` 标签区分 `completed`、`stopped`、`failed` 和 `timeout`。它用于观察回答流的交付结果，不代表用户满意度或答案正确性。首事件超时单独记为 `timeout`；流式生成期间的模型 / 服务异常记为 `failed`；用户中断记为 `stopped`；收到并成功持久化 Completion 与回答历史后记为 `completed`。该指标不包含用户、知识库、模型或 Trace 标识，避免高基数标签。
