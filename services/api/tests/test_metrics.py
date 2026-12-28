@@ -55,7 +55,7 @@ def test_ask_stream_outcomes_use_bounded_labels() -> None:
     reader = InMemoryMetricReader()
     metrics.setup(reader)
     try:
-        for outcome in ("completed", "stopped", "failed", "timeout"):
+        for outcome in ("completed", "stopped", "failed", "timeout", "incomplete"):
             metrics.record_ask_stream_outcome(outcome)
         data = reader.get_metrics_data()
         assert data is not None
@@ -68,9 +68,9 @@ def test_ask_stream_outcomes_use_bounded_labels() -> None:
             for point in metric.data.data_points
         ]
         assert {point.attributes["outcome"] for point in points} == {
-            "completed", "stopped", "failed", "timeout"
+            "completed", "stopped", "failed", "timeout", "incomplete"
         }
-        assert sum(point.value for point in points) == 4
+        assert sum(point.value for point in points) == 5
         assert all(set(point.attributes) == {"outcome"} for point in points)
     finally:
         metrics.shutdown()
