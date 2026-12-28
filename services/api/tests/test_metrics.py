@@ -49,6 +49,33 @@ def test_research_metrics_are_recorded_with_bounded_attributes() -> None:
         metrics.shutdown()
 
 
+
+
+def test_ask_stream_outcomes_use_bounded_labels() -> None:
+    reader = InMemoryMetricReader()
+    metrics.setup(reader)
+    try:
+        for outcome in ("completed", "stopped", "failed", "timeout"):
+            metrics.record_ask_stream_outcome(outcome)
+        data = reader.get_metrics_data()
+        assert data is not None
+        points = [
+            point
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "askfolio.ask.answer.stream.outcomes"
+            for point in metric.data.data_points
+        ]
+        assert {point.attributes["outcome"] for point in points} == {
+            "completed", "stopped", "failed", "timeout"
+        }
+        assert sum(point.value for point in points) == 4
+        assert all(set(point.attributes) == {"outcome"} for point in points)
+    finally:
+        metrics.shutdown()
+
+
 def test_metrics_are_noop_when_not_configured() -> None:
     metrics.shutdown()
     metrics.record_research_run(
