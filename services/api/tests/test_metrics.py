@@ -17,6 +17,9 @@ def test_research_metrics_are_recorded_with_bounded_attributes() -> None:
             tool_errors=1,
             evidence_count=3,
             evidence_chars=1200,
+            input_tokens=700,
+            output_tokens=140,
+            cached_input_tokens=300,
         )
         data = reader.get_metrics_data()
         assert data is not None
@@ -37,6 +40,9 @@ def test_research_metrics_are_recorded_with_bounded_attributes() -> None:
         assert values["askfolio.agent.tool.calls.per_run"].sum == 6
         assert values["askfolio.agent.evidence.count"].sum == 3
         assert values["askfolio.agent.evidence.chars"].sum == 1200
+        assert values["askfolio.agent.tokens.input"].value == 700
+        assert values["askfolio.agent.tokens.output"].value == 140
+        assert values["askfolio.agent.tokens.cached_input"].value == 300
         assert dict(values["askfolio.agent.runs"].attributes) == {"stop_reason": "tool_limit"}
         assert "user_id" not in values["askfolio.agent.runs"].attributes
     finally:
@@ -54,4 +60,7 @@ def test_metrics_are_noop_when_not_configured() -> None:
         tool_errors=0,
         evidence_count=0,
         evidence_chars=0,
+        input_tokens=0,
+        output_tokens=0,
+        cached_input_tokens=0,
     )
