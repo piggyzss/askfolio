@@ -11,7 +11,7 @@
 | Research Agent 轨迹事件 | 已有 plan / tool / check / limit 等事件 | services/api/app/modules/ask/agent/graph.py |
 | Agent 轨迹离线评测 | 真实运行 Research Agent，按预期文档、工具次数和失败原因评分 | services/api/eval/agent/run.py、trajectory.py |
 | Agent 评测样本 | 已有 10 条检索任务样本 | services/api/eval/agent/questions.jsonl |
-| OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性；ask 根 Span 汇总 Agent 轮数、工具尝试 / 执行 / 重复 / 错误数、证据量和停止原因 | services/api/app/core/tracing.py、Agent graph |
+| OpenTelemetry Trace | 有 ask、agent.turn、tool 等 Span 及 Token / 错误属性；ask 根 Span 汇总 Agent 轮数、工具尝试 / 执行 / 重复 / 错误数、证据量、停止原因和 Agent Token 总量 | services/api/app/core/tracing.py、Agent graph |
 | Trace 内容控制 | 可配置是否记录问题、Prompt、回答等内容 | tracing 配置与 ASKFOLIO_TRACE_CONTENT |
 | 自动化测试 | 覆盖 Span、Token、错误、内容开关和轨迹评分 | services/api/tests/test_tracing.py、test_agent_trajectory.py |
 
@@ -189,7 +189,7 @@ ask (root)
 1. 梳理现有应用日志，统一结构化字段、级别和错误分类；避免重复记录敏感内容。
 2. 已为活动 Span 内的应用日志自动附加 trace_id 和 span_id；异步任务 task_id 与 Trace 的跨生命周期关联仍需按具体任务链路补充。
 3. 规范现有 OpenTelemetry Span 属性和 Span 父子关系。
-4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、总工具调用尝试数、非重复分发尝试数、实际分发数、重复调用数、工具错误数，以及运行耗时 / 工具数 / 证据量分布；通过 `ASKFOLIO_METRICS` 独立启用。工具错误率的分母使用非重复分发尝试数（包含未知工具名），重复调用率的分母使用全部调用尝试数。Histogram 的聚合由 Metrics 后端完成；当前尚未覆盖所有 API、模型 Token 成本、取消与超时，也没有仪表盘或告警。
+4. 已为 Research Agent 增加可选 OpenTelemetry Metrics：运行数、总工具调用尝试数、非重复分发尝试数、实际分发数、重复调用数、工具错误数，以及运行耗时 / 工具数 / 证据量分布；本轮补充 Agent 单次运行输入、输出和缓存输入 Token 总量。通过 `ASKFOLIO_METRICS` 独立启用。工具错误率的分母使用非重复分发尝试数（包含未知工具名），重复调用率的分母使用全部工具调用尝试数。Token 统计覆盖 Research Agent 的模型决策调用，不包含后续最终答案生成；当前仍未覆盖全 API 成本、取消与超时，也没有仪表盘或告警。
 5. 检查异步并发工具的 Span 关联关系。
 6. 在有真实流量和稳定数据后，再建立仪表盘和告警阈值。
 
@@ -363,7 +363,7 @@ Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程
 
 ### Phase 3 Metrics 实施记录
 
-- [x] 新增 `app/core/metrics.py`，用 OpenTelemetry Counter / Histogram 记录 Research Agent 运行数、工具调用尝试 / 非重复分发尝试 / 实际分发 / 重复 / 错误计数，以及单次运行耗时、工具调用数、证据段数和证据字符数。非重复分发尝试数 = 总调用尝试数 - 重复调用数，包含未知工具名；错误率可据此使用与离线评测一致的分母。
+- [x] 新增 `app/core/metrics.py`，用 OpenTelemetry Counter / Histogram 记录 Research Agent 运行数、工具调用尝试 / 非重复分发尝试 / 实际分发 / 重复 / 错误计数，以及单次运行耗时、工具调用数、证据段数和证据字符数；本轮补充每次 Agent 运行的输入 Token、输出 Token 和缓存输入 Token 总量。Token 通过 Agent 的 UsageHook 汇总，不记录用户、任务或文档标识。非重复分发尝试数 = 总调用尝试数 - 重复调用数，包含未知工具名；错误率可据此使用与离线评测一致的分母。
 - [x] Metrics 使用独立的 `ASKFOLIO_METRICS=off|console|otlp` 开关；默认关闭，不会因为启用 Trace 而自动导出指标。OTLP 指标地址通过 `ASKFOLIO_OTLP_METRICS_ENDPOINT` 单独配置，避免误用 Trace endpoint。
 - [x] 指标属性仅使用有限集合的 `stop_reason`；不包含 user_id、task_id、trace_id、文档名或原始工具参数，避免高基数与隐私泄露。
-- [x] 增加内存 MetricReader 测试，验证指标名称、计数和属性；尚未接入 Dashboard、告警，也未覆盖所有请求 / 模型成本 / 取消与超时指标。
+- [x] 增加内存 MetricReader 测试，验证工具、证据、耗时和 Token 指标的数值及低基数属性；尚未接入 Dashboard、告警，也未覆盖最终答案生成、全 API 模型成本、取消与超时指标。
