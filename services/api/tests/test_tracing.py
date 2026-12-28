@@ -101,6 +101,9 @@ async def test_agent_turns_and_tools_are_spans(
     assert root.attributes["agent.evidence.count"] >= 1
     assert root.attributes["agent.evidence.chars"] > 0
     assert root.attributes["agent.stop_reason"] == "model_finished"
+    assert root.attributes["agent.tokens.input"] == 28
+    assert root.attributes["agent.tokens.output"] == 8
+    assert root.attributes["agent.tokens.cached_input"] == 0
     assert root.attributes["agent.limited"] is False
     assert len(got["agent.turn"]) == 4  # 搜索 → 重复调用 → 目录出错 → 停止
     tool_search = got["tool.search"]
