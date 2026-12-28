@@ -36,7 +36,7 @@ _answer_estimated_cost_usd: Any = None
 _ask_stream_outcomes: Any = None
 
 StopReason = Literal["model_finished", "tool_limit", "model_error"]
-AskStreamOutcome = Literal["completed", "stopped", "failed", "timeout"]
+AskStreamOutcome = Literal["completed", "stopped", "failed", "timeout", "incomplete"]
 
 
 def setup(reader: MetricReader | None = None) -> None:
