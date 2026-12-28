@@ -218,6 +218,7 @@ async def _start_answer(
         await llm_access.refund(db, lease)
         raise LLMUnavailableError(f"no answer within {FIRST_TOKEN_DEADLINE:.0f}s") from e
     except StopAsyncIteration:
+        metrics.record_ask_stream_outcome("incomplete")
         await llm_access.refund(db, lease)
         return _empty()
     except BaseException:
@@ -462,6 +463,9 @@ async def _forward(
             yield event
             event = await anext(rest)
     except StopAsyncIteration:
+        if not finished:
+            # 流正常结束但没有 Completion，说明上游未完成交付，不能静默当作成功。
+            metrics.record_ask_stream_outcome("incomplete")
         return
     except LLMError:
         # 模型流到一半出错 (故障演练发现的, 2026-11-19): 用户只拿到半句和一条错误, 免费次数退回去,
