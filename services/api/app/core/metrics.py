@@ -143,7 +143,15 @@ def record_research_run(
     _cached_input_tokens.add(max(0, cached_input_tokens), attributes)
 
 
-def record_answer_generation(*, input_tokens: int, output_tokens: int, cached_input_tokens: int = 0, duration_ms: int | None = None, first_token_ms: int | None = None, estimated_cost_usd: float | None = None) -> None:
+def record_answer_generation(
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    cached_input_tokens: int = 0,
+    duration_ms: int | None = None,
+    first_token_ms: int | None = None,
+    estimated_cost_usd: float | None = None,
+) -> None:
     """记录一次最终答案生成；缓存命中会以 0 Token 记录，不虚增模型用量。"""
     if _provider is None:
         return
