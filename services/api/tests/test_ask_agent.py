@@ -188,7 +188,9 @@ async def test_answer_stream_without_completion_is_recorded_as_incomplete(
     kb_id, _ = await ready_kb(client, db, use_embedder)
 
     class IncompleteLLM(FakeLLM):
-        async def stream(\n            self, *, system, messages, options: GenerationOptions = DEFAULT_OPTIONS\n        ):
+        async def stream(
+            self, *, system, messages, options: GenerationOptions = DEFAULT_OPTIONS
+        ):
             self.calls.append((system, messages))
             try:
                 yield TextDelta("The billing module handles")
