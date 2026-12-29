@@ -261,13 +261,10 @@ async def test_stopping_answer_stream_saves_partial_history(
         outcomes.append,
     )
 
-    class TrackingLLM(FakeLLM):
-        pass
-
     lease = ask_service.llm_access.Lease(
-        gateway=TrackingLLM([]),
+        gateway=FakeLLM([]),
         source="platform",
-        provider="google",
+        provider="gemini",
         model="fake-model",
     )
     upstream_closed = False
