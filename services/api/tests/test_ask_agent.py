@@ -247,6 +247,69 @@ async def test_answer_stream_failure_after_first_token_is_recorded_as_failed(
     assert fake.closed is True
 
 
+async def test_stopping_answer_stream_saves_partial_history(
+    client, db, use_embedder, monkeypatch
+) -> None:
+    from app.modules.ask.services.stream_pace import StreamPace
+    from tests.conftest import ALICE
+
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    outcomes: list[str] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_ask_stream_outcome",
+        outcomes.append,
+    )
+
+    class TrackingLLM(FakeLLM):
+        pass
+
+    lease = ask_service.llm_access.Lease(
+        gateway=TrackingLLM([]),
+        source="platform",
+        provider="google",
+        model="fake-model",
+    )
+    upstream_closed = False
+
+    async def upstream():
+        nonlocal upstream_closed
+        try:
+            yield TextDelta("The billing module handles refunds")
+            yield TextDelta(" and payments.")
+        finally:
+            upstream_closed = True
+
+    stream = ask_service._forward(
+        db,
+        lease,
+        ALICE,
+        kb_id,
+        "What does the billing module handle?",
+        TextDelta("The billing module handles refunds"),
+        upstream(),
+        StreamPace(),
+    )
+
+    first = await anext(stream)
+    assert isinstance(first, TextDelta)
+    assert first.text == "The billing module handles refunds"
+
+    await stream.aclose()
+
+    history = await db["ask_history"].find_one(
+        {"owner_id": ALICE, "kb_id": kb_id}
+    )
+    assert history is not None
+    assert history["question"] == "What does the billing module handle?"
+    assert history["answer"] == "The billing module handles refunds"
+    assert history["status"] == "stopped"
+    assert history["model"] == "fake-model"
+    assert history["usage_id"] is None
+    assert outcomes == ["stopped"]
+    assert upstream_closed is True
+
+
 async def test_the_search_stops_at_the_limit_and_says_so(
     client, db, use_llm, use_embedder, agent_on
 ) -> None:
