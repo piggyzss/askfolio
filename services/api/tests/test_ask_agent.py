@@ -7,7 +7,7 @@
 import pytest
 from app.core.config import get_settings
 from app.core.errors import LLMUnavailableError
-from app.llm import AssistantTurn, Completion, TextDelta, ToolCall, ToolResults, ToolTurn
+from app.llm import DEFAULT_OPTIONS, AssistantTurn, Completion, GenerationOptions, TextDelta, ToolCall, ToolResults, ToolTurn
 from app.modules.ask.agent import graph
 from app.modules.ask.agent.route import route
 from app.modules.ask.services import ask as ask_service
@@ -179,7 +179,7 @@ async def test_answer_stream_without_completion_is_recorded_as_incomplete(
     kb_id, _ = await ready_kb(client, db, use_embedder)
 
     class IncompleteLLM(FakeLLM):
-        async def stream(self, *, system, messages, options=None):
+        async def stream(\n            self, *, system, messages, options: GenerationOptions = DEFAULT_OPTIONS\n        ):
             self.calls.append((system, messages))
             try:
                 yield TextDelta("The billing module handles")
