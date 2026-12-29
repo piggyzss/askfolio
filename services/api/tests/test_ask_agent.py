@@ -280,14 +280,17 @@ async def test_stopping_answer_stream_saves_partial_history(
         finally:
             upstream_closed = True
 
+    upstream_stream = upstream()
+    first_event = await anext(upstream_stream)  # start_answer 已经 peek 过的第一个事件
+
     stream = ask_service._forward(
         db,
         lease,
         ALICE,
         kb_id,
         "What does the billing module handle?",
-        TextDelta("The billing module handles refunds"),
-        upstream(),
+        first_event,
+        upstream_stream,
         StreamPace(),
     )
 
