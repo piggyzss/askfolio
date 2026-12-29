@@ -7,7 +7,7 @@
 import pytest
 from app.core.config import get_settings
 from app.core.errors import LLMUnavailableError
-from app.llm import AssistantTurn, Completion, ToolCall, ToolResults, ToolTurn
+from app.llm import AssistantTurn, Completion, TextDelta, ToolCall, ToolResults, ToolTurn
 from app.modules.ask.agent import graph
 from app.modules.ask.agent.route import route
 from app.modules.ask.services import ask as ask_service
@@ -171,6 +171,35 @@ async def test_simple_question_takes_the_quick_path(
     assert answer_metrics[0]["cached_input_tokens"] == 0
     assert isinstance(answer_metrics[0]["duration_ms"], int)
     assert answer_metrics[0]["estimated_cost_usd"] is None  # 未知模型不虚构价格
+
+
+async def test_answer_stream_without_completion_is_recorded_as_incomplete(
+    client, db, use_llm, use_embedder, agent_on, monkeypatch
+) -> None:
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+
+    class IncompleteLLM(FakeLLM):
+        async def stream(self, *, system, messages, options=None):
+            self.calls.append((system, messages))
+            try:
+                yield TextDelta("The billing module handles")
+            finally:
+                self.closed = True
+
+    outcomes: list[str] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_ask_stream_outcome",
+        outcomes.append,
+    )
+    fake = use_llm(IncompleteLLM([]))
+
+    response = await ask(client, kb_id, "What does the billing module handle?")
+
+    assert response.status_code == 200
+    assert outcomes == ["incomplete"]
+    assert await db["ask_history"].count_documents({}) == 0
+    assert fake.closed is True
 
 
 async def test_the_search_stops_at_the_limit_and_says_so(
