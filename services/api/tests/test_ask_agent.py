@@ -310,6 +310,70 @@ async def test_stopping_answer_stream_saves_partial_history(
     assert upstream_closed is True
 
 
+async def test_stopping_after_completion_keeps_completed_outcome(
+    client, db, use_embedder, monkeypatch
+) -> None:
+    from app.modules.ask.services.stream_pace import StreamPace
+    from tests.conftest import ALICE
+
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    outcomes: list[str] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_ask_stream_outcome",
+        outcomes.append,
+    )
+
+    async def record_usage(*args, **kwargs):
+        return "usage-id"
+
+    monkeypatch.setattr(ask_service.llm_access, "record_usage", record_usage)
+    lease = ask_service.llm_access.Lease(
+        gateway=FakeLLM([]),
+        source="platform",
+        provider="gemini",
+        model="fake-model",
+    )
+
+    async def upstream():
+        yield Completion(
+            model="fake-model",
+            stop_reason="end_turn",
+            input_tokens=12,
+            output_tokens=4,
+            total_ms=120,
+            first_token_ms=30,
+        )
+
+    stream = ask_service._forward(
+        db,
+        lease,
+        ALICE,
+        kb_id,
+        "What does the billing module handle?",
+        TextDelta("The billing module handles refunds."),
+        upstream(),
+        StreamPace(),
+    )
+
+    first = await anext(stream)
+    assert isinstance(first, TextDelta)
+    completion = await anext(stream)
+    assert isinstance(completion, Completion)
+
+    # 客户端在收到 Completion 后才关闭连接；完成状态已经持久化，不应再记 stopped。
+    await stream.aclose()
+
+    history = await db["ask_history"].find_one(
+        {"owner_id": ALICE, "kb_id": kb_id}
+    )
+    assert history is not None
+    assert history["answer"] == "The billing module handles refunds."
+    assert history["status"] == "completed"
+    assert history["usage_id"] == "usage-id"
+    assert outcomes == ["completed"]
+
+
 async def test_the_search_stops_at_the_limit_and_says_so(
     client, db, use_llm, use_embedder, agent_on
 ) -> None:
