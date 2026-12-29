@@ -8,7 +8,7 @@ import { ROLES } from "@askfolio/core/learner-profile";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
-import { Art } from "@/art/art";
+import { Art, roleFolio } from "@/art/art";
 import { useT } from "@/i18n";
 import { font, iconSize, pressedOpacity, radius, shadow, space, typo, ui } from "@/theme";
 import { listCard, tint } from "@/ui/blocks";
@@ -34,21 +34,15 @@ export function AboutYouCard({ profile }: { profile: LearnerProfile }) {
           width: 56,
           height: 56,
           borderRadius: radius.md,
-          padding: space[2],
           justifyContent: "flex-end",
+          alignItems: "center",
           backgroundColor: role ? tint(role.color, 0.6) : ui.track,
           boxShadow: role ? shadow.lifted : undefined,
           transform: [{ rotate: "-3deg" }],
         }}
       >
-        {/* 贴纸上不写字: 旁边的标题已经写着身份 (英文写不下, 会被截断) */}
-        {role ? (
-          <>
-            <View style={{ position: "absolute", top: -space[2], right: -space[2], width: 24, height: 24, borderRadius: radius.pill, backgroundColor: ui.card, boxShadow: shadow.badge, alignItems: "center", justifyContent: "center" }}>
-              <Art name="folio_lilac_happy" width={13} />
-            </View>
-          </>
-        ) : null}
+        {/* 贴纸上不写字: 旁边的标题已经写着身份; 这里放按身份换装的 Folio, 和「关于你」页的身份卡同一只 */}
+        {role ? <Art name={roleFolio(role.key, "happy")} width={44} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T variant="body" style={{ ...typo[16], fontFamily: font.medium }}>{title}</T>

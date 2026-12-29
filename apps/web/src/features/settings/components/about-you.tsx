@@ -9,7 +9,7 @@ import type { LearnerProfile } from "@askfolio/core/api";
 import { ROLES } from "@askfolio/core/learner-profile";
 import { useState } from "react";
 import { AboutYouDialog } from "@/components/about-you/about-you-dialog";
-import { FolioFaceArt } from "@/components/illustrations/scenes";
+import { RoleFolioArt } from "@/components/illustrations/scenes";
 import { useT } from "@/components/layout/locale-provider";
 import { Button } from "@/components/ui/button";
 import { panelClasses } from "@/components/ui/card";
@@ -32,16 +32,12 @@ export function AboutYou({ initial }: { initial: LearnerProfile }) {
   return (
     <div className={`flex items-center gap-5 ${panelClasses} p-5`}>
       <div
-        className={`relative size-16 shrink-0 -rotate-3 rounded-xl ${
+        className={`relative flex size-16 shrink-0 -rotate-3 items-end justify-center rounded-xl ${
           role ? `${STICKER[role.color]} shadow-composer-focus` : "bg-line/60"
         }`}
       >
-        {/* 贴纸上不写字: 旁边的标题已经写着身份 */}
-        {role && (
-          <span className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-surface shadow-card">
-            <FolioFaceArt mood="happy" className="w-3.5" />
-          </span>
-        )}
+        {/* 贴纸上不写字: 旁边的标题已经写着身份; 这里放按身份换装的 Folio, 和「关于你」页的身份卡同一只 */}
+        {role && <RoleFolioArt role={role.key} color={role.color} mood="happy" className="w-12" />}
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium text-ink">{title}</p>

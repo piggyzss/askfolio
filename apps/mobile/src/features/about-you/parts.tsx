@@ -2,7 +2,7 @@
  * 「关于你」的三种零件 (样子是作者在设计稿里挑的: 身份 R3 贴纸卡, 用途 P1 胶囊):
  *   RoleCards      三张微微歪着的贴纸卡 (天蓝 / 奶油黄 / 薄荷绿, 和上手引导的三步贴纸同一种);
  *                  C1: 卡上是戴学士帽 / 领带 / 眼镜和小芽的 Folio, 编号不再显示; 选中的颜色深一档、浮起来,
- *                  Folio 换成「哇」并轻轻歪一下, 右上角一个黑色小对勾
+ *                  Folio 换成「哇」并轻轻歪一下, 右上角一个品牌紫小对勾
  *   DetailPills    选了身份后展开的细分 (哪个阶段 / 做什么的 / 对什么感兴趣): 小胶囊, 选中用 selectable
  *   PurposeChips   用途胶囊 (B1): 没选中白底细边 + 彩色圆形图标底; 选中整颗变成这一项自己的颜色, 图标圆底变白, 轻轻浮起.
  *                  注册页里多选, 知识库表单里单选 (multiple)
@@ -60,7 +60,7 @@ export function RoleCards({ value, onPick }: { value: LearnerRole | null; onPick
               <Art name={roleFolio(r.key, on ? "wow" : "happy")} width={58} />
             </View>
             {on ? (
-              <View style={{ position: "absolute", top: -space[2], right: -space[2], width: 26, height: 26, borderRadius: radius.pill, backgroundColor: ui.fill, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ position: "absolute", top: -space[2], right: -space[2], width: 26, height: 26, borderRadius: radius.pill, backgroundColor: ui.brand, alignItems: "center", justifyContent: "center" }}>
                 <Feather name="check" size={iconSize[14]} color={ui.onFill} />
               </View>
             ) : null}

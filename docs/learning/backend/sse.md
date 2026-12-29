@@ -11,7 +11,11 @@
 
 ### 1. SSE 是什么
 
-SSE（Server-Sent Events）是 HTML 的一个标准，规定了两件事：服务端返回的线上格式（text/event-stream），以及浏览器自带的读取器 EventSource。
+SSE（Server-Sent Events）是 HTML 标准中关于「服务器向浏览器流式推送数据」的规范，规定了服务器如何通过一个持续不断的 HTTP 响应，把数据流式地推送给浏览器
+它包括两件事：
+- 服务端返回的线上格式（text/event-stream）
+- 浏览器自带的读取器 EventSource。
+https://html.spec.whatwg.org/multipage/server-sent-events.html
 ```js
 SSE
 ├── ① 线上格式 text/event-stream    ← 服务器怎么写响应体
@@ -51,8 +55,11 @@ SSE 是"边想边说"：
 普通响应用 Content-Length 告诉对方一共多少字节。
 SSE 不写这个头，HTTP/1.1 下改用分块传输（Transfer-Encoding: chunked），HTTP/2 下就是一帧一帧地发。总之，体可以一段一段地发，发到服务器说"完了"为止。
 
-2. **服务器写一段内容就立刻发出去（flush）**
-- 因为从服务器到浏览器之间，还存在反向代理、CDN等，这个过程有可能压缩或缓冲，从而导致数据攒着不发，用户就无法看到真正的SSE输出。解决方法是加Cache-Control: no-transform 和 X-Accel-Buffering: no。
+2. **服务器写一段内容就立刻发出去（flush），不做压缩或缓冲**
+- 因为从服务器到浏览器之间，还存在反向代理、CDN等，这个过程有可能压缩或缓冲，从而导致数据攒着不发，用户就无法看到真正的SSE输出。
+解决方法：
+- Cache-Control: no-transform
+- X-Accel-Buffering: no
 
 具体讲解
 
@@ -86,20 +93,23 @@ LLM → FastAPI → Next.js →  [ 反向代理 Nginx / CDN / 压缩层 ] → �
 浏览器收到的原始 HTTP 响应大致是这样：
 ```js
 HTTP/1.1 200 OK                                  ┐
-Content-Type: text/event-stream; charset=utf-8   │ 响应头
+Content-Type: text/event-stream; charset=utf-8   │ 【响应头】
 Cache-Control: no-cache, no-transform            ┘
                                                  ← 空行，下面是响应体
-data: {"text":"你"} - 没写 event:，类型是 "message"┐
+data: {"text":""} - 没写 event:，类型是 "message"┐
                                                  │ ← 一个空行表示一个事件结束
 event: delta                                     │
 data: {"text": "你"}                             │
-                                                 │ 响应体：这部分的排列规则
-event: delta                                     │ 才是"线上格式"
+                                                 │ 【响应体】：这部分的排列规则才是"线上格式"
+event: delta                                     │ 
 data: {"text": "好"}                             │
                                                  │
-event: done                                      │
-data: {"stop_reason": "end_turn"}                │
+event: done                                      │  注意：这个 done 对应业务层面的结束标志：后端告诉你「回答生成完了」
+data: {"stop_reason": "end_turn"}                │ 
                                                  ┘
+                                                   【结束】
+服务器随后关闭响应：流结束，不会再有任何内容，浏览器的 reader.read() 此时返回 done: true
+这个 done 对应连接层面的结束：服务器把响应关掉了 -> 这在响应体里没有对应的文字，在这段原始报文里看不到
 ```
 它大致包括三层：
 1、传输协议（HTTP / WebSocket）
@@ -127,7 +137,7 @@ data: {"stop_reason": "end_turn"}                │
 规范一共只有 4 个字段，外加注释行：
 
 | 行 | 作用 | 例子 |
-|---|---|---|:---:|
+|---|---|---|:---:|++
 | `event:` | 事件类型；不写时默认是 `message` | `event: delta` |
 | `data:` | 内容本身；可以写多行，客户端用 `\n` 拼起来 | `data: {"text":"你"}` |
 | `id:` | 事件编号；断线重连时客户端用 `Last-Event-ID` 头带回给服务器，用来续传 | `id: 42` |
@@ -217,7 +227,7 @@ async function ask(question: string) {
     // 1. 可以 POST, 问题放在请求体里; 2. 可以设任意请求头
     const res = await fetch(`/api/kb/${kbId}/ask`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" }, // 注意这里描述的是这次请求的请求体是什么格式
       body: JSON.stringify({ question }),
       signal: controller.signal, // 5. 接收器 (AbortSignal) - 停止用它
     });
@@ -232,6 +242,9 @@ async function ask(question: string) {
     }
 
     // 读流: 在响应体后面接两段转换pipe, 读出来的直接就是一个个完整的事件 (SseParserStream 见下一节)
+    // res.json()/res.text()/res.blob()都是等整个响应体收完，再一次性解析成 JS 对象，用于内容不长、一次就发完的响应
+    // res.json() 本质上是「把 res.body 整个读完，拼起来，再 JSON.parse」的现成封装
+    // res.body.getReader()则是拿到一个流，数据到一块读一块，用于处理内容会持续到达的响应（SSE 流式回答、大文件下载进度）
     const reader = res.body!                 //  → Uint8Array（字节）
       .pipeThrough(new TextDecoderStream()) // Uint8Array（字节） → string（文字）
       .pipeThrough(new SseParserStream()) // string（文字） → 事件{ event, data }
@@ -313,10 +326,22 @@ SseParserStream 的工作：
 
 ```ts
 // 一段转换水管: 进来的是任意切开的文字, 出去的是一个个完整的事件
+每个 TransformStream 对象内部有两端：
+          writable（入口）                    readable（出口）
+上游 ──▶  接收 string 块  ──▶ transform() ──▶  产出 SseEvent  ──▶ 下游
+pipeThrough 做的事，就是把上游水管接到它的 writable，再把它的 readable 交还给你继续往后接
+你要写的只有一个函数：transform(chunk, controller)：
+- chunk：上游送进来的一块数据（这里是一段 string）- 每来一块，浏览器就调用一次这个函数
+- controller.enqueue(x)：把 x 放到出口，下游就能读到 - 调用几次由你决定：这一块只有半个事件，就一次都不调；一块里有三个完整事件，就调三次
+
 class SseParserStream extends TransformStream<string, SseEvent> {
   constructor() {
+    // buffer 定义在 super(...) 之前的构造函数里，transform 通过闭包一直能访问它，所以多次调用之间状态不丢
     let buffer = "";
+    // super: 调用父类的构造函数
     super({
+      // TransformStream 的构造函数要求你传一个配置对象，告诉它「来一块数据时怎么加工」。不传它就不知道该干什么
+      // 所以 super({ transform... }) 做的就是：把你写的加工逻辑交给父类，父类据此建好入口、出口和内部管道
       transform(chunk, controller) {
         // 它是 Web 标准 Streams API 的一部分
         // chunk 是上游送进来的东西，这里是一块文字
@@ -325,7 +350,7 @@ class SseParserStream extends TransformStream<string, SseEvent> {
         let end: number;
         while ((end = buffer.indexOf("\n\n")) !== -1) {
           const parsed = parseBlock(buffer.slice(0, end));
-          buffer = buffer.slice(end + 2);
+          buffer = parseBlock(buffer.slice(end + 2);
           if (parsed) controller.enqueue(parsed); // 往下游送出一个事件
         }
       },
@@ -427,10 +452,6 @@ d    a    t    a    :    空格  h    e    l    l    o
    - 断一下就重新发 GET，等于让模型重答一遍、重新计费
    - 除非后端支持按 `Last-Event-ID` 续传
 
-5. **停止只能调 `close()`**
-   - fetch + `AbortController` 能把取消一路传到 Next.js → FastAPI → LLM 服务商（`route.ts` 里转发了 `request.signal`）
-   - 断开后上游跟着停止，不再计费
-
 结论：请求要带参数、要鉴权、错误要按错误码区分的场景，EventSource 都不合适。
 
 ---
@@ -458,6 +479,19 @@ d    a    t    a    :    空格  h    e    l    l    o
 - 请求：POST `/api/v0/chat/completion`，发请求前先做一次挑战校验（防机器人）
 - 读取：fetch + ReadableStream
 - 格式：未确认
+```js
+ready	{"request_message_id":1,"response_message_id":2,"model_type":"default"}	10:55:33.013
+update_session	{"updated_at":1797216934.8284628}	10:55:33.944
+message	{"v":" How"}	10:55:34.008
+message	{"v":" can"}	10:55:34.008
+message	{"v":" I"}	10:55:34.008
+message	{"v":" help"}	10:55:34.008
+message	{"v":" you"}	10:55:34.008
+message	{"v":" today"}	10:55:34.008
+message	{"v":"?"}	10:55:34.008
+title	{"content":"Hello greeting"}	10:55:34.183
+close	{"click_behavior":"none","auto_resume":false}
+```
 
 **补充说明**
 - ChatGPT 还用了 WebSocket：这一条来自 OpenAI 官方帮助文档。它会连接 wss://ws.chatgpt.com，文档说是用来做"对话更新和通知"，没说回答本身是不是走这条连接。我在小结里把它理解为多设备同步和推送这类"服务器主动找你"的场景，和一问一答的流式回答是两回事；这是推断，文档没这么说。
@@ -482,25 +516,61 @@ Sources:
 
 ---
 
-## 第四部分 · EventSource & WebSocket
+## 第四部分 · 三种方式对比：EventSource、fetch + ReadableStream、WebSocket
 
-**服务器单向往外推数据用 SSE，双方都要频繁实时发消息。**
+### 1. 先分清层次
 
-- SSE：服务器单向推送
-共同点是：用户发一次请求，服务器持续往回推，中途用户不需要再发东西。
-- WebSocket：双向、高频、实时
-共同点是：客户端也要持续往上发数据，比如打字、移动光标、说话。SSE 只能服务器往下推，做不了这个。
+三者不在同一层。EventSource 和 fetch 读的是同一种东西（一个不结束的 HTTP 响应），区别在客户端；WebSocket 是另一种协议。
 
-EventSource 是浏览器内置的 SSE 客户端，但它有几个硬限制，所以真正用它的大多是「只订阅、不提问、能靠 cookie 认身份」的场景。
+```js
+                EventSource          fetch + ReadableStream           WebSocket
+传输             HTTP 响应（GET）      HTTP 响应（任意方法）              HTTP 握手后升级成独立连接
+格式             只能是 SSE            SSE、NDJSON 或自定义格式          自己定的消息（通常是 JSON）
+方向             服务器 → 浏览器        先发一次请求，之后服务器 → 浏览器   双向，谁都能随时发
+```
 
-真实的业务场景：
+- **EventSource**：浏览器自带的 SSE 客户端，封装好了连接、解析和断线重连。
+- **fetch + ReadableStream**：通用的 HTTP 请求 + 流式读取，格式自己解析（第二部分写法 B）。
+- **WebSocket**：一条双向的长连接，连上之后两边都可以随时发消息。
+
+### 2. 逐项对比
+
+| | EventSource | fetch + ReadableStream | WebSocket |
+|---|---|---|---|
+| 请求方法 | 只能 GET | 任意（POST 带请求体） | 握手是 GET，之后随时发消息 |
+| 自定义请求头 | 不能，只能靠 cookie | 能（`Authorization` 等） | 不能，只能靠 cookie、URL 参数，或连上后第一条消息发 token |
+| 出错时拿到状态码和错误体 | 拿不到，`onerror` 是空事件 | 能，`res.status` + `res.json()` | 握手失败也拿不到，`onerror` 是空事件，关闭码常是 1006 |
+| 断线重连 | 自动重连，可带 `Last-Event-ID` 续传 | 没有，自己决定 | 没有，自己写（心跳、重连、补发） |
+| 停止 | `close()` | `AbortController`，取消能一路传到上游 | `close(code, reason)` 或发一条「停止」消息 |
+| 中间的代理 | 普通 HTTP，注意关缓冲 | 同左 | 代理要支持连接升级，空闲太久会被断开 |
+| 服务端 | 返回一个流式响应 | 同左 | 要管理连接；多实例时要共享状态（如 Redis Pub/Sub） |
+| 同一个域名的连接数 | HTTP/1.1 下最多 6 个，多开几个标签页就会占满；HTTP/2 没这个问题 | 同左（流没结束前一直占一个） | 每条连接单独算 |
+
+### 3. 怎么选
+
+- **只订阅、GET、cookie 能认身份**，断了重连也无害 → **EventSource**，解析和重连都白送。
+- **一次请求要带参数、要鉴权、要按错误码区分、要能取消** → **fetch + ReadableStream**。AI 问答几乎都是这种。
+- **客户端也要持续往上发**（打字、移动光标、说话）→ **WebSocket**。
+
+### 4. 真实场景
+
+EventSource（只订阅）：
 - Firebase Realtime Database 的 REST 接口：订阅数据变化
-- Wikimedia EventStreams：维基百科实时编辑流：全世界每一次编辑都推送出来，官方示例直接用 EventSource
+- Wikimedia EventStreams：维基百科全球实时编辑流，官方示例直接用 EventSource
 
-WebSocket 
-真实的业务场景：
+fetch + ReadableStream（一问一答的生成）：
+- ChatGPT、claude.ai、Gemini 等网页版的回答（见第三部分）
+
+WebSocket（双向、高频）：
 - Slack / Discord：聊天消息、在线状态、「对方正在输入」
 - Figma：多人同时编辑，光标和改动实时同步
+- 实时语音对话：用户一边说，模型一边回
+
+### 5. 和本项目的关系
+
+- 问答：fetch + ReadableStream（第二部分）。
+- 文档处理状态：适合 EventSource（第六部分）。
+- WebSocket：暂时用不上。Vercel Functions 已经支持 WebSocket（公测），但连接同样会在函数到达最长执行时间时被关闭，断线重连和跨实例共享状态都要自己写。来源：[Vercel WebSockets 文档](https://vercel.com/docs/functions/websockets)
 
 ---
 

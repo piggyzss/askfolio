@@ -3,7 +3,7 @@
 /**
  * 「关于你」的三种零件, 和手机端 apps/mobile/src/features/about-you/parts.tsx 同一套样子 (作者在设计稿里挑的: 身份 R3 贴纸卡, 用途 P1 胶囊):
  *   RoleCards      三张微微歪着的贴纸卡 (天蓝 / 奶油黄 / 薄荷绿), 卡上是按身份换装的 Folio (C1); 选中的颜色深一档、浮起来,
- *                  Folio 变成「哇」, 右上角盖黑色小对勾
+ *                  Folio 变成「哇」, 右上角盖品牌紫小对勾
  *   DetailPills    选了身份后展开的细分: 小胶囊, 选中淡紫底 + 品牌紫边
  *   PurposeChips   用途胶囊 (B1): 没选中白底细边 + 彩色圆形图标底; 选中整颗变成这一项自己的颜色, 图标圆底变白, 轻轻浮起.
  *                  「先认识一下你」里多选, 知识库表单里单选 (multiple)
@@ -55,7 +55,7 @@ export function RoleCards({ value, onPick }: { value: LearnerRole | null; onPick
           >
             <RoleFolioArt role={r.key} color={r.color} mood={on ? "wow" : "happy"} className={`absolute top-1.5 left-2 w-[58px] transition-transform ${on ? "-rotate-6 scale-105" : ""}`} />
             {on ? (
-              <span className="absolute -top-2 -right-2 grid size-[26px] place-items-center rounded-full bg-primary text-on-fill">
+              <span className="absolute -top-2 -right-2 grid size-[26px] place-items-center rounded-full bg-brand text-on-fill">
                 <CheckIcon className="size-3.5" />
               </span>
             ) : null}
