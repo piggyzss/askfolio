@@ -213,6 +213,40 @@ async def test_answer_stream_without_completion_is_recorded_as_incomplete(
     assert fake.closed is True
 
 
+async def test_answer_stream_failure_after_first_token_is_recorded_as_failed(
+    client, db, use_llm, use_embedder, agent_on, monkeypatch
+) -> None:
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+
+    class FailingLLM(FakeLLM):
+        async def stream(
+            self, *, system, messages, options: GenerationOptions = DEFAULT_OPTIONS
+        ):
+            self.calls.append((system, messages))
+            try:
+                yield TextDelta("The billing module handles")
+                raise LLMUnavailableError("provider disconnected")
+            finally:
+                self.closed = True
+
+    outcomes: list[str] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_ask_stream_outcome",
+        outcomes.append,
+    )
+    fake = use_llm(FailingLLM([]))
+
+    response = await ask(client, kb_id, "What does the billing module handle?")
+    events = parse_sse(response.text)
+
+    assert response.status_code == 200
+    assert "error" in [name for name, _ in events]
+    assert outcomes == ["failed"]
+    assert await db["ask_history"].count_documents({}) == 0
+    assert fake.closed is True
+
+
 async def test_the_search_stops_at_the_limit_and_says_so(
     client, db, use_llm, use_embedder, agent_on
 ) -> None:
