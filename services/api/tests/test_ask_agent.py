@@ -310,6 +310,76 @@ async def test_stopping_answer_stream_saves_partial_history(
     assert upstream_closed is True
 
 
+async def test_cancelling_answer_stream_saves_partial_history(
+    client, db, use_embedder, monkeypatch
+) -> None:
+    import asyncio
+
+    from app.modules.ask.services.stream_pace import StreamPace
+    from tests.conftest import ALICE
+
+    kb_id, _ = await ready_kb(client, db, use_embedder)
+    outcomes: list[str] = []
+    monkeypatch.setattr(
+        ask_service.metrics,
+        "record_ask_stream_outcome",
+        outcomes.append,
+    )
+    lease = ask_service.llm_access.Lease(
+        gateway=FakeLLM([]),
+        source="platform",
+        provider="gemini",
+        model="fake-model",
+    )
+    waiting = asyncio.Event()
+    upstream_closed = False
+
+    async def upstream():
+        nonlocal upstream_closed
+        try:
+            yield TextDelta("The billing module handles refunds")
+            await waiting.wait()
+        finally:
+            upstream_closed = True
+
+    upstream_stream = upstream()
+    first_event = await anext(upstream_stream)
+    stream = ask_service._forward(
+        db,
+        lease,
+        ALICE,
+        kb_id,
+        "What does the billing module handle?",
+        first_event,
+        upstream_stream,
+        StreamPace(),
+    )
+
+    first = await anext(stream)
+    assert isinstance(first, TextDelta)
+    assert first.text == "The billing module handles refunds"
+
+    pending = asyncio.create_task(anext(stream))
+    await asyncio.sleep(0)
+    pending.cancel()
+    try:
+        await pending
+    except asyncio.CancelledError:
+        pass
+    else:
+        raise AssertionError("answer stream task should propagate cancellation")
+
+    history = await db["ask_history"].find_one(
+        {"owner_id": ALICE, "kb_id": kb_id}
+    )
+    assert history is not None
+    assert history["answer"] == "The billing module handles refunds"
+    assert history["status"] == "stopped"
+    assert history["usage_id"] is None
+    assert outcomes == ["stopped"]
+    assert upstream_closed is True
+
+
 async def test_stopping_after_completion_keeps_completed_outcome(
     client, db, use_embedder, monkeypatch
 ) -> None:
