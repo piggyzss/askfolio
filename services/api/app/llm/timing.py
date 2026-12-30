@@ -29,32 +29,48 @@ async def timed(
     parts: list[str] = []
     # 故障演练 (只在开发环境): 这一步配了故障就按配置失败 / 变慢; 没配就原样转发
     events = faults.llm(events, step)
-    with tracing.span(f"llm.{step}", **{"gen_ai.operation.name": "chat", "askfolio.step": step}) as span:
-        tracing.content(span, "gen_ai.prompt", prompt)
+    span = tracing.start_root(
+        f"llm.{step}", **{"gen_ai.operation.name": "chat", "askfolio.step": step}
+    )
+    tracing.content(span, "gen_ai.prompt", prompt)
+    try:
+        while True:
+            try:
+                # async generator 可能先在 HTTP 请求任务里 peek, 再由响应任务继续消费.
+                # 只在每次拉取上游事件时激活 span, 不把 OTel Context 挂在跨 yield 的生成器上.
+                with tracing.use(span):
+                    event = await anext(events)
+            except StopAsyncIteration:
+                return
+            if isinstance(event, TextDelta):
+                if first is None:
+                    first = _since(start)
+                if tracing.content_enabled():
+                    parts.append(event.text)
+            elif isinstance(event, Completion):
+                event = replace(event, step=step, first_token_ms=first, total_ms=_since(start))
+                tracing.set_attributes(
+                    span,
+                    **{
+                        "gen_ai.response.model": event.model,
+                        "gen_ai.usage.input_tokens": event.input_tokens,
+                        "gen_ai.usage.output_tokens": event.output_tokens,
+                        "gen_ai.usage.cache_read.input_tokens": event.cached_input_tokens,
+                        "gen_ai.response.finish_reasons": event.stop_reason,
+                        "askfolio.first_token_ms": first,
+                    },
+                )
+            yield event
+    except BaseException as error:
+        tracing.fail(span, error)
+        raise
+    finally:
+        tracing.content(span, "gen_ai.completion", "".join(parts))
         try:
-            async for event in events:
-                if isinstance(event, TextDelta):
-                    if first is None:
-                        first = _since(start)
-                    if tracing.content_enabled():
-                        parts.append(event.text)
-                elif isinstance(event, Completion):
-                    event = replace(event, step=step, first_token_ms=first, total_ms=_since(start))
-                    tracing.set_attributes(
-                        span,
-                        **{
-                            "gen_ai.response.model": event.model,
-                            "gen_ai.usage.input_tokens": event.input_tokens,
-                            "gen_ai.usage.output_tokens": event.output_tokens,
-                            "gen_ai.usage.cache_read.input_tokens": event.cached_input_tokens,
-                            "gen_ai.response.finish_reasons": event.stop_reason,
-                            "askfolio.first_token_ms": first,
-                        },
-                    )
-                yield event
+            with tracing.use(span):
+                await events.aclose()
         finally:
-            tracing.content(span, "gen_ai.completion", "".join(parts))
-            await events.aclose()
+            span.end()
 
 
 def _since(start: float) -> int:
