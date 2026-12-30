@@ -124,6 +124,14 @@ async def _traced(
                 except StopAsyncIteration:
                     return
             yield event
+    except asyncio.CancelledError:
+        # 请求任务被取消时保留为中断，而不是模型 / 服务故障。
+        tracing.set_attributes(root, **{"ask.stream.interrupted": True})
+        raise
+    except GeneratorExit:
+        # 响应生成器被主动关闭 (例如客户端断开连接)。
+        tracing.set_attributes(root, **{"ask.stream.interrupted": True})
+        raise
     except Exception as e:
         tracing.fail(root, e)
         raise
