@@ -4,9 +4,12 @@ span 收在内存里 (InMemorySpanExporter), 检查: 一次提问是一棵以「
 token, 智能体的每一轮和每个工具各一个 span, 内容只在允许时记.
 """
 
+import asyncio
+
 import pytest
 from app.core import tracing
 from app.core.config import get_settings
+from app.modules.ask.services import ask as ask_service
 from app.llm import ToolCall
 from eval.agent.trajectory import score, summarize
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -200,3 +203,32 @@ def test_empty_trajectory_summary_has_no_doc_recall() -> None:
     assert summary["tool_dispatch_attempts"] == 0
     assert summary["tool_error_rate"] == 0.0
     assert summary["repeat_call_rate"] == 0.0
+
+
+async def test_cancelled_ask_marks_root_span_interrupted(spans) -> None:
+    started = asyncio.Event()
+    released = False
+
+    async def blocked_events():
+        started.set()
+        await asyncio.Event().wait()
+        yield  # pragma: no cover
+
+    class Slot:
+        async def release(self) -> None:
+            nonlocal released
+            released = True
+
+    root = tracing.start_root("ask")
+    stream = ask_service._traced(blocked_events(), root, Slot())
+    pending = asyncio.create_task(anext(stream))
+    await started.wait()
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+
+    [span] = spans.get_finished_spans()
+    assert span.name == "ask"
+    assert span.attributes["ask.stream.interrupted"] is True
+    assert span.status.status_code.name == "UNSET"
+    assert released
