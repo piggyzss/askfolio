@@ -371,4 +371,4 @@ Phase 0–3 的评测与基础可观测能力已落地，Phase 4 的学习流程
 
 ### Answer stream outcome metrics
 
-最终答案流新增 `askfolio.ask.answer.stream.outcomes` Counter，以固定的 `outcome` 标签区分 `completed`、`stopped`、`failed`、`timeout` 和 `incomplete`。它用于观察回答流的交付结果，不代表用户满意度或答案正确性。流式生成期间的模型 / 服务异常记为 `failed`；用户中断记为 `stopped`；等待首事件超时记为 `timeout`；上游流结束却没有发出 Completion 记为 `incomplete`；收到并成功持久化 Completion 与回答历史后记为 `completed`。该指标不包含用户、知识库、模型或 Trace 标识，避免高基数标签。
+最终答案流新增 `askfolio.ask.answer.stream.outcomes` Counter，以固定的 `outcome` 标签区分 `completed`、`stopped`、`failed`、`timeout` 和 `incomplete`。它用于观察回答流的交付结果，不代表用户满意度或答案正确性。流式生成期间的模型 / 服务异常记为 `failed`；用户中断记为 `stopped`；等待首事件超时记为 `timeout`；上游流结束却没有发出 Completion 记为 `incomplete`；收到并成功持久化 Completion 与回答历史后记为 `completed`。该指标不包含用户、知识库、模型或 Trace 标识，避免高基数标签。 顶层 `ask` Span 也会在请求 Task 被取消或响应生成器被关闭时设置 `ask.stream.interrupted=true`，且不把中断标记成模型错误；对应行为由 `test_cancelled_ask_marks_root_span_interrupted` 覆盖。
