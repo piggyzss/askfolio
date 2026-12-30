@@ -9,8 +9,8 @@ import asyncio
 import pytest
 from app.core import tracing
 from app.core.config import get_settings
-from app.modules.ask.services import ask as ask_service
 from app.llm import ToolCall
+from app.modules.ask.services import ask as ask_service
 from eval.agent.trajectory import score, summarize
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
