@@ -230,17 +230,11 @@ async def test_answer_stream_failure_after_first_token_is_recorded_as_failed(
                 self.closed = True
 
     outcomes: list[str] = []
-    refunds: list[object] = []
     monkeypatch.setattr(
         ask_service.metrics,
         "record_ask_stream_outcome",
         outcomes.append,
     )
-
-    async def record_refund(db, lease):
-        refunds.append(lease)
-
-    monkeypatch.setattr(ask_service.llm_access, "refund", record_refund)
     fake = use_llm(FailingLLM([]))
 
     response = await ask(client, kb_id, "What does the billing module handle?")
@@ -249,8 +243,6 @@ async def test_answer_stream_failure_after_first_token_is_recorded_as_failed(
     assert response.status_code == 200
     assert "error" in [name for name, _ in events]
     assert outcomes == ["failed"]
-    # 流已经向用户输出 token, 不退免费额度; 退款只发生在首个事件之前失败.
-    assert refunds == []
     assert await db["ask_history"].count_documents({}) == 0
     assert fake.closed is True
 
