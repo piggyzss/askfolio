@@ -472,7 +472,8 @@ async def _forward(
         # 和 "第一个字之前就失败" 一样. 错误照常往上抛, 路由把它变成 error 事件
         if not finished:
             metrics.record_ask_stream_outcome("failed")
-            await llm_access.refund(db, lease)
+        # 已经开始输出后, 服务商可能已经按 token 计费; 与 llm_access 的额度规则一致,
+        # 中途失败不退免费次数, 只有首个事件之前失败才退款.
         raise
     except (asyncio.CancelledError, GeneratorExit):
         # 用户点了停止: 前端断开连接, 这个生成器被取消 (CancelledError) 或被关闭 (GeneratorExit).
