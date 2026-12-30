@@ -8,6 +8,7 @@
   total_ms       - 写完. 再减去首字时间, 就是写输出用的时间 (输出越长越慢)
 """
 
+import asyncio
 import time
 from collections.abc import AsyncGenerator
 from dataclasses import replace
@@ -61,6 +62,10 @@ async def timed(
                     },
                 )
             yield event
+    except (asyncio.CancelledError, GeneratorExit):
+        # 用户取消请求或主动关闭流不是模型故障, 不应污染 LLM error 统计.
+        tracing.set_attributes(span, **{"askfolio.stream.interrupted": True})
+        raise
     except BaseException as error:
         tracing.fail(span, error)
         raise
