@@ -232,3 +232,28 @@ async def test_cancelled_ask_marks_root_span_interrupted(spans) -> None:
     assert span.attributes["ask.stream.interrupted"] is True
     assert span.status.status_code.name == "UNSET"
     assert released
+
+
+
+async def test_closing_ask_stream_marks_root_span_interrupted(spans) -> None:
+    released = False
+
+    async def events():
+        yield "first"
+        await asyncio.Event().wait()
+
+    class Slot:
+        async def release(self) -> None:
+            nonlocal released
+            released = True
+
+    root = tracing.start_root("ask")
+    stream = ask_service._traced(events(), root, Slot())
+    assert await anext(stream) == "first"
+    await stream.aclose()
+
+    [span] = spans.get_finished_spans()
+    assert span.name == "ask"
+    assert span.attributes["ask.stream.interrupted"] is True
+    assert span.status.status_code.name == "UNSET"
+    assert released
