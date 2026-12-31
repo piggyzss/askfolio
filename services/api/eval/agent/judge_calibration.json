@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "rubric_dimensions": [
+    "correctness",
+    "completeness",
+    "faithfulness",
+    "citation_accuracy"
+  ],
+  "records": []
+}

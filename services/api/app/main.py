@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
-from app.core import cleanup, kv, tracing
+from app.core import cleanup, kv, metrics, tracing
 from app.core import db as database
 from app.core.config import get_settings
 from app.core.errors import DomainError, ErrorCode
@@ -78,6 +78,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     # 链路追踪 (app/core/tracing.py): 按 ASKFOLIO_TRACING 决定发不发、发到哪; 默认关
     tracing.setup()
+    metrics.setup()
     # 连上数据库MongoDB
     await database.connect(settings.mongo_url, settings.db_name)
     db = database.get_db()
@@ -144,6 +145,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         with contextlib.suppress(asyncio.CancelledError):
             await worker_task
     await kv.close()  # 共享状态是 Redis 时关掉连接池
+    metrics.shutdown()  # 把还没发出去的指标发完
     tracing.shutdown()  # 把还没发出去的 span 发完
     await checkpoint.disconnect()
     await database.disconnect()

@@ -1,0 +1,112 @@
+name: Research Agent Regression Eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: Dataset to evaluate
+        type: choice
+        required: true
+        default: baseline
+        options:
+          - baseline
+          - bad_cases
+          - all
+      max_samples:
+        description: Maximum samples to run (1-20)
+        type: number
+        required: true
+        default: 3
+
+permissions:
+  contents: read
+
+# Do not cancel an in-flight paid evaluation when another manual run is queued.
+concurrency:
+  group: research-agent-eval-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  research-agent:
+    name: Run Research Agent regression evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ASKFOLIO_ENVIRONMENT: development
+      ASKFOLIO_MONGO_URL: mongodb://localhost:27017
+      ASKFOLIO_LLM_API_KEY: ${{ secrets.AGENT_EVAL_LLM_API_KEY }}
+      ASKFOLIO_EMBEDDING_API_KEY: ${{ secrets.AGENT_EVAL_EMBEDDING_API_KEY || secrets.AGENT_EVAL_LLM_API_KEY }}
+      ASKFOLIO_LLM_PROVIDER: ${{ vars.AGENT_EVAL_LLM_PROVIDER || 'anthropic' }}
+      ASKFOLIO_LLM_MODEL: ${{ vars.AGENT_EVAL_LLM_MODEL || 'claude-sonnet-5-5' }}
+      ASKFOLIO_EMBEDDING_PROVIDER: ${{ vars.AGENT_EVAL_EMBEDDING_PROVIDER || 'gemini' }}
+      ASKFOLIO_EMBEDDING_MODEL: ${{ vars.AGENT_EVAL_EMBEDDING_MODEL || 'gemini-embedding-001' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Validate evaluation credentials and sample limit
+        env:
+          LLM_KEY: ${{ secrets.AGENT_EVAL_LLM_API_KEY }}
+          EMBEDDING_KEY: ${{ secrets.AGENT_EVAL_EMBEDDING_API_KEY }}
+          LLM_PROVIDER: ${{ vars.AGENT_EVAL_LLM_PROVIDER || 'anthropic' }}
+          EMBEDDING_PROVIDER: ${{ vars.AGENT_EVAL_EMBEDDING_PROVIDER || 'gemini' }}
+          SAMPLE_LIMIT: ${{ inputs.max_samples }}
+        run: |
+          if [ -z "$LLM_KEY" ]; then
+            echo "::error::Set AGENT_EVAL_LLM_API_KEY in repository Actions secrets."
+            exit 1
+          fi
+          if [ -z "$EMBEDDING_KEY" ] && [ "$LLM_PROVIDER" != "$EMBEDDING_PROVIDER" ]; then
+            echo "::error::Set AGENT_EVAL_EMBEDDING_API_KEY when the embedding provider differs from the LLM provider."
+            exit 1
+          fi
+          if ! [[ "$SAMPLE_LIMIT" =~ ^[0-9]+$ ]] || [ "$SAMPLE_LIMIT" -lt 1 ] || [ "$SAMPLE_LIMIT" -gt 20 ]; then
+            echo "::error::max_samples must be between 1 and 20."
+            exit 1
+          fi
+
+      - name: Install API dependencies
+        run: uv sync --frozen
+
+      - name: Restore embedding cache
+        uses: actions/cache@v4
+        with:
+          path: services/api/eval/.cache
+          key: agent-eval-${{ vars.AGENT_EVAL_EMBEDDING_PROVIDER || 'gemini' }}-${{ vars.AGENT_EVAL_EMBEDDING_MODEL || 'gemini-embedding-001' }}-${{ hashFiles('services/api/eval/corpus/**') }}
+          restore-keys: |
+            agent-eval-${{ vars.AGENT_EVAL_EMBEDDING_PROVIDER || 'gemini' }}-${{ vars.AGENT_EVAL_EMBEDDING_MODEL || 'gemini-embedding-001' }}-
+
+      - name: Run Research Agent and deterministic evaluators
+        run: |
+          uv run python -m eval.agent.run \
+            --dataset "${{ inputs.dataset }}" \
+            --max-samples "${{ inputs.max_samples }}" \
+            --output-dir artifacts/research-agent-eval
+
+      - name: Upload report and per-case trajectories
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-agent-eval-${{ github.run_id }}
+          path: services/api/artifacts/research-agent-eval/
+          if-no-files-found: warn
+          retention-days: 14

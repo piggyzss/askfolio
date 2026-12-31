@@ -18,7 +18,9 @@ def ops(add=(), update=(), delete=()) -> FakeLLM:
     return FakeLLM([json.dumps({"add": list(add), "update": list(update), "delete": list(delete)})])
 
 
-async def activity(db, kb_id: str, user: str = ALICE, wrong: int = 2) -> None:
+async def activity(
+    db, kb_id: str, user: str = ALICE, wrong: int = 2, at: datetime = NOW
+) -> None:
     for i in range(wrong):
         await db["learn_answers"].insert_one(
             {
@@ -27,7 +29,7 @@ async def activity(db, kb_id: str, user: str = ALICE, wrong: int = 2) -> None:
                 "kind": "choice",
                 "prompt": f"Discount or coupon first? ({i})",
                 "right": False,
-                "answered_at": NOW - timedelta(minutes=30),
+                "answered_at": at - timedelta(minutes=30),
             }
         )
     await db["ask_history"].insert_one(
@@ -35,7 +37,7 @@ async def activity(db, kb_id: str, user: str = ALICE, wrong: int = 2) -> None:
             "owner_id": user,
             "kb_id": kb_id,
             "question": "How are coupons stacked?",
-            "created_at": NOW - timedelta(minutes=30),
+            "created_at": at - timedelta(minutes=30),
             "deleted": False,
         }
     )
@@ -165,7 +167,7 @@ async def test_the_user_can_see_edit_delete_and_turn_off(client, db) -> None:
 
 async def test_consolidate_now_from_the_settings_page(client, db, use_llm) -> None:
     kb = await make_kb(client)
-    await activity(db, kb)
+    await activity(db, kb, at=datetime.now(UTC))
     use_llm(ops(add=[{"kind": "weak_point", "kb_id": kb, "text": "Coupon order"}]))
     r = await client.post("/me/memories/consolidate", headers=as_user(ALICE))
     assert [m["text"] for m in r.json()["data"]] == ["Coupon order"]

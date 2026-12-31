@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 import anyio
 
-from app.core import tracing
+from app.core import metrics, tracing
 from app.core.config import get_settings
 from app.core.db import Database
 from app.core.errors import (
@@ -38,6 +38,7 @@ from app.llm import (
     TextDelta,
     timed,
 )
+from app.llm.pricing import cost_usd
 from app.modules.ask import repository as history_repo
 from app.modules.ask.agent import graph as agent
 from app.modules.ask.agent import prompts as agent_prompts
@@ -123,6 +124,14 @@ async def _traced(
                 except StopAsyncIteration:
                     return
             yield event
+    except asyncio.CancelledError:
+        # 请求任务被取消时保留为中断，而不是模型 / 服务故障。
+        tracing.set_attributes(root, **{"ask.stream.interrupted": True})
+        raise
+    except GeneratorExit:
+        # 响应生成器被主动关闭 (例如客户端断开连接)。
+        tracing.set_attributes(root, **{"ask.stream.interrupted": True})
+        raise
     except Exception as e:
         tracing.fail(root, e)
         raise
@@ -212,10 +221,12 @@ async def _start_answer(
         async with asyncio.timeout(FIRST_TOKEN_DEADLINE):
             first = await anext(events)
     except TimeoutError as e:
+        metrics.record_ask_stream_outcome("timeout")
         await events.aclose()
         await llm_access.refund(db, lease)
         raise LLMUnavailableError(f"no answer within {FIRST_TOKEN_DEADLINE:.0f}s") from e
     except StopAsyncIteration:
+        metrics.record_ask_stream_outcome("incomplete")
         await llm_access.refund(db, lease)
         return _empty()
     except BaseException:
@@ -407,6 +418,30 @@ async def _forward(
                 parts.append(event.text)
                 pace.delta(event.text)
             elif isinstance(event, Completion):
+                estimated_cost = cost_usd(
+                    event.model,
+                    event.input_tokens,
+                    event.output_tokens,
+                    event.cached_input_tokens,
+                )
+                metrics.record_answer_generation(
+                    input_tokens=event.input_tokens,
+                    output_tokens=event.output_tokens,
+                    cached_input_tokens=event.cached_input_tokens,
+                    duration_ms=event.total_ms,
+                    first_token_ms=event.first_token_ms,
+                    estimated_cost_usd=estimated_cost,
+                )
+                tracing.annotate(
+                    **{
+                        "ask.answer.tokens.input": event.input_tokens,
+                        "ask.answer.tokens.output": event.output_tokens,
+                        "ask.answer.tokens.cached_input": event.cached_input_tokens,
+                        "ask.answer.duration_ms": event.total_ms,
+                        "ask.answer.first_token_ms": event.first_token_ms,
+                        "ask.answer.estimated_cost_usd": estimated_cost,
+                    }
+                )
                 now = datetime.now(UTC)
                 usage_id = await llm_access.record_usage(
                     db,
@@ -432,19 +467,26 @@ async def _forward(
                     conversation=turn,
                 )
                 finished = True
+                metrics.record_ask_stream_outcome("completed")
             yield event
             event = await anext(rest)
     except StopAsyncIteration:
+        if not finished:
+            # 流正常结束但没有 Completion，说明上游未完成交付，不能静默当作成功。
+            metrics.record_ask_stream_outcome("incomplete")
         return
     except LLMError:
         # 模型流到一半出错 (故障演练发现的, 2026-11-19): 用户只拿到半句和一条错误, 免费次数退回去,
         # 和 "第一个字之前就失败" 一样. 错误照常往上抛, 路由把它变成 error 事件
         if not finished:
+            metrics.record_ask_stream_outcome("failed")
             await llm_access.refund(db, lease)
         raise
     except (asyncio.CancelledError, GeneratorExit):
         # 用户点了停止: 前端断开连接, 这个生成器被取消 (CancelledError) 或被关闭 (GeneratorExit).
         # 两种都不是 Exception 的子类, 所以上面的 "出错" 不会走到这里.
+        if not finished:
+            metrics.record_ask_stream_outcome("stopped")
         if not finished and parts:
             # shield: 取消还在生效, 不挡住的话, 这次写库的 await 会立刻再被取消一次
             with anyio.CancelScope(shield=True):
@@ -463,6 +505,10 @@ async def _forward(
                     sources=sources,
                     conversation=turn,
                 )
+        raise
+    except Exception:
+        if not finished:
+            metrics.record_ask_stream_outcome("failed")
         raise
     finally:
         # 用户中途断开时, Starlette 会取消这个生成器; 这里把取消传到 SDK 那一层,
